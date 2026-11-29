@@ -1,13 +1,14 @@
 <script>
   import TipoBadge from './TipoBadge.svelte';
   import { normalizar } from '../lib/ui.js';
-  let { ix, abrir, ed, filtro = $bindable({ texto: '', tipo: '', formas: true, mod: false }) } = $props();
+  let { ix, abrir, ed, filtro = $bindable({ texto: '', tipo: '', formas: true, mod: false, cambios: false }) } = $props();
   let nombreNuevo = $state('');
   const lista = $derived.by(() => {
     const q = normalizar(filtro.texto.trim());
     return ix.p.especies.filter(e =>
       (filtro.formas || !e.forma_de) &&
       (!filtro.mod || !ed.activo || ed.modificado('especies', e.id)) &&
+      (!filtro.cambios || !ix.ref || ix.difEsp.get(e.id)?.basicos) &&
       (!filtro.tipo || e.tipos.includes(filtro.tipo)) &&
       (!q || normalizar(e.nombre).includes(q) || String(e.numero) === q || e.id.includes(q)));
   });
@@ -20,6 +21,7 @@
   </select>
   <label class="chk"><input type="checkbox" bind:checked={filtro.formas} /> Formas</label>
   {#if ed.activo}<label class="chk"><input type="checkbox" bind:checked={filtro.mod} /> Solo modificados</label>{/if}
+  {#if ix.ref}<label class="chk"><input type="checkbox" bind:checked={filtro.cambios} /> Solo con cambios</label>{/if}
 </div>
 {#if ed.activo}
   <form class="nuevo" onsubmit={ev => { ev.preventDefault(); if (nombreNuevo.trim()) { ed.crearEspecie(nombreNuevo.trim()); nombreNuevo = ''; } }}>
@@ -32,7 +34,7 @@
   {#each lista as e (e.id)}
     <li><button onclick={() => abrir('especie', e.id)}>
       <span class="num">{String(e.numero).padStart(4, '0')}</span>
-      <span class="nom">{e.nombre}{#if ed.activo && ed.modificado('especies', e.id)}{' '}<span class="mod">mod.</span>{/if}</span>
+      <span class="nom">{e.nombre}{#if ed.activo && ed.modificado('especies', e.id)}{' '}<span class="mod">mod.</span>{/if}{#if ix.difEsp?.get(e.id)?.basicos}{' '}<span class="tag-cambio">cambios</span>{/if}</span>
       <span class="tipos">{#each e.tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span>
     </button></li>
   {:else}

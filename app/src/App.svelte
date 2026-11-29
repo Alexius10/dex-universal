@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { difEspecie, difMovimiento } from './lib/diferencias.js';
   import { cargarResuelto, validar, indexar, listarImportados, guardarImportado, borrarImportado, olvidarCrudo, resolver, fijarEntidad, restaurarEntidad, fijarCelda, nuevoHijo, eliminarEntidad, restaurarEliminado, idLibre, aprendizajeDe } from './lib/datos.js';
   import Pokedex from './components/Pokedex.svelte';
   import Especie from './components/Especie.svelte';
@@ -40,7 +41,7 @@
       const p = await cargarResuelto(id, importados);
       validacion = validar(p);
       if (validacion.errores.length) { error = `El paquete tiene ${validacion.errores.length} errores; revisa Paquetes.`; }
-      ix = conJuegos(indexar(p)); actual = id; pila = [];
+      ix = await conReferencia(conJuegos(indexar(p))); actual = id; pila = [];
       const imp = importados.find(x => x.manifiesto.id === id);
       if (imp?.manifiesto.extiende) { edHijo = imp; edBase = await cargarResuelto(imp.manifiesto.extiende, importados); }
       else { edHijo = null; edBase = null; }
@@ -68,13 +69,29 @@
     x.nombreJuego = id => m.get(id) ?? id;
     return x;
   }
+  // Juego oficial de referencia para marcar los cambios de un hack (paquetes leídos de ROM)
+  const cacheRef = new Map();
+  async function conReferencia(x) {
+    const m = x.p.manifiesto;
+    const refId = m.comparar_con ?? (m.autor === 'Extraído de la ROM del usuario' ? 'negro-blanco' : null);
+    x.ref = null; x.difEsp = new Map(); x.difMov = new Map();
+    if (!refId || refId === m.id) return x;
+    try {
+      if (!cacheRef.has(refId)) cacheRef.set(refId, indexar(await cargarResuelto(refId, importados)));
+      const ref = cacheRef.get(refId);
+      x.ref = ref; x.refNombre = x.nombreJuego(refId);
+      for (const e of x.p.especies) { const d = difEspecie(e, ref.especies.get(e.id)); if (d?.hay) x.difEsp.set(e.id, d); }
+      for (const mv of x.p.movimientos) { const d = difMovimiento(mv, ref.movimientos.get(mv.id)); if (d?.hay) x.difMov.set(mv.id, d); }
+    } catch { x.ref = null; }
+    return x;
+  }
   // ---- edición
   async function aplicar(nuevo) {
     const id = nuevo.manifiesto.id;
     importados = importados.map(p => (p.manifiesto.id === id ? nuevo : p));
     olvidarCrudo(id); edHijo = nuevo;
     const p = resolver(edBase, nuevo);
-    validacion = validar(p); ix = conJuegos(indexar(p));
+    validacion = validar(p); ix = await conReferencia(conJuegos(indexar(p)));
     try { await guardarImportado(nuevo); } catch { error = 'No se pudo guardar en este navegador; exporta el .json para no perder los cambios.'; }
   }
   const ed = $derived({

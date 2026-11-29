@@ -35,7 +35,7 @@
   <tbody>
     {#each lista as m (m.id)}
       <tr class="click" onclick={() => abrir('movimiento', m.id)}>
-        <td><button class="enlace">{m.nombre}</button>{#if ed.activo && ed.modificado('movimientos', m.id)}{' '}<span class="mod">mod.</span>{/if}</td><td><TipoBadge {ix} id={m.tipo} peque /></td>
+        <td><button class="enlace">{m.nombre}</button>{#if ed.activo && ed.modificado('movimientos', m.id)}{' '}<span class="mod">mod.</span>{/if}{#if ix.difMov?.has(m.id)}{' '}<span class="tag-cambio">cambios</span>{/if}</td><td><TipoBadge {ix} id={m.tipo} peque /></td>
         <td class="colcat">{CATEGORIA[categoriaMov(ix, m)]?.slice(0, 3) ?? '—'}</td>
         <td class="n">{m.potencia ?? '—'}</td><td class="n">{m.precision ?? '—'}</td><td class="n">{m.pp ?? '—'}</td>
       </tr>

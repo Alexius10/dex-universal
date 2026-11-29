@@ -28,6 +28,7 @@
     {#if e}
       <p class="sub"><button class="enlace" onclick={() => abrir('especie', e.id)}>{e.nombre}</button> · {pk.hembra ? 'Hembra' : pk.sinGenero ? 'Sin género' : 'Macho'}{pk.huevo ? ' · Huevo' : ''}</p>
       <div class="tipos">{#each e.tipos as t}<TipoBadge {ix} id={t} />{/each}</div>
+      {#if ix.difEsp?.get(e.id)?.tipos}<p class="cambio">Tipo cambiado en este juego · oficial: <span class="tipos">{#each ix.difEsp.get(e.id).tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span></p>{/if}
     {:else}<p class="error">La especie {pk.especie}{pk.forma ? ` (forma ${pk.forma})` : ''} no está en el paquete activo.</p>{/if}
     {#if e && !pk.huevo}
       <div class="edbar"><button class="peq" onclick={() => (editando = !editando)}>{editando ? 'Cerrar editor' : 'Editar'}</button></div>

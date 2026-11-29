@@ -7,6 +7,8 @@
   let { ix, id, abrir, ed } = $props();
   let editando = $state(false), editandoAp = $state(false), confirmar = $state(false);
   const e = $derived(ix.especies.get(id));
+  const dif = $derived(ix.difEsp?.get(id) ?? null);
+  const nomHabs = l => l.map(h => nombreDe(ix.habilidades, h.id) + (h.oculta ? ' (oculta)' : '')).join(', ') || '—';
   const ap = $derived(aprendizajeDe(ix, e));
   const perfil = $derived(perfilDefensivo(ix, e.tipos));
   const total = $derived(Object.values(e.stats).reduce((a, b) => a + (b ?? 0), 0));
@@ -25,7 +27,7 @@
   });
   const formas = $derived(ix.p.especies.filter(x => x.id !== e.id && (x.forma_de === (e.forma_de ?? e.id) || x.id === e.forma_de)));
   const filasMov = $derived.by(() => {
-    if (pestana === 'nivel') return (ap.nivel ?? []).map(([lv, mv]) => ({ etiqueta: lv === 0 ? 'Evo.' : lv, mv }));
+    if (pestana === 'nivel') return (ap.nivel ?? []).map(([lv, mv]) => ({ etiqueta: lv === 0 ? 'Evo.' : lv, mv, lv }));
     return (ap[pestana] ?? []).map(mv => ({ etiqueta: pestana === 'maquinas' ? (ix.maquinaDe.get(mv)?.nombre ?? '') : '', mv }))
       .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta) || nombreDe(ix.movimientos, a.mv).localeCompare(nombreDe(ix.movimientos, b.mv)));
   });
@@ -57,6 +59,8 @@
       {/if}
       {#if editando}{#key e.id}<EditorEspecie {ix} {e} guardar={x => { ed.guardar('especies', x); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
     {/if}
+    {#if dif?.tipos}<p class="cambio">Tipo cambiado · oficial: <span class="tipos">{#each dif.tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span></p>{/if}
+    {#if dif}<p class="leyenda-cambio">Los datos en ámbar cambian respecto a {ix.refNombre}.</p>{/if}
     {#if e.forma_de}<p class="sub">Forma de <button class="enlace" onclick={() => abrir('especie', e.forma_de)}>{nombreDe(ix.especies, e.forma_de)}</button></p>{/if}
   </header>
 
@@ -65,10 +69,12 @@
     <table class="stats">
       <tbody>
         {#each ix.reglas.stats as s}
-          <tr><th>{STAT_NOMBRE[s] ?? s}</th><td class="n">{e.stats[s] ?? '—'}</td>
-            <td class="bar"><span style:width={Math.min(100, (e.stats[s] ?? 0) / 2.55) + '%'} class:alta={(e.stats[s] ?? 0) >= 100} class:baja={(e.stats[s] ?? 0) < 60}></span></td></tr>
+          {@const o = dif?.stats?.[s]}
+          <tr><th>{STAT_NOMBRE[s] ?? s}</th><td class="n" class:cambiado={o !== undefined}>{e.stats[s] ?? '—'}</td>
+            <td class="bar"><span style:width={Math.min(100, (e.stats[s] ?? 0) / 2.55) + '%'} class:alta={(e.stats[s] ?? 0) >= 100} class:baja={(e.stats[s] ?? 0) < 60}></span></td>
+            {#if dif?.stats}<td class="ofi">{#if o !== undefined}<span class:sube={e.stats[s] > o}>{e.stats[s] > o ? '▲' : '▼'} oficial {o}</span>{/if}</td>{/if}</tr>
         {/each}
-        <tr class="total"><th>Total</th><td class="n">{total}</td><td></td></tr>
+        <tr class="total"><th>Total</th><td class="n" class:cambiado={!!dif?.stats}>{total}</td><td></td>{#if dif?.stats}{@const ot = Object.entries(e.stats).reduce((a, [s, v]) => a + (dif.stats[s] ?? v), 0)}<td class="ofi">{ot !== total ? `oficial ${ot}` : ''}</td>{/if}</tr>
       </tbody>
     </table>
   </section>
@@ -86,10 +92,11 @@
         {#each e.habilidades as h}<p>{nombreDe(ix.habilidades, h.id)}{#if h.oculta}{' '}<em>(oculta)</em>{/if}
           {#if ix.habilidades.get(h.id)?.descripcion}{@const hb = ix.habilidades.get(h.id)}<br /><small>{hb.descripcion}{#if hb.descripcion_de}{' '}<span class="nota-in" class:aviso={hb.descripcion_cambio}>(texto de {ix.nombreJuego(hb.descripcion_de)}{hb.descripcion_cambio ? '; la habilidad cambió después' : ''})</span>{/if}</small>{/if}</p>
         {:else}<p class="sub">—</p>{/each}
+        {#if dif?.habilidades}<p class="cambio">Oficial: {nomHabs(dif.habilidades)}</p>{/if}
       </div>
     {/if}
-    <div><h3>Crecimiento</h3><p>{CRECIMIENTO[e.crecimiento] ?? e.crecimiento}</p></div>
-    <div><h3>Ratio de captura</h3><p>{e.ratio_captura}</p></div>
+    <div><h3>Crecimiento</h3><p class:cambiado={!!dif?.crecimiento}>{CRECIMIENTO[e.crecimiento] ?? e.crecimiento}</p>{#if dif?.crecimiento}<p class="cambio">Oficial: {CRECIMIENTO[dif.crecimiento]}</p>{/if}</div>
+    <div><h3>Ratio de captura</h3><p class:cambiado={dif?.ratio_captura !== undefined}>{e.ratio_captura}</p>{#if dif?.ratio_captura !== undefined}<p class="cambio">Oficial: {dif.ratio_captura}</p>{/if}</div>
     {#if ix.reglas.genero}<div><h3>Género</h3><p>{e.ratio_hembra == null ? 'Sin género' : `${+(e.ratio_hembra * 100).toFixed(1)} % hembra`}</p></div>{/if}
   </section>
 
@@ -103,7 +110,12 @@
             <small>{textoEvolucion(ix, f.ev)}</small></li>
         {/each}
       </ul>
+      {#if dif?.evoluciones}
+        <p class="cambio">Evolución cambiada · oficial: {dif.evoluciones.length ? dif.evoluciones.map(v => `${nombreDe(ix.especies, v.a)} (${textoEvolucion(ix, v)})`).join('; ') : 'no evoluciona'}</p>
+      {/if}
     </section>
+  {:else if dif?.evoluciones?.length}
+    <section><h2>Evolución</h2><p class="cambio">En el oficial evoluciona: {dif.evoluciones.map(v => `${nombreDe(ix.especies, v.a)} (${textoEvolucion(ix, v)})`).join('; ')}. En este juego no evoluciona.</p></section>
   {/if}
 
   {#if formas.length}
@@ -128,13 +140,19 @@
         {#each filasMov as f}
           {@const m = ix.movimientos.get(f.mv)}
           {#if m}
+            {@const nuevo = dif && (pestana === 'nivel' ? dif.nivelNuevo.has(`${f.lv}|${f.mv}`) : dif[pestana + 'Nuevo']?.has(f.mv))}
+            {@const antes = nuevo && pestana === 'nivel' ? dif.nivelAntes.get(f.mv) : undefined}
             <tr onclick={() => abrir('movimiento', m.id)} class="click">
-              <td class="et">{f.etiqueta}</td><td><button class="enlace">{m.nombre}</button></td><td><TipoBadge {ix} id={m.tipo} peque /></td>
+              <td class="et">{f.etiqueta}</td><td><button class="enlace">{m.nombre}</button>{#if nuevo}{' '}<span class="tag-cambio">{antes !== undefined ? `antes nv. ${antes}` : 'nuevo'}</span>{/if}</td><td><TipoBadge {ix} id={m.tipo} peque /></td>
               <td class="colcat">{CATEGORIA[categoriaMov(ix, m)]?.slice(0, 3) ?? '—'}</td><td class="n">{m.potencia ?? '—'}</td><td class="n">{m.precision ?? '—'}</td>
             </tr>
           {/if}
         {:else}<tr><td colspan="6" class="sub">Ninguno.</td></tr>{/each}
       </tbody>
     </table>
+    {#if dif}
+      {@const quit = pestana === 'nivel' ? dif.nivelQuitado.map(x => x[1]) : dif[pestana + 'Quitado'] ?? []}
+      {#if quit.length}<p class="cambio">Quitados respecto al oficial: {quit.map(x => nombreDe(ix.movimientos, x)).join(', ')}</p>{/if}
+    {/if}
   </section>
 </article>

@@ -189,7 +189,7 @@ export async function leerRomBW(leer, mapa, oficial, { id, nombre } = {}) {
   return {
     paquete: {
       manifiesto: { id: id ?? `rom-${rom.codigo.toLowerCase()}`, nombre: nombre ?? `ROM ${rom.titulo} (${rom.codigo})`, version: '0.1.0', formato: '0.5', extiende: null,
-        autor: 'Extraído de la ROM del usuario', notas: avisos.join(' ') },
+        autor: 'Extraído de la ROM del usuario', comparar_con: 'negro-blanco', notas: avisos.join(' ') },
       reglas: structuredClone(oficial.reglas),
       tipos, tabla_tipos: structuredClone(oficial.tabla_tipos),
       especies, movimientos, habilidades,

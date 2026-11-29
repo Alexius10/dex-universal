@@ -5,6 +5,7 @@
   let { ix, id, abrir, ed } = $props();
   let editando = $state(false), confirmar = $state(false);
   const m = $derived(ix.movimientos.get(id));
+  const dif = $derived(ix.difMov?.get(id) ?? null);
   const cat = $derived(categoriaMov(ix, m));
   const quien = $derived.by(() => {
     const g = { nivel: [], maquinas: [], huevo: [], tutor: [] };
@@ -39,11 +40,15 @@
     {/if}
     {#if !m.categoria && cat && cat !== 'estado'}<p class="sub">Categoría deducida del tipo (regla de esta generación).</p>{/if}
   </header>
+  {#if dif}<p class="leyenda-cambio">Los datos en ámbar cambian respecto a {ix.refNombre}.</p>{/if}
+  {#if dif && ('tipo' in dif || 'categoria' in dif)}
+    <p class="cambio">Oficial:{#if 'tipo' in dif}{' '}<TipoBadge {ix} id={dif.tipo} peque />{/if}{#if 'categoria' in dif}{' '}{CATEGORIA[dif.categoria] ?? '—'}{/if}</p>
+  {/if}
   <section class="cifras">
-    <div><span>Potencia</span><b>{m.potencia ?? '—'}</b></div>
-    <div><span>Precisión</span><b>{m.precision ?? '—'}</b></div>
-    <div><span>PP</span><b>{m.pp ?? '—'}</b></div>
-    <div><span>Prioridad</span><b>{m.prioridad > 0 ? '+' : ''}{m.prioridad}</b></div>
+    {#each [['potencia', 'Potencia'], ['precision', 'Precisión'], ['pp', 'PP'], ['prioridad', 'Prioridad']] as [k, t]}
+      {@const v = k === 'prioridad' ? `${m.prioridad > 0 ? '+' : ''}${m.prioridad}` : m[k] ?? '—'}
+      <div class:cambiado={dif && k in dif}><span>{t}</span><b>{v}</b>{#if dif && k in dif}<small>oficial {dif[k] ?? '—'}</small>{/if}</div>
+    {/each}
   </section>
   {#if m.descripcion}
     <p class="desc">{m.descripcion}</p>
@@ -51,7 +56,8 @@
       <p class="nota" class:aviso={m.descripcion_cambio}>Texto de {ix.nombreJuego(m.descripcion_de)}: este juego no tiene descripción en español.{#if m.descripcion_cambio}{' '}El movimiento cambió entre ambos juegos; la descripción puede no corresponder a sus datos aquí.{/if}</p>
     {/if}
   {:else}<p class="sub">Sin descripción en español.</p>{/if}
-  {#if m.efecto}<p>Efecto: {EFECTO[m.efecto.codigo] ?? m.efecto.codigo}{#if m.efecto.probabilidad != null}{' '}({m.efecto.probabilidad} %){/if}</p>{/if}
+  {#if m.efecto}<p class:cambiado={dif && 'efecto' in dif}>Efecto: {EFECTO[m.efecto.codigo] ?? m.efecto.codigo}{#if m.efecto.probabilidad != null}{' '}({m.efecto.probabilidad} %){/if}</p>{/if}
+  {#if dif && 'efecto' in dif}<p class="cambio">Efecto oficial: {dif.efecto ? `${EFECTO[dif.efecto.codigo] ?? dif.efecto.codigo}${dif.efecto.probabilidad != null ? ` (${dif.efecto.probabilidad} %)` : ''}` : 'ninguno'}</p>{/if}
   {#if mq}<p>Máquina: {mq.nombre}</p>{/if}
   <section>
     <h2>Quién lo aprende</h2>

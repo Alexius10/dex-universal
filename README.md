@@ -42,6 +42,7 @@ Cada push a `main` construye la app y la publica en GitHub Pages (`.github/workf
 - v0.1: Pokédex, movimientos, tabla de tipos, importar paquetes.
 - v0.2: editor de hacks (especies, movimientos, tabla de tipos), exportar JSON.
 - v0.3: descripciones en todos los juegos (texto del juego posterior más cercano cuando falta en español, con aviso si la mecánica cambió).
+- v0.11: los datos leídos de una ROM marcan en ámbar lo que cambia respecto al juego oficial: tipos, estadísticas (con el valor oficial), habilidades, crecimiento, ratio de captura, evoluciones, movimientos nuevos o cambiados de nivel y quitados; en movimientos, tipo, categoría, potencia, precisión, PP, prioridad y efecto. Filtro «Solo con cambios» en la Pokédex.
 - v0.10: rediseño y limpieza: navegación inferior en móvil, pantalla de partida con tarjetas por tipo y barra de cambios pendientes, sección Juegos (antes Paquetes) con juegos oficiales por generación y herramientas avanzadas plegadas; naturalezas con la estadística que suben y bajan en los selectores.
 - v0.9: el lector de ROM saca también los movimientos huevo y la lista de MT/MO del propio hack (del código ARM9, con descompresión propia); los Rotom con forma incluyen su movimiento de forma.
 - v0.8: cambiar la especie (incluidas formas como Rotom Calor), el género y el variocolor de un Pokémon de la partida (PID nuevo coherente con género, habilidad y variocolor), y crear Pokémon nuevos en el equipo o en una caja a partir de los datos del entrenador.
