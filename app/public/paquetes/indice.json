@@ -1,0 +1,122 @@
+[
+ {
+  "id": "rojo-azul",
+  "nombre": "Pokémon Rojo y Azul",
+  "extiende": null,
+  "motor": "gen1"
+ },
+ {
+  "id": "amarillo",
+  "nombre": "Pokémon Amarillo",
+  "extiende": "rojo-azul",
+  "motor": null
+ },
+ {
+  "id": "oro-plata",
+  "nombre": "Pokémon Oro y Plata",
+  "extiende": null,
+  "motor": "gen2"
+ },
+ {
+  "id": "cristal",
+  "nombre": "Pokémon Cristal",
+  "extiende": "oro-plata",
+  "motor": null
+ },
+ {
+  "id": "rubi-zafiro",
+  "nombre": "Pokémon Rubí y Zafiro",
+  "extiende": null,
+  "motor": "gen3"
+ },
+ {
+  "id": "esmeralda",
+  "nombre": "Pokémon Esmeralda",
+  "extiende": "rubi-zafiro",
+  "motor": null
+ },
+ {
+  "id": "rojofuego-verdehoja",
+  "nombre": "Pokémon Rojo Fuego y Verde Hoja",
+  "extiende": "rubi-zafiro",
+  "motor": null
+ },
+ {
+  "id": "diamante-perla",
+  "nombre": "Pokémon Diamante y Perla",
+  "extiende": null,
+  "motor": "gen4"
+ },
+ {
+  "id": "platino",
+  "nombre": "Pokémon Platino",
+  "extiende": "diamante-perla",
+  "motor": null
+ },
+ {
+  "id": "heartgold-soulsilver",
+  "nombre": "Pokémon Oro HeartGold y Plata SoulSilver",
+  "extiende": "diamante-perla",
+  "motor": null
+ },
+ {
+  "id": "negro-blanco",
+  "nombre": "Pokémon Negro y Blanco",
+  "extiende": null,
+  "motor": "gen5"
+ },
+ {
+  "id": "negro2-blanco2",
+  "nombre": "Pokémon Negro 2 y Blanco 2",
+  "extiende": "negro-blanco",
+  "motor": null
+ },
+ {
+  "id": "x-y",
+  "nombre": "Pokémon X e Y",
+  "extiende": null,
+  "motor": "gen6"
+ },
+ {
+  "id": "rubiomega-zafiroalfa",
+  "nombre": "Pokémon Rubí Omega y Zafiro Alfa",
+  "extiende": "x-y",
+  "motor": null
+ },
+ {
+  "id": "sol-luna",
+  "nombre": "Pokémon Sol y Luna",
+  "extiende": null,
+  "motor": "gen7"
+ },
+ {
+  "id": "ultrasol-ultraluna",
+  "nombre": "Pokémon Ultrasol y Ultraluna",
+  "extiende": "sol-luna",
+  "motor": null
+ },
+ {
+  "id": "lets-go",
+  "nombre": "Pokémon: Let’s Go, Pikachu! y Let’s Go, Eevee!",
+  "extiende": "sol-luna",
+  "motor": null
+ },
+ {
+  "id": "espada-escudo",
+  "nombre": "Pokémon Espada y Escudo (con DLC)",
+  "extiende": null,
+  "motor": "gen8"
+ },
+ {
+  "id": "diamantebrillante-perlareluciente",
+  "nombre": "Pokémon Diamante Brillante y Perla Reluciente",
+  "extiende": "espada-escudo",
+  "motor": null
+ },
+ {
+  "id": "escarlata-purpura",
+  "nombre": "Pokémon Escarlata y Púrpura (con DLC)",
+  "extiende": null,
+  "motor": "gen9"
+ }
+]

@@ -1,0 +1,215 @@
+// Carga, herencia y validación de paquetes (formato v0.4)
+
+export const SECCIONES = ['tipos', 'especies', 'movimientos', 'habilidades', 'naturalezas', 'objetos', 'maquinas'];
+const DB = 'dex-universal', STORE = 'paquetes';
+
+// ---------- almacenamiento de paquetes importados (IndexedDB, opcional)
+function abrirDB() {
+  return new Promise((ok, ko) => {
+    try {
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'manifiesto.id' });
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => ko(r.error);
+    } catch (e) { ko(e); }
+  });
+}
+export async function listarImportados() {
+  try {
+    const db = await abrirDB();
+    return await new Promise((ok, ko) => {
+      const r = db.transaction(STORE).objectStore(STORE).getAll();
+      r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+    });
+  } catch { return []; }
+}
+export async function guardarImportado(p) {
+  const db = await abrirDB();
+  await new Promise((ok, ko) => {
+    const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).put(p);
+    t.oncomplete = ok; t.onerror = () => ko(t.error);
+  });
+}
+export async function borrarImportado(id) {
+  try {
+    const db = await abrirDB();
+    await new Promise((ok, ko) => {
+      const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(id);
+      t.oncomplete = ok; t.onerror = () => ko(t.error);
+    });
+  } catch { /* sin almacenamiento */ }
+}
+
+// ---------- herencia
+function esObjeto(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+function combinar(a, b) {
+  const o = structuredClone(a ?? {});
+  for (const [k, v] of Object.entries(b ?? {})) {
+    if (esObjeto(v) && esObjeto(o[k]) && Object.keys(v).length) o[k] = combinar(o[k], v);
+    else o[k] = structuredClone(v);
+  }
+  return o;
+}
+export function resolver(base, hijo) {
+  const out = { manifiesto: hijo.manifiesto, reglas: combinar(base.reglas, hijo.reglas) };
+  const tabla = combinar(base.tabla_tipos, hijo.tabla_tipos);
+  out.tabla_tipos = {};
+  for (const [a, fila] of Object.entries(tabla)) {
+    const f = Object.fromEntries(Object.entries(fila).filter(([, v]) => v !== 1));
+    if (Object.keys(f).length) out.tabla_tipos[a] = f;
+  }
+  const elim = hijo.eliminar ?? {};
+  for (const s of SECCIONES) {
+    const borrar = new Set(elim[s] ?? []);
+    const m = new Map((base[s] ?? []).filter(e => !borrar.has(e.id)).map(e => [e.id, e]));
+    for (const e of hijo[s] ?? []) m.set(e.id, m.has(e.id) ? combinar(m.get(e.id), e) : e);
+    out[s] = [...m.values()];
+  }
+  return out;
+}
+
+// ---------- carga
+const cacheCrudo = new Map();
+export async function obtenerCrudo(id, importados) {
+  if (cacheCrudo.has(id)) return cacheCrudo.get(id);
+  const imp = importados.find(p => p.manifiesto.id === id);
+  let p;
+  if (imp) p = imp;
+  else {
+    const r = await fetch(`paquetes/${encodeURIComponent(id)}.json`);
+    if (!r.ok) throw new Error(`No se encuentra el paquete base "${id}"`);
+    p = await r.json();
+  }
+  cacheCrudo.set(id, p);
+  return p;
+}
+export function olvidarCrudo(id) { cacheCrudo.delete(id); }
+
+export async function cargarResuelto(id, importados, cadena = []) {
+  if (cadena.includes(id)) throw new Error(`Herencia circular: ${[...cadena, id].join(' → ')}`);
+  const p = await obtenerCrudo(id, importados);
+  const base = p.manifiesto.extiende;
+  if (!base) {
+    const o = { ...p };
+    for (const s of SECCIONES) o[s] = o[s] ?? [];
+    o.tabla_tipos = o.tabla_tipos ?? {};
+    return o;
+  }
+  return resolver(await cargarResuelto(base, importados, [...cadena, id]), p);
+}
+
+// ---------- validación
+export function validar(p) {
+  const errores = [], avisos = [];
+  const tipos = new Set(p.tipos.map(t => t.id));
+  const movs = new Set(p.movimientos.map(m => m.id));
+  const esp = new Set(p.especies.map(e => e.id));
+  const habs = new Set(p.habilidades.map(h => h.id));
+  const stats = p.reglas?.stats ?? [];
+  if (!p.reglas?.motor) errores.push('Faltan las reglas (motor) del paquete');
+  for (const [a, fila] of Object.entries(p.tabla_tipos))
+    for (const d of Object.keys(fila))
+      if (!tipos.has(a) || !tipos.has(d)) errores.push(`Tabla de tipos: ${a} → ${d} no existe`);
+  for (const m of p.movimientos) if (!tipos.has(m.tipo)) errores.push(`Movimiento ${m.id}: tipo ${m.tipo} no existe`);
+  for (const e of p.especies) {
+    const ks = Object.keys(e.stats ?? {});
+    if (ks.length !== stats.length || !stats.every(s => ks.includes(s))) errores.push(`${e.id}: stats no coinciden con las reglas`);
+    for (const t of e.tipos ?? []) if (!tipos.has(t)) errores.push(`${e.id}: tipo ${t} no existe`);
+    for (const h of e.habilidades ?? []) if (!habs.has(h.id)) avisos.push(`${e.id}: habilidad ${h.id} no definida`);
+    for (const ev of e.evoluciones ?? []) if (!esp.has(ev.a)) avisos.push(`${e.id}: evoluciona a ${ev.a}, que no está en el paquete`);
+    const ap = e.aprendizaje ?? {};
+    for (const [, mv] of ap.nivel ?? []) if (!movs.has(mv)) avisos.push(`${e.id}: movimiento ${mv} no definido`);
+    for (const k of ['maquinas', 'huevo', 'tutor']) for (const mv of ap[k] ?? []) if (!movs.has(mv)) avisos.push(`${e.id}: movimiento ${mv} no definido`);
+    if (e.forma_de && !esp.has(e.forma_de)) avisos.push(`${e.id}: forma de ${e.forma_de}, que no está`);
+  }
+  for (const mq of p.maquinas) if (!movs.has(mq.movimiento)) avisos.push(`Máquina ${mq.id}: movimiento ${mq.movimiento} no definido`);
+  return { errores, avisos };
+}
+
+// ---------- índices para consulta rápida
+export function indexar(p) {
+  const por = s => new Map(p[s].map(e => [e.id, e]));
+  const ix = {
+    p, reglas: p.reglas, tabla: p.tabla_tipos,
+    tipos: por('tipos'), especies: por('especies'), movimientos: por('movimientos'),
+    habilidades: por('habilidades'), objetos: por('objetos'), naturalezas: por('naturalezas'),
+    maquinaDe: new Map(p.maquinas.map(m => [m.movimiento, m])),
+    origenEvo: new Map(), aprendices: new Map(),
+  };
+  for (const e of p.especies) {
+    for (const ev of e.evoluciones ?? []) ix.origenEvo.set(ev.a, e.id);
+    const ap = aprendizajeDe(ix, e);
+    const add = (mv, metodo, nivel) => {
+      if (!ix.aprendices.has(mv)) ix.aprendices.set(mv, []);
+      ix.aprendices.get(mv).push({ especie: e.id, metodo, nivel });
+    };
+    for (const [lv, mv] of ap.nivel ?? []) add(mv, 'nivel', lv);
+    for (const k of ['maquinas', 'huevo', 'tutor']) for (const mv of ap[k] ?? []) add(mv, k);
+  }
+  return ix;
+}
+
+export function aprendizajeDe(ix, e) {
+  const ap = e.aprendizaje ?? {};
+  const vacio = !['nivel', 'maquinas', 'huevo', 'tutor'].some(k => (ap[k] ?? []).length);
+  if (vacio && e.forma_de && ix.especies.has(e.forma_de)) return { ...ix.especies.get(e.forma_de).aprendizaje, heredado: e.forma_de };
+  return ap;
+}
+
+// ---------- edición (paquetes hijos guardados como diferencias)
+export function diffObj(a, b) {
+  const out = {};
+  for (const [k, v] of Object.entries(b)) {
+    if (!(k in (a ?? {}))) out[k] = v;
+    else if (esObjeto(v) && esObjeto(a[k]) && Object.keys(v).length && Object.keys(a[k]).length) {
+      const d = diffObj(a[k], v);
+      if (Object.keys(d).length) out[k] = d;
+    } else if (JSON.stringify(v) !== JSON.stringify(a[k])) out[k] = v;
+  }
+  return out;
+}
+
+/** Guarda en el paquete hijo la versión editada de una entidad, como diferencia respecto al base. */
+export function fijarEntidad(hijo, base, seccion, editada) {
+  const h = structuredClone(hijo);
+  const lista = (h[seccion] ?? []).filter(e => e.id !== editada.id);
+  const b = base[seccion].find(e => e.id === editada.id);
+  if (!b) lista.push(editada);
+  else {
+    const d = diffObj(b, editada);
+    if (Object.keys(d).length) lista.push({ id: editada.id, ...d });
+  }
+  h[seccion] = lista;
+  if (!lista.length) delete h[seccion];
+  return h;
+}
+
+export function restaurarEntidad(hijo, seccion, id) {
+  const h = structuredClone(hijo);
+  h[seccion] = (h[seccion] ?? []).filter(e => e.id !== id);
+  if (!h[seccion].length) delete h[seccion];
+  return h;
+}
+
+export function fijarCelda(hijo, base, atacante, defensor, valor) {
+  const h = structuredClone(hijo);
+  const vb = base.tabla_tipos[atacante]?.[defensor] ?? 1;
+  h.tabla_tipos = h.tabla_tipos ?? {};
+  const fila = { ...(h.tabla_tipos[atacante] ?? {}) };
+  if (valor === vb) delete fila[defensor]; else fila[defensor] = valor;
+  if (Object.keys(fila).length) h.tabla_tipos[atacante] = fila; else delete h.tabla_tipos[atacante];
+  if (!Object.keys(h.tabla_tipos).length) delete h.tabla_tipos;
+  return h;
+}
+
+export function contarCambios(hijo) {
+  let n = 0;
+  for (const s of SECCIONES) n += (hijo[s] ?? []).length;
+  for (const f of Object.values(hijo.tabla_tipos ?? {})) n += Object.keys(f).length;
+  for (const l of Object.values(hijo.eliminar ?? {})) n += l.length;
+  return n;
+}
+
+export function nuevoHijo(id, nombre, baseId) {
+  return { manifiesto: { id, nombre, version: '0.1.0', formato: '0.4', extiende: baseId, autor: '', notas: '' } };
+}

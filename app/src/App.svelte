@@ -1,0 +1,134 @@
+<script>
+  import { onMount } from 'svelte';
+  import { cargarResuelto, validar, indexar, listarImportados, guardarImportado, borrarImportado, olvidarCrudo, resolver, fijarEntidad, restaurarEntidad, fijarCelda, nuevoHijo } from './lib/datos.js';
+  import Pokedex from './components/Pokedex.svelte';
+  import Especie from './components/Especie.svelte';
+  import Movimientos from './components/Movimientos.svelte';
+  import Movimiento from './components/Movimiento.svelte';
+  import Tipos from './components/Tipos.svelte';
+  import Paquetes from './components/Paquetes.svelte';
+
+  const VISTAS = [['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['paquetes', 'Paquetes']];
+  let indice = $state.raw([]), importados = $state.raw([]);
+  let actual = $state(''), ix = $state.raw(null), validacion = $state.raw(null);
+  let edHijo = $state.raw(null), edBase = $state.raw(null);
+  let cargando = $state(true), error = $state(''), mensaje = $state('');
+  let vista = $state('pokedex'), pila = $state([]);
+  let fPoke = $state({ texto: '', tipo: '', formas: true, mod: false }), fMov = $state({ texto: '', tipo: '', cat: '' }), selTipos = $state(['', '']);
+
+  const leerHash = () => { const h = location.hash.slice(1); if (VISTAS.some(v => v[0] === h)) { vista = h; pila = []; } };
+  function irVista(v) { vista = v; pila = []; try { history.replaceState(null, '', '#' + v); } catch { location.hash = v; } scrollTo(0, 0); }
+  function abrir(tipo, id) { pila = [...pila, { tipo, id }]; scrollTo(0, 0); }
+  function volver() { pila = pila.slice(0, -1); }
+
+  async function elegir(id) {
+    cargando = true; error = '';
+    try {
+      const p = await cargarResuelto(id, importados);
+      validacion = validar(p);
+      if (validacion.errores.length) { error = `El paquete tiene ${validacion.errores.length} errores; revisa Paquetes.`; }
+      ix = conJuegos(indexar(p)); actual = id; pila = [];
+      const imp = importados.find(x => x.manifiesto.id === id);
+      if (imp?.manifiesto.extiende) { edHijo = imp; edBase = await cargarResuelto(imp.manifiesto.extiende, importados); }
+      else { edHijo = null; edBase = null; }
+      try { localStorage.setItem('dex-paquete', id); } catch {}
+    } catch (e) { error = e.message; }
+    cargando = false;
+  }
+
+  async function importar(file) {
+    mensaje = '';
+    if (!file) return;
+    try {
+      const p = JSON.parse(await file.text());
+      if (!p?.manifiesto?.id) throw new Error('Falta manifiesto.id');
+      if (indice.some(i => i.id === p.manifiesto.id)) throw new Error(`El id "${p.manifiesto.id}" coincide con un paquete oficial; usa otro`);
+      olvidarCrudo(p.manifiesto.id);
+      importados = [...importados.filter(x => x.manifiesto.id !== p.manifiesto.id), p];
+      try { await guardarImportado(p); } catch { mensaje = 'Importado solo para esta sesión (el navegador no permite guardarlo). '; }
+      await elegir(p.manifiesto.id);
+      mensaje += error ? '' : `Paquete "${p.manifiesto.nombre ?? p.manifiesto.id}" cargado.`;
+    } catch (e) { mensaje = 'No se pudo importar: ' + e.message; }
+  }
+  function conJuegos(x) {
+    const m = new Map([...indice.map(i => [i.id, i.nombre.replace(/^Pokémon:? /, '')]), ...importados.map(p => [p.manifiesto.id, p.manifiesto.nombre])]);
+    x.nombreJuego = id => m.get(id) ?? id;
+    return x;
+  }
+  // ---- edición
+  async function aplicar(nuevo) {
+    const id = nuevo.manifiesto.id;
+    importados = importados.map(p => (p.manifiesto.id === id ? nuevo : p));
+    olvidarCrudo(id); edHijo = nuevo;
+    const p = resolver(edBase, nuevo);
+    validacion = validar(p); ix = conJuegos(indexar(p));
+    try { await guardarImportado(nuevo); } catch { error = 'No se pudo guardar en este navegador; exporta el .json para no perder los cambios.'; }
+  }
+  const ed = $derived({
+    activo: !!edHijo,
+    modificado: (s, id) => !!edHijo?.[s]?.some(e => e.id === id),
+    nuevo: (s, id) => !!edHijo && !edBase?.[s]?.some(e => e.id === id) && !!edHijo[s]?.some(e => e.id === id),
+    guardar: (s, ent) => aplicar(fijarEntidad(edHijo, edBase, s, ent)),
+    restaurar: (s, id) => aplicar(restaurarEntidad(edHijo, s, id)),
+    celda: (a, d, v) => aplicar(fijarCelda(edHijo, edBase, a, d, v)),
+    celdaModificada: (a, d) => edHijo?.tabla_tipos?.[a]?.[d] !== undefined,
+  });
+  async function crearHack(id, nombre, baseId) {
+    const h = nuevoHijo(id, nombre, baseId);
+    importados = [...importados, h];
+    try { await guardarImportado(h); } catch { mensaje = 'Creado solo para esta sesión (el navegador no permite guardarlo).'; }
+    await elegir(id);
+  }
+
+  async function borrar(id) {
+    await borrarImportado(id); olvidarCrudo(id);
+    importados = importados.filter(p => p.manifiesto.id !== id);
+    if (actual === id) await elegir(indice[0].id);
+  }
+
+  onMount(async () => {
+    leerHash();
+    addEventListener('hashchange', leerHash);
+    try {
+      indice = await (await fetch('paquetes/indice.json')).json();
+      importados = await listarImportados();
+      let ini = 'escarlata-purpura';
+      try { ini = localStorage.getItem('dex-paquete') || ini; } catch {}
+      if (![...indice.map(i => i.id), ...importados.map(p => p.manifiesto.id)].includes(ini)) ini = indice[0].id;
+      await elegir(ini);
+    } catch (e) { error = 'No se pudieron cargar los paquetes: ' + e.message; cargando = false; }
+  });
+  const detalle = $derived(pila.at(-1));
+  const nombreActual = $derived(indice.find(i => i.id === actual)?.nombre ?? importados.find(p => p.manifiesto.id === actual)?.manifiesto.nombre ?? '');
+</script>
+
+<header class="barra">
+  <div class="marca">Dex Universal</div>
+  {#if edHijo}<span class="modo">Editando</span>{/if}
+  <select class="juego" value={actual} onchange={e => elegir(e.currentTarget.value)} aria-label="Juego o paquete">
+    {#if importados.length}<optgroup label="Importados">{#each importados as p}<option value={p.manifiesto.id}>{p.manifiesto.nombre}</option>{/each}</optgroup>{/if}
+    <optgroup label="Oficiales">{#each indice as p}<option value={p.id}>{p.nombre.replace(/^Pokémon:? /, '')}</option>{/each}</optgroup>
+  </select>
+</header>
+<nav class="tabs">
+  {#each VISTAS as [k, t]}<button class:on={vista === k && !detalle} onclick={() => irVista(k)}>{t}</button>{/each}
+</nav>
+
+<main>
+  {#if error}<p class="error">{error}</p>{/if}
+  {#if cargando}<p class="sub">Cargando {nombreActual}…</p>{/if}
+  {#if ix && !cargando}
+    {#if detalle}
+      <button class="volver" onclick={volver}>← Volver</button>
+      {#if detalle.tipo === 'especie' && ix.especies.has(detalle.id)}<Especie {ix} id={detalle.id} {abrir} {ed} />
+      {:else if detalle.tipo === 'movimiento' && ix.movimientos.has(detalle.id)}<Movimiento {ix} id={detalle.id} {abrir} {ed} />
+      {:else}<p class="sub">No existe en este paquete.</p>{/if}
+    {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
+    {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />
+    {:else if vista === 'tipos'}<Tipos {ix} {ed} bind:sel={selTipos} />
+    {/if}
+  {/if}
+  {#if vista === 'paquetes' && !detalle && indice.length}
+    <Paquetes {indice} {importados} {actual} {validacion} {elegir} {importar} {borrar} {crearHack} hijoActivo={edHijo} {mensaje} />
+  {/if}
+</main>

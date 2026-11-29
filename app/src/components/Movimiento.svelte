@@ -1,0 +1,56 @@
+<script>
+  import TipoBadge from './TipoBadge.svelte';
+  import EditorMovimiento from './EditorMovimiento.svelte';
+  import { CATEGORIA, EFECTO, categoriaMov, nombreDe } from '../lib/ui.js';
+  let { ix, id, abrir, ed } = $props();
+  let editando = $state(false);
+  const m = $derived(ix.movimientos.get(id));
+  const cat = $derived(categoriaMov(ix, m));
+  const quien = $derived.by(() => {
+    const g = { nivel: [], maquinas: [], huevo: [], tutor: [] };
+    for (const a of ix.aprendices.get(id) ?? []) g[a.metodo]?.push(a);
+    g.nivel.sort((a, b) => a.nivel - b.nivel);
+    return g;
+  });
+  const mq = $derived(ix.maquinaDe.get(id));
+  const TIT = { nivel: 'Por nivel', maquinas: 'Por máquina', huevo: 'Por huevo', tutor: 'Por tutor' };
+</script>
+<article class="ficha">
+  <header>
+    <h1>{m.nombre}</h1>
+    <div class="tipos"><TipoBadge {ix} id={m.tipo} /> <span class="cat">{CATEGORIA[cat] ?? '—'}</span></div>
+    {#if ed.activo}
+      <div class="edbar">
+        {#if ed.modificado('movimientos', m.id)}<span class="mod">Modificado</span>{/if}
+        <button class="peq" onclick={() => (editando = !editando)}>{editando ? 'Cerrar editor' : 'Editar'}</button>
+        {#if ed.modificado('movimientos', m.id) && !ed.nuevo('movimientos', m.id)}<button class="peq" onclick={() => { ed.restaurar('movimientos', m.id); editando = false; }}>Restaurar original</button>{/if}
+      </div>
+      {#if editando}{#key m.id}<EditorMovimiento {ix} {m} guardar={x => { ed.guardar('movimientos', x); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
+    {/if}
+    {#if !m.categoria && cat && cat !== 'estado'}<p class="sub">Categoría deducida del tipo (regla de esta generación).</p>{/if}
+  </header>
+  <section class="cifras">
+    <div><span>Potencia</span><b>{m.potencia ?? '—'}</b></div>
+    <div><span>Precisión</span><b>{m.precision ?? '—'}</b></div>
+    <div><span>PP</span><b>{m.pp ?? '—'}</b></div>
+    <div><span>Prioridad</span><b>{m.prioridad > 0 ? '+' : ''}{m.prioridad}</b></div>
+  </section>
+  {#if m.descripcion}
+    <p class="desc">{m.descripcion}</p>
+    {#if m.descripcion_de}
+      <p class="nota" class:aviso={m.descripcion_cambio}>Texto de {ix.nombreJuego(m.descripcion_de)}: este juego no tiene descripción en español.{#if m.descripcion_cambio}{' '}El movimiento cambió entre ambos juegos; la descripción puede no corresponder a sus datos aquí.{/if}</p>
+    {/if}
+  {:else}<p class="sub">Sin descripción en español.</p>{/if}
+  {#if m.efecto}<p>Efecto: {EFECTO[m.efecto.codigo] ?? m.efecto.codigo}{#if m.efecto.probabilidad != null}{' '}({m.efecto.probabilidad} %){/if}</p>{/if}
+  {#if mq}<p>Máquina: {mq.nombre}</p>{/if}
+  <section>
+    <h2>Quién lo aprende</h2>
+    {#each Object.entries(quien) as [k, l]}
+      {#if l.length}
+        <h3>{TIT[k]} <small>({l.length})</small></h3>
+        <p class="formas">{#each l as a}<button class="enlace" onclick={() => abrir('especie', a.especie)}>{nombreDe(ix.especies, a.especie)}{#if k === 'nivel'}{' '}<small>{a.nivel === 0 ? 'evo.' : 'nv. ' + a.nivel}</small>{/if}</button>{/each}</p>
+      {/if}
+    {/each}
+    {#if !Object.values(quien).some(l => l.length)}<p class="sub">Ningún Pokémon de este paquete lo aprende.</p>{/if}
+  </section>
+</article>
