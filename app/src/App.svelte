@@ -9,6 +9,8 @@
   import Paquetes from './components/Paquetes.svelte';
   import Partida from './components/Partida.svelte';
   import PokemonPartida from './components/PokemonPartida.svelte';
+  import { leerSavBW, escribirPokemon, plano } from './lib/sav/bw.js';
+  import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats } from './lib/sav/pk5.js';
 
   const VISTAS = [['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['paquetes', 'Paquetes']];
   let indice = $state.raw([]), importados = $state.raw([]);
@@ -109,6 +111,32 @@
 
   function abrirPk(pk, especieDe) { pila = [...pila, { tipo: 'pk', pk, especieDe }]; scrollTo(0, 0); }
   const oficialBW = () => cargarResuelto('negro-blanco', importados);
+  function editarPk(pk, e, c) {
+    const nivelAntes = pk.nivel ?? nivelDeExp(e.crecimiento, pk.exp), nivel = c.nivel;
+    const cambios = { ...c };
+    // Solo se toca la experiencia si cambia el nivel (se pone la mínima del nuevo nivel)
+    if (nivel !== nivelAntes) cambios.exp = expParaNivel(e.crecimiento, nivel);
+    if (pk.lugar.tipo === 'equipo') {
+      const st = calcularStats(e.stats, c.iv, c.ev, nivel, c.naturaleza);
+      cambios.stats = st; cambios.ps = st.ps;
+    }
+    const nuevoBuf = escribirPokemon(sav.buf, pk.lugar, aplicarCambios(plano(sav.buf, pk.lugar), cambios));
+    const nuevo = { ...leerSavBW(nuevoBuf), archivo: sav.archivo, buf: nuevoBuf, original: sav.original, cambios: sav.cambios + 1 };
+    sav = nuevo;
+    const lista = pk.lugar.tipo === 'equipo' ? nuevo.equipo : nuevo.cajas[pk.lugar.caja].pokemon;
+    const act = lista.find(x => x.lugar.i === pk.lugar.i);
+    pila = pila.map(x => (x.tipo === 'pk' && x.pk.lugar.tipo === pk.lugar.tipo && x.pk.lugar.i === pk.lugar.i && x.pk.lugar.caja === pk.lugar.caja ? { ...x, pk: act } : x));
+  }
+  function descargarSav() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([sav.buf], { type: 'application/octet-stream' }));
+    a.download = sav.archivo.replace(/\.(sav|dsv|bin)$/i, '') + '-editado.sav';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
+  function descartarCambios() {
+    sav = { ...leerSavBW(sav.original), archivo: sav.archivo, buf: sav.original, original: sav.original, cambios: 0 };
+    pila = pila.filter(x => x.tipo !== 'pk');
+  }
   async function guardarPaqueteRom(p) {
     const id = p.manifiesto.id;
     olvidarCrudo(id);
@@ -160,10 +188,10 @@
       <button class="volver" onclick={volver}>← Volver</button>
       {#if detalle.tipo === 'especie' && ix.especies.has(detalle.id)}<Especie {ix} id={detalle.id} {abrir} {ed} />
       {:else if detalle.tipo === 'movimiento' && ix.movimientos.has(detalle.id)}<Movimiento {ix} id={detalle.id} {abrir} {ed} />
-      {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} {mapa} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} />
+      {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} {mapa} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
       {:else}<p class="sub">No existe en este paquete.</p>{/if}
     {:else if vista === 'partida'}
-      {#if mapa}<Partida {ix} {mapa} bind:sav {abrirPk} {guardarPaqueteRom} {oficialBW} {actual} />{:else}<p class="error">No se pudo cargar la tabla de índices de Gen 5.</p>{/if}
+      {#if mapa}<Partida {ix} {mapa} bind:sav {abrirPk} {guardarPaqueteRom} {oficialBW} {actual} {descargarSav} {descartarCambios} />{:else}<p class="error">No se pudo cargar la tabla de índices de Gen 5.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />
     {:else if vista === 'tipos'}<Tipos {ix} {ed} bind:sel={selTipos} />

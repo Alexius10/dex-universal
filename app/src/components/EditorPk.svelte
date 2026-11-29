@@ -1,0 +1,107 @@
+<script>
+  import { untrack } from 'svelte';
+  import { STAT_NOMBRE, nombreDe } from '../lib/ui.js';
+  import { aprendizajeDe } from '../lib/datos.js';
+  import { nivelDeExp } from '../lib/sav/pk5.js';
+  let { ix, mapa, pk, e, guardar, cerrar } = $props();
+  const ORDEN = ['ps', 'ataque', 'defensa', 'at_esp', 'def_esp', 'velocidad'];
+  const inv = obj => new Map(Object.entries(obj).map(([k, v]) => [v, Number(k)]));
+  const idxMov = inv(mapa.movimientos), idxHab = inv(mapa.habilidades), idxObj = inv(mapa.objetos);
+  const ini = untrack(() => pk);
+  const nomMov = n => ix.movimientos.get(mapa.movimientos[n])?.nombre ?? '';
+  let mote = $state(ini.mote), nivel = $state(ini.nivel ?? nivelDeExp(untrack(() => e.crecimiento), ini.exp)), nat = $state(ini.naturaleza);
+  let iv = $state({ ...ini.iv }), ev = $state({ ...ini.ev });
+  let movs = $state([0, 1, 2, 3].map(i => (ini.movimientos[i] ? nomMov(ini.movimientos[i]) : '')));
+  let objTxt = $state(ini.objeto ? (ix.objetos.get(mapa.objetos[ini.objeto])?.nombre ?? '') : '');
+  const habsEsp = untrack(() => e.habilidades ?? []);
+  let habSel = $state(Math.max(0, habsEsp.findIndex(h => h.id === mapa.habilidades[ini.habilidad] && h.oculta === ini.habOculta)));
+  let soloAprendibles = $state(true), error = $state('');
+
+  const ap = untrack(() => aprendizajeDe(ix, e));
+  const aprendibles = new Set([...(ap.nivel ?? []).map(x => x[1]), ...(ap.maquinas ?? []), ...(ap.huevo ?? []), ...(ap.tutor ?? [])]);
+  const actuales = new Set(ini.movimientos.filter(Boolean).map(n => mapa.movimientos[n]));
+  const opcionesMov = $derived([...ix.movimientos.values()].filter(m => idxMov.has(m.id) && (!soloAprendibles || aprendibles.has(m.id) || actuales.has(m.id)))
+    .map(m => m.nombre).sort((a, b) => a.localeCompare(b, 'es')));
+  const movPorNombre = new Map([...ix.movimientos.values()].map(m => [m.nombre.toLowerCase(), m]));
+  const objPorNombre = new Map([...ix.objetos.values()].map(o => [o.nombre.toLowerCase(), o]));
+  const opcionesObj = [...ix.objetos.values()].filter(o => idxObj.has(o.id)).map(o => o.nombre).sort((a, b) => a.localeCompare(b, 'es'));
+  const naturalezas = mapa.naturalezas.map((id, i) => ({ i, nombre: nombreDe(ix.naturalezas, id) }));
+  const totalEV = $derived(ORDEN.reduce((a, s) => a + (Number(ev[s]) || 0), 0));
+
+  function enviar(evn) {
+    evn.preventDefault(); error = '';
+    try {
+      const out = {};
+      const n = Number(nivel);
+      if (!Number.isInteger(n) || n < 1 || n > 100) throw new Error('Nivel: entero entre 1 y 100.');
+      out.nivel = n;
+      out.naturaleza = Number(nat);
+      out.iv = {}; out.ev = {};
+      for (const s of ORDEN) {
+        const a = Number(iv[s]), b = Number(ev[s]);
+        if (!Number.isInteger(a) || a < 0 || a > 31) throw new Error(`IV de ${STAT_NOMBRE[s]}: entero entre 0 y 31.`);
+        if (!Number.isInteger(b) || b < 0 || b > 255) throw new Error(`EV de ${STAT_NOMBRE[s]}: entero entre 0 y 255.`);
+        out.iv[s] = a; out.ev[s] = b;
+      }
+      if (totalEV > 510) throw new Error(`Los EV suman ${totalEV}; el máximo del juego es 510.`);
+      out.movimientos = []; out.pp = [];
+      for (const [i, t] of movs.entries()) {
+        if (!t.trim()) continue;
+        const m = movPorNombre.get(t.trim().toLowerCase());
+        if (!m || !idxMov.has(m.id)) throw new Error(`Movimiento ${i + 1}: "${t}" no existe en este juego.`);
+        if (soloAprendibles && !aprendibles.has(m.id) && !actuales.has(m.id)) throw new Error(`${m.nombre} no está en la lista de aprendizaje de ${e.nombre} en este hack. Desmarca "Solo aprendibles" si quieres ponerlo igualmente.`);
+        if (out.movimientos.includes(idxMov.get(m.id))) throw new Error(`${m.nombre} está repetido.`);
+        out.movimientos.push(idxMov.get(m.id));
+        const masPP = pk.ppMas[pk.movimientos.indexOf(idxMov.get(m.id))] ?? 0;
+        out.pp.push(Math.floor((m.pp ?? 0) * (5 + masPP) / 5));
+      }
+      if (!out.movimientos.length) throw new Error('Debe tener al menos un movimiento.');
+      while (out.movimientos.length < 4) { out.movimientos.push(0); out.pp.push(0); }
+      if (objTxt.trim()) {
+        const o = objPorNombre.get(objTxt.trim().toLowerCase());
+        if (!o || !idxObj.has(o.id)) throw new Error(`Objeto: "${objTxt}" no existe en este juego.`);
+        out.objeto = idxObj.get(o.id);
+      } else out.objeto = 0;
+      if (ix.reglas.habilidades && habsEsp[habSel]) {
+        out.habilidad = idxHab.get(habsEsp[habSel].id); out.habOculta = habsEsp[habSel].oculta;
+      }
+      const m = mote.trim();
+      if (m.length > 10) throw new Error('El mote admite como máximo 10 caracteres.');
+      out.mote = m || e.nombre; out.conMote = !!m && m !== e.nombre;
+      guardar(out);
+    } catch (x) { error = x.message; }
+  }
+</script>
+
+<form class="editor" novalidate onsubmit={enviar}>
+  <datalist id="dl-movs-pk">{#each opcionesMov as o}<option value={o}></option>{/each}</datalist>
+  <datalist id="dl-objs">{#each opcionesObj as o}<option value={o}></option>{/each}</datalist>
+  <div class="fila2">
+    <label>Mote <input bind:value={mote} maxlength="10" /></label>
+    <label>Nivel <input type="number" inputmode="numeric" bind:value={nivel} /></label>
+    <label>Naturaleza <select bind:value={nat}>{#each naturalezas as n}<option value={n.i}>{n.nombre}</option>{/each}</select></label>
+  </div>
+  <div class="fila2">
+    {#if ix.reglas.habilidades}
+      <label>Habilidad <select bind:value={habSel}>{#each habsEsp as h, i}<option value={i}>{nombreDe(ix.habilidades, h.id)}{h.oculta ? ' (oculta)' : ''}</option>{/each}</select></label>
+    {/if}
+    <label>Objeto <input list="dl-objs" bind:value={objTxt} placeholder="Ninguno" /></label>
+  </div>
+  <h3>Movimientos</h3>
+  <label class="chk"><input type="checkbox" bind:checked={soloAprendibles} /> Solo aprendibles en este hack</label>
+  <div class="fila2">{#each movs as _, i}<label>Movimiento {i + 1} <input list="dl-movs-pk" bind:value={movs[i]} /></label>{/each}</div>
+  <h3>IV y EV <small class="sub">(EV total: {totalEV} / 510)</small></h3>
+  <div class="acciones"><button type="button" onclick={() => ORDEN.forEach(s => (iv[s] = 31))}>IV a 31</button><button type="button" onclick={() => ORDEN.forEach(s => (ev[s] = 0))}>EV a 0</button></div>
+  <div class="scroll">
+    <table class="movs ivev">
+      <thead><tr><th></th>{#each ORDEN as s}<th>{STAT_NOMBRE[s]}</th>{/each}</tr></thead>
+      <tbody>
+        <tr><td>IV</td>{#each ORDEN as s}<td><input type="number" inputmode="numeric" aria-label={`IV ${STAT_NOMBRE[s]}`} bind:value={iv[s]} /></td>{/each}</tr>
+        <tr><td>EV</td>{#each ORDEN as s}<td><input type="number" inputmode="numeric" aria-label={`EV ${STAT_NOMBRE[s]}`} bind:value={ev[s]} /></td>{/each}</tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="sub">Al guardar se recalculan la experiencia, las estadísticas y los PP; en el equipo, los PS quedan al máximo.</p>
+  {#if error}<p class="error">{error}</p>{/if}
+  <div class="acciones"><button type="submit" class="prim">Aplicar cambios</button><button type="button" onclick={cerrar}>Cancelar</button></div>
+</form>

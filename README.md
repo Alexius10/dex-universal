@@ -2,7 +2,7 @@
 
 App web instalable (PWA) para **editar partidas (.sav) de Pokémon, incluidas las de ROM hacks**, usando los datos del propio hack (que la app lee de la ROM). Incluye consulta de datos y editor de paquetes, y en el futuro modificación de ROMs. Todos los datos de juego vienen de **paquetes JSON**, no del código. Ver `docs/` y el plan en el proyecto.
 
-Juegos base compatibles con el editor de partidas: **Pokémon Negro / Blanco** (lectura). Los archivos del usuario (ROM y .sav) se procesan solo en su dispositivo; este repositorio no contiene ROMs.
+Juegos base compatibles con el editor de partidas: **Pokémon Negro / Blanco** (lectura y edición). Los archivos del usuario (ROM y .sav) se procesan solo en su dispositivo; este repositorio no contiene ROMs.
 
 Proyecto de fans sin ánimo de lucro. No está afiliado a Nintendo, Game Freak ni The Pokémon Company.
 
@@ -42,5 +42,6 @@ Cada push a `main` construye la app y la publica en GitHub Pages (`.github/workf
 - v0.1: Pokédex, movimientos, tabla de tipos, importar paquetes.
 - v0.2: editor de hacks (especies, movimientos, tabla de tipos), exportar JSON.
 - v0.3: descripciones en todos los juegos (texto del juego posterior más cercano cuando falta en español, con aviso si la mecánica cambió).
+- v0.6: edición de partidas de Negro/Blanco: nivel, naturaleza, habilidad, objeto, movimientos (solo aprendibles en el hack o libres), IV, EV y mote; recálculo de experiencia, estadísticas y PP; descarga de un .sav nuevo con todas las sumas de control y la copia de respaldo al día.
 - v0.5: módulo Partida: lectura de ROMs de Negro/Blanco y sus hacks (datos del hack -> paquete, incluidas formas) y lectura de partidas (.sav): entrenador, equipo, cajas, ficha de cada Pokémon con validación (estadísticas recalculadas, habilidad y movimientos según el hack). Corregido el umbral de amistad de las evoluciones en Gen 2-7 (220).
 - v0.4: editor de movimientos aprendidos (nivel, máquina, huevo, tutor); crear, duplicar y eliminar Pokémon; crear y eliminar movimientos; restaurar eliminados.

@@ -3,7 +3,9 @@
   import { STAT_NOMBRE, nombreDe } from '../lib/ui.js';
   import { calcularStats, nivelDeExp, efectoNaturaleza } from '../lib/sav/pk5.js';
   import { aprendizajeDe } from '../lib/datos.js';
-  let { ix, mapa, pk, abrir, especieDe } = $props();
+  import EditorPk from './EditorPk.svelte';
+  let { ix, mapa, pk, abrir, especieDe, editar } = $props();
+  let editando = $state(false);
   const e = $derived(especieDe(pk));
   const nivel = $derived(pk.nivel ?? (e ? nivelDeExp(e.crecimiento, pk.exp) : null));
   const natId = $derived(mapa.naturalezas[pk.naturaleza]);
@@ -27,6 +29,10 @@
       <p class="sub"><button class="enlace" onclick={() => abrir('especie', e.id)}>{e.nombre}</button> · {pk.hembra ? 'Hembra' : pk.sinGenero ? 'Sin género' : 'Macho'}{pk.huevo ? ' · Huevo' : ''}</p>
       <div class="tipos">{#each e.tipos as t}<TipoBadge {ix} id={t} />{/each}</div>
     {:else}<p class="error">La especie {pk.especie}{pk.forma ? ` (forma ${pk.forma})` : ''} no está en el paquete activo.</p>{/if}
+    {#if e && !pk.huevo}
+      <div class="edbar"><button class="peq" onclick={() => (editando = !editando)}>{editando ? 'Cerrar editor' : 'Editar'}</button></div>
+      {#if editando}{#key pk.pid + '-' + pk.exp}<EditorPk {ix} {mapa} {pk} {e} guardar={c => { editar(pk, e, c); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
+    {/if}
     {#if !pk.sumaOk}<p class="error">La suma de control de este Pokémon no coincide: los datos pueden estar dañados.</p>{/if}
   </header>
 

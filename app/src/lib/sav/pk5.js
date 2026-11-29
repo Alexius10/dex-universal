@@ -128,3 +128,38 @@ export function calcularStats(base, iv, ev, nivel, naturaleza) {
   }
   return out;
 }
+
+/**
+ * Aplica cambios a un PK5 descifrado. Devuelve una copia nueva (descifrada).
+ * cambios: { nivel, exp, naturaleza, habilidad, habOculta, objeto, movimientos[4], pp[4], iv{}, ev{}, mote, conMote, stats{}, ps }
+ */
+export function aplicarCambios(plano, c) {
+  const d = new Uint8Array(plano);
+  if (c.exp != null) wr32(d, 0x10, c.exp);
+  if (c.naturaleza != null) d[0x41] = c.naturaleza;
+  if (c.habilidad != null) d[0x15] = c.habilidad;
+  if (c.habOculta != null) d[0x42] = (d[0x42] & ~1) | (c.habOculta ? 1 : 0);
+  if (c.objeto != null) wr16(d, 0x0a, c.objeto);
+  if (c.movimientos) c.movimientos.forEach((m, i) => wr16(d, 0x28 + i * 2, m));
+  if (c.pp) c.pp.forEach((v, i) => { d[0x30 + i] = v; });
+  if (c.ev) ORDEN_STATS.forEach((s, i) => { d[0x18 + i] = c.ev[s]; });
+  if (c.iv || c.conMote != null) {
+    let w = rd32(d, 0x38);
+    if (c.iv) { w &= 0xc0000000; ORDEN_STATS.forEach((s, i) => { w |= (c.iv[s] & 31) << (5 * i); }); }
+    if (c.conMote != null) w = c.conMote ? (w | 0x80000000) : (w & 0x7fffffff);
+    wr32(d, 0x38, w >>> 0);
+  }
+  if (c.mote != null) {
+    const t = [...c.mote].slice(0, 10).map(ch => ch === '♂' ? 0x246d : ch === '♀' ? 0x246e : ch.charCodeAt(0));
+    for (let i = 0; i < 11; i++) wr16(d, 0x48 + i * 2, i < t.length ? t[i] : 0xffff);
+  }
+  if (d.length > 136) {
+    if (c.nivel != null) d[0x8c] = c.nivel;
+    if (c.stats) {
+      wr16(d, 0x90, c.stats.ps); wr16(d, 0x92, c.stats.ataque); wr16(d, 0x94, c.stats.defensa);
+      wr16(d, 0x96, c.stats.velocidad); wr16(d, 0x98, c.stats.at_esp); wr16(d, 0x9a, c.stats.def_esp);
+    }
+    if (c.ps != null) wr16(d, 0x8e, c.ps);
+  }
+  return d;
+}

@@ -3,7 +3,7 @@
   import { leerRomBW } from '../lib/rom/bw.js';
   import { leerSavBW } from '../lib/sav/bw.js';
   import { nivelDeExp } from '../lib/sav/pk5.js';
-  let { ix, mapa, sav = $bindable(null), abrirPk, guardarPaqueteRom, oficialBW, actual } = $props();
+  let { ix, mapa, sav = $bindable(null), abrirPk, guardarPaqueteRom, oficialBW, actual, descargarSav, descartarCambios } = $props();
   let errRom = $state(''), msgRom = $state(''), cargandoRom = $state(false), nombreRom = $state('');
   let errSav = $state(''), cajaAbierta = $state(-1), archivoRom = $state(null);
 
@@ -36,7 +36,7 @@
   async function elegirSav(f) {
     errSav = ''; sav = null; cajaAbierta = -1;
     if (!f) return;
-    try { sav = { ...leerSavBW(await f.arrayBuffer()), archivo: f.name }; }
+    try { const buf = new Uint8Array(await f.arrayBuffer()); sav = { ...leerSavBW(buf), archivo: f.name, buf, original: buf, cambios: 0 }; }
     catch (e) { errSav = e.message; }
   }
   const resumen = pk => {
@@ -47,7 +47,7 @@
 
 <section class="aviso-modulo">
   <p><b>Editor de partidas</b> · Juego base compatible: <b>Pokémon Negro / Blanco</b> y sus hacks (si no cambian el formato de la partida).</p>
-  <p class="sub">Tus archivos se procesan solo en este dispositivo; no se suben a ningún sitio. Esta versión solo lee la partida; la edición llega en la siguiente.</p>
+  <p class="sub">Tus archivos se procesan solo en este dispositivo; no se suben a ningún sitio. Los cambios se guardan en un archivo .sav nuevo que descargas; el original no se toca.</p>
 </section>
 
 <section>
@@ -76,6 +76,13 @@
     <h2>{sav.entrenador.nombre} <small class="sub">ID {sav.entrenador.tid}</small></h2>
     <p class="sub">{sav.entrenador.dinero.toLocaleString('es')} ₽ · {sav.entrenador.medallas} medallas · {sav.archivo}</p>
     {#each sav.avisos as a}<p class="nota aviso">{a}</p>{/each}
+    {#if sav.cambios}
+      <div class="confirma">
+        <p><b>{sav.cambios} {sav.cambios === 1 ? 'cambio aplicado' : 'cambios aplicados'}</b> en esta partida (aún no descargada). Sumas de control: {sav.sumasMal.length ? 'ERROR' : 'correctas'}.</p>
+        <div class="acciones"><button class="prim" onclick={descargarSav}>Descargar .sav editado</button><button onclick={descartarCambios}>Descartar cambios</button></div>
+        <p class="sub">Haz una copia de tu partida original antes de sustituirla en el emulador.</p>
+      </div>
+    {/if}
     <h3>Equipo</h3>
     <ul class="lista">
       {#each sav.equipo as pk}

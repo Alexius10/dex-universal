@@ -1,5 +1,5 @@
 // Partidas de Pokémon Negro/Blanco (.sav de 512 KB)
-import { descifrar, leerCampos, textoUTF16, rd16, rd32 } from './pk5.js';
+import { descifrar, cifrar, leerCampos, textoUTF16, rd16, rd32, wr16 } from './pk5.js';
 
 export const TAM_SAV_BW = 0x80000;
 const EQUIPO = 0x18e00, CAJAS = 0x400, ENTRENADOR = 0x19400, DINERO = 0x21200;
@@ -42,5 +42,47 @@ export function leerSavBW(buf) {
     }
     cajas.push({ nombre, pokemon: pk });
   }
-  return { entrenador, equipo, cajas, avisos };
+  return { entrenador, equipo, cajas, avisos, sumasMal: comprobarSumas(s) };
+}
+
+// Bloques con suma de control (orden de la tabla en 0x23F00)
+const BLOQUES = [[0, 0x3e0], ...Array.from({ length: 24 }, (_, b) => [CAJAS + b * 0x1000, 0xff0]), [0x18400, 0x9c0], [EQUIPO, 0x534], [ENTRENADOR, 0x68]];
+const TABLA = 0x23f00, TAM_TABLA = 0x8c, RESPALDO = 0x24000;
+
+function actualizarBloque(s, i) {
+  const [off, len] = BLOQUES[i];
+  const c = crc16(s, off, len);
+  wr16(s, off + len + 2, c);
+  wr16(s, TABLA + 2 * i, c);
+  wr16(s, TABLA + TAM_TABLA + 0xe, crc16(s, TABLA, TAM_TABLA)); // 0x23F9A
+}
+
+/** Devuelve una copia del .sav con el Pokémon (descifrado) escrito en su lugar y todas las sumas al día. */
+export function escribirPokemon(buf, lugar, plano) {
+  const s = new Uint8Array(buf);
+  const cif = cifrar(plano);
+  let off, bloque;
+  if (lugar.tipo === 'equipo') { off = EQUIPO + 8 + lugar.i * 220; bloque = 26; }
+  else { off = CAJAS + lugar.caja * 0x1000 + lugar.i * 136; bloque = 1 + lugar.caja; }
+  s.set(cif.subarray(0, lugar.tipo === 'equipo' ? 220 : 136), off);
+  actualizarBloque(s, bloque);
+  // La copia de respaldo es idéntica a la principal en Negro/Blanco: se mantiene igual
+  s.copyWithin(RESPALDO, 0, RESPALDO);
+  return s;
+}
+
+export function comprobarSumas(s) {
+  const mal = [];
+  BLOQUES.forEach(([off, len], i) => {
+    const c = crc16(s, off, len);
+    if (c !== rd16(s, off + len + 2) || c !== rd16(s, TABLA + 2 * i)) mal.push(i);
+  });
+  if (crc16(s, TABLA, TAM_TABLA) !== rd16(s, TABLA + TAM_TABLA + 0xe)) mal.push('tabla');
+  return mal;
+}
+
+export function plano(buf, lugar) {
+  const s = buf;
+  const off = lugar.tipo === 'equipo' ? EQUIPO + 8 + lugar.i * 220 : CAJAS + lugar.caja * 0x1000 + lugar.i * 136;
+  return descifrar(s.subarray(off, off + (lugar.tipo === 'equipo' ? 220 : 136)));
 }
