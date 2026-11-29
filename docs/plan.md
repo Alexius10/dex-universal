@@ -34,7 +34,7 @@ El usuario pidió desde el principio algo "muy parecido a PKHeX" (editor de .sav
 - v0.5 (29-11-2026): lector de ROM de Negro/Blanco (datos del hack, incluidas formas) y lector de .sav (entrenador, equipo, cajas, ficha con validación). Probado con la ROM y partida del usuario: el ROM es un hack (cambios tipo Blaze Black, en español; la cabecera dice IRBO); las estadísticas recalculadas con los datos del hack coinciden con las guardadas en los 6 del equipo; 39 Pokémon en cajas, todas las sumas correctas.
 - v0.6 (29-11-2026): edición de partidas (nivel, naturaleza, habilidad, objeto, movimientos, IV, EV, mote) y descarga de .sav nuevo. Verificado con un validador independiente en Python (sumas CRC16 de bloques y tabla, copia de respaldo, PK5). Pendiente: prueba del usuario en emulador.
 - v0.7 (29-11-2026): mochila y dinero. El usuario no quiere editar medallas. Siguiente: cambiar especie y variocolor, crear Pokémon.
-- v0.8 (29-11-2026): cambiar especie, género y variocolor; crear Pokémon (plantilla: un Pokémon del propio entrenador, para conservar idioma, juego y lugar de captura). Pendiente: prueba del usuario en emulador de v0.6-v0.8.
+- v0.8 (29-11-2026): cambiar especie, género y variocolor; crear Pokémon (plantilla: un Pokémon del propio entrenador, para conservar idioma, juego y lugar de captura). Probado por el usuario en emulador (29-11-2026): la partida carga y los cambios aparecen, sin fallos detectados.
 - Pendiente en el lector: movimientos huevo y tutor, lista de MT del hack (se usa la oficial), tabla de tipos (oficial).
 
 ## Pruebas
