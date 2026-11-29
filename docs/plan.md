@@ -38,5 +38,15 @@ El usuario pidió desde el principio algo "muy parecido a PKHeX" (editor de .sav
 - v0.9 (29-11-2026): movimientos huevo (a/1/2/3) y lista de MT/MO desde el ARM9 de la ROM; movimiento de forma de Rotom. Comprobado con la ROM del usuario: MT iguales a las oficiales, huevo iguales salvo Placaje Eléctrico de Pichu (crianza especial).
 - Pendiente en el lector: tutores especiales de BW (Cometa Draco, Votos, etc.) y tabla de tipos (se usa la oficial).
 
+## Ampliación a todas las generaciones (decisión del usuario 29-11-2026)
+Antes de seguir con otras funciones, la app debe funcionar con todos los juegos base. Orden acordado (por hacks disponibles):
+1. Negro 2 / Blanco 2
+2. Platino / HeartGold / SoulSilver (y Diamante/Perla)
+3. Rojo Fuego / Esmeralda (y Rubí/Zafiro); hacks con motor ampliado (Radical Red, Unbound…) requieren soporte específico
+4. Gen 1-2 (Rojo/Azul/Amarillo, Oro/Plata/Cristal)
+5. Gen 6-7 (solo ROMs ya descifradas)
+6. Switch (Gen 8-9): solo partidas, con los datos oficiales; Claude no ayuda a descifrar juegos de Switch
+Cada familia: lector de ROM -> paquete, lector/escritor de .sav, edición, mochila, crear Pokémon, marcas de cambios. El usuario aportará ROM y partida reales de cada juego base para probar.
+
 ## Pruebas
 El usuario tiene ROM y .sav del hack que juega para probar con datos reales.
