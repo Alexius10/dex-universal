@@ -9,9 +9,9 @@
   import Paquetes from './components/Paquetes.svelte';
   import Partida from './components/Partida.svelte';
   import PokemonPartida from './components/PokemonPartida.svelte';
-  import { leerSavBW, escribirPokemon, plano, escribirMochila, escribirDinero } from './lib/sav/bw.js';
+  import { leerSavBW, escribirPokemon, plano, escribirMochila, escribirDinero, huecosCaja, anadirAlEquipo } from './lib/sav/bw.js';
   import Mochila from './components/Mochila.svelte';
-  import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats } from './lib/sav/pk5.js';
+  import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, generarPID, aplicarIdentidad, plantillaNueva } from './lib/sav/pk5.js';
 
   const VISTAS = [['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['paquetes', 'Paquetes']];
   let indice = $state.raw([]), importados = $state.raw([]);
@@ -113,19 +113,69 @@
   function abrirPk(pk, especieDe) { pila = [...pila, { tipo: 'pk', pk, especieDe }]; scrollTo(0, 0); }
   const oficialBW = () => cargarResuelto('negro-blanco', importados);
   function editarPk(pk, e, c) {
+    const eN = c.especie ?? e;
     const nivelAntes = pk.nivel ?? nivelDeExp(e.crecimiento, pk.exp), nivel = c.nivel;
-    const cambios = { ...c };
-    // Solo se toca la experiencia si cambia el nivel (se pone la mínima del nuevo nivel)
-    if (nivel !== nivelAntes) cambios.exp = expParaNivel(e.crecimiento, nivel);
+    const { especie, variocolor, genero, bitHab, ...cambios } = c;
+    // Experiencia: si cambia el nivel o el ritmo de crecimiento, la mínima del nivel
+    if (nivel !== nivelAntes || eN.crecimiento !== e.crecimiento) cambios.exp = expParaNivel(eN.crecimiento, nivel);
     if (pk.lugar.tipo === 'equipo') {
-      const st = calcularStats(e.stats, c.iv, c.ev, nivel, c.naturaleza);
+      const st = calcularStats(eN.stats, c.iv, c.ev, nivel, c.naturaleza);
       cambios.stats = st; cambios.ps = st.ps;
     }
-    const nuevoBuf = escribirPokemon(sav.buf, pk.lugar, aplicarCambios(plano(sav.buf, pk.lugar), cambios));
+    let pl = plano(sav.buf, pk.lugar);
+    // Identidad: especie, forma, género, variocolor y bit de habilidad dependen del PID
+    const umbral = umbralGenero(eN.ratio_hembra);
+    const bitActual = (pk.pid >>> 16) & 1;
+    const bit = bitHab == null || bitHab < 0 ? bitActual : bitHab;
+    const generoActual = pk.sinGenero ? null : pk.hembra ? 'hembra' : 'macho';
+    const cambiaPID = variocolor !== pk.variocolor || bit !== bitActual || genero !== generoActual || generoDePID(pk.pid, umbral) !== genero;
+    const pid = cambiaPID ? generarPID({ tid: pk.tid, sid: pk.sid, variocolor, umbral, genero, bitHab: bit }) : pk.pid;
+    pl = aplicarIdentidad(pl, { pid, especie: eN.numero, forma: eN.indice_forma ?? 0, genero });
+    const nuevoBuf = escribirPokemon(sav.buf, pk.lugar, aplicarCambios(pl, cambios));
     const nuevo = aplicarSav(nuevoBuf);
     const lista = pk.lugar.tipo === 'equipo' ? nuevo.equipo : nuevo.cajas[pk.lugar.caja].pokemon;
     const act = lista.find(x => x.lugar.i === pk.lugar.i);
     pila = pila.map(x => (x.tipo === 'pk' && x.pk.lugar.tipo === pk.lugar.tipo && x.pk.lugar.i === pk.lugar.i && x.pk.lugar.caja === pk.lugar.caja ? { ...x, pk: act } : x));
+  }
+  function crearPokemon({ especie: e, nivel, destino, variocolor, naturaleza, genero }) {
+    try {
+      const { tid, sid } = sav.entrenador;
+      const tmpl = [...sav.equipo, ...sav.cajas.flatMap(c => c.pokemon)].find(p => p.tid === tid && p.sid === sid && !p.huevo);
+      if (!tmpl) throw new Error('No hay ningún Pokémon de tu entrenador que sirva de plantilla (datos de captura, idioma y juego).');
+      const ivs = Object.fromEntries(['ps', 'ataque', 'defensa', 'velocidad', 'at_esp', 'def_esp'].map(s => [s, Math.floor(Math.random() * 32)]));
+      const ev0 = Object.fromEntries(Object.keys(ivs).map(s => [s, 0]));
+      const ap = (e.aprendizaje?.nivel?.length ? e.aprendizaje : ix.especies.get(e.forma_de)?.aprendizaje) ?? { nivel: [] };
+      const inv = new Map(Object.entries(mapa.movimientos).map(([k, v]) => [v, Number(k)]));
+      const movs = [];
+      for (const [lv, id] of [...ap.nivel].filter(x => x[0] <= nivel).reverse()) if (inv.has(id) && !movs.includes(inv.get(id)) && movs.length < 4) movs.push(inv.get(id));
+      movs.reverse();
+      const pp = movs.map(n => ix.movimientos.get(mapa.movimientos[n])?.pp ?? 0);
+      while (movs.length < 4) { movs.push(0); pp.push(0); }
+      const habs = e.habilidades ?? [], h = habs.find(x => !x.oculta);
+      const invHab = new Map(Object.entries(mapa.habilidades).map(([k, v]) => [v, Number(k)]));
+      const umbral = umbralGenero(e.ratio_hembra);
+      const pid = generarPID({ tid, sid, variocolor, umbral, genero, bitHab: 0 });
+      let d = plantillaNueva(plano(sav.buf, tmpl.lugar), nivel);
+      d = aplicarIdentidad(d, { pid, especie: e.numero, forma: e.indice_forma ?? 0, genero });
+      const cambios = { exp: expParaNivel(e.crecimiento, nivel), naturaleza, iv: ivs, ev: ev0, movimientos: movs, pp, mote: e.nombre, conMote: false,
+        objeto: 0, habilidad: h ? invHab.get(h.id) ?? 0 : 0, habOculta: false };
+      let nuevoBuf, lugar;
+      if (destino === 'equipo') {
+        const d220 = new Uint8Array(220); d220.set(d);
+        const st = calcularStats(e.stats, ivs, ev0, nivel, naturaleza);
+        const r = anadirAlEquipo(sav.buf, aplicarCambios(d220, { ...cambios, nivel, stats: st, ps: st.ps }));
+        nuevoBuf = r.buf; lugar = r.lugar;
+      } else {
+        const caja = Number(destino), i = huecosCaja(sav.buf, caja)[0];
+        if (i == null) throw new Error('Esa caja está llena.');
+        lugar = { tipo: 'caja', caja, i };
+        nuevoBuf = escribirPokemon(sav.buf, lugar, aplicarCambios(d, cambios));
+      }
+      const nuevo = aplicarSav(nuevoBuf);
+      const lista = lugar.tipo === 'equipo' ? nuevo.equipo : nuevo.cajas[lugar.caja].pokemon;
+      const pk = lista.find(x => x.lugar.i === lugar.i);
+      return pk;
+    } catch (x) { error = x.message; return null; }
   }
   function aplicarSav(nuevoBuf) {
     const nuevo = { ...leerSavBW(nuevoBuf), archivo: sav.archivo, buf: nuevoBuf, original: sav.original, cambios: sav.cambios + 1 };
@@ -200,7 +250,7 @@
       {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} {mapa} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
       {:else}<p class="sub">No existe en este paquete.</p>{/if}
     {:else if vista === 'partida'}
-      {#if mapa}<Partida {ix} {mapa} bind:sav {abrirPk} {guardarPaqueteRom} {oficialBW} {actual} {descargarSav} {descartarCambios} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudo cargar la tabla de índices de Gen 5.</p>{/if}
+      {#if mapa}<Partida {ix} {mapa} bind:sav {abrirPk} {guardarPaqueteRom} {oficialBW} {actual} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudo cargar la tabla de índices de Gen 5.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />
     {:else if vista === 'tipos'}<Tipos {ix} {ed} bind:sel={selTipos} />

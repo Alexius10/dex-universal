@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { STAT_NOMBRE, nombreDe } from '../lib/ui.js';
   import { aprendizajeDe } from '../lib/datos.js';
-  import { nivelDeExp } from '../lib/sav/pk5.js';
+  import { nivelDeExp, umbralGenero } from '../lib/sav/pk5.js';
   let { ix, mapa, pk, e, guardar, cerrar } = $props();
   const ORDEN = ['ps', 'ataque', 'defensa', 'at_esp', 'def_esp', 'velocidad'];
   const inv = obj => new Map(Object.entries(obj).map(([k, v]) => [v, Number(k)]));
@@ -13,12 +13,20 @@
   let iv = $state({ ...ini.iv }), ev = $state({ ...ini.ev });
   let movs = $state([0, 1, 2, 3].map(i => (ini.movimientos[i] ? nomMov(ini.movimientos[i]) : '')));
   let objTxt = $state(ini.objeto ? (ix.objetos.get(mapa.objetos[ini.objeto])?.nombre ?? '') : '');
-  const habsEsp = untrack(() => e.habilidades ?? []);
-  let habSel = $state(Math.max(0, habsEsp.findIndex(h => h.id === mapa.habilidades[ini.habilidad] && h.oculta === ini.habOculta)));
+  // Especies elegibles: las que el juego puede guardar (n.º 1-649; formas solo si el paquete sabe su índice de forma)
+  const elegibles = ix.p.especies.filter(x => x.numero >= 1 && x.numero <= 649 && (!x.forma_de || x.indice_forma));
+  const espPorNombre = new Map(elegibles.map(x => [x.nombre.toLowerCase(), x]));
+  let especieTxt = $state(untrack(() => e.nombre));
+  const eSel = $derived(espPorNombre.get(especieTxt.trim().toLowerCase()) ?? null);
+  const eAct = $derived(eSel ?? e);
+  const habsEsp = $derived(eAct.habilidades ?? []);
+  let habSel = $state(Math.max(0, untrack(() => (e.habilidades ?? []).findIndex(h => h.id === mapa.habilidades[ini.habilidad] && h.oculta === ini.habOculta))));
+  let variocolor = $state(ini.variocolor), genero = $state(ini.hembra ? 'hembra' : 'macho');
+  const umbral = $derived(umbralGenero(eAct.ratio_hembra));
   let soloAprendibles = $state(true), error = $state('');
 
-  const ap = untrack(() => aprendizajeDe(ix, e));
-  const aprendibles = new Set([...(ap.nivel ?? []).map(x => x[1]), ...(ap.maquinas ?? []), ...(ap.huevo ?? []), ...(ap.tutor ?? [])]);
+  const ap = $derived(aprendizajeDe(ix, eAct));
+  const aprendibles = $derived(new Set([...(ap.nivel ?? []).map(x => x[1]), ...(ap.maquinas ?? []), ...(ap.huevo ?? []), ...(ap.tutor ?? [])]));
   const actuales = new Set(ini.movimientos.filter(Boolean).map(n => mapa.movimientos[n]));
   const opcionesMov = $derived([...ix.movimientos.values()].filter(m => idxMov.has(m.id) && (!soloAprendibles || aprendibles.has(m.id) || actuales.has(m.id)))
     .map(m => m.nombre).sort((a, b) => a.localeCompare(b, 'es')));
@@ -32,6 +40,9 @@
     evn.preventDefault(); error = '';
     try {
       const out = {};
+      if (!eSel) throw new Error(`"${especieTxt}" no es una especie de este juego.`);
+      out.especie = eSel; out.variocolor = variocolor;
+      out.genero = umbral === 255 ? null : umbral === 254 ? 'hembra' : umbral === 0 ? 'macho' : genero;
       const n = Number(nivel);
       if (!Number.isInteger(n) || n < 1 || n > 100) throw new Error('Nivel: entero entre 1 y 100.');
       out.nivel = n;
@@ -49,7 +60,7 @@
         if (!t.trim()) continue;
         const m = movPorNombre.get(t.trim().toLowerCase());
         if (!m || !idxMov.has(m.id)) throw new Error(`Movimiento ${i + 1}: "${t}" no existe en este juego.`);
-        if (soloAprendibles && !aprendibles.has(m.id) && !actuales.has(m.id)) throw new Error(`${m.nombre} no está en la lista de aprendizaje de ${e.nombre} en este hack. Desmarca "Solo aprendibles" si quieres ponerlo igualmente.`);
+        if (soloAprendibles && !aprendibles.has(m.id) && !(actuales.has(m.id) && eSel.id === e.id)) throw new Error(`${m.nombre} no está en la lista de aprendizaje de ${eSel.nombre} en este hack. Desmarca "Solo aprendibles" si quieres ponerlo igualmente.`);
         if (out.movimientos.includes(idxMov.get(m.id))) throw new Error(`${m.nombre} está repetido.`);
         out.movimientos.push(idxMov.get(m.id));
         const masPP = pk.ppMas[pk.movimientos.indexOf(idxMov.get(m.id))] ?? 0;
@@ -62,18 +73,31 @@
         if (!o || !idxObj.has(o.id)) throw new Error(`Objeto: "${objTxt}" no existe en este juego.`);
         out.objeto = idxObj.get(o.id);
       } else out.objeto = 0;
-      if (ix.reglas.habilidades && habsEsp[habSel]) {
-        out.habilidad = idxHab.get(habsEsp[habSel].id); out.habOculta = habsEsp[habSel].oculta;
+      if (ix.reglas.habilidades) {
+        const h = habsEsp[habSel] ?? habsEsp[0];
+        if (h) {
+          out.habilidad = idxHab.get(h.id); out.habOculta = h.oculta;
+          out.bitHab = h.oculta ? null : habsEsp.filter(x => !x.oculta).indexOf(h);
+        }
       }
       const m = mote.trim();
       if (m.length > 10) throw new Error('El mote admite como máximo 10 caracteres.');
-      out.mote = m || e.nombre; out.conMote = !!m && m !== e.nombre;
+      // Sin mote propio, el nombre sigue a la especie
+      const sinMote = !m || (!pk.conMote && m === e.nombre);
+      out.mote = sinMote ? eSel.nombre : m; out.conMote = !sinMote;
       guardar(out);
     } catch (x) { error = x.message; }
   }
 </script>
 
 <form class="editor" novalidate onsubmit={enviar}>
+  <datalist id="dl-especies">{#each elegibles as x}<option value={x.nombre}></option>{/each}</datalist>
+  <div class="fila2">
+    <label>Especie <input list="dl-especies" bind:value={especieTxt} /></label>
+    {#if umbral !== 255 && umbral !== 0 && umbral !== 254}<label>Género <select bind:value={genero}><option value="macho">Macho</option><option value="hembra">Hembra</option></select></label>{/if}
+    <label class="chk"><input type="checkbox" bind:checked={variocolor} /> Variocolor</label>
+  </div>
+  {#if eSel && eSel.id !== e.id}<p class="nota">Al cambiar de especie se recalculan la experiencia (según su ritmo de crecimiento), el género, la habilidad y las estadísticas. Los movimientos se conservan: revísalos.</p>{/if}
   <datalist id="dl-movs-pk">{#each opcionesMov as o}<option value={o}></option>{/each}</datalist>
   <datalist id="dl-objs">{#each opcionesObj as o}<option value={o}></option>{/each}</datalist>
   <div class="fila2">

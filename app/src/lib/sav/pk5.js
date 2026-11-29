@@ -163,3 +163,64 @@ export function aplicarCambios(plano, c) {
   }
   return d;
 }
+
+// ---------- PID, género, variocolor (Gen 5)
+const UMBRAL = { 0: 0, 0.125: 31, 0.25: 63, 0.5: 127, 0.75: 191, 0.875: 225, 1: 254 };
+/** Umbral de género del juego a partir de ratio_hembra del paquete (null = sin género). */
+export function umbralGenero(ratio) {
+  if (ratio == null) return 255;
+  return UMBRAL[ratio] ?? Math.round(ratio * 254);
+}
+export function generoDePID(pid, umbral) {
+  if (umbral === 255) return null;
+  if (umbral === 254) return 'hembra';
+  if (umbral === 0) return 'macho';
+  return (pid & 0xff) < umbral ? 'hembra' : 'macho';
+}
+const rnd16 = () => Math.floor(Math.random() * 0x10000);
+
+/**
+ * Genera un PID que cumple: género pedido (si la especie lo permite), bit de habilidad (bit 16) y variocolor.
+ * La naturaleza en Gen 5 va aparte (no depende del PID).
+ */
+export function generarPID({ tid, sid, variocolor, umbral, genero, bitHab }) {
+  for (let intento = 0; intento < 100000; intento++) {
+    let low = rnd16();
+    if (umbral !== 255 && umbral !== 0 && umbral !== 254 && genero) {
+      const b = genero === 'hembra' ? Math.floor(Math.random() * umbral) : umbral + Math.floor(Math.random() * (256 - umbral));
+      low = (low & 0xff00) | b;
+    }
+    let high;
+    if (variocolor) high = ((tid ^ sid ^ low) & ~1) | (bitHab & 1);
+    else {
+      high = (rnd16() & ~1) | (bitHab & 1);
+      if (((tid ^ sid ^ low ^ high) >>> 0) < 8) continue;
+    }
+    return ((high << 16) | low) >>> 0;
+  }
+  throw new Error('No se pudo generar un PID válido.');
+}
+export const esVariocolor = (pid, tid, sid) => ((tid ^ sid ^ (pid >>> 16) ^ (pid & 0xffff)) >>> 0) < 8;
+
+/** Escribe PID, especie, forma y banderas de género en un PK5 descifrado (copia). */
+export function aplicarIdentidad(plano, { pid, especie, forma = 0, genero }) {
+  const d = new Uint8Array(plano);
+  if (pid != null) wr32(d, 0, pid);
+  if (especie != null) wr16(d, 0x08, especie);
+  let f = d[0x40] & 1; // conserva "encuentro fatídico"
+  if (genero === 'hembra') f |= 2;
+  if (genero == null) f |= 4;
+  f |= (forma & 31) << 3;
+  d[0x40] = f;
+  return d;
+}
+
+/** Prepara un PK5 nuevo a partir de una plantilla (un Pokémon del propio entrenador): conserva entrenador, idioma, juego y lugar de captura; limpia el resto. */
+export function plantillaNueva(tmpl, nivel) {
+  const d = new Uint8Array(136);
+  d.set(tmpl.subarray(0, 136));
+  const cero = (a, b) => d.fill(0, a, b);
+  cero(0x0a, 0x0c); d[0x14] = 70; d[0x16] = 0; cero(0x18, 0x28); cero(0x34, 0x38); cero(0x3c, 0x40); d[0x42] = 0;
+  cero(0x60, 0x68); cero(0x78, 0x7b); cero(0x7e, 0x80); d[0x82] = 0; d[0x83] = 4; d[0x84] = (d[0x84] & 0x80) | (nivel & 0x7f);
+  return d;
+}

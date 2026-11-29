@@ -141,3 +141,27 @@ export function escribirDinero(buf, cantidad) {
   s.copyWithin(RESPALDO, 0, RESPALDO);
   return s;
 }
+
+// ---------- crear Pokémon
+export function huecosCaja(s, caja) {
+  const libres = [];
+  for (let k = 0; k < 30; k++) {
+    const off = CAJAS + caja * 0x1000 + k * 136;
+    const d = s.subarray(off, off + 136);
+    if (d.every(x => x === 0) || rd16(descifrar(d), 0x08) === 0) libres.push(k);
+  }
+  return libres;
+}
+export const tamEquipo = s => Math.min(6, rd32(s, EQUIPO + 4));
+
+/** Añade un Pokémon (descifrado, 220 bytes) al final del equipo. */
+export function anadirAlEquipo(buf, plano220) {
+  const s = new Uint8Array(buf);
+  const n = tamEquipo(s);
+  if (n >= 6) throw new Error('El equipo ya tiene 6 Pokémon.');
+  s.set(cifrar(plano220), EQUIPO + 8 + n * 220);
+  s[EQUIPO + 4] = n + 1; s[EQUIPO + 5] = 0; s[EQUIPO + 6] = 0; s[EQUIPO + 7] = 0;
+  actualizarBloque(s, 26);
+  s.copyWithin(RESPALDO, 0, RESPALDO);
+  return { buf: s, lugar: { tipo: 'equipo', i: n } };
+}

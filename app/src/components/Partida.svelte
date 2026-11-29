@@ -3,8 +3,9 @@
   import { leerRomBW } from '../lib/rom/bw.js';
   import { leerSavBW } from '../lib/sav/bw.js';
   import { nivelDeExp } from '../lib/sav/pk5.js';
-  let { ix, mapa, sav = $bindable(null), abrirPk, abrirMochila, editarDinero, guardarPaqueteRom, oficialBW, actual, descargarSav, descartarCambios } = $props();
-  let dineroTxt = $state(''), editandoDinero = $state(false), errDinero = $state('');
+  import CrearPk from './CrearPk.svelte';
+  let { ix, mapa, sav = $bindable(null), abrirPk, abrirMochila, editarDinero, crearPokemon, guardarPaqueteRom, oficialBW, actual, descargarSav, descartarCambios } = $props();
+  let dineroTxt = $state(''), editandoDinero = $state(false), errDinero = $state(''), creando = $state(false);
   let errRom = $state(''), msgRom = $state(''), cargandoRom = $state(false), nombreRom = $state('');
   let errSav = $state(''), cajaAbierta = $state(-1), archivoRom = $state(null);
 
@@ -79,7 +80,9 @@
     <div class="acciones">
       <button onclick={abrirMochila}>Mochila</button>
       <button onclick={() => { editandoDinero = !editandoDinero; dineroTxt = String(sav.entrenador.dinero); errDinero = ''; }}>Cambiar dinero</button>
+      <button onclick={() => (creando = !creando)}>Crear Pokémon</button>
     </div>
+    {#if creando}{#key sav.cambios}<CrearPk {ix} {mapa} {sav} crear={o => { const pk = crearPokemon(o); if (pk) { creando = false; abrirPk(pk, especieDe); } }} cerrar={() => (creando = false)} />{/key}{/if}
     {#if editandoDinero}
       <form class="nuevo" onsubmit={ev => { ev.preventDefault(); errDinero = ''; const n = Number(dineroTxt); if (!Number.isInteger(n) || n < 0 || n > 999999) { errDinero = 'El dinero debe estar entre 0 y 999.999.'; return; } editarDinero(n); editandoDinero = false; }}>
         <input type="number" inputmode="numeric" aria-label="Dinero" bind:value={dineroTxt} />
