@@ -42,6 +42,7 @@ Cada push a `main` construye la app y la publica en GitHub Pages (`.github/workf
 - v0.1: Pokédex, movimientos, tabla de tipos, importar paquetes.
 - v0.2: editor de hacks (especies, movimientos, tabla de tipos), exportar JSON.
 - v0.3: descripciones en todos los juegos (texto del juego posterior más cercano cuando falta en español, con aviso si la mecánica cambió).
+- v0.9: el lector de ROM saca también los movimientos huevo y la lista de MT/MO del propio hack (del código ARM9, con descompresión propia); los Rotom con forma incluyen su movimiento de forma.
 - v0.8: cambiar la especie (incluidas formas como Rotom Calor), el género y el variocolor de un Pokémon de la partida (PID nuevo coherente con género, habilidad y variocolor), y crear Pokémon nuevos en el equipo o en una caja a partir de los datos del entrenador.
 - v0.7: mochila (añadir, quitar y cambiar cantidades en los cinco bolsillos, con el bolsillo correcto de cada objeto) y dinero (hasta 999.999). Sumas de control de los 70 bloques de la partida. Corregidos índices repetidos de objetos de Gen 5 en PokeAPI (Escama Marina, MT29…).
 - v0.6: edición de partidas de Negro/Blanco: nivel, naturaleza, habilidad, objeto, movimientos (solo aprendibles en el hack o libres), IV, EV y mote; recálculo de experiencia, estadísticas y PP; descarga de un .sav nuevo con todas las sumas de control y la copia de respaldo al día.

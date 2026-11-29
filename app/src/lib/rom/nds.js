@@ -45,7 +45,8 @@ export async function abrirNDS(leer) {
     const [a, b] = rango(idDeRuta(ruta));
     return leer(a, b - a);
   }
-  return { titulo, codigo, archivo };
+  const arm9 = async () => descomprimirCodigo(await leer(u32(cab, 0x20), u32(cab, 0x2c)));
+  return { titulo, codigo, archivo, arm9 };
 }
 
 // Archivo NARC -> lista de Uint8Array
@@ -88,4 +89,39 @@ export function textosGen5(d) {
     out.push(s);
   }
   return out;
+}
+
+/** Descomprime código ARM9 con la compresión "LZ inversa" de Nintendo (implementación propia a partir del formato). */
+export function descomprimirCodigo(datos) {
+  for (const anexo of [0, 12]) {
+    const d = datos.subarray(0, datos.length - anexo), n = d.length;
+    if (n < 8) continue;
+    const extra = u32(d, n - 4);
+    if (extra === 0) continue;
+    const cab = d[n - 5], comp = Math.min(u32(d, n - 8) & 0xffffff, n);
+    if (cab < 8 || cab > 0x20 || comp > n) continue;
+    let ok = true;
+    for (let i = n - cab; i < n - 8; i++) if (d[i] !== 0xff) { ok = false; break; }
+    if (!ok) continue;
+    const pase = n - comp;
+    const fuente = d.subarray(pase, pase + comp - cab);
+    const salida = new Uint8Array(n + extra - pase);
+    let escrito = 0, leido = 0, bandera = 0, mascara = 1;
+    const L = salida.length, F = fuente.length;
+    while (escrito < L) {
+      if (mascara === 1) { bandera = fuente[F - 1 - leido++]; mascara = 0x80; } else mascara >>= 1;
+      if (bandera & mascara) {
+        const b1 = fuente[F - 1 - leido++], b2 = fuente[F - 1 - leido++];
+        const largo = (b1 >> 4) + 3;
+        let disp = (((b1 & 0x0f) << 8) | b2) + 3;
+        if (disp > escrito) disp = 2;
+        let idx = escrito - disp;
+        for (let i = 0; i < largo && escrito < L; i++) { salida[L - 1 - escrito] = salida[L - 1 - idx]; idx++; escrito++; }
+      } else salida[L - 1 - escrito++] = fuente[F - 1 - leido++];
+    }
+    const out = new Uint8Array(pase + L + anexo);
+    out.set(d.subarray(0, pase)); out.set(salida, pase); out.set(datos.subarray(datos.length - anexo), pase + L);
+    return out;
+  }
+  return datos;
 }

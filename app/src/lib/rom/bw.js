@@ -7,6 +7,8 @@ const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 
 const CLASE = ['estado', 'fisico', 'especial'];
 const ESTADO = { 1: 'paralizar', 2: 'dormir', 3: 'congelar', 4: 'quemar', 5: 'envenenar', 6: 'confundir' };
 const GENERO = { 0: 0, 31: 0.125, 63: 0.25, 127: 0.5, 191: 0.75, 225: 0.875, 254: 1, 255: null };
+// Movimiento que aprende cada forma de Rotom al cambiar de forma (mecánica del juego, no está en tablas de la ROM)
+const MOV_FORMA = { 'rotom-heat': 'overheat', 'rotom-wash': 'hydro-pump', 'rotom-frost': 'blizzard', 'rotom-fan': 'air-slash', 'rotom-mow': 'leaf-storm' };
 const T = { especies: 70, movimientos: 203, descMov: 202, habilidades: 182, descHab: 183, objetos: 54, descObj: 53, tipos: 199 };
 
 // Métodos de evolución de Gen 5 -> formato del paquete
@@ -65,6 +67,8 @@ export async function leerRomBW(leer, mapa, oficial, { id, nombre } = {}) {
   const aprend = narc(await rom.archivo('a/0/1/8'));
   const evos = narc(await rom.archivo('a/0/1/9'));
   const movs = narc(await rom.archivo('a/0/2/1'));
+  let huevos = [];
+  try { huevos = narc(await rom.archivo('a/1/2/3')); } catch { avisos.push('No se encontraron los movimientos huevo en la ROM.'); }
 
   const idEsp = n => mapa.especies[n] ?? `especie-${n}`;
   const idMov = n => mapa.movimientos[n] ?? `movimiento-${n}`;
@@ -89,9 +93,35 @@ export async function leerRomBW(leer, mapa, oficial, { id, nombre } = {}) {
   }
   const movIds = new Set(movimientos.map(m => m.id));
 
-  // Lista de MT/MO: orden de los bits de compatibilidad (oficial; no se lee de la ROM)
-  const listaMaq = [...oficial.maquinas].sort((a, b) => (a.id.startsWith('hm') - b.id.startsWith('hm')) || a.id.localeCompare(b.id, 'en', { numeric: true }));
+  // Lista de MT/MO: se lee del código del juego (ARM9). En la tabla van MT01-92, MO01-06 y MT93-95;
+  // en los bits de compatibilidad de cada especie el orden es MT01-95 y luego MO01-06.
+  let listaMaq = null;
+  try {
+    const a9 = await rom.arm9();
+    const mo = [15, 19, 57, 70, 127, 291];
+    for (let k = 184; k + 18 <= a9.length; k += 2) {
+      if (mo.every((m, i) => u16(a9, k + i * 2) === m)) {
+        const mt = [...Array(92)].map((_, i) => u16(a9, k - 184 + i * 2)).concat([0, 1, 2].map(i => u16(a9, k + 12 + i * 2)));
+        if (mt.every(m => m > 0 && m < movs.length)) {
+          listaMaq = [...mt.map((m, i) => ({ id: `tm${String(i + 1).padStart(2, '0')}`, nombre: `MT${String(i + 1).padStart(2, '0')}`, movimiento: idMov(m) })),
+            ...mo.map((m, i) => ({ id: `hm${String(i + 1).padStart(2, '0')}`, nombre: `MO${String(i + 1).padStart(2, '0')}`, movimiento: idMov(m) }))];
+        }
+        break;
+      }
+    }
+  } catch { /* se usa la lista oficial */ }
+  if (!listaMaq) {
+    avisos.push('No se pudo leer la lista de MT de la ROM: se usa la de Negro/Blanco oficial.');
+    listaMaq = [...oficial.maquinas].sort((a, b) => (a.id.startsWith('hm') - b.id.startsWith('hm')) || a.id.localeCompare(b.id, 'en', { numeric: true }));
+  }
 
+  const movsHuevo = i => {
+    const h = huevos[i];
+    if (!h || h.length < 2) return [];
+    const k = u16(h, 0), out = [];
+    for (let j = 0; j < k && 2 + j * 2 + 1 < h.length; j++) out.push(idMov(u16(h, 2 + j * 2)));
+    return [...new Set(out)].filter(x => movIds.has(x)).sort();
+  };
   const especies = [];
   const formasOficiales = base => oficial.especies.filter(e => e.forma_de === base && e.tipo_forma !== 'mega' && e.tipo_forma !== 'gigamax');
   for (let n = 1; n <= 649 && n < personal.length; n++) {
@@ -134,9 +164,10 @@ export async function leerRomBW(leer, mapa, oficial, { id, nombre } = {}) {
       id: idF, numero: n, nombre: nomF, tipos: tiposE,
       stats: { ps: p[0], ataque: p[1], defensa: p[2], at_esp: p[4], def_esp: p[5], velocidad: p[3] },
       habilidades, crecimiento: CRECIMIENTO[p[0x15]] ?? 'medio', ratio_captura: p[8], ratio_hembra: g in GENERO ? GENERO[g] : g / 254,
-      evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: [], tutor: [] },
+      evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: [] },
     };
     if (f > 0) Object.assign(ent, { forma_de: idEsp(n), tipo_forma: 'alternativa', requiere_objeto: null, indice_forma: f });
+    if (MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
     especies.push(ent);
     }
   }
@@ -151,8 +182,8 @@ export async function leerRomBW(leer, mapa, oficial, { id, nombre } = {}) {
     objetos.push({ id: oid, nombre: nObj[i], categoria: oficial.objetos.find(o => o.id === oid)?.categoria ?? null, descripcion: limpio(dObj[i]), descripcion_de: null, descripcion_cambio: false });
   }
 
-  avisos.push('Tabla de tipos, naturalezas y lista de MT tomadas de Negro/Blanco oficial (no se leen de la ROM).');
-  avisos.push('Movimientos huevo y de tutor: aún no se leen de la ROM.');
+  avisos.push('Tabla de tipos y naturalezas tomadas de Negro/Blanco oficial (no se leen de la ROM).');
+  avisos.push('Negro/Blanco no tiene tutores de movimientos generales (solo los especiales de los iniciales y de Kyurem/Keldeo/Meloetta); no se incluyen.');
   avisos.push('Formas alternativas: se leen de la ROM; sus nombres se toman del juego oficial cuando el número de formas coincide.');
 
   return {
@@ -162,7 +193,7 @@ export async function leerRomBW(leer, mapa, oficial, { id, nombre } = {}) {
       reglas: structuredClone(oficial.reglas),
       tipos, tabla_tipos: structuredClone(oficial.tabla_tipos),
       especies, movimientos, habilidades,
-      naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: structuredClone(oficial.maquinas.filter(m => movIds.has(m.movimiento))),
+      naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),
     },
     info: { titulo: rom.titulo, codigo: rom.codigo, juego: CODIGOS_BW[base] },
     avisos,

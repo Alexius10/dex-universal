@@ -58,7 +58,7 @@
         </li>
       {/each}
     </ul>
-    {#if e && movs.some(m => !aprendibles.has(m.id))}<p class="sub">Puede ser un movimiento de huevo, de tutor o de evento: esas listas aún no se leen de la ROM.</p>{/if}
+    {#if e && movs.some(m => !aprendibles.has(m.id))}<p class="sub">Puede ser un movimiento de evento, de un tutor especial o aprendido con otra especie antes de evolucionar o cambiar.</p>{/if}
   </section>
 
   <section>

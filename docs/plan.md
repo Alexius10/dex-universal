@@ -35,7 +35,8 @@ El usuario pidió desde el principio algo "muy parecido a PKHeX" (editor de .sav
 - v0.6 (29-11-2026): edición de partidas (nivel, naturaleza, habilidad, objeto, movimientos, IV, EV, mote) y descarga de .sav nuevo. Verificado con un validador independiente en Python (sumas CRC16 de bloques y tabla, copia de respaldo, PK5). Pendiente: prueba del usuario en emulador.
 - v0.7 (29-11-2026): mochila y dinero. El usuario no quiere editar medallas. Siguiente: cambiar especie y variocolor, crear Pokémon.
 - v0.8 (29-11-2026): cambiar especie, género y variocolor; crear Pokémon (plantilla: un Pokémon del propio entrenador, para conservar idioma, juego y lugar de captura). Probado por el usuario en emulador (29-11-2026): la partida carga y los cambios aparecen, sin fallos detectados.
-- Pendiente en el lector: movimientos huevo y tutor, lista de MT del hack (se usa la oficial), tabla de tipos (oficial).
+- v0.9 (29-11-2026): movimientos huevo (a/1/2/3) y lista de MT/MO desde el ARM9 de la ROM; movimiento de forma de Rotom. Comprobado con la ROM del usuario: MT iguales a las oficiales, huevo iguales salvo Placaje Eléctrico de Pichu (crianza especial).
+- Pendiente en el lector: tutores especiales de BW (Cometa Draco, Votos, etc.) y tabla de tipos (se usa la oficial).
 
 ## Pruebas
 El usuario tiene ROM y .sav del hack que juega para probar con datos reales.
