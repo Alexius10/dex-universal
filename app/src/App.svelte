@@ -9,7 +9,8 @@
   import Paquetes from './components/Paquetes.svelte';
   import Partida from './components/Partida.svelte';
   import PokemonPartida from './components/PokemonPartida.svelte';
-  import { leerSavBW, escribirPokemon, plano } from './lib/sav/bw.js';
+  import { leerSavBW, escribirPokemon, plano, escribirMochila, escribirDinero } from './lib/sav/bw.js';
+  import Mochila from './components/Mochila.svelte';
   import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats } from './lib/sav/pk5.js';
 
   const VISTAS = [['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['paquetes', 'Paquetes']];
@@ -121,12 +122,19 @@
       cambios.stats = st; cambios.ps = st.ps;
     }
     const nuevoBuf = escribirPokemon(sav.buf, pk.lugar, aplicarCambios(plano(sav.buf, pk.lugar), cambios));
-    const nuevo = { ...leerSavBW(nuevoBuf), archivo: sav.archivo, buf: nuevoBuf, original: sav.original, cambios: sav.cambios + 1 };
-    sav = nuevo;
+    const nuevo = aplicarSav(nuevoBuf);
     const lista = pk.lugar.tipo === 'equipo' ? nuevo.equipo : nuevo.cajas[pk.lugar.caja].pokemon;
     const act = lista.find(x => x.lugar.i === pk.lugar.i);
     pila = pila.map(x => (x.tipo === 'pk' && x.pk.lugar.tipo === pk.lugar.tipo && x.pk.lugar.i === pk.lugar.i && x.pk.lugar.caja === pk.lugar.caja ? { ...x, pk: act } : x));
   }
+  function aplicarSav(nuevoBuf) {
+    const nuevo = { ...leerSavBW(nuevoBuf), archivo: sav.archivo, buf: nuevoBuf, original: sav.original, cambios: sav.cambios + 1 };
+    sav = nuevo;
+    pila = pila.map(x => (x.tipo === 'mochila' ? { ...x, mochila: nuevo.mochila } : x));
+    return nuevo;
+  }
+  const editarMochila = bols => { try { aplicarSav(escribirMochila(sav.buf, bols)); } catch (e) { error = e.message; } };
+  const editarDinero = n => { try { aplicarSav(escribirDinero(sav.buf, n)); } catch (e) { error = e.message; } };
   function descargarSav() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([sav.buf], { type: 'application/octet-stream' }));
@@ -188,10 +196,11 @@
       <button class="volver" onclick={volver}>← Volver</button>
       {#if detalle.tipo === 'especie' && ix.especies.has(detalle.id)}<Especie {ix} id={detalle.id} {abrir} {ed} />
       {:else if detalle.tipo === 'movimiento' && ix.movimientos.has(detalle.id)}<Movimiento {ix} id={detalle.id} {abrir} {ed} />
+      {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} {mapa} mochila={sav.mochila} guardar={editarMochila} />{/key}
       {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} {mapa} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
       {:else}<p class="sub">No existe en este paquete.</p>{/if}
     {:else if vista === 'partida'}
-      {#if mapa}<Partida {ix} {mapa} bind:sav {abrirPk} {guardarPaqueteRom} {oficialBW} {actual} {descargarSav} {descartarCambios} />{:else}<p class="error">No se pudo cargar la tabla de índices de Gen 5.</p>{/if}
+      {#if mapa}<Partida {ix} {mapa} bind:sav {abrirPk} {guardarPaqueteRom} {oficialBW} {actual} {descargarSav} {descartarCambios} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudo cargar la tabla de índices de Gen 5.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />
     {:else if vista === 'tipos'}<Tipos {ix} {ed} bind:sel={selTipos} />

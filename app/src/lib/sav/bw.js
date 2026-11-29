@@ -42,11 +42,19 @@ export function leerSavBW(buf) {
     }
     cajas.push({ nombre, pokemon: pk });
   }
-  return { entrenador, equipo, cajas, avisos, sumasMal: comprobarSumas(s) };
+  return { entrenador, equipo, cajas, mochila: leerMochila(s), avisos, sumasMal: comprobarSumas(s) };
 }
 
 // Bloques con suma de control (orden de la tabla en 0x23F00)
-const BLOQUES = [[0, 0x3e0], ...Array.from({ length: 24 }, (_, b) => [CAJAS + b * 0x1000, 0xff0]), [0x18400, 0x9c0], [EQUIPO, 0x534], [ENTRENADOR, 0x68]];
+// Tabla de bloques de Negro/Blanco (offset, longitud); la suma va en offset+longitud+2 y en 0x23F00+2*índice.
+// Fuente de las posiciones: documentación de la estructura de partidas de Project Pokémon / PKHeX (datos, no código).
+const BLOQUES = [[0, 0x3e0], ...Array.from({ length: 24 }, (_, b) => [CAJAS + b * 0x1000, 0xff0]), [0x18400, 0x9c0], [EQUIPO, 0x534], [ENTRENADOR, 0x68],
+  [0x19500, 0x9c], [0x19600, 0x1338], [0x1aa00, 0x7c4], [0x1b200, 0xd54], [0x1c000, 0x2c], [0x1c100, 0x658], [0x1c800, 0xa94], [0x1d300, 0x1ac],
+  [0x1d500, 0x3ec], [0x1d900, 0x5c], [0x1da00, 0x1e0], [0x1dc00, 0xa8], [0x1dd00, 0x460], [0x1e200, 0x1400], [0x1f700, 0x2a4], [0x1fa00, 0x2dc],
+  [0x1fd00, 0x34c], [0x20100, 0x3ec], [0x20500, 0xf8], [0x20600, 0x2fc], [0x20900, 0x94], [0x20a00, 0x35c], [0x20e00, 0x1cc], [0x21000, 0x168],
+  [0x21200, 0xec], [0x21300, 0x1b0], [0x21500, 0x1c], [0x21600, 0x4d4], [0x21b00, 0x34], [0x21c00, 0x3c], [0x21d00, 0x1ac], [0x21f00, 0xb90],
+  [0x22b00, 0x9c], [0x22c00, 0x850], [0x23500, 0x28], [0x23600, 0x284], [0x23900, 0x10], [0x23a00, 0x5c], [0x23b00, 0x16c], [0x23d00, 0x40], [0x23e00, 0xfc]];
+const B_MOCHILA = 25, B_DINERO = 52;
 const TABLA = 0x23f00, TAM_TABLA = 0x8c, RESPALDO = 0x24000;
 
 function actualizarBloque(s, i) {
@@ -85,4 +93,51 @@ export function plano(buf, lugar) {
   const s = buf;
   const off = lugar.tipo === 'equipo' ? EQUIPO + 8 + lugar.i * 220 : CAJAS + lugar.caja * 0x1000 + lugar.i * 136;
   return descifrar(s.subarray(off, off + (lugar.tipo === 'equipo' ? 220 : 136)));
+}
+
+// ---------- mochila y dinero
+const MOCHILA = 0x18400;
+export const BOLSILLOS = [
+  { id: 'objetos', nombre: 'Objetos', off: 0x000, huecos: 310, max: 999 },
+  { id: 'medicinas', nombre: 'Medicinas', off: 0x7d8, huecos: 48, max: 999 },
+  { id: 'mt', nombre: 'MT y MO', off: 0x624, huecos: 109, max: 999 },
+  { id: 'bayas', nombre: 'Bayas', off: 0x898, huecos: 64, max: 999 },
+  { id: 'clave', nombre: 'Objetos clave', off: 0x4d8, huecos: 83, max: 999 },
+];
+export const DINERO_MAX = 999999;
+
+export function leerMochila(s) {
+  return BOLSILLOS.map(b => {
+    const items = [];
+    for (let i = 0; i < b.huecos; i++) {
+      const o = MOCHILA + b.off + i * 4, ind = rd16(s, o), n = rd16(s, o + 2);
+      if (ind) items.push({ indice: ind, cantidad: n });
+    }
+    return { ...b, items };
+  });
+}
+
+/** Escribe la mochila completa (lista de bolsillos con items) y actualiza sumas. */
+export function escribirMochila(buf, bolsillos) {
+  const s = new Uint8Array(buf);
+  for (const b of bolsillos) {
+    const def = BOLSILLOS.find(x => x.id === b.id);
+    if (b.items.length > def.huecos) throw new Error(`${def.nombre}: máximo ${def.huecos} objetos distintos.`);
+    for (let i = 0; i < def.huecos; i++) {
+      const o = MOCHILA + def.off + i * 4, it = b.items[i];
+      wr16(s, o, it ? it.indice : 0); wr16(s, o + 2, it ? it.cantidad : 0);
+    }
+  }
+  actualizarBloque(s, B_MOCHILA);
+  s.copyWithin(RESPALDO, 0, RESPALDO);
+  return s;
+}
+
+export function escribirDinero(buf, cantidad) {
+  if (!Number.isInteger(cantidad) || cantidad < 0 || cantidad > DINERO_MAX) throw new Error(`El dinero debe estar entre 0 y ${DINERO_MAX}.`);
+  const s = new Uint8Array(buf);
+  for (let i = 0; i < 4; i++) s[DINERO + i] = (cantidad >>> (8 * i)) & 0xff;
+  actualizarBloque(s, B_DINERO);
+  s.copyWithin(RESPALDO, 0, RESPALDO);
+  return s;
 }

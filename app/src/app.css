@@ -124,3 +124,4 @@ td.difiere{color:var(--red2);font-weight:700}
 input[type=file]{font:15px Barlow,sans-serif;max-width:100%}
 .ivev input{width:52px;font:16px Barlow,sans-serif;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:right}
 .ivev th{font-size:12px;text-align:center}
+.cant{width:80px;font:16px Barlow,sans-serif;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:right;min-height:40px}

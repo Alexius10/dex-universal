@@ -3,7 +3,8 @@
   import { leerRomBW } from '../lib/rom/bw.js';
   import { leerSavBW } from '../lib/sav/bw.js';
   import { nivelDeExp } from '../lib/sav/pk5.js';
-  let { ix, mapa, sav = $bindable(null), abrirPk, guardarPaqueteRom, oficialBW, actual, descargarSav, descartarCambios } = $props();
+  let { ix, mapa, sav = $bindable(null), abrirPk, abrirMochila, editarDinero, guardarPaqueteRom, oficialBW, actual, descargarSav, descartarCambios } = $props();
+  let dineroTxt = $state(''), editandoDinero = $state(false), errDinero = $state('');
   let errRom = $state(''), msgRom = $state(''), cargandoRom = $state(false), nombreRom = $state('');
   let errSav = $state(''), cajaAbierta = $state(-1), archivoRom = $state(null);
 
@@ -75,6 +76,17 @@
   <section>
     <h2>{sav.entrenador.nombre} <small class="sub">ID {sav.entrenador.tid}</small></h2>
     <p class="sub">{sav.entrenador.dinero.toLocaleString('es')} ₽ · {sav.entrenador.medallas} medallas · {sav.archivo}</p>
+    <div class="acciones">
+      <button onclick={abrirMochila}>Mochila</button>
+      <button onclick={() => { editandoDinero = !editandoDinero; dineroTxt = String(sav.entrenador.dinero); errDinero = ''; }}>Cambiar dinero</button>
+    </div>
+    {#if editandoDinero}
+      <form class="nuevo" onsubmit={ev => { ev.preventDefault(); errDinero = ''; const n = Number(dineroTxt); if (!Number.isInteger(n) || n < 0 || n > 999999) { errDinero = 'El dinero debe estar entre 0 y 999.999.'; return; } editarDinero(n); editandoDinero = false; }}>
+        <input type="number" inputmode="numeric" aria-label="Dinero" bind:value={dineroTxt} />
+        <button type="submit">Aplicar</button>
+      </form>
+      {#if errDinero}<p class="error">{errDinero}</p>{/if}
+    {/if}
     {#each sav.avisos as a}<p class="nota aviso">{a}</p>{/each}
     {#if sav.cambios}
       <div class="confirma">
