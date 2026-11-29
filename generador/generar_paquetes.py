@@ -535,8 +535,6 @@ def paquete_completo(vg, ident, nom):
             ii = items[m['item_id']]['identifier']
             maq_out.append({'id': ii, 'nombre': nombre_maquina(ii), 'movimiento': moves[m['move_id']]['identifier']})
 
-    if vg < 15 or vg in (17, 18):
-        pass
     return {
         'manifiesto': {'id': ident, 'nombre': nom, 'version': '1.0.0', 'formato': FORMATO, 'extiende': None,
                        'autor': 'Generado desde PokeAPI', 'notas': 'Datos oficiales. Ver huecos.json.'},

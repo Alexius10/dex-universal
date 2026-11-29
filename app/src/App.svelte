@@ -13,7 +13,14 @@
   import Mochila from './components/Mochila.svelte';
   import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, generarPID, aplicarIdentidad, plantillaNueva } from './lib/sav/pk5.js';
 
-  const VISTAS = [['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['paquetes', 'Paquetes']];
+  const VISTAS = [['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['juegos', 'Juegos']];
+  const ICONOS = {
+    partida: 'M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7',
+    pokedex: 'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z',
+    movimientos: 'M13 2 4 14h7l-1 8 9-12h-7z',
+    tipos: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+    juegos: 'M7 3h10v18H7zM10 7h4M10 17h4',
+  };
   let indice = $state.raw([]), importados = $state.raw([]);
   let actual = $state(''), ix = $state.raw(null), validacion = $state.raw(null);
   let edHijo = $state.raw(null), edBase = $state.raw(null);
@@ -22,7 +29,7 @@
   let mapa = $state.raw(null), sav = $state.raw(null);
   let fPoke = $state({ texto: '', tipo: '', formas: true, mod: false }), fMov = $state({ texto: '', tipo: '', cat: '' }), selTipos = $state(['', '']);
 
-  const leerHash = () => { const h = location.hash.slice(1); if (VISTAS.some(v => v[0] === h)) { vista = h; pila = []; } };
+  const leerHash = () => { let h = location.hash.slice(1); if (h === 'paquetes') h = 'juegos'; if (VISTAS.some(v => v[0] === h)) { vista = h; pila = []; } };
   function irVista(v) { vista = v; pila = []; try { history.replaceState(null, '', '#' + v); } catch { location.hash = v; } scrollTo(0, 0); }
   function abrir(tipo, id) { pila = [...pila, { tipo, id }]; scrollTo(0, 0); }
   function volver() { pila = pila.slice(0, -1); }
@@ -227,15 +234,17 @@
 </script>
 
 <header class="barra">
-  <div class="marca">Dex Universal</div>
-  {#if edHijo}<span class="modo">Editando</span>{/if}
-  <select class="juego" value={actual} onchange={e => elegir(e.currentTarget.value)} aria-label="Juego o paquete">
-    {#if importados.length}<optgroup label="Importados">{#each importados as p}<option value={p.manifiesto.id}>{p.manifiesto.nombre}</option>{/each}</optgroup>{/if}
-    <optgroup label="Oficiales">{#each indice as p}<option value={p.id}>{p.nombre.replace(/^Pokémon:? /, '')}</option>{/each}</optgroup>
-  </select>
+  <div class="marca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="3.2" fill="currentColor"/><path d="M8 17h8" stroke="currentColor" stroke-width="2"/></svg>Dex Universal</div>
+  <button class="juego-btn" onclick={() => irVista('juegos')} title="Cambiar de juego">
+    <small>Juego{edHijo ? ' · editable' : ''}</small><b>{nombreActual.replace(/^Pokémon:? /, '') || '…'}</b>
+  </button>
 </header>
-<nav class="tabs">
-  {#each VISTAS as [k, t]}<button class:on={vista === k && !detalle} onclick={() => irVista(k)}>{t}</button>{/each}
+<nav class="tabs" aria-label="Secciones">
+  {#each VISTAS as [k, t]}
+    <button class:on={vista === k && !detalle} aria-current={vista === k ? 'page' : undefined} onclick={() => irVista(k)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONOS[k]} /></svg><span>{t}</span>
+    </button>
+  {/each}
 </nav>
 
 <main>
@@ -248,15 +257,15 @@
       {:else if detalle.tipo === 'movimiento' && ix.movimientos.has(detalle.id)}<Movimiento {ix} id={detalle.id} {abrir} {ed} />
       {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} {mapa} mochila={sav.mochila} guardar={editarMochila} />{/key}
       {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} {mapa} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
-      {:else}<p class="sub">No existe en este paquete.</p>{/if}
+      {:else}<p class="sub">No existe en el juego activo.</p>{/if}
     {:else if vista === 'partida'}
-      {#if mapa}<Partida {ix} {mapa} bind:sav {abrirPk} {guardarPaqueteRom} {oficialBW} {actual} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudo cargar la tabla de índices de Gen 5.</p>{/if}
+      {#if mapa}<Partida {ix} {mapa} bind:sav {abrirPk} {guardarPaqueteRom} {oficialBW} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />
     {:else if vista === 'tipos'}<Tipos {ix} {ed} bind:sel={selTipos} />
     {/if}
   {/if}
-  {#if vista === 'paquetes' && !detalle && indice.length}
+  {#if vista === 'juegos' && !detalle && indice.length}
     <Paquetes {indice} {importados} {actual} {validacion} {elegir} {importar} {borrar} {crearHack} hijoActivo={edHijo} restaurarEliminado={(s, id) => aplicar(restaurarEliminado(edHijo, s, id))} {nombreBase} {mensaje} />
   {/if}
 </main>

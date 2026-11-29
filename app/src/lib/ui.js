@@ -81,3 +81,15 @@ export function textoEvolucion(ix, ev) {
 export function normalizar(s) {
   return (s ?? '').toString().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
+
+export const STAT_CORTO = { ps: 'PS', ataque: 'Atq.', defensa: 'Def.', at_esp: 'At. Esp.', def_esp: 'Def. Esp.', velocidad: 'Vel.', especial: 'Esp.' };
+const NAT_STATS = ['ataque', 'defensa', 'velocidad', 'at_esp', 'def_esp'];
+/** Efecto de la naturaleza por índice interno (0-24): sube = i/5, baja = i%5. */
+export function efectoNat(i) {
+  const sube = NAT_STATS[Math.floor(i / 5)], baja = NAT_STATS[i % 5];
+  return sube === baja ? null : { sube, baja };
+}
+export function etiquetaNat(nombre, i) {
+  const e = efectoNat(i);
+  return e ? `${nombre} (+${STAT_CORTO[e.sube]} −${STAT_CORTO[e.baja]})` : `${nombre} (neutra)`;
+}

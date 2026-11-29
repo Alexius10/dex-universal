@@ -1,6 +1,6 @@
 <script>
   import { untrack } from 'svelte';
-  import { STAT_NOMBRE, nombreDe } from '../lib/ui.js';
+  import { STAT_NOMBRE, nombreDe, etiquetaNat } from '../lib/ui.js';
   import { aprendizajeDe } from '../lib/datos.js';
   import { nivelDeExp, umbralGenero } from '../lib/sav/pk5.js';
   let { ix, mapa, pk, e, guardar, cerrar } = $props();
@@ -33,7 +33,7 @@
   const movPorNombre = new Map([...ix.movimientos.values()].map(m => [m.nombre.toLowerCase(), m]));
   const objPorNombre = new Map([...ix.objetos.values()].map(o => [o.nombre.toLowerCase(), o]));
   const opcionesObj = [...ix.objetos.values()].filter(o => idxObj.has(o.id)).map(o => o.nombre).sort((a, b) => a.localeCompare(b, 'es'));
-  const naturalezas = mapa.naturalezas.map((id, i) => ({ i, nombre: nombreDe(ix.naturalezas, id) }));
+  const naturalezas = mapa.naturalezas.map((id, i) => ({ i, nombre: etiquetaNat(nombreDe(ix.naturalezas, id), i) }));
   const totalEV = $derived(ORDEN.reduce((a, s) => a + (Number(ev[s]) || 0), 0));
 
   function enviar(evn) {

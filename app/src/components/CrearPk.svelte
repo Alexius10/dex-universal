@@ -1,5 +1,5 @@
 <script>
-  import { nombreDe } from '../lib/ui.js';
+  import { nombreDe, etiquetaNat } from '../lib/ui.js';
   import { umbralGenero } from '../lib/sav/pk5.js';
   import { huecosCaja, tamEquipo } from '../lib/sav/bw.js';
   let { ix, mapa, sav, crear, cerrar } = $props();
@@ -15,7 +15,7 @@
   let destino = $state(destinos[0]?.v ?? '');
   const eSel = $derived(porNombre.get(especieTxt.trim().toLowerCase()) ?? null);
   const umbral = $derived(eSel ? umbralGenero(eSel.ratio_hembra) : 255);
-  const naturalezas = mapa.naturalezas.map((id, i) => ({ i, nombre: nombreDe(ix.naturalezas, id) }));
+  const naturalezas = mapa.naturalezas.map((id, i) => ({ i, nombre: etiquetaNat(nombreDe(ix.naturalezas, id), i) }));
   function enviar(ev) {
     ev.preventDefault(); error = '';
     if (!eSel) return (error = `"${especieTxt}" no es una especie de este juego.`);

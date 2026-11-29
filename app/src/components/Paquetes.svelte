@@ -4,25 +4,28 @@
   let input;
   let baseNuevo = $state(actual), nombreNuevo = $state(''), errNuevo = $state('');
   let copiado = $state(''), verJson = $state(false);
-  const todos = $derived([...importados.map(p => ({ id: p.manifiesto.id, nombre: p.manifiesto.nombre })), ...indice]);
+  const todos = $derived([...importados.map(p => ({ id: p.manifiesto.id, nombre: p.manifiesto.nombre })), ...indice.map(p => ({ id: p.id, nombre: p.nombre.replace(/^Pokémon:? /, '') }))]);
   const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const motorDe = p => {
     let x = p, g = 0;
     while (x && !x.motor && x.extiende && g++ < 10) x = indice.find(i => i.id === x.extiende);
-    return x?.motor ?? '';
+    return Number((x?.motor ?? 'gen0').replace('gen', ''));
   };
+  const porGen = $derived(Object.entries(Object.groupBy(indice, p => motorDe(p))).sort((a, b) => a[0] - b[0]));
+  const origen = p => p.manifiesto.autor === 'Extraído de la ROM del usuario' ? 'Leído de tu ROM' : p.manifiesto.extiende ? `Copia editable · ${nCambios(p)}` : 'Importado';
+  const nCambios = p => { const n = contarCambios(p); return `${n} ${n === 1 ? 'cambio' : 'cambios'}`; };
   const json = $derived(hijoActivo ? JSON.stringify(hijoActivo, null, 1) : '');
   async function crear(ev) {
     ev.preventDefault(); errNuevo = '';
     const id = slug(nombreNuevo);
     if (!id) return (errNuevo = 'Escribe un nombre.');
-    if (todos.some(p => p.id === id)) return (errNuevo = `Ya existe un paquete con el id "${id}".`);
+    if (todos.some(p => p.id === id)) return (errNuevo = 'Ya existe uno con ese nombre.');
     await crearHack(id, nombreNuevo.trim(), baseNuevo);
     nombreNuevo = '';
   }
   async function copiar() {
     try { await navigator.clipboard.writeText(json); copiado = 'Copiado al portapapeles.'; }
-    catch { copiado = 'El navegador no permite copiar; selecciona el texto de abajo.'; verJson = true; }
+    catch { copiado = 'No se pudo copiar; selecciona el texto.'; verJson = true; }
   }
   function descargar() {
     try {
@@ -34,85 +37,78 @@
   }
 </script>
 
-{#if hijoActivo}
-  <section>
-    <h2>Hack en edición: {hijoActivo.manifiesto.nombre}</h2>
-    <p>Extiende <b>{todos.find(p => p.id === hijoActivo.manifiesto.extiende)?.nombre ?? hijoActivo.manifiesto.extiende}</b> · {contarCambios(hijoActivo)} cambios guardados</p>
-    <p class="nota">Estos cambios solo afectan a los datos que usa la app (consulta y validación de partidas). No modifican tu ROM ni tu partida.</p>
-    <p class="sub">Edita desde las fichas de Pokémon y movimientos (botón Editar) y desde la tabla de tipos. Los cambios se guardan en este navegador; exporta el .json para conservarlos o compartirlos.</p>
-    <div class="acciones">
-      <button class="prim" onclick={copiar}>Copiar JSON</button>
-      <button onclick={descargar}>Descargar .json</button>
-      <button onclick={() => (verJson = !verJson)}>{verJson ? 'Ocultar JSON' : 'Ver JSON'}</button>
-    </div>
-    {#if copiado}<p class="msg">{copiado}</p>{/if}
-    {#if Object.values(hijoActivo.eliminar ?? {}).some(l => l.length)}
-      <h3>Eliminados</h3>
-      <ul class="paqs">
-        {#each Object.entries(hijoActivo.eliminar) as [s, ids]}
-          {#each ids as id}<li><span>{nombreBase(s, id)}</span> <small>{s === 'especies' ? 'Pokémon' : s === 'movimientos' ? 'Movimiento' : s}</small><button class="peq" onclick={() => restaurarEliminado(s, id)}>Restaurar</button></li>{/each}
-        {/each}
-      </ul>
-    {/if}
-    {#if verJson}<textarea class="json" readonly value={json} onfocus={e => e.currentTarget.select()}></textarea>{/if}
-  </section>
-{/if}
-
-<section>
-  <h2>Paquete activo</h2>
-  {#if validacion}
-    <p>{validacion.errores.length} errores · {validacion.avisos.length} avisos</p>
-    {#if validacion.errores.length || validacion.avisos.length}
-      <details><summary>Ver detalle</summary>
-        <ul class="informe">
-          {#each validacion.errores.slice(0, 200) as x}<li class="err">{x}</li>{/each}
-          {#each validacion.avisos.slice(0, 200) as x}<li>{x}</li>{/each}
-        </ul>
-      </details>
-    {/if}
-  {/if}
-</section>
-
-<section>
-  <h2>Crear hack</h2>
-  <p class="sub">Parte de un juego (o de otro hack) y guarda solo lo que cambies.</p>
-  <form class="editor" onsubmit={crear}>
-    <label>Basado en <select bind:value={baseNuevo}>{#each todos as p (p.id)}<option value={p.id}>{p.nombre}</option>{/each}</select></label>
-    <label>Nombre del hack <input bind:value={nombreNuevo} placeholder="Por ejemplo: Cristal Difícil" /></label>
-    {#if nombreNuevo}<p class="sub">Id: {slug(nombreNuevo) || '—'}</p>{/if}
-    {#if errNuevo}<p class="error">{errNuevo}</p>{/if}
-    <div class="acciones"><button type="submit" class="prim">Crear y abrir</button></div>
-  </form>
-</section>
-
-<section>
-  <h2>Importar paquete</h2>
-  <p class="sub">Archivo .json en formato v0.4. Puede ser completo o extender a otro paquete (campo <code>manifiesto.extiende</code>).</p>
-  <input bind:this={input} type="file" accept=".json,application/json" onchange={e => { importar(e.currentTarget.files?.[0]); input.value = ''; }} aria-label="Importar paquete" />
-  {#if mensaje}<p class="msg">{mensaje}</p>{/if}
-</section>
+<h1>Juegos</h1>
+<p class="sub">El juego activo decide qué datos ves en Pokédex, Movimientos y Tipos, y con qué datos se valida tu partida.</p>
 
 {#if importados.length}
   <section>
-    <h2>Mis paquetes</h2>
-    <ul class="paqs">
+    <h2>Tus datos</h2>
+    <ul class="juegos">
       {#each importados as p (p.manifiesto.id)}
         <li class:on={actual === p.manifiesto.id}>
-          <button class="enlace" onclick={() => elegir(p.manifiesto.id)}>{p.manifiesto.nombre}</button>
-          <small>{p.manifiesto.extiende ? 'extiende ' + p.manifiesto.extiende + ' · ' + contarCambios(p) + ' cambios' : 'completo'}</small>
-          <button class="peq" onclick={() => borrar(p.manifiesto.id)}>Quitar</button>
+          <button class="juego-item" onclick={() => elegir(p.manifiesto.id)}><b>{p.manifiesto.nombre}</b><small>{origen(p)}</small></button>
+          <button class="peq" onclick={() => borrar(p.manifiesto.id)} aria-label={`Quitar ${p.manifiesto.nombre}`}>Quitar</button>
         </li>
       {/each}
     </ul>
   </section>
 {/if}
 
+{#if hijoActivo}
+  <section class="tarjeta-sec">
+    <h2>{hijoActivo.manifiesto.nombre}</h2>
+    <p class="sub">Copia editable de {todos.find(p => p.id === hijoActivo.manifiesto.extiende)?.nombre ?? hijoActivo.manifiesto.extiende} · {nCambios(hijoActivo)}. Edita desde las fichas (botón Editar) y la tabla de tipos.</p>
+    <p class="nota">Solo cambia los datos que usa la app; no modifica tu ROM ni tu partida.</p>
+    <div class="acciones">
+      <button onclick={copiar}>Copiar JSON</button>
+      <button onclick={descargar}>Descargar .json</button>
+      <button onclick={() => (verJson = !verJson)}>{verJson ? 'Ocultar JSON' : 'Ver JSON'}</button>
+    </div>
+    {#if copiado}<p class="msg">{copiado}</p>{/if}
+    {#if verJson}<textarea class="json" readonly value={json} onfocus={e => e.currentTarget.select()}></textarea>{/if}
+    {#if Object.values(hijoActivo.eliminar ?? {}).some(l => l.length)}
+      <h3>Eliminados</h3>
+      <ul class="paqs">
+        {#each Object.entries(hijoActivo.eliminar) as [s, ids]}
+          {#each ids as id}<li><span>{nombreBase(s, id)}</span> <small>{s === 'especies' ? 'Pokémon' : 'Movimiento'}</small><button class="peq" onclick={() => restaurarEliminado(s, id)}>Restaurar</button></li>{/each}
+        {/each}
+      </ul>
+    {/if}
+  </section>
+{/if}
+
 <section>
-  <h2>Oficiales</h2>
-  <ul class="paqs">
-    {#each indice as p (p.id)}
-      <li class:on={actual === p.id}><button class="enlace" onclick={() => elegir(p.id)}>{p.nombre}</button> <small>{motorDe(p).replace('gen', 'Gen ')}</small></li>
-    {/each}
-  </ul>
-  <p class="sub">Solo lectura. Datos generados desde PokeAPI; algunos faltan o son aproximados (ver huecos.json).</p>
+  <h2>Juegos oficiales</h2>
+  {#each porGen as [gen, lista]}
+    <h3>{gen}.ª generación</h3>
+    <div class="chips-juego">
+      {#each lista as p (p.id)}<button class:on={actual === p.id} onclick={() => elegir(p.id)}>{p.nombre.replace(/^Pokémon:? /, '')}</button>{/each}
+    </div>
+  {/each}
+  <p class="sub">En los juegos de 1.ª a 5.ª generación, algunas descripciones proceden de juegos posteriores; se indica en cada caso.</p>
 </section>
+
+<details class="avanzado">
+  <summary>Herramientas avanzadas</summary>
+  <div class="avanzado-cuerpo">
+    {#if validacion && (validacion.errores.length || validacion.avisos.length)}
+      <h3>Comprobación del juego activo</h3>
+      <p class="sub">{validacion.errores.length} errores · {validacion.avisos.length} avisos</p>
+      <ul class="informe">
+        {#each validacion.errores.slice(0, 100) as x}<li class="err">{x}</li>{/each}
+        {#each validacion.avisos.slice(0, 100) as x}<li>{x}</li>{/each}
+      </ul>
+    {/if}
+    <h3>Crear copia editable</h3>
+    <p class="sub">Para corregir o ajustar datos a mano (estadísticas, tipos, movimientos…). Solo afecta a la app.</p>
+    <form class="editor" onsubmit={crear}>
+      <label>A partir de <select bind:value={baseNuevo}>{#each todos as p (p.id)}<option value={p.id}>{p.nombre}</option>{/each}</select></label>
+      <label>Nombre <input bind:value={nombreNuevo} placeholder="Por ejemplo: Mi Blaze Black corregido" /></label>
+      {#if errNuevo}<p class="error">{errNuevo}</p>{/if}
+      <div class="acciones"><button type="submit" class="prim">Crear</button></div>
+    </form>
+    <h3>Importar datos (.json)</h3>
+    <input bind:this={input} type="file" accept=".json,application/json" onchange={e => { importar(e.currentTarget.files?.[0]); input.value = ''; }} aria-label="Importar datos" />
+    {#if mensaje}<p class="msg">{mensaje}</p>{/if}
+  </div>
+</details>
