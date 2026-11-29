@@ -115,3 +115,10 @@ code{overflow-wrap:anywhere}
 .nuevo input{flex:1 1 200px;font:16px Barlow,sans-serif;padding:9px 10px;border-radius:8px;border:1px dashed var(--line);background:var(--card);color:var(--ink);min-height:44px}
 .nuevo button{border:1px solid var(--red);background:var(--red);color:#fff;border-radius:8px;padding:0 14px;min-height:44px;font-weight:600;cursor:pointer}
 .nuevo button:disabled{opacity:.5;cursor:default}
+.aviso-modulo{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.aviso-modulo p{margin:2px 0}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:6px 0}
+details>summary{padding:10px 12px;cursor:pointer;font-weight:600;min-height:44px}
+details .lista{border:0;border-top:1px solid var(--line);border-radius:0}
+td.difiere{color:var(--red2);font-weight:700}
+input[type=file]{font:15px Barlow,sans-serif;max-width:100%}

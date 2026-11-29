@@ -310,7 +310,10 @@ def condiciones_evo(r, vg):
     if r['trigger_item_id']: c['objeto'] = items[r['trigger_item_id']]['identifier']
     if r['held_item_id']: c['objeto_equipado'] = items[r['held_item_id']]['identifier']
     if r['time_of_day']: c['momento'] = {'day': 'dia', 'night': 'noche', 'dusk': 'atardecer'}.get(r['time_of_day'], r['time_of_day'])
-    if r['minimum_happiness']: c['amistad_minima'] = int(r['minimum_happiness'])
+    if r['minimum_happiness']:
+        # PokeAPI da 160 (umbral de Gen 8+); en Gen 2-7 el umbral real era 220
+        v = int(r['minimum_happiness'])
+        c['amistad_minima'] = 220 if v == 160 and VG_GEN[vg] <= 7 else v
     if r['minimum_affection']: c['afecto_minimo'] = int(r['minimum_affection'])
     if r['minimum_beauty']: c['belleza_minima'] = int(r['minimum_beauty'])
     if r['known_move_id']: c['movimiento'] = moves[r['known_move_id']]['identifier']

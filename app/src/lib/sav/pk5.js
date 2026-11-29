@@ -1,0 +1,130 @@
+// Estructura PK5 (Pokémon de Gen 5): cifrado, barajado de bloques y campos.
+const ORDENES = ['ABCD','ABDC','ACBD','ACDB','ADBC','ADCB','BACD','BADC','BCAD','BCDA','BDAC','BDCA',
+  'CABD','CADB','CBAD','CBDA','CDAB','CDBA','DABC','DACB','DBAC','DBCA','DCAB','DCBA'];
+
+function xorLCG(datos, semilla) {
+  const out = new Uint8Array(datos.length);
+  let s = semilla >>> 0;
+  for (let i = 0; i < datos.length; i += 2) {
+    s = (Math.imul(s, 0x41c64e6d) + 0x6073) >>> 0;
+    const k = s >>> 16;
+    out[i] = datos[i] ^ (k & 0xff);
+    out[i + 1] = datos[i + 1] ^ (k >>> 8);
+  }
+  return out;
+}
+const rd16 = (b, o) => b[o] | (b[o + 1] << 8);
+const rd32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+const wr16 = (b, o, v) => { b[o] = v & 0xff; b[o + 1] = (v >>> 8) & 0xff; };
+const wr32 = (b, o, v) => { for (let i = 0; i < 4; i++) b[o + i] = (v >>> (8 * i)) & 0xff; };
+export { rd16, rd32, wr16, wr32 };
+
+export function sumaPK(plano) {
+  let s = 0;
+  for (let i = 8; i < 136; i += 2) s = (s + rd16(plano, i)) & 0xffff;
+  return s;
+}
+
+export function descifrar(pk) {
+  const pid = rd32(pk, 0), chk = rd16(pk, 6);
+  const cuerpo = xorLCG(pk.subarray(8, 136), chk);
+  const orden = ORDENES[((pid >>> 13) & 31) % 24];
+  const plano = new Uint8Array(pk.length);
+  plano.set(pk.subarray(0, 8));
+  for (let i = 0; i < 4; i++) plano.set(cuerpo.subarray(i * 32, (i + 1) * 32), 8 + 'ABCD'.indexOf(orden[i]) * 32);
+  if (pk.length > 136) plano.set(xorLCG(pk.subarray(136), pid), 136);
+  return plano;
+}
+
+export function cifrar(plano) {
+  const pid = rd32(plano, 0);
+  const p = new Uint8Array(plano);
+  wr16(p, 6, sumaPK(p));
+  const orden = ORDENES[((pid >>> 13) & 31) % 24];
+  const cuerpo = new Uint8Array(128);
+  for (let i = 0; i < 4; i++) { const k = 'ABCD'.indexOf(orden[i]); cuerpo.set(p.subarray(8 + k * 32, 8 + (k + 1) * 32), i * 32); }
+  const out = new Uint8Array(p.length);
+  out.set(p.subarray(0, 8));
+  out.set(xorLCG(cuerpo, rd16(p, 6)), 8);
+  if (p.length > 136) out.set(xorLCG(p.subarray(136), pid), 136);
+  return out;
+}
+
+export function textoUTF16(b, o, max) {
+  let s = '';
+  for (let i = 0; i < max; i++) {
+    const c = rd16(b, o + i * 2);
+    if (c === 0xffff || c === 0) break;
+    s += c === 0x246d ? '♂' : c === 0x246e ? '♀' : String.fromCharCode(c);
+  }
+  return s;
+}
+
+const ORDEN_STATS = ['ps', 'ataque', 'defensa', 'velocidad', 'at_esp', 'def_esp'];
+
+/** Campos legibles de un PK5 descifrado. */
+export function leerCampos(d) {
+  const ivw = rd32(d, 0x38);
+  const iv = {}, ev = {};
+  ORDEN_STATS.forEach((s, i) => { iv[s] = (ivw >>> (5 * i)) & 31; ev[s] = d[0x18 + i]; });
+  const pid = rd32(d, 0), tid = rd16(d, 0x0c), sid = rd16(d, 0x0e);
+  const c = {
+    pid, especie: rd16(d, 0x08), objeto: rd16(d, 0x0a), tid, sid, exp: rd32(d, 0x10), amistad: d[0x14], habilidad: d[0x15],
+    idioma: d[0x17], ev, movimientos: [0, 1, 2, 3].map(i => rd16(d, 0x28 + i * 2)), pp: [0, 1, 2, 3].map(i => d[0x30 + i]),
+    ppMas: [0, 1, 2, 3].map(i => d[0x34 + i]), iv, huevo: !!(ivw & 0x40000000), conMote: !!(ivw & 0x80000000),
+    fateful: !!(d[0x40] & 1), hembra: !!(d[0x40] & 2), sinGenero: !!(d[0x40] & 4), forma: d[0x40] >> 3,
+    naturaleza: d[0x41], habOculta: !!(d[0x42] & 1), mote: textoUTF16(d, 0x48, 11), entrenador: textoUTF16(d, 0x68, 8),
+    ball: d[0x83], nivelEncuentro: d[0x84] & 0x7f,
+    variocolor: ((tid ^ sid ^ (pid >>> 16) ^ (pid & 0xffff)) >>> 0) < 8,
+    sumaOk: sumaPK(d) === rd16(d, 6),
+  };
+  if (d.length > 136) {
+    c.nivel = d[0x8c];
+    c.psActual = rd16(d, 0x8e);
+    c.statsGuardados = { ps: rd16(d, 0x90), ataque: rd16(d, 0x92), defensa: rd16(d, 0x94), velocidad: rd16(d, 0x96), at_esp: rd16(d, 0x98), def_esp: rd16(d, 0x9a) };
+  }
+  return c;
+}
+
+// ---------- experiencia y estadísticas (fórmulas oficiales de Gen 3+)
+export function expParaNivel(crec, n) {
+  const n3 = n ** 3;
+  switch (crec) {
+    case 'rapido': return Math.floor(4 * n3 / 5);
+    case 'medio': return n3;
+    case 'parabolico': return Math.max(0, Math.floor(6 * n3 / 5 - 15 * n * n + 100 * n - 140));
+    case 'lento': return Math.floor(5 * n3 / 4);
+    case 'erratico':
+      if (n <= 50) return Math.floor(n3 * (100 - n) / 50);
+      if (n <= 68) return Math.floor(n3 * (150 - n) / 100);
+      if (n <= 98) return Math.floor(n3 * Math.floor((1911 - 10 * n) / 3) / 500);
+      return Math.floor(n3 * (160 - n) / 100);
+    case 'fluctuante':
+      if (n <= 15) return Math.floor(n3 * (Math.floor((n + 1) / 3) + 24) / 50);
+      if (n <= 36) return Math.floor(n3 * (n + 14) / 50);
+      return Math.floor(n3 * (Math.floor(n / 2) + 32) / 50);
+    default: return n3;
+  }
+}
+export function nivelDeExp(crec, exp) {
+  let n = 1;
+  while (n < 100 && expParaNivel(crec, n + 1) <= exp) n++;
+  return n;
+}
+
+// Naturalezas por índice interno: sube = floor(i/5), baja = i%5 sobre [ataque, defensa, velocidad, at_esp, def_esp]
+const NAT_STATS = ['ataque', 'defensa', 'velocidad', 'at_esp', 'def_esp'];
+export function efectoNaturaleza(i) {
+  const sube = NAT_STATS[Math.floor(i / 5)], baja = NAT_STATS[i % 5];
+  return sube === baja ? { sube: null, baja: null } : { sube, baja };
+}
+export function calcularStats(base, iv, ev, nivel, naturaleza) {
+  const { sube, baja } = efectoNaturaleza(naturaleza);
+  const out = {};
+  for (const s of ORDEN_STATS) {
+    const b = base[s] ?? 0, x = Math.floor((2 * b + iv[s] + Math.floor(ev[s] / 4)) * nivel / 100);
+    if (s === 'ps') out[s] = b === 1 ? 1 : x + nivel + 10;
+    else out[s] = Math.floor((x + 5) * (s === sube ? 1.1 : s === baja ? 0.9 : 1));
+  }
+  return out;
+}

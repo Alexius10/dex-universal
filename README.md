@@ -1,6 +1,8 @@
 # Dex Universal
 
-App web instalable (PWA) de consulta de datos de Pokémon que se adapta a cualquier juego o ROM hack: todos los datos (especies, tipos, tabla de tipos, movimientos, habilidades, objetos, reglas de cada generación) vienen de **paquetes JSON**, no del código.
+App web instalable (PWA) para **editar partidas (.sav) de Pokémon, incluidas las de ROM hacks**, usando los datos del propio hack (que la app lee de la ROM). Incluye consulta de datos y editor de paquetes, y en el futuro modificación de ROMs. Todos los datos de juego vienen de **paquetes JSON**, no del código. Ver `docs/` y el plan en el proyecto.
+
+Juegos base compatibles con el editor de partidas: **Pokémon Negro / Blanco** (lectura). Los archivos del usuario (ROM y .sav) se procesan solo en su dispositivo; este repositorio no contiene ROMs.
 
 Proyecto de fans sin ánimo de lucro. No está afiliado a Nintendo, Game Freak ni The Pokémon Company.
 
@@ -9,7 +11,7 @@ Proyecto de fans sin ánimo de lucro. No está afiliado a Nintendo, Game Freak n
 | Carpeta | Contenido |
 |---|---|
 | `app/` | La app (Svelte 5 + Vite + vite-plugin-pwa). Los paquetes oficiales están en `app/public/paquetes/`. |
-| `generador/` | Script que genera los paquetes oficiales desde los CSV de [PokeAPI](https://github.com/PokeAPI/pokeapi), más el informe de datos que faltan (`huecos.json`). |
+| `generador/` | Scripts que generan los paquetes oficiales y la tabla de índices de Gen 5 (`app/public/mapas/gen5.json`) desde los CSV de [PokeAPI](https://github.com/PokeAPI/pokeapi), más el informe de datos que faltan (`huecos.json`). |
 | `docs/` | Especificación del formato de paquete. |
 
 ## Desarrollo
@@ -40,4 +42,5 @@ Cada push a `main` construye la app y la publica en GitHub Pages (`.github/workf
 - v0.1: Pokédex, movimientos, tabla de tipos, importar paquetes.
 - v0.2: editor de hacks (especies, movimientos, tabla de tipos), exportar JSON.
 - v0.3: descripciones en todos los juegos (texto del juego posterior más cercano cuando falta en español, con aviso si la mecánica cambió).
+- v0.5: módulo Partida: lectura de ROMs de Negro/Blanco y sus hacks (datos del hack -> paquete, incluidas formas) y lectura de partidas (.sav): entrenador, equipo, cajas, ficha de cada Pokémon con validación (estadísticas recalculadas, habilidad y movimientos según el hack). Corregido el umbral de amistad de las evoluciones en Gen 2-7 (220).
 - v0.4: editor de movimientos aprendidos (nivel, máquina, huevo, tutor); crear, duplicar y eliminar Pokémon; crear y eliminar movimientos; restaurar eliminados.

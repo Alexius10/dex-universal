@@ -38,6 +38,7 @@
   <section>
     <h2>Hack en edición: {hijoActivo.manifiesto.nombre}</h2>
     <p>Extiende <b>{todos.find(p => p.id === hijoActivo.manifiesto.extiende)?.nombre ?? hijoActivo.manifiesto.extiende}</b> · {contarCambios(hijoActivo)} cambios guardados</p>
+    <p class="nota">Estos cambios solo afectan a los datos que usa la app (consulta y validación de partidas). No modifican tu ROM ni tu partida.</p>
     <p class="sub">Edita desde las fichas de Pokémon y movimientos (botón Editar) y desde la tabla de tipos. Los cambios se guardan en este navegador; exporta el .json para conservarlos o compartirlos.</p>
     <div class="acciones">
       <button class="prim" onclick={copiar}>Copiar JSON</button>

@@ -7,13 +7,16 @@
   import Movimiento from './components/Movimiento.svelte';
   import Tipos from './components/Tipos.svelte';
   import Paquetes from './components/Paquetes.svelte';
+  import Partida from './components/Partida.svelte';
+  import PokemonPartida from './components/PokemonPartida.svelte';
 
-  const VISTAS = [['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['paquetes', 'Paquetes']];
+  const VISTAS = [['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['paquetes', 'Paquetes']];
   let indice = $state.raw([]), importados = $state.raw([]);
   let actual = $state(''), ix = $state.raw(null), validacion = $state.raw(null);
   let edHijo = $state.raw(null), edBase = $state.raw(null);
   let cargando = $state(true), error = $state(''), mensaje = $state('');
-  let vista = $state('pokedex'), pila = $state([]);
+  let vista = $state('partida'), pila = $state([]);
+  let mapa = $state.raw(null), sav = $state.raw(null);
   let fPoke = $state({ texto: '', tipo: '', formas: true, mod: false }), fMov = $state({ texto: '', tipo: '', cat: '' }), selTipos = $state(['', '']);
 
   const leerHash = () => { const h = location.hash.slice(1); if (VISTAS.some(v => v[0] === h)) { vista = h; pila = []; } };
@@ -104,6 +107,16 @@
     await elegir(id);
   }
 
+  function abrirPk(pk, especieDe) { pila = [...pila, { tipo: 'pk', pk, especieDe }]; scrollTo(0, 0); }
+  const oficialBW = () => cargarResuelto('negro-blanco', importados);
+  async function guardarPaqueteRom(p) {
+    const id = p.manifiesto.id;
+    olvidarCrudo(id);
+    importados = [...importados.filter(x => x.manifiesto.id !== id), p];
+    try { await guardarImportado(p); } catch { error = 'El paquete de la ROM solo se mantiene en esta sesión (el navegador no permite guardarlo).'; }
+    await elegir(id);
+  }
+
   async function borrar(id) {
     await borrarImportado(id); olvidarCrudo(id);
     importados = importados.filter(p => p.manifiesto.id !== id);
@@ -115,6 +128,7 @@
     addEventListener('hashchange', leerHash);
     try {
       indice = await (await fetch('paquetes/indice.json')).json();
+      try { mapa = await (await fetch('mapas/gen5.json')).json(); } catch { mapa = null; }
       importados = await listarImportados();
       let ini = 'escarlata-purpura';
       try { ini = localStorage.getItem('dex-paquete') || ini; } catch {}
@@ -141,12 +155,15 @@
 <main>
   {#if error}<p class="error">{error}</p>{/if}
   {#if cargando}<p class="sub">Cargando {nombreActual}…</p>{/if}
-  {#if ix && !cargando}
+  {#if ix}
     {#if detalle}
       <button class="volver" onclick={volver}>← Volver</button>
       {#if detalle.tipo === 'especie' && ix.especies.has(detalle.id)}<Especie {ix} id={detalle.id} {abrir} {ed} />
       {:else if detalle.tipo === 'movimiento' && ix.movimientos.has(detalle.id)}<Movimiento {ix} id={detalle.id} {abrir} {ed} />
+      {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} {mapa} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} />
       {:else}<p class="sub">No existe en este paquete.</p>{/if}
+    {:else if vista === 'partida'}
+      {#if mapa}<Partida {ix} {mapa} bind:sav {abrirPk} {guardarPaqueteRom} {oficialBW} {actual} />{:else}<p class="error">No se pudo cargar la tabla de índices de Gen 5.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />
     {:else if vista === 'tipos'}<Tipos {ix} {ed} bind:sel={selTipos} />

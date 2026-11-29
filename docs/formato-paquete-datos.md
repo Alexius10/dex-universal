@@ -81,7 +81,7 @@ Las secciones son listas de entidades con `id`, salvo `manifiesto`, `reglas`, `t
 - `evoluciones.metodo`: `subir_nivel`, `intercambio`, `usar_objeto`, `muda`, `otro`.
 - `evoluciones.condiciones` (todas opcionales): `nivel_minimo`, `objeto`, `objeto_equipado`, `momento` (`dia`/`noche`/`atardecer`), `amistad_minima`, `afecto_minimo`, `belleza_minima`, `movimiento`, `tipo_movimiento`, `ubicacion`, `genero`, `ataque_vs_defensa`, `especie_en_equipo`, `tipo_en_equipo`, `intercambio_por`, `lluvia`, `consola_boca_abajo`, `cerca_de_roca`, `detalle`.
 - `aprendizaje.nivel`: nivel 0 = se aprende al evolucionar (Gen 7+).
-- Formas: `forma_de` (id de la forma base, o `null` si la base no está en el juego), `tipo_forma` (`regional`, `alternativa`, `mega`, `gigamax`, `primigenia`), `requiere_objeto`. Si una forma tiene el aprendizaje vacío, la app usa el de su forma base.
+- Formas: `forma_de` (id de la forma base, o `null` si la base no está en el juego), `tipo_forma` (`regional`, `alternativa`, `mega`, `gigamax`, `primigenia`), `requiere_objeto`. Los paquetes extraídos de una ROM añaden `indice_forma` (número de forma que usa el juego en sus partidas) para identificar la forma de cada Pokémon del .sav. Si una forma tiene el aprendizaje vacío, la app usa el de su forma base.
 
 ## 7. movimientos
 
