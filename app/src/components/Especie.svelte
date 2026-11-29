@@ -1,10 +1,11 @@
 <script>
   import TipoBadge from './TipoBadge.svelte';
   import EditorEspecie from './EditorEspecie.svelte';
+  import EditorAprendizaje from './EditorAprendizaje.svelte';
   import { aprendizajeDe } from '../lib/datos.js';
   import { STAT_NOMBRE, CRECIMIENTO, CATEGORIA, perfilDefensivo, fmtMult, textoEvolucion, nombreDe, categoriaMov } from '../lib/ui.js';
   let { ix, id, abrir, ed } = $props();
-  let editando = $state(false);
+  let editando = $state(false), editandoAp = $state(false), confirmar = $state(false);
   const e = $derived(ix.especies.get(id));
   const ap = $derived(aprendizajeDe(ix, e));
   const perfil = $derived(perfilDefensivo(ix, e.tipos));
@@ -38,11 +39,22 @@
     <div class="tipos">{#each e.tipos as t}<TipoBadge {ix} id={t} />{/each}</div>
     {#if ed.activo}
       <div class="edbar">
-        {#if ed.modificado('especies', e.id)}<span class="mod">Modificado</span>{/if}
+        {#if ed.modificado('especies', e.id) && !ed.nuevo('especies', e.id)}<span class="mod">Modificado</span>{/if}
         {#if ed.nuevo('especies', e.id)}<span class="mod">Nuevo</span>{/if}
         <button class="peq" onclick={() => (editando = !editando)}>{editando ? 'Cerrar editor' : 'Editar'}</button>
         {#if ed.modificado('especies', e.id) && !ed.nuevo('especies', e.id)}<button class="peq" onclick={() => { ed.restaurar('especies', e.id); editando = false; }}>Restaurar original</button>{/if}
+        <button class="peq" onclick={() => ed.duplicar('especies', e)}>Duplicar</button>
+        <button class="peq peligro" onclick={() => (confirmar = true)}>Eliminar</button>
       </div>
+      {#if confirmar}
+        {@const evoA = ix.p.especies.filter(x => (x.evoluciones ?? []).some(v => v.a === e.id))}
+        {@const formasDe = ix.p.especies.filter(x => x.forma_de === e.id)}
+        <div class="confirma">
+          <p>¿Eliminar {e.nombre} de este hack?{#if evoA.length}{' '}{evoA.map(x => x.nombre).join(', ')} evoluciona{evoA.length > 1 ? 'n' : ''} a él: esa evolución quedará rota (aviso en Paquetes).{/if}{#if formasDe.length}{' '}Tiene {formasDe.length} forma(s) que quedarán sin base.{/if}</p>
+          <p class="sub">Se puede deshacer desde Paquetes → Eliminados.</p>
+          <div class="acciones"><button class="prim peligro" onclick={() => { confirmar = false; ed.eliminar('especies', e.id); }}>Eliminar</button><button onclick={() => (confirmar = false)}>Cancelar</button></div>
+        </div>
+      {/if}
       {#if editando}{#key e.id}<EditorEspecie {ix} {e} guardar={x => { ed.guardar('especies', x); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
     {/if}
     {#if e.forma_de}<p class="sub">Forma de <button class="enlace" onclick={() => abrir('especie', e.forma_de)}>{nombreDe(ix.especies, e.forma_de)}</button></p>{/if}
@@ -103,6 +115,10 @@
   <section>
     <h2>Movimientos</h2>
     {#if ap.heredado}<p class="sub">Usa los movimientos de {nombreDe(ix.especies, ap.heredado)}.</p>{/if}
+    {#if ed.activo}
+      <div class="edbar"><button class="peq" onclick={() => (editandoAp = !editandoAp)}>{editandoAp ? 'Cerrar editor de movimientos' : 'Editar movimientos'}</button></div>
+      {#if editandoAp}{#key e.id}<EditorAprendizaje {ix} {e} {ap} guardar={x => { ed.guardar('especies', x); editandoAp = false; }} cerrar={() => (editandoAp = false)} />{/key}{/if}
+    {/if}
     <div class="pestanas" role="tablist">
       {#each metodos as [k, t]}<button role="tab" aria-selected={pestana === k} class:on={pestana === k} onclick={() => (pestana = k)}>{t} <small>{(ap[k] ?? []).length}</small></button>{/each}
     </div>

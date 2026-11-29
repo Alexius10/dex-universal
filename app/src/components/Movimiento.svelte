@@ -3,7 +3,7 @@
   import EditorMovimiento from './EditorMovimiento.svelte';
   import { CATEGORIA, EFECTO, categoriaMov, nombreDe } from '../lib/ui.js';
   let { ix, id, abrir, ed } = $props();
-  let editando = $state(false);
+  let editando = $state(false), confirmar = $state(false);
   const m = $derived(ix.movimientos.get(id));
   const cat = $derived(categoriaMov(ix, m));
   const quien = $derived.by(() => {
@@ -18,13 +18,23 @@
 <article class="ficha">
   <header>
     <h1>{m.nombre}</h1>
+    {#if ed.activo && ed.nuevo('movimientos', m.id)}<span class="mod">Nuevo</span>{/if}
     <div class="tipos"><TipoBadge {ix} id={m.tipo} /> <span class="cat">{CATEGORIA[cat] ?? '—'}</span></div>
     {#if ed.activo}
       <div class="edbar">
-        {#if ed.modificado('movimientos', m.id)}<span class="mod">Modificado</span>{/if}
+        {#if ed.modificado('movimientos', m.id) && !ed.nuevo('movimientos', m.id)}<span class="mod">Modificado</span>{/if}
         <button class="peq" onclick={() => (editando = !editando)}>{editando ? 'Cerrar editor' : 'Editar'}</button>
         {#if ed.modificado('movimientos', m.id) && !ed.nuevo('movimientos', m.id)}<button class="peq" onclick={() => { ed.restaurar('movimientos', m.id); editando = false; }}>Restaurar original</button>{/if}
+        <button class="peq peligro" onclick={() => (confirmar = true)}>Eliminar</button>
       </div>
+      {#if confirmar}
+        {@const n = new Set((ix.aprendices.get(m.id) ?? []).map(a => a.especie)).size}
+        <div class="confirma">
+          <p>¿Eliminar {m.nombre} de este hack?{#if n}{' '}Lo aprenden {n} Pokémon: desaparecerá de sus listas (aviso en Paquetes).{/if}{#if mq}{' '}También lo enseña la {mq.nombre}.{/if}</p>
+          <p class="sub">Se puede deshacer desde Paquetes → Eliminados.</p>
+          <div class="acciones"><button class="prim peligro" onclick={() => { confirmar = false; ed.eliminar('movimientos', m.id); }}>Eliminar</button><button onclick={() => (confirmar = false)}>Cancelar</button></div>
+        </div>
+      {/if}
       {#if editando}{#key m.id}<EditorMovimiento {ix} {m} guardar={x => { ed.guardar('movimientos', x); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
     {/if}
     {#if !m.categoria && cat && cat !== 'estado'}<p class="sub">Categoría deducida del tipo (regla de esta generación).</p>{/if}

@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { cargarResuelto, validar, indexar, listarImportados, guardarImportado, borrarImportado, olvidarCrudo, resolver, fijarEntidad, restaurarEntidad, fijarCelda, nuevoHijo } from './lib/datos.js';
+  import { cargarResuelto, validar, indexar, listarImportados, guardarImportado, borrarImportado, olvidarCrudo, resolver, fijarEntidad, restaurarEntidad, fijarCelda, nuevoHijo, eliminarEntidad, restaurarEliminado, idLibre, aprendizajeDe } from './lib/datos.js';
   import Pokedex from './components/Pokedex.svelte';
   import Especie from './components/Especie.svelte';
   import Movimientos from './components/Movimientos.svelte';
@@ -72,7 +72,31 @@
     restaurar: (s, id) => aplicar(restaurarEntidad(edHijo, s, id)),
     celda: (a, d, v) => aplicar(fijarCelda(edHijo, edBase, a, d, v)),
     celdaModificada: (a, d) => edHijo?.tabla_tipos?.[a]?.[d] !== undefined,
+    eliminar: async (s, id) => { await aplicar(eliminarEntidad(edHijo, edBase, s, id)); pila = pila.filter(x => x.id !== id); },
+    duplicar: (s, ent) => {
+      const c = { ...structuredClone(ent), nombre: `${ent.nombre} (copia)` };
+      if (s === 'especies') { const { heredado, ...ap } = aprendizajeDe(ix, ent); c.aprendizaje = structuredClone(ap); }
+      return crear(s, c);
+    },
+    crearEspecie: nombre => {
+      const r = ix.reglas, max = Math.max(0, ...ix.p.especies.map(e => e.numero ?? 0));
+      const e = { nombre, numero: max + 1, tipos: [ix.p.tipos[0].id], stats: Object.fromEntries(r.stats.map(s => [s, 50])),
+        habilidades: [], crecimiento: 'medio', ratio_captura: 45, evoluciones: [], aprendizaje: { nivel: [], maquinas: [], huevo: [], tutor: [] } };
+      if (r.genero) e.ratio_hembra = 0.5;
+      return crear('especies', e);
+    },
+    crearMovimiento: nombre => crear('movimientos', { nombre, tipo: ix.p.tipos[0].id, categoria: ix.reglas.categoria_dano === 'por_tipo' ? null : 'fisico',
+      potencia: 40, precision: 100, pp: 20, prioridad: 0, efecto: null, descripcion: '', descripcion_de: null, descripcion_cambio: false }),
   });
+  async function crear(s, ent) {
+    const usados = new Set([...ix.p[s].map(x => x.id), ...edBase[s].map(x => x.id)]);
+    const id = idLibre(ent.nombre.replace(/ \(copia\)$/, '-copia'), usados);
+    const nueva = { ...ent, id };
+    delete nueva.forma_de; delete nueva.tipo_forma; delete nueva.requiere_objeto;
+    await aplicar(fijarEntidad(edHijo, edBase, s, nueva));
+    abrir(s === 'especies' ? 'especie' : 'movimiento', id);
+  }
+  const nombreBase = (s, id) => edBase?.[s]?.find(x => x.id === id)?.nombre ?? id;
   async function crearHack(id, nombre, baseId) {
     const h = nuevoHijo(id, nombre, baseId);
     importados = [...importados, h];
@@ -129,6 +153,6 @@
     {/if}
   {/if}
   {#if vista === 'paquetes' && !detalle && indice.length}
-    <Paquetes {indice} {importados} {actual} {validacion} {elegir} {importar} {borrar} {crearHack} hijoActivo={edHijo} {mensaje} />
+    <Paquetes {indice} {importados} {actual} {validacion} {elegir} {importar} {borrar} {crearHack} hijoActivo={edHijo} restaurarEliminado={(s, id) => aplicar(restaurarEliminado(edHijo, s, id))} {nombreBase} {mensaje} />
   {/if}
 </main>

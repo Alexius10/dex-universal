@@ -2,6 +2,7 @@
   import TipoBadge from './TipoBadge.svelte';
   import { normalizar, CATEGORIA, categoriaMov } from '../lib/ui.js';
   let { ix, abrir, ed, filtro = $bindable({ texto: '', tipo: '', cat: '' }) } = $props();
+  let nombreNuevo = $state('');
   const lista = $derived.by(() => {
     const q = normalizar(filtro.texto.trim());
     return ix.p.movimientos.filter(m =>
@@ -22,6 +23,12 @@
     {#each Object.entries(CATEGORIA) as [k, v]}<option value={k}>{v}</option>{/each}
   </select>
 </div>
+{#if ed.activo}
+  <form class="nuevo" onsubmit={ev => { ev.preventDefault(); if (nombreNuevo.trim()) { ed.crearMovimiento(nombreNuevo.trim()); nombreNuevo = ''; } }}>
+    <input placeholder="Nombre del nuevo movimiento" aria-label="Nombre del nuevo movimiento" bind:value={nombreNuevo} />
+    <button type="submit" disabled={!nombreNuevo.trim()}>Crear movimiento</button>
+  </form>
+{/if}
 <p class="cuenta">{lista.length} resultados</p>
 <table class="movs">
   <thead><tr><th>Movimiento</th><th>Tipo</th><th class="colcat">Cat.</th><th class="n">Pot.</th><th class="n">Prec.</th><th class="n">PP</th></tr></thead>

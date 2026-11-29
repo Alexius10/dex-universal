@@ -1,6 +1,6 @@
 <script>
   import { contarCambios } from '../lib/datos.js';
-  let { indice, importados, actual, validacion, elegir, importar, borrar, crearHack, hijoActivo, mensaje } = $props();
+  let { indice, importados, actual, validacion, elegir, importar, borrar, crearHack, hijoActivo, restaurarEliminado, nombreBase, mensaje } = $props();
   let input;
   let baseNuevo = $state(actual), nombreNuevo = $state(''), errNuevo = $state('');
   let copiado = $state(''), verJson = $state(false);
@@ -45,6 +45,14 @@
       <button onclick={() => (verJson = !verJson)}>{verJson ? 'Ocultar JSON' : 'Ver JSON'}</button>
     </div>
     {#if copiado}<p class="msg">{copiado}</p>{/if}
+    {#if Object.values(hijoActivo.eliminar ?? {}).some(l => l.length)}
+      <h3>Eliminados</h3>
+      <ul class="paqs">
+        {#each Object.entries(hijoActivo.eliminar) as [s, ids]}
+          {#each ids as id}<li><span>{nombreBase(s, id)}</span> <small>{s === 'especies' ? 'Pokémon' : s === 'movimientos' ? 'Movimiento' : s}</small><button class="peq" onclick={() => restaurarEliminado(s, id)}>Restaurar</button></li>{/each}
+        {/each}
+      </ul>
+    {/if}
     {#if verJson}<textarea class="json" readonly value={json} onfocus={e => e.currentTarget.select()}></textarea>{/if}
   </section>
 {/if}

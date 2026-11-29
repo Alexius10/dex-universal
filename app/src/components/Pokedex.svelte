@@ -2,6 +2,7 @@
   import TipoBadge from './TipoBadge.svelte';
   import { normalizar } from '../lib/ui.js';
   let { ix, abrir, ed, filtro = $bindable({ texto: '', tipo: '', formas: true, mod: false }) } = $props();
+  let nombreNuevo = $state('');
   const lista = $derived.by(() => {
     const q = normalizar(filtro.texto.trim());
     return ix.p.especies.filter(e =>
@@ -20,6 +21,12 @@
   <label class="chk"><input type="checkbox" bind:checked={filtro.formas} /> Formas</label>
   {#if ed.activo}<label class="chk"><input type="checkbox" bind:checked={filtro.mod} /> Solo modificados</label>{/if}
 </div>
+{#if ed.activo}
+  <form class="nuevo" onsubmit={ev => { ev.preventDefault(); if (nombreNuevo.trim()) { ed.crearEspecie(nombreNuevo.trim()); nombreNuevo = ''; } }}>
+    <input placeholder="Nombre del nuevo Pokémon" aria-label="Nombre del nuevo Pokémon" bind:value={nombreNuevo} />
+    <button type="submit" disabled={!nombreNuevo.trim()}>Crear Pokémon</button>
+  </form>
+{/if}
 <p class="cuenta">{lista.length} resultados</p>
 <ul class="lista">
   {#each lista as e (e.id)}

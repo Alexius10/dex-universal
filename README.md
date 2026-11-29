@@ -40,3 +40,4 @@ Cada push a `main` construye la app y la publica en GitHub Pages (`.github/workf
 - v0.1: Pokédex, movimientos, tabla de tipos, importar paquetes.
 - v0.2: editor de hacks (especies, movimientos, tabla de tipos), exportar JSON.
 - v0.3: descripciones en todos los juegos (texto del juego posterior más cercano cuando falta en español, con aviso si la mecánica cambió).
+- v0.4: editor de movimientos aprendidos (nivel, máquina, huevo, tutor); crear, duplicar y eliminar Pokémon; crear y eliminar movimientos; restaurar eliminados.

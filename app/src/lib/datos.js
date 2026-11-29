@@ -211,5 +211,31 @@ export function contarCambios(hijo) {
 }
 
 export function nuevoHijo(id, nombre, baseId) {
-  return { manifiesto: { id, nombre, version: '0.1.0', formato: '0.4', extiende: baseId, autor: '', notas: '' } };
+  return { manifiesto: { id, nombre, version: '0.1.0', formato: '0.5', extiende: baseId, autor: '', notas: '' } };
+}
+
+/** Borra una entidad: si existe en el base, se anota en `eliminar`; si es nueva, desaparece del hijo. */
+export function eliminarEntidad(hijo, base, seccion, id) {
+  let h = restaurarEntidad(hijo, seccion, id);
+  if (base[seccion].some(e => e.id === id)) {
+    h.eliminar = { ...(h.eliminar ?? {}) };
+    h.eliminar[seccion] = [...new Set([...(h.eliminar[seccion] ?? []), id])];
+  }
+  return h;
+}
+
+export function restaurarEliminado(hijo, seccion, id) {
+  const h = structuredClone(hijo);
+  if (!h.eliminar?.[seccion]) return h;
+  h.eliminar[seccion] = h.eliminar[seccion].filter(x => x !== id);
+  if (!h.eliminar[seccion].length) delete h.eliminar[seccion];
+  if (!Object.keys(h.eliminar).length) delete h.eliminar;
+  return h;
+}
+
+export function idLibre(base, existentes) {
+  const limpio = (base || 'nuevo').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'nuevo';
+  let id = limpio, n = 2;
+  while (existentes.has(id)) id = `${limpio}-${n++}`;
+  return id;
 }
