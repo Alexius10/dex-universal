@@ -17,6 +17,15 @@ const G4 = {
   tm: 92, tmExtra: 0,
 };
 export const FAMILIAS = {
+  pt: {
+    ...G4, nombre: 'Platino', oficial: 'platino', rutaTextos: 'msgdata/pl_msg.narc',
+    personal: 'poketool/personal/pl_personal.narc', aprend: 'poketool/personal/wotbl.narc', evos: 'poketool/personal/evo.narc', movs: 'poketool/waza/pl_waza_tbl.narc',
+    huevoOverlay: 5, entrenadores: 'poketool/trainer/trdata.narc',
+    textos: { especies: 412, movimientos: 647, descMov: 646, habilidades: 610, descHab: 612, objetos: 392, descObj: 391, tipos: 624 },
+    max: { especies: 493, movimientos: 467, habilidades: 123, objetos: 467 }, especiales: [494, 495],
+    mo: [15, 19, 57, 70, 432, 249, 127, 431], combateDoble: 2,
+    formas: { 386: 496, 413: 499, 487: 501, 492: 502, 479: 503 },
+  },
   hgss: {
     ...G4, nombre: 'HeartGold / SoulSilver', oficial: 'heartgold-soulsilver', huevo: 'a/2/2/9', entrenadores: 'a/0/5/5',
     textos: { especies: 237, movimientos: 750, descMov: 749, habilidades: 720, descHab: 722, objetos: 222, descObj: 221, tipos: 735 },
@@ -42,6 +51,7 @@ export const FAMILIAS = {
 export function detectarFamilia(titulo, codigo) {
   const t = (titulo || '').toUpperCase(), c = (codigo || '').slice(0, 3);
   if (/^POKEMON (HG|SS)\b/.test(t) || c === 'IPK' || c === 'IPG') return 'hgss';
+  if (/^POKEMON PL\b/.test(t) || c === 'CPU') return 'pt';
   if (/^POKEMON [BW]2/.test(t) || c === 'IRE' || c === 'IRD') return 'b2w2';
   if (/^POKEMON [BW]\b/.test(t) || c === 'IRB' || c === 'IRA') return 'bw';
   return null;
@@ -193,7 +203,7 @@ async function buscarTablaTipos4(rom, n) {
 export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre } = {}) {
   const rom = await abrirNDS(leer);
   const fam = detectarFamilia(rom.titulo, rom.codigo);
-  if (!fam) throw new Error(`Esta ROM ("${rom.titulo}", ${rom.codigo}) no es de un juego base admitido. Por ahora: HeartGold/SoulSilver, Negro/Blanco y Negro 2/Blanco 2.`);
+  if (!fam) throw new Error(`Esta ROM ("${rom.titulo}", ${rom.codigo}) no es de un juego base admitido. Por ahora: Platino, HeartGold/SoulSilver, Negro/Blanco y Negro 2/Blanco 2.`);
   const F = FAMILIAS[fam];
   if (typeof mapa === 'function') mapa = await mapa(F.gen);
   const oficial = await cargarOficial(F.oficial);
@@ -212,14 +222,26 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   const evos = narc(await rom.archivo(F.evos));
   const movs = narc(await rom.archivo(F.movs));
   let huevos = [];
-  try { huevos = narc(await rom.archivo(F.huevo)); } catch { avisos.push('No se encontraron los movimientos huevo en la ROM.'); }
-  // 4.ª gen: un solo archivo con bloques "especie + 20000" seguidos de sus movimientos
+  // 4.ª gen: una tabla con bloques "especie + 20000" seguidos de sus movimientos (archivo propio en HGSS, dentro de un overlay en Platino)
+  let tablaHuevo4 = null, iniHuevo4 = 0;
+  try {
+    if (F.huevoOverlay != null) {
+      const ov = (await rom.overlays()).find(o => o.id === F.huevoOverlay);
+      tablaHuevo4 = await rom.overlay(ov);
+      iniHuevo4 = -1;
+      for (let o = 0; o + 3 < tablaHuevo4.length; o += 2) if (u16(tablaHuevo4, o) === 20001 && u16(tablaHuevo4, o + 2) < 1000) { iniHuevo4 = o; break; }
+      if (iniHuevo4 < 0) throw new Error();
+    } else {
+      huevos = narc(await rom.archivo(F.huevo));
+      if (F.gen === 4) tablaHuevo4 = huevos[0];
+    }
+  } catch { avisos.push('No se encontraron los movimientos huevo en la ROM.'); }
   let huevos4 = null;
-  if (F.gen === 4 && huevos[0]) {
+  if (F.gen === 4 && tablaHuevo4) {
     huevos4 = new Map();
-    const h = huevos[0];
+    const h = tablaHuevo4;
     let actual = null;
-    for (let o = 0; o + 1 < h.length; o += 2) {
+    for (let o = iniHuevo4; o + 1 < h.length; o += 2) {
       const v = u16(h, o);
       if (v === 0xffff) break;
       if (v > 20000) { actual = v - 20000; huevos4.set(actual, []); } else if (actual) huevos4.get(actual).push(v);

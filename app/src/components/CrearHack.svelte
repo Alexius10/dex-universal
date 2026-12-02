@@ -75,7 +75,7 @@
   // ---- Entrenadores: tipo de combate
   const TODOS = [['individual', 'Individual'], ['doble', 'Doble'], ['triple', 'Triple'], ['rotatorio', 'Rotatorio']];
   // En 4.ª generación solo hay combates individuales y dobles
-  const COMBATES = $derived(hack?.base.manifiesto.juego_base === 'hgss' ? TODOS.slice(0, 2) : TODOS);
+  const COMBATES = $derived(['hgss', 'pt'].includes(hack?.base.manifiesto.juego_base) ? TODOS.slice(0, 2) : TODOS);
   const MIN = { individual: 1, doble: 2, triple: 3, rotatorio: 3 };
   let buscaEnt = $state(''), soloEsp = $state(true), guardandoEnt = $state(false);
   const ents = $derived(ix.p.entrenadores ?? []);
@@ -96,7 +96,7 @@
 <section class="hack">
   <h1>Crear hack</h1>
   {#if !hack}
-    <p class="sub">Parte de una ROM de <b>HeartGold / SoulSilver</b>, <b>Negro / Blanco</b> o <b>Negro 2 / Blanco 2</b> (limpia o de un hack que ya juegues), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
+    <p class="sub">Parte de una ROM de <b>Platino</b>, <b>HeartGold / SoulSilver</b>, <b>Negro / Blanco</b> o <b>Negro 2 / Blanco 2</b> (limpia o de un hack que ya juegues), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
     <div class="archivo">
       <div class="arch-cab"><span class="paso">1</span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
       <label class="campo">Nombre del hack<input bind:value={nombre} placeholder="Mi hack" aria-label="Nombre del nuevo hack" /></label>
