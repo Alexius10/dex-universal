@@ -11,7 +11,11 @@
     while (x && !x.motor && x.extiende && g++ < 10) x = indice.find(i => i.id === x.extiende);
     return Number((x?.motor ?? 'gen0').replace('gen', ''));
   };
-  const porGen = $derived(Object.entries(Object.groupBy(indice, p => motorDe(p))).sort((a, b) => a[0] - b[0]));
+  const porGen = $derived.by(() => {
+    const g = new Map();
+    for (const p of indice) { const k = motorDe(p); if (!g.has(k)) g.set(k, []); g.get(k).push(p); }
+    return [...g.entries()].sort((a, b) => a[0] - b[0]);
+  });
   const origen = p => p.manifiesto.autor === 'Extraído de la ROM del usuario' ? 'Leído de tu ROM' : p.manifiesto.extiende ? `Copia editable · ${nCambios(p)}` : 'Importado';
   const nCambios = p => { const n = contarCambios(p); return `${n} ${n === 1 ? 'cambio' : 'cambios'}`; };
   const json = $derived(hijoActivo ? JSON.stringify(hijoActivo, null, 1) : '');
@@ -22,6 +26,16 @@
     if (todos.some(p => p.id === id)) return (errNuevo = 'Ya existe uno con ese nombre.');
     await crearHack(id, nombreNuevo.trim(), baseNuevo);
     nombreNuevo = '';
+  }
+  // Quitar pide confirmación; si otros datos dependen de este (copias editables, hacks), se quitan también
+  function quitar(p) {
+    const id = p.manifiesto.id;
+    const dep = [];
+    const buscar = x => { for (const h of importados) if (h.manifiesto.extiende === x && !dep.includes(h)) { dep.push(h); buscar(h.manifiesto.id); } };
+    buscar(id);
+    const txt = `¿Quitar «${p.manifiesto.nombre}» de este dispositivo?` + (dep.length ? `\n\nTambién se quitarán ${dep.length === 1 ? 'esta copia, que depende' : `estas ${dep.length} copias, que dependen`} de él: ${dep.map(h => h.manifiesto.nombre).join(', ')}.` : '') + '\n\nNo se puede deshacer.';
+    if (!confirm(txt)) return;
+    borrar([...dep.reverse().map(h => h.manifiesto.id), id]);
   }
   async function copiar() {
     try { await navigator.clipboard.writeText(json); copiado = 'Copiado al portapapeles.'; }
@@ -47,7 +61,7 @@
       {#each importados as p (p.manifiesto.id)}
         <li class:on={actual === p.manifiesto.id}>
           <button class="juego-item" onclick={() => elegir(p.manifiesto.id)}><b>{p.manifiesto.nombre}</b><small>{origen(p)}</small></button>
-          <button class="peq" onclick={() => borrar(p.manifiesto.id)} aria-label={`Quitar ${p.manifiesto.nombre}`}>Quitar</button>
+          <button class="peq" onclick={() => quitar(p)} aria-label={`Quitar ${p.manifiesto.nombre}`}>Quitar</button>
         </li>
       {/each}
     </ul>

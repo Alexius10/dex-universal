@@ -641,14 +641,14 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         if (!z.metodos.length) return;
         const metodos = z.metodos.map(m => ({
           clave: m.clave, nombre: m.nombre + (m.temporada != null ? ` (${TEMPORADAS[m.temporada]})` : ''), temporada: m.temporada ?? null, tasa: m.tasa,
-          ...(m.nivel_unico ? { nivel_unico: true } : {}), ...(m.grupo_niveles ? { grupo_niveles: m.grupo_niveles } : {}),
+          ...(m.nivel_unico ? { nivel_unico: true } : {}), ...(m.sin_nivel ? { sin_nivel: true } : {}), ...(m.grupo_niveles ? { grupo_niveles: m.grupo_niveles } : {}),
           ranuras: m.ranuras.map(r => ({ especie: r.esp ? (r.forma ? formaDe5.get(`${esp(r.esp)}|${r.forma}`) ?? esp(r.esp) : esp(r.esp)) : null, nivel_min: r.min, nivel_max: r.max, prob: r.prob, crudo: { forma: r.forma } })),
         }));
         lista.push({ indice: i, nombre: nombreDe.get(i) || `Zona ${i}`, temporadas: z.temporadas, metodos });
       });
       const unicos = nombresUnicos(lista.map(z => z.nombre));
       lista.forEach((z, k) => zonas.push({ id: `zona-${z.indice}`, ...z, nombre: unicos[k] }));
-      if (fam === 'pt') avisos.push('Platino: se editan la hierba, el surf y la pesca; las variantes de día/noche, enjambres, Pokéradar y los Pokémon que aparecen con un cartucho de GBA se conservan como están.');
+      if (fam === 'pt') avisos.push('Platino: se editan la hierba (también de día y de noche), el surf y la pesca; los enjambres, Pokéradar y los Pokémon que aparecen con un cartucho de GBA se conservan como están.');
       if (fam === 'hgss') avisos.push('HeartGold/SoulSilver: los enjambres y los Pokémon de la radio (Hoenn/Sinnoh) se conservan como están.');
     }
   } catch { avisos.push('No se pudieron leer los Pokémon salvajes.'); }

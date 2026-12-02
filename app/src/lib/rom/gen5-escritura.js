@@ -160,7 +160,7 @@ export function escribirGen5(buffer, base, editado) {
       if (m.tipo !== o.tipo) { d[O.tipo] = idx(iTipo, m.tipo, 'El tipo'); hechos.push('tipo'); }
       if (m.categoria !== o.categoria && g3) noAplicados.push(`${m.nombre}: en la 3.ª generación la categoría (física o especial) depende del tipo; no se puede elegir.`);
       else if (m.categoria !== o.categoria) { const k = (g4 ? CLASE4 : CLASE).indexOf(m.categoria); if (k < 0) throw new Error('categoría desconocida'); d[O.clase] = k; hechos.push('categoría'); }
-      if (m.potencia !== o.potencia) { if (m.potencia != null && !(m.potencia >= 2 && m.potencia <= 255)) throw new Error('potencia fuera de rango (2-255)'); d[O.pot] = m.potencia ?? 0; hechos.push('potencia'); }
+      if (m.potencia !== o.potencia) { if (m.potencia != null && !(m.potencia >= 1 && m.potencia <= 255)) throw new Error('potencia fuera de rango (1-255)'); d[O.pot] = m.potencia ?? 0; hechos.push('potencia'); }
       if (m.precision !== o.precision) { if (m.precision != null && !(m.precision >= 1 && m.precision <= 100)) throw new Error('precisión fuera de rango (1-100)'); d[O.prec] = m.precision ?? (g4 ? 0 : 101); hechos.push('precisión'); }
       if (m.pp !== o.pp) { if (!(m.pp >= 1 && m.pp <= 64)) throw new Error('PP fuera de rango (1-64)'); d[O.pp] = m.pp; hechos.push('PP'); }
       if (m.prioridad !== o.prioridad) { if (!(m.prioridad >= -7 && m.prioridad <= 7)) throw new Error('prioridad fuera de rango (-7 a 7)'); d[O.prio] = m.prioridad & 255; hechos.push('prioridad'); }

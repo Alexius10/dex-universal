@@ -57,15 +57,17 @@
       <select bind:value={met} aria-label="Forma de encuentro">{#each copia.metodos as x, k}<option value={k}>{x.nombre}</option>{/each}</select>
     </label>
   {:else}<p class="sub">{m.nombre}</p>{/if}
+  {#if m.sin_nivel}<p class="nota">Estos Pokémon sustituyen a las ranuras 3 y 4 de «Hierba» en esa franja del día y usan sus niveles; los niveles se cambian allí.</p>{/if}
   {#if comunes}<p class="nota">En este juego los niveles de la hierba son los mismos por la mañana, de día y de noche: al cambiar uno cambia en las tres.</p>{/if}
   <table>
-    <thead><tr><th>%</th><th>Pokémon</th>{#if m.nivel_unico}<th>Nivel</th>{:else}<th>Mín.</th><th>Máx.</th>{/if}</tr></thead>
+    <thead><tr><th>%</th><th>Pokémon</th>{#if m.sin_nivel}{:else if m.nivel_unico}<th>Nivel</th>{:else}<th>Mín.</th><th>Máx.</th>{/if}</tr></thead>
     <tbody>
       {#each m.ranuras as r, j (met + '-' + j)}
         <tr>
           <td class="p">{r.prob}</td>
           <td><input list="espz-{uid}" bind:value={filas[met][j].esp} aria-label="Pokémon de la ranura {j + 1}" /></td>
-          {#if m.nivel_unico}
+          {#if m.sin_nivel}
+          {:else if m.nivel_unico}
             <td><input type="number" min="1" max="100" value={filas[met][j].min} oninput={e => nivel(j, e.currentTarget.value)} aria-label="Nivel de la ranura {j + 1}" /></td>
           {:else}
             <td><input type="number" min="1" max="100" bind:value={filas[met][j].min} aria-label="Nivel mínimo de la ranura {j + 1}" /></td>

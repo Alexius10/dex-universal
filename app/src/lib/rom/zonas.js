@@ -57,6 +57,7 @@ const u32 = (d, o) => (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 
 const w32 = (d, o, v) => { w16(d, o, v & 0xffff); w16(d, o + 2, v >>> 16); };
 const ROCA = [90, 10];
 // Platino: hierba (tasa u32 + 12 × (nivel u32, especie u32)); agua: tasa u32 + 5 × (máx, mín, relleno, especie u32)
+const FRANJAS_PT = [['hierba_dia', 'Hierba de día (ranuras 3 y 4)', 108], ['hierba_noche', 'Hierba de noche (ranuras 3 y 4)', 116]];
 const AGUA_PT = [['surf', 'Surf', 204, SURF], ['cana_vieja', 'Caña Vieja', 292, [60, 30, 5, 4, 1]], ['cana_buena', 'Caña Buena', 336, PESCA], ['supercana', 'Supercaña', 380, PESCA]];
 // HeartGold/SoulSilver: tasas u8; niveles de hierba comunes y especies de mañana, día y noche; agua: 5 × (mín, máx, especie u16)
 const HIERBA_HG = [['hierba_manana', 'Hierba (mañana)', 20], ['hierba_dia', 'Hierba (día)', 44], ['hierba_noche', 'Hierba (noche)', 68]];
@@ -68,6 +69,11 @@ export function leerZona4(d, fam) {
     const tasa = u32(d, 0);
     const ranuras = P12.map((p, j) => { const n = u32(d, 4 + j * 8); return { esp: u32(d, 8 + j * 8), forma: 0, min: n, max: n, prob: p }; });
     if (tasa && ranuras.some(r => r.esp)) metodos.push({ clave: 'hierba', nombre: 'Hierba', tasa, nivel_unico: true, ranuras });
+    // De día y de noche sustituyen a las ranuras 3 y 4 de la hierba (con sus niveles)
+    if (tasa) for (const [clave, nombre, o] of FRANJAS_PT) {
+      const rs = [0, 1].map(j => ({ esp: u32(d, o + j * 4), forma: 0, min: ranuras[2 + j].min, max: ranuras[2 + j].max, prob: 10 }));
+      if (rs.some(r => r.esp)) metodos.push({ clave, nombre, tasa, sin_nivel: true, ranuras: rs });
+    }
     for (const [clave, nombre, o, prob] of AGUA_PT) {
       const t = u32(d, o);
       const rs = prob.map((p, j) => { const b = o + 4 + j * 8; return { esp: u32(d, b + 4), forma: 0, min: d[b + 1], max: d[b], prob: p }; });
@@ -90,6 +96,8 @@ export function escribirZona4(d, metodos, fam) {
   const out = d.slice();
   for (const m of metodos) {
     if (fam === 'pt') {
+      const fr = FRANJAS_PT.find(x => x[0] === m.clave);
+      if (fr) { m.ranuras.forEach((r, j) => w32(out, fr[2] + j * 4, r.esp)); continue; }
       if (m.clave === 'hierba') { m.ranuras.forEach((r, j) => { if (r.min !== r.max) throw new Error(`${m.nombre}: cada ranura de hierba tiene un solo nivel`); w32(out, 4 + j * 8, r.min); w32(out, 8 + j * 8, r.esp); }); continue; }
       const a = AGUA_PT.find(x => x[0] === m.clave);
       if (!a) throw new Error(`${m.nombre}: forma de encuentro desconocida`);

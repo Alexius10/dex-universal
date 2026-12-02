@@ -23,6 +23,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}', 'paquetes/indice.json'],
         runtimeCaching: [
+          { urlPattern: /mapas\/.*\.json$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'mapas', expiration: { maxEntries: 20 } } },
           { urlPattern: /paquetes\/.*\.json$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'paquetes', expiration: { maxEntries: 60 } } },
           { urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//, handler: 'CacheFirst', options: { cacheName: 'fuentes' } },
         ],

@@ -35,8 +35,11 @@
 
   const leerHash = () => { let h = location.hash.slice(1); if (h === 'paquetes') h = 'juegos'; if (VISTAS.some(v => v[0] === h)) { vista = h; pila = []; } };
   function irVista(v) { vista = v; pila = []; try { history.replaceState(null, '', '#' + v); } catch { location.hash = v; } scrollTo(0, 0); }
-  function abrir(tipo, id) { pila = [...pila, { tipo, id }]; scrollTo(0, 0); }
-  function volver() { pila = pila.slice(0, -1); }
+  // Las fichas abiertas se apilan también en el historial: el botón «atrás» del móvil vuelve a la anterior
+  function apilar(x) { pila = [...pila, x]; try { history.pushState({ ficha: pila.length }, ''); } catch { /* sin historial */ } scrollTo(0, 0); }
+  function abrir(tipo, id) { apilar({ tipo, id }); }
+  function volver() { if (history.state?.ficha) history.back(); else pila = pila.slice(0, -1); }
+  function alVolverAtras() { if (pila.length) pila = pila.slice(0, -1); }
 
   async function elegir(id) {
     cargando = true; error = '';
@@ -158,12 +161,14 @@
   const nombreBase = (s, id) => edBase?.[s]?.find(x => x.id === id)?.nombre ?? id;
   async function crearHack(id, nombre, baseId) {
     const h = nuevoHijo(id, nombre, baseId);
+    // Pide al navegador que no borre los datos guardados (hacks) cuando falte espacio
+    try { await navigator.storage?.persist?.(); } catch { /* no disponible */ }
     importados = [...importados, h];
     try { await guardarImportado(h); } catch { mensaje = 'Creado solo para esta sesión (el navegador no permite guardarlo).'; }
     await elegir(id);
   }
 
-  function abrirPk(pk, especieDe) { pila = [...pila, { tipo: 'pk', pk, especieDe }]; scrollTo(0, 0); }
+  function abrirPk(pk, especieDe) { apilar({ tipo: 'pk', pk, especieDe }); }
   const cargarOficial = id => cargarResuelto(id, importados);
   let nombresCache = null;
   const mapasCache = {};
@@ -269,15 +274,17 @@
   const hack = $derived(edHijo && baseRomDe(edHijo) ? { hijo: edHijo, base: baseRomDe(edHijo) } : null);
   let romSesion = $state.raw(null);
 
-  async function borrar(id) {
-    await borrarImportado(id); olvidarCrudo(id); borrarSprites(id);
-    importados = importados.filter(p => p.manifiesto.id !== id);
-    if (actual === id) await elegir(indice[0].id);
+  async function borrar(ids) {
+    const lista = Array.isArray(ids) ? ids : [ids];
+    for (const id of lista) { await borrarImportado(id); olvidarCrudo(id); borrarSprites(id); }
+    importados = importados.filter(p => !lista.includes(p.manifiesto.id));
+    if (lista.includes(actual)) await elegir(indice[0].id);
   }
 
   onMount(async () => {
     leerHash();
     addEventListener('hashchange', leerHash);
+    addEventListener('popstate', alVolverAtras);
     try {
       indice = await (await fetch('paquetes/indice.json')).json();
       try { mapa = await (await fetch('mapas/gen5.json')).json(); } catch { mapa = null; }
@@ -319,7 +326,7 @@
       {:else}<p class="sub">No existe en el juego activo.</p>{/if}
     {:else if vista === 'hack'}<CrearHack {ix} {ed} {hack} {hacks} {importados} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
     {:else if vista === 'partida'}
-      {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={cargarMapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
+      {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={cargarMapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => apilar({ tipo: 'mochila' })} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />
     {:else if vista === 'tipos'}<Tipos {ix} {ed} bind:sel={selTipos} />

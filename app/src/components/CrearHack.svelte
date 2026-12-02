@@ -26,7 +26,7 @@
   // 1. Empezar un hack desde una ROM limpia
   async function empezar(file) {
     if (!file) return;
-    error = ''; resultado = null;
+    error = ''; soltarResultado();
     try {
       const crc = await huella(file);
       const idBase = `rom-${hex(crc)}`;
@@ -49,8 +49,15 @@
   }
 
   // 2. Generar la ROM modificada y el parche
+  // El resultado (enlaces de descarga) se libera al generar otro o al cambiar de hack
+  function soltarResultado() {
+    if (resultado) { URL.revokeObjectURL(resultado.rom); URL.revokeObjectURL(resultado.parche); }
+    resultado = null;
+  }
+  let hackDelResultado = null;
+  $effect(() => { const firma = hack ? JSON.stringify(hack.hijo) : ''; if (resultado && firma !== hackDelResultado) soltarResultado(); });
   async function generar(file) {
-    error = ''; resultado = null;
+    error = ''; soltarResultado();
     try {
       const crcBase = hack.base.manifiesto.lectura?.crc32;
       const f = file ?? romSesion?.file;
@@ -73,6 +80,7 @@
         rom: URL.createObjectURL(new Blob([r.rom], { type: 'application/octet-stream' })), parche: URL.createObjectURL(new Blob([parche])),
         nombreRom: `${limpio}.${ext}`, nombreParche: `${limpio}.bps`, tamParche: parche.length,
       };
+      hackDelResultado = JSON.stringify(hack.hijo);
     } catch (e) { error = e.message; }
     paso = '';
   }
@@ -118,7 +126,7 @@
     <div class="archivo">
       <div class="arch-cab"><span class="paso">1</span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
       <label class="campo">Nombre del hack<input bind:value={nombre} placeholder="Mi hack" aria-label="Nombre del nuevo hack" /></label>
-      <label class="boton-archivo">Cargar ROM limpia (.gb, .gbc, .gba o .nds)<input type="file" accept=".nds,.gba,.gb,.gbc" disabled={!!paso} onchange={e => empezar(e.currentTarget.files?.[0])} /></label>
+      <label class="boton-archivo">Cargar ROM limpia (.gb, .gbc, .gba o .nds)<input type="file" disabled={!!paso} onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; empezar(f); }} /></label>
     </div>
     {#if hacks.length}
       <h2>Tus hacks</h2>
@@ -203,7 +211,7 @@
       <div class="acciones"><button class="prim" disabled={!!paso} onclick={() => generar()}>Generar ROM y parche</button></div>
     {:else}
       <p class="sub">Elige la ROM original con la que empezaste este hack ({hack.base.manifiesto.lectura?.archivo ?? 'sin modificar'}).</p>
-      <label class="boton-archivo">Elegir ROM base y generar<input type="file" accept=".nds,.gba,.gb,.gbc" disabled={!!paso} onchange={e => generar(e.currentTarget.files?.[0])} /></label>
+      <label class="boton-archivo">Elegir ROM base y generar<input type="file" disabled={!!paso} onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; generar(f); }} /></label>
     {/if}
     {#if resultado}
       <div class="resultado">

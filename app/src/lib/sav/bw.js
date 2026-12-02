@@ -42,7 +42,11 @@ export function leerSavBW(buf) {
     }
     cajas.push({ nombre, pokemon: pk });
   }
-  return { entrenador, equipo, cajas, mochila: leerMochila(s), avisos, sumasMal: comprobarSumas(s) };
+  const sumasMal = comprobarSumas(s);
+  // Si fallan muchas sumas, no es una partida de Negro/Blanco (p. ej. de Negro 2/Blanco 2): editarla la estropearía
+  if (sumasMal.length > 3) throw new Error('Esta partida no tiene la estructura de Negro/Blanco (¿es de Negro 2/Blanco 2 u otro juego?) o está dañada. No se puede editar con seguridad.');
+  if (sumasMal.length) avisos.push('Algunas sumas de control de la partida no coinciden; al guardar se recalculan las de los datos que cambies.');
+  return { entrenador, equipo, cajas, mochila: leerMochila(s), avisos, sumasMal };
 }
 
 // Bloques con suma de control (orden de la tabla en 0x23F00)

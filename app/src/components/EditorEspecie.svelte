@@ -9,6 +9,8 @@
   let h = $state([normales[0]?.id ?? '', normales[1]?.id ?? '']);
   let ho = $state((e.habilidades ?? []).find(x => x.oculta)?.id ?? '');
   let error = $state('');
+  // Las habilidades ocultas existen desde la 5.ª generación
+  const conOculta = Number(String(ix.reglas.motor ?? 'gen9').replace(/\D/g, '')) >= 5;
   function enviar(ev) {
     ev.preventDefault(); error = '';
     if (!f.nombre.trim()) return (error = 'El nombre no puede estar vacío.');
@@ -21,7 +23,7 @@
     }
     const out = { ...$state.snapshot(f), nombre: f.nombre.trim(), tipos: t2 ? [t1, t2] : [t1] };
     if (ix.reglas.habilidades) {
-      out.habilidades = [...h.filter(Boolean).map(id => ({ id, oculta: false })), ...(ho ? [{ id: ho, oculta: true }] : [])];
+      out.habilidades = [...h.filter(Boolean).map(id => ({ id, oculta: false })), ...(ho && conOculta ? [{ id: ho, oculta: true }] : [])];
     }
     guardar(out);
   }
@@ -39,7 +41,7 @@
     <div class="fila2">
       <label>Habilidad 1 <select bind:value={h[0]}><option value="">—</option>{#each habs as a}<option value={a.id}>{a.nombre}</option>{/each}</select></label>
       <label>Habilidad 2 <select bind:value={h[1]}><option value="">—</option>{#each habs as a}<option value={a.id}>{a.nombre}</option>{/each}</select></label>
-      <label>Oculta <select bind:value={ho}><option value="">—</option>{#each habs as a}<option value={a.id}>{a.nombre}</option>{/each}</select></label>
+      {#if conOculta}<label>Oculta <select bind:value={ho}><option value="">—</option>{#each habs as a}<option value={a.id}>{a.nombre}</option>{/each}</select></label>{/if}
     </div>
     <p class="sub">Solo se ofrecen habilidades que ya existen en el paquete.</p>
   {/if}
