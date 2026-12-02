@@ -6,6 +6,7 @@ import { extraerSprites5 } from './sprites5.js';
 import { abrirGB, esGB, familiaGB, leerGB } from './gb.js';
 import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA } from './gba.js';
 import { leerEquipo, tamMiembro } from './equipos.js';
+import { leerZona5, leerZona4, cabecerasMapa4, nombresUnicos, TEMPORADAS } from './zonas.js';
 import { abrirNDS, narc, textosGen4, textosGen5, u16 } from './nds.js';
 
 // Formatos de datos por generación
@@ -32,14 +33,14 @@ export const FAMILIAS = {
   pt: {
     ...G4, nombre: 'Platino', oficial: 'platino', rutaTextos: 'msgdata/pl_msg.narc',
     personal: 'poketool/personal/pl_personal.narc', aprend: 'poketool/personal/wotbl.narc', evos: 'poketool/personal/evo.narc', movs: 'poketool/waza/pl_waza_tbl.narc',
-    huevoOverlay: 5, entrenadores: 'poketool/trainer/trdata.narc', trpoke: 'poketool/trainer/trpoke.narc',
+    huevoOverlay: 5, entrenadores: 'poketool/trainer/trdata.narc', trpoke: 'poketool/trainer/trpoke.narc', encuentros: 'fielddata/encountdata/pl_enc_data.narc',
     textos: { especies: 412, movimientos: 647, descMov: 646, habilidades: 610, descHab: 612, objetos: 392, descObj: 391, tipos: 624 },
     max: { especies: 493, movimientos: 467, habilidades: 123, objetos: 467 }, especiales: [494, 495],
     mo: [15, 19, 57, 70, 432, 249, 127, 431], combateDoble: 2,
     formas: { 386: 496, 413: 499, 487: 501, 492: 502, 479: 503 },
   },
   hgss: {
-    ...G4, nombre: 'HeartGold / SoulSilver', oficial: 'heartgold-soulsilver', huevo: 'a/2/2/9', entrenadores: 'a/0/5/5', trpoke: 'a/0/5/6',
+    ...G4, nombre: 'HeartGold / SoulSilver', oficial: 'heartgold-soulsilver', huevo: 'a/2/2/9', entrenadores: 'a/0/5/5', trpoke: 'a/0/5/6', encuentros: 'a/0/3/7',
     textos: { especies: 237, movimientos: 750, descMov: 749, habilidades: 720, descHab: 722, objetos: 222, descObj: 221, tipos: 735 },
     max: { especies: 493, movimientos: 467, habilidades: 123, objetos: 536 }, especiales: [494, 495],
     mo: [15, 19, 57, 70, 250, 249, 127, 431], combateDoble: 2,
@@ -49,12 +50,12 @@ export const FAMILIAS = {
   bw: {
     ...G5,
     nombre: 'Negro / Blanco', oficial: 'negro-blanco', huevo: 'a/1/2/3',
-    entrenadores: 'a/0/9/2', trpoke: 'a/0/9/3', textos: { especies: 70, movimientos: 203, descMov: 202, habilidades: 182, descHab: 183, objetos: 54, descObj: 53, tipos: 199 },
+    entrenadores: 'a/0/9/2', trpoke: 'a/0/9/3', encuentros: 'a/1/2/6', textos: { especies: 70, movimientos: 203, descMov: 202, habilidades: 182, descHab: 183, objetos: 54, descObj: 53, tipos: 199 },
     max: { especies: 649, movimientos: 559, habilidades: 164, objetos: 632 }, especiales: [650, 649],
   },
   b2w2: {
     ...G5, nombre: 'Negro 2 / Blanco 2', oficial: 'negro2-blanco2', huevo: 'a/1/2/4',
-    entrenadores: 'a/0/9/1', trpoke: 'a/0/9/2', textos: { especies: 90, movimientos: 403, descMov: 402, habilidades: 374, descHab: 375, objetos: 64, descObj: 63, tipos: 398 },
+    entrenadores: 'a/0/9/1', trpoke: 'a/0/9/2', encuentros: 'a/1/2/7', textos: { especies: 90, movimientos: 403, descMov: 402, habilidades: 374, descHab: 375, objetos: 64, descObj: 63, tipos: 398 },
     // En Negro 2/Blanco 2 los nombres 650-686 son atrezo de los Estudios Pokéwood, no especies
     max: { especies: 649, movimientos: 559, habilidades: 164, objetos: 638 }, especiales: [650, 686],
   },
@@ -609,6 +610,49 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     });
   } catch { avisos.push('No se pudieron leer los entrenadores.'); }
 
+  // ---- Pokémon salvajes
+  const zonas = [];
+  try {
+    if (F.gen >= 4 && F.encuentros) {
+      const encs = narc(await rom.archivo(F.encuentros));
+      // Nombres de lugar: el texto que contiene la primera ruta de la región
+      const RUTA = F.gen === 5 ? /^(Ruta|Route|Percorso) 1$/ : /^(Ruta|Route|Percorso) (29|201)$/;
+      let lugares = [];
+      for (let i = 0; i < txt.length && !lugares.length; i++) {
+        const n = u16(txt[i], F.gen === 5 ? 2 : 0);
+        if (n < 80 || n > 300) continue;
+        try { const t = decod(txt[i]); if (F.gen === 5 ? RUTA.test(t[14] ?? '') : t.some(x => RUTA.test(x))) lugares = t; } catch { /* otro */ }
+      }
+      const nombreDe = new Map();
+      if (F.gen === 5) {
+        const zd = narc(await rom.archivo('a/0/1/2'))[0];
+        for (let k = 0; k + 48 <= zd.length; k += 48) {
+          const e = u16(zd, k + 20) & 0x1fff;
+          if (e !== 0x1fff && !nombreDe.has(e)) nombreDe.set(e, lugares[u16(zd, k + 26) & 0x3ff] || null);
+        }
+      } else if (lugares.length) {
+        for (const c of cabecerasMapa4(await rom.arm9(), fam, encs.length, lugares.length))
+          if (!nombreDe.has(c.zona)) nombreDe.set(c.zona, propio(lugares[c.lugar]) || null);
+      }
+      const formaDe5 = new Map(especies.filter(e => e.forma_de).map(e => [`${e.forma_de}|${e.indice_forma}`, e.id]));
+      const lista = [];
+      encs.forEach((f, i) => {
+        const z = F.gen === 5 ? leerZona5(f) : leerZona4(f, fam);
+        if (!z.metodos.length) return;
+        const metodos = z.metodos.map(m => ({
+          clave: m.clave, nombre: m.nombre + (m.temporada != null ? ` (${TEMPORADAS[m.temporada]})` : ''), temporada: m.temporada ?? null, tasa: m.tasa,
+          ...(m.nivel_unico ? { nivel_unico: true } : {}), ...(m.grupo_niveles ? { grupo_niveles: m.grupo_niveles } : {}),
+          ranuras: m.ranuras.map(r => ({ especie: r.esp ? (r.forma ? formaDe5.get(`${esp(r.esp)}|${r.forma}`) ?? esp(r.esp) : esp(r.esp)) : null, nivel_min: r.min, nivel_max: r.max, prob: r.prob, crudo: { forma: r.forma } })),
+        }));
+        lista.push({ indice: i, nombre: nombreDe.get(i) || `Zona ${i}`, temporadas: z.temporadas, metodos });
+      });
+      const unicos = nombresUnicos(lista.map(z => z.nombre));
+      lista.forEach((z, k) => zonas.push({ id: `zona-${z.indice}`, ...z, nombre: unicos[k] }));
+      if (fam === 'pt') avisos.push('Platino: se editan la hierba, el surf y la pesca; las variantes de día/noche, enjambres, Pokéradar y los Pokémon que aparecen con un cartucho de GBA se conservan como están.');
+      if (fam === 'hgss') avisos.push('HeartGold/SoulSilver: los enjambres y los Pokémon de la radio (Hoenn/Sinnoh) se conservan como están.');
+    }
+  } catch { avisos.push('No se pudieron leer los Pokémon salvajes.'); }
+
   // ---- sprites (solo para este dispositivo)
   let sprites = null;
   if (F.gen === 5) try { sprites = extraerSprites5(narc(await rom.archivo('a/0/0/4')), fam, paraSprites); } catch { sprites = null; }
@@ -625,7 +669,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam,
         lectura: { habilidades_dudosas: nHab.length > 256, ...(vista ? { tmCompat: vista.tmCompat } : {}) }, notas: avisos.join(' ') },
       reglas: { ...structuredClone(oficial.reglas), habilidades: true },
-      tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores,
+      tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas,
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),
       indices_juego,
     },

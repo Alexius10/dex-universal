@@ -9,6 +9,7 @@ import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA } from './gba.js';
 import { escribirGB } from './gb.js';
 import { escribirEquipo, leerEquipo, tamMiembro } from './equipos.js';
+import { escribirZona5, escribirZona4 } from './zonas.js';
 
 const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 'lento'];
 const CLASE = ['estado', 'fisico', 'especial'], CLASE4 = ['fisico', 'especial', 'estado'];
@@ -233,6 +234,34 @@ export function escribirGen5(buffer, base, editado) {
   }
   if (datosEnt) A.guardar(rutaEnt, datosEnt.lista);
   if (equipos) A.guardar(F.trpoke, equipos);
+
+  // ---- Pokémon salvajes
+  const bZon = new Map((base.zonas ?? []).map(z => [z.id, z]));
+  let encs = null;
+  const espDe = new Map(editado.especies.map(e => [e.id, e]));
+  for (const z of editado.zonas ?? []) {
+    const o = bZon.get(z.id);
+    if (!o || igual(z.metodos, o.metodos)) continue;
+    try {
+      const metodos = z.metodos.map((m, mi) => ({
+        ...m,
+        ranuras: m.ranuras.map((r, j) => {
+          if (!r.especie) return { esp: 0, forma: 0, min: r.nivel_min ?? 0, max: r.nivel_max ?? 0 };
+          if (!(r.nivel_min >= 1 && r.nivel_max <= 100 && r.nivel_min <= r.nivel_max)) throw new Error(`${m.nombre}, ranura ${j + 1}: niveles no válidos (1-100, mínimo ≤ máximo)`);
+          const e = espDe.get(r.especie) ?? bEsp.get(r.especie);
+          if (!e) throw new Error(`${m.nombre}, ranura ${j + 1}: el Pokémon ${r.especie} no existe en el juego`);
+          const ro = o.metodos[mi]?.ranuras[j];
+          const forma = e.forma_de ? e.indice_forma ?? 0 : (ro?.especie === r.especie ? ro.crudo?.forma ?? 0 : 0);
+          return { esp: idx(iEsp, e.forma_de ?? e.id, 'El Pokémon'), forma, min: r.nivel_min, max: r.nivel_max };
+        }),
+      }));
+      if (F.gen < 4 || !F.encuentros) throw new Error('los Pokémon salvajes de este juego todavía no se escriben');
+      encs ??= A.lista(F.encuentros);
+      encs[o.indice] = F.gen === 5 ? escribirZona5(encs[o.indice], metodos) : escribirZona4(encs[o.indice], metodos, base.manifiesto.juego_base);
+      cambios.push(`${z.nombre}: Pokémon salvajes`);
+    } catch (err) { noAplicados.push(`${z.nombre}: ${err.message}.`); }
+  }
+  if (encs) A.guardar(F.encuentros, encs);
 
   // ---- Otras secciones que aún no se escriben
   const otras = [['habilidades', 'habilidades'], ['objetos', 'objetos'], ['tipos', 'tipos']];

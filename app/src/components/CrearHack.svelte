@@ -1,5 +1,6 @@
 <script>
   import EditorEquipo from './EditorEquipo.svelte';
+  import EditorZona from './EditorZona.svelte';
   import { guardarSprites } from '../lib/sprites.svelte.js';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
@@ -96,6 +97,17 @@
     try { await ed.guardarVarios('entrenadores', lista.map(t => ({ ...$state.snapshot(t), combate }))); } catch (e) { error = e.message; }
     guardandoEnt = false;
   }
+  // ---- Pokémon salvajes
+  let buscaZona = $state(''), editandoZ = $state(null);
+  const zonas = $derived(ix.p.zonas ?? []);
+  const baseZona = $derived(new Map((hack?.base.zonas ?? []).map(z => [z.id, z])));
+  const zonaCambiada = z => JSON.stringify(baseZona.get(z.id)?.metodos) !== JSON.stringify(z.metodos);
+  const listaZonas = $derived.by(() => {
+    const q = buscaZona.trim().toLowerCase();
+    if (!q) return zonas;
+    return zonas.filter(z => z.nombre.toLowerCase().includes(q) || z.metodos.some(m => m.ranuras.some(r => r.especie && nombreEsp(r.especie).toLowerCase().includes(q))));
+  });
+  const resumenZona = z => [...new Set(z.metodos.flatMap(m => m.ranuras.map(r => r.especie)).filter(Boolean))].slice(0, 6).map(nombreEsp).join(' · ');
   const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
 </script>
 
@@ -121,12 +133,12 @@
       <div class="arch-cab"><span class="paso">✓</span><div><b>{hack.hijo.manifiesto.nombre}</b><small>Basado en {hack.base.manifiesto.nombre}</small></div></div>
     </div>
     <h2>Editar</h2>
-    <p class="sub">{contarCambios(hack.hijo) === 1 ? '1 cambio guardado' : `${contarCambios(hack.hijo)} cambios guardados`}. Abre un Pokémon o un movimiento y pulsa «Editar»; los entrenadores se editan más abajo.</p>
+    <p class="sub">{contarCambios(hack.hijo) === 1 ? '1 cambio guardado' : `${contarCambios(hack.hijo)} cambios guardados`}. Abre un Pokémon o un movimiento y pulsa «Editar»; los entrenadores y los Pokémon salvajes se editan más abajo.</p>
     <div class="acciones">
       <button onclick={() => irVista('pokedex')}>Pokémon</button>
       <button onclick={() => irVista('movimientos')}>Movimientos</button>
     </div>
-    <p class="nota">Se escriben en la ROM: el equipo y el tipo de combate de los entrenadores; estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos, Pokémon o movimientos nuevos y Pokémon salvajes.</p>
+    <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo y el tipo de combate de los entrenadores; estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos y Pokémon o movimientos nuevos.</p>
 
     {#if ents.length}
       <h2>Entrenadores</h2>
@@ -160,6 +172,29 @@
       </ul>
       {#if listaEnt.length > 150}<p class="nota">Se muestran 150 de {listaEnt.length}; usa el buscador.</p>{/if}
       <p class="nota">Los combates en pareja que el juego prepara con dos entrenadores distintos (o con un compañero tuyo) se deciden en los eventos del juego, no aquí. Si dejas uno de esos entrenadores en individual, el juego podría seguir planteándolo como doble.</p>
+    {/if}
+
+    {#if zonas.length}
+      <h2>Pokémon salvajes</h2>
+      <p class="sub">{zonas.length} zonas{#if zonas.filter(zonaCambiada).length}{' · '}{zonas.filter(zonaCambiada).length} con cambios{/if}</p>
+      <div class="filtros-ent">
+        <input type="search" placeholder="Buscar zona o Pokémon" bind:value={buscaZona} aria-label="Buscar zona o Pokémon salvaje" />
+      </div>
+      <ul class="ents">
+        {#each listaZonas.slice(0, 150) as z (z.id)}
+          <li class:abierto={editandoZ === z.id}>
+            <div class="cab-ent">
+              <span class="nom"><b>{z.nombre}</b>
+                {#if zonaCambiada(z)}<small class="cambiado">con cambios</small>{/if}
+                <small class="resumen">{z.metodos.map(m => m.nombre.replace(/ \(.*\)$/, '')).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: {resumenZona(z)}</small></span>
+              <button class="mini" onclick={() => (editandoZ = editandoZ === z.id ? null : z.id)} aria-expanded={editandoZ === z.id}>{editandoZ === z.id ? 'Cerrar' : 'Editar'}</button>
+            </div>
+            {#if editandoZ === z.id}<EditorZona {z} {ix} guardar={nz => ed.guardar('zonas', nz)} cerrar={() => (editandoZ = null)} />{/if}
+          </li>
+        {:else}<li class="sub">Ninguna zona.</li>{/each}
+      </ul>
+      {#if listaZonas.length > 150}<p class="nota">Se muestran 150 de {listaZonas.length}; usa el buscador.</p>{/if}
+      <p class="nota">Las probabilidades (%) de cada ranura las fija el juego; cambia qué Pokémon hay en cada una y su nivel. Las zonas sin nombre son mapas que el juego elige durante la partida.</p>
     {/if}
 
     <h2>Generar ROM</h2>

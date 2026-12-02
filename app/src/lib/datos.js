@@ -1,6 +1,6 @@
 // Carga, herencia y validación de paquetes (formato v0.4)
 
-export const SECCIONES = ['tipos', 'especies', 'movimientos', 'habilidades', 'naturalezas', 'objetos', 'maquinas', 'entrenadores'];
+export const SECCIONES = ['tipos', 'especies', 'movimientos', 'habilidades', 'naturalezas', 'objetos', 'maquinas', 'entrenadores', 'zonas'];
 const DB = 'dex-universal', STORE = 'paquetes';
 
 // ---------- almacenamiento de paquetes importados (IndexedDB, opcional)
