@@ -6,7 +6,7 @@
   import { crearBPSPaginas, crc32Archivo } from '../lib/rom/nds-escritura.js';
   import { contarCambios, cargarResuelto } from '../lib/datos.js';
   // hack: { hijo, base } si el juego activo es una copia editable de una ROM leída; si no, null
-  let { ix, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
+  let { ix, ed, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
 
   let paso = $state(''), progreso = $state(0), error = $state(''), nombre = $state('');
   let resultado = $state.raw(null);
@@ -72,13 +72,29 @@
     } catch (e) { error = e.message; }
     paso = '';
   }
+  // ---- Entrenadores: tipo de combate
+  const COMBATES = [['individual', 'Individual'], ['doble', 'Doble'], ['triple', 'Triple'], ['rotatorio', 'Rotatorio']];
+  const MIN = { individual: 1, doble: 2, triple: 3, rotatorio: 3 };
+  let buscaEnt = $state(''), soloEsp = $state(true), guardandoEnt = $state(false);
+  const ents = $derived(ix.p.entrenadores ?? []);
+  const cuenta = $derived(Object.fromEntries(COMBATES.map(([k]) => [k, ents.filter(t => t.combate === k).length])));
+  const baseEnt = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
+  const listaEnt = $derived.by(() => {
+    const q = buscaEnt.trim().toLowerCase();
+    return ents.filter(t => (q ? t.nombre.toLowerCase().includes(q) || String(t.indice) === q : !soloEsp || t.combate !== 'individual' || baseEnt.get(t.id)?.combate !== 'individual'));
+  });
+  async function cambiarCombate(lista, combate) {
+    guardandoEnt = true;
+    try { await ed.guardarVarios('entrenadores', lista.map(t => ({ ...$state.snapshot(t), combate }))); } catch (e) { error = e.message; }
+    guardandoEnt = false;
+  }
   const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
 </script>
 
 <section class="hack">
   <h1>Crear hack</h1>
   {#if !hack}
-    <p class="sub">Parte de una ROM limpia de <b>Negro 2 / Blanco 2</b> (o Negro / Blanco), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
+    <p class="sub">Parte de una ROM de <b>Negro 2 / Blanco 2</b> o <b>Negro / Blanco</b> (limpia o de un hack que ya juegues), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
     <div class="archivo">
       <div class="arch-cab"><span class="paso">1</span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
       <label class="campo">Nombre del hack<input bind:value={nombre} placeholder="Mi hack" aria-label="Nombre del nuevo hack" /></label>
@@ -102,7 +118,32 @@
       <button onclick={() => irVista('pokedex')}>Pokémon</button>
       <button onclick={() => irVista('movimientos')}>Movimientos</button>
     </div>
-    <p class="nota">Se escriben en la ROM: estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos, Pokémon o movimientos nuevos, entrenadores y Pokémon salvajes.</p>
+    <p class="nota">Se escriben en la ROM: el tipo de combate de los entrenadores; estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos, Pokémon o movimientos nuevos, entrenadores y Pokémon salvajes.</p>
+
+    {#if ents.length}
+      <h2>Combates contra entrenadores</h2>
+      <p class="sub">{cuenta.individual} individuales · {cuenta.doble} dobles · {cuenta.triple} triples · {cuenta.rotatorio} rotatorios</p>
+      <div class="acciones">
+        <button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => t.combate !== 'individual'), 'individual')}>Hacer todos individuales</button>
+      </div>
+      <div class="filtros-ent">
+        <input type="search" placeholder="Buscar entrenador por nombre o número" bind:value={buscaEnt} aria-label="Buscar entrenador" />
+        <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> Solo los que no son individuales (o han cambiado)</label>
+      </div>
+      <ul class="ents">
+        {#each listaEnt.slice(0, 150) as t (t.id)}
+          {@const o = baseEnt.get(t.id)}
+          <li>
+            <span class="nom">{t.nombre} <small>n.º {t.indice} · {t.n_pokemon} Pokémon</small>{#if o && o.combate !== t.combate}<small class="cambiado"> (antes {o.combate})</small>{/if}</span>
+            <select value={t.combate} disabled={guardandoEnt} aria-label="Tipo de combate de {t.nombre}" onchange={e => cambiarCombate([t], e.currentTarget.value)}>
+              {#each COMBATES as [k, n]}<option value={k} disabled={t.n_pokemon < MIN[k]}>{n}</option>{/each}
+            </select>
+          </li>
+        {:else}<li class="sub">Ningún entrenador.</li>{/each}
+      </ul>
+      {#if listaEnt.length > 150}<p class="nota">Se muestran 150 de {listaEnt.length}; usa el buscador.</p>{/if}
+      <p class="nota">Los combates en pareja que el juego prepara con dos entrenadores distintos (o con un compañero tuyo) se deciden en los eventos del juego, no aquí. Si dejas uno de esos entrenadores en individual, el juego podría seguir planteándolo como doble.</p>
+    {/if}
 
     <h2>Generar ROM</h2>
     {#if romSesion && romSesion.crc === hack.base.manifiesto.lectura?.crc32}
@@ -141,4 +182,14 @@
   .aviso-bloque ul, details ul { margin: 6px 0 0; padding-left: 20px; }
   .lista .sub { margin-left: auto; }
   .otro { margin-top: 24px; }
+  .filtros-ent { display: grid; gap: 8px; margin: 10px 0; }
+  .filtros-ent input[type=search] { padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: inherit; background: var(--card); }
+  .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .ents { list-style: none; padding: 0; margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+  .ents li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .ents li:last-child { border-bottom: 0; }
+  .ents .nom { flex: 1; }
+  .ents small { color: var(--muted, #777); }
+  .ents .cambiado { color: #b07800; }
+  .ents select { padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; }
 </style>

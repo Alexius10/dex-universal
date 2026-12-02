@@ -127,6 +127,7 @@
     modificado: (s, id) => !!edHijo?.[s]?.some(e => e.id === id),
     nuevo: (s, id) => !!edHijo && !edBase?.[s]?.some(e => e.id === id) && !!edHijo[s]?.some(e => e.id === id),
     guardar: (s, ent) => aplicar(fijarEntidad(edHijo, edBase, s, ent)),
+    guardarVarios: (s, lista) => { let h = edHijo; for (const ent of lista) h = fijarEntidad(h, edBase, s, ent); return aplicar(h); },
     restaurar: (s, id) => aplicar(restaurarEntidad(edHijo, s, id)),
     celda: (a, d, v) => aplicar(fijarCelda(edHijo, edBase, a, d, v)),
     celdaModificada: (a, d) => edHijo?.tabla_tipos?.[a]?.[d] !== undefined,
@@ -313,7 +314,7 @@
       {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} mapa={mapaJuego} mochila={sav.mochila} guardar={editarMochila} />{/key}
       {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} mapa={mapaJuego} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
       {:else}<p class="sub">No existe en el juego activo.</p>{/if}
-    {:else if vista === 'hack'}<CrearHack {ix} {hack} {hacks} {importados} mapaBase={mapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
+    {:else if vista === 'hack'}<CrearHack {ix} {ed} {hack} {hacks} {importados} mapaBase={mapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
     {:else if vista === 'partida'}
       {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={mapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />

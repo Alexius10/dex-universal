@@ -1,6 +1,6 @@
 // Carga, herencia y validación de paquetes (formato v0.4)
 
-export const SECCIONES = ['tipos', 'especies', 'movimientos', 'habilidades', 'naturalezas', 'objetos', 'maquinas'];
+export const SECCIONES = ['tipos', 'especies', 'movimientos', 'habilidades', 'naturalezas', 'objetos', 'maquinas', 'entrenadores'];
 const DB = 'dex-universal', STORE = 'paquetes';
 
 // ---------- almacenamiento de paquetes importados (IndexedDB, opcional)
@@ -51,7 +51,11 @@ function combinar(a, b) {
   return o;
 }
 export function resolver(base, hijo) {
-  const out = { manifiesto: hijo.manifiesto, reglas: combinar(base.reglas, hijo.reglas) };
+  // El hijo hereda del base los datos de lectura (juego base, índices internos, juego de referencia)
+  const heredado = {};
+  for (const k of ['comparar_con', 'juego_base', 'lectura']) if (base.manifiesto?.[k] !== undefined) heredado[k] = base.manifiesto[k];
+  const out = { manifiesto: { ...heredado, ...hijo.manifiesto }, reglas: combinar(base.reglas, hijo.reglas) };
+  for (const k of ['indices_juego']) if (base[k] !== undefined) out[k] = hijo[k] ?? base[k];
   const tabla = combinar(base.tabla_tipos, hijo.tabla_tipos);
   out.tabla_tipos = {};
   for (const [a, fila] of Object.entries(tabla)) {

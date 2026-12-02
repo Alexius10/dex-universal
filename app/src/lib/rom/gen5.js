@@ -7,12 +7,12 @@ import { abrirNDS, narc, textosGen5, u16 } from './nds.js';
 export const FAMILIAS = {
   bw: {
     nombre: 'Negro / Blanco', oficial: 'negro-blanco', huevo: 'a/1/2/3',
-    textos: { especies: 70, movimientos: 203, descMov: 202, habilidades: 182, descHab: 183, objetos: 54, descObj: 53, tipos: 199 },
+    entrenadores: 'a/0/9/2', textos: { especies: 70, movimientos: 203, descMov: 202, habilidades: 182, descHab: 183, objetos: 54, descObj: 53, tipos: 199 },
     max: { especies: 649, movimientos: 559, habilidades: 164, objetos: 632 }, especiales: [650, 649],
   },
   b2w2: {
     nombre: 'Negro 2 / Blanco 2', oficial: 'negro2-blanco2', huevo: 'a/1/2/4',
-    textos: { especies: 90, movimientos: 403, descMov: 402, habilidades: 374, descHab: 375, objetos: 64, descObj: 63, tipos: 398 },
+    entrenadores: 'a/0/9/1', textos: { especies: 90, movimientos: 403, descMov: 402, habilidades: 374, descHab: 375, objetos: 64, descObj: 63, tipos: 398 },
     // En Negro 2/Blanco 2 los nombres 650-686 son atrezo de los Estudios Pokéwood, no especies
     max: { especies: 649, movimientos: 559, habilidades: 164, objetos: 638 }, especiales: [650, 686],
   },
@@ -358,6 +358,23 @@ export async function leerRomGen5(leer, mapa, nombres, cargarOficial, { id, nomb
     bolsillos: Object.fromEntries(idObjArr.map((x, i) => [i, x ? bolsilloDe(x.id) : null]).filter(([, v]) => v)),
   };
 
+  // ---- entrenadores (de momento: nombre, tipo de combate y n.º de Pokémon)
+  const entrenadores = [];
+  try {
+    const td = narc(await rom.archivo(F.entrenadores));
+    // Nombres: el archivo de texto con tantas entradas como entrenadores
+    let nomEnt = [];
+    for (let i = 0; i < txt.length && !nomEnt.length; i++) {
+      if (u16(txt[i], 2) !== td.length) continue;
+      try { const t = textosGen5(txt[i]); if (t.filter(x => /^[\p{L} .'&-]{2,}$/u.test(x)).length > td.length / 2) nomEnt = t; } catch { /* otro archivo */ }
+    }
+    const COMBATE = ['individual', 'doble', 'triple', 'rotatorio'];
+    td.forEach((d, i) => {
+      if (i === 0 || d.length < 4 || !d[3]) return;
+      entrenadores.push({ id: `entrenador-${i}`, nombre: nomEnt[i] || `Entrenador ${i}`, indice: i, combate: COMBATE[d[2]] ?? 'individual', n_pokemon: d[3] });
+    });
+  } catch { avisos.push('No se pudieron leer los entrenadores.'); }
+
   // ---- sprites (solo para este dispositivo)
   let sprites = null;
   try { sprites = extraerSprites5(narc(await rom.archivo('a/0/0/4')), fam, paraSprites); } catch { sprites = null; }
@@ -372,7 +389,7 @@ export async function leerRomGen5(leer, mapa, nombres, cargarOficial, { id, nomb
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam,
         lectura: { habilidades_dudosas: nHab.length > 256 }, notas: avisos.join(' ') },
       reglas: { ...structuredClone(oficial.reglas), habilidades: true },
-      tipos, tabla_tipos, especies, movimientos, habilidades,
+      tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores,
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),
       indices_juego,
     },

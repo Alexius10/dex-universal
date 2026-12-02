@@ -90,8 +90,18 @@ export function textosGen5(d) {
       dec[j] = cods[j] ^ clave;
       clave = ((clave >> 3) | (clave << 13)) & 0xffff;
     }
-    let s = '';
-    for (const c of dec) {
+    let s = '', lista = dec;
+    // Cadenas comprimidas (nombres de entrenador): 0xF100 y caracteres de 9 bits
+    if (dec[0] === 0xf100) {
+      lista = [];
+      let acc = 0, bits = 0;
+      for (let j = 1; j < dec.length; j++) {
+        acc |= dec[j] << bits; bits += 16;
+        while (bits >= 9) { const c = acc & 0x1ff; acc >>>= 9; bits -= 9; if (c === 0x1ff) { bits = -999; break; } lista.push(c); }
+        if (bits < 0) break;
+      }
+    }
+    for (const c of lista) {
       if (c === 0xffff) break;
       if (c === 0xfffe) s += '\n';
       else if (c >= 0xf000) s += '';

@@ -19,6 +19,7 @@ const u16 = (b, o) => b[o] | (b[o + 1] << 8);
  * @returns { rom: Uint8Array, cambios: string[], noAplicados: string[] }
  */
 export function escribirGen5(buffer, base, editado) {
+  const rutaEnt = base.manifiesto.juego_base === 'b2w2' ? 'a/0/9/1' : 'a/0/9/2';
   const R = romEditable(buffer);
   const cambios = [], noAplicados = [];
   const ij = base.indices_juego ?? {};
@@ -132,6 +133,24 @@ export function escribirGen5(buffer, base, editado) {
     if (m.nombre !== o.nombre || m.descripcion !== o.descripcion) noAplicados.push(`${m.nombre}: el nombre y la descripción todavía no se escriben en la ROM.`);
     if (hechos.length) { tocado.add('mov'); cambios.push(`${m.nombre}: ${hechos.join(', ')}`); }
   }
+
+  // ---- Entrenadores: tipo de combate
+  const COMBATE = ['individual', 'doble', 'triple', 'rotatorio'], MIN = { individual: 1, doble: 2, triple: 3, rotatorio: 3 };
+  const bEnt = new Map((base.entrenadores ?? []).map(t => [t.id, t]));
+  let datosEnt = null;
+  for (const t of editado.entrenadores ?? []) {
+    const o = bEnt.get(t.id);
+    if (!o) { noAplicados.push(`${t.nombre}: es un entrenador nuevo; todavía no se pueden añadir entrenadores.`); continue; }
+    if (t.combate === o.combate) continue;
+    const k = COMBATE.indexOf(t.combate);
+    if (k < 0) { noAplicados.push(`${t.nombre}: tipo de combate desconocido.`); continue; }
+    if (o.n_pokemon < MIN[t.combate]) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): tiene ${o.n_pokemon} Pokémon; un combate ${t.combate} necesita al menos ${MIN[t.combate]}.`); continue; }
+    datosEnt ??= { crudo: R.leer(rutaEnt), lista: null };
+    datosEnt.lista ??= narc(datosEnt.crudo).map(x => x.slice());
+    datosEnt.lista[o.indice][2] = k;
+    cambios.push(`${t.nombre} (n.º ${o.indice}): combate ${o.combate} → ${t.combate}`);
+  }
+  if (datosEnt) R.escribir(rutaEnt, construirNARC(datosEnt.crudo, datosEnt.lista));
 
   // ---- Otras secciones que aún no se escriben
   const otras = [['habilidades', 'habilidades'], ['objetos', 'objetos'], ['tipos', 'tipos']];
