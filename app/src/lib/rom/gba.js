@@ -194,7 +194,9 @@ export function vistaGBA(g, { tmCompat, nObj }) {
     }
   };
   const listaMT = () => [...Array(58)].map((_, k) => u16(d, o.mt + k * 2));
-  return { lista, textos, listaMT, huevo: o.huevo >= 0 ? { tabla: d, ini: o.huevo } : null };
+  // Bytes del equipo de un entrenador (registro de 40 bytes con el puntero en +36)
+  const equipo = (rec, largo) => { const p = u32(rec, 36); return esPtr(p) ? d.slice(p - PTR, p - PTR + largo) : null; };
+  return { lista, textos, listaMT, equipo, huevo: o.huevo >= 0 ? { tabla: d, ini: o.huevo } : null };
 }
 
 /** Tabla de compatibilidad con MT/MO (8 bytes por especie): se localiza con los datos oficiales de varias especies. */
@@ -258,6 +260,11 @@ export function almacenGBA(g, tmCompat) {
           case 'entrenadores': poner(o.entrenadores + n * 40, x); break;
         }
       });
+    },
+    // Coloca unos bytes donde estaban (si caben) o en espacio libre; devuelve el puntero (dirección GBA)
+    ubicar: (ptr, largoViejo, bytes) => {
+      if (esPtr(ptr) && bytes.length <= largoViejo) { poner(ptr - PTR, bytes); return ptr; }
+      const q = reservar(bytes.length); poner(q, bytes); return q + PTR;
     },
     resultado: () => ({ rom: d, paginas }),
   };

@@ -8,6 +8,7 @@ import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA } from './gba.js';
 import { escribirGB } from './gb.js';
+import { escribirEquipo, leerEquipo, tamMiembro } from './equipos.js';
 
 const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 'lento'];
 const CLASE = ['estado', 'fisico', 'especial'], CLASE4 = ['fisico', 'especial', 'estado'];
@@ -171,10 +172,53 @@ export function escribirGen5(buffer, base, editado) {
   // ---- Entrenadores: tipo de combate
   const COMBATE = ['individual', 'doble', 'triple', 'rotatorio'], MIN = { individual: 1, doble: 2, triple: 3, rotatorio: 3 };
   const bEnt = new Map((base.entrenadores ?? []).map(t => [t.id, t]));
-  let datosEnt = null;
+  let datosEnt = null, equipos = null;
   for (const t of editado.entrenadores ?? []) {
     const o = bEnt.get(t.id);
     if (!o) { noAplicados.push(`${t.nombre}: es un entrenador nuevo; todavía no se pueden añadir entrenadores.`); continue; }
+    // Equipo
+    const eqCambia = t.equipo && o.equipo && (!igual(t.equipo, o.equipo) || t.con_objetos !== o.con_objetos || t.con_movimientos !== o.con_movimientos);
+    let nuevoN = o.n_pokemon;
+    if (eqCambia) {
+      try {
+        if (!t.equipo.length || t.equipo.length > 6) throw new Error('el equipo debe tener entre 1 y 6 Pokémon');
+        const esp0 = new Map(editado.especies.map(e => [e.id, e]));
+        const miembros = t.equipo.map((m, j) => {
+          if (!(m.nivel >= 1 && m.nivel <= 100)) throw new Error(`nivel ${m.nivel} fuera de rango (1-100)`);
+          const e = esp0.get(m.especie) ?? bEsp.get(m.especie);
+          if (!e) throw new Error(`el Pokémon ${m.especie} no existe en el juego`);
+          const baseId = e.forma_de ?? e.id;
+          const crudo = m.crudo ?? o.equipo[j]?.crudo ?? o.equipo[0]?.crudo ?? {};
+          const forma = e.forma_de ? e.indice_forma ?? 0 : (o.equipo[j]?.especie === m.especie ? o.equipo[j].crudo?.forma ?? 0 : 0);
+          return {
+            esp: idx(iEsp, baseId, 'El Pokémon'), forma, nivel: m.nivel, iv: m.iv ?? o.equipo[0]?.iv ?? 0,
+            extra: crudo.extra ?? 0, relleno: crudo.relleno ?? 0, capsula: crudo.capsula ?? 0,
+            obj: t.con_objetos && m.objeto ? idx(iObj, m.objeto, 'El objeto') : 0,
+            movs: t.con_movimientos ? [0, 1, 2, 3].map(q => (m.movimientos?.[q] ? idx(iMov, m.movimientos[q], 'El movimiento') : 0)) : null,
+          };
+        });
+        if (o.combate !== 'individual' && t.combate !== 'individual' && miembros.length < MIN[t.combate]) throw new Error(`un combate ${t.combate} necesita al menos ${MIN[t.combate]} Pokémon`);
+        datosEnt ??= { lista: A.lista(rutaEnt) };
+        const rec = datosEnt.lista[o.indice];
+        const bandVieja = rec[0] & 3, band = (t.con_movimientos ? 1 : 0) | (t.con_objetos ? 2 : 0);
+        const bytes = escribirEquipo(miembros, band, F.gen);
+        if (g3) {
+          const ptr = rec[36] | (rec[37] << 8) | (rec[38] << 16) | (rec[39] * 2 ** 24);
+          const p = A.ubicar(ptr, o.n_pokemon * tamMiembro(3, bandVieja), bytes);
+          rec[36] = p & 255; rec[37] = (p >>> 8) & 255; rec[38] = (p >>> 16) & 255; rec[39] = p >>> 24;
+          rec[F.offNumPoke] = miembros.length;
+        } else {
+          equipos ??= A.lista(F.trpoke);
+          // Se conserva lo que hubiera detrás del equipo original
+          const viejo = equipos[o.indice], usado = o.n_pokemon * tamMiembro(F.gen, bandVieja);
+          equipos[o.indice] = Uint8Array.from([...bytes, ...viejo.subarray(Math.min(usado, viejo.length))]);
+          rec[3] = miembros.length;
+        }
+        rec[0] = (rec[0] & ~3) | band;
+        nuevoN = miembros.length;
+        cambios.push(`${t.nombre} (n.º ${o.indice}): equipo`);
+      } catch (err) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): ${err.message}.`); }
+    }
     if (t.combate === o.combate) continue;
     let k = COMBATE.indexOf(t.combate);
     if (k < 0) { noAplicados.push(`${t.nombre}: tipo de combate desconocido.`); continue; }
@@ -182,12 +226,13 @@ export function escribirGen5(buffer, base, editado) {
       if (k > 1) { noAplicados.push(`${t.nombre}: en la 4.ª generación solo hay combates individuales y dobles.`); continue; }
       k = k ? F.combateDoble : 0;
     }
-    if (o.n_pokemon < MIN[t.combate]) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): tiene ${o.n_pokemon} Pokémon; un combate ${t.combate} necesita al menos ${MIN[t.combate]}.`); continue; }
+    if (nuevoN < MIN[t.combate]) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): tiene ${nuevoN} Pokémon; un combate ${t.combate} necesita al menos ${MIN[t.combate]}.`); continue; }
     datosEnt ??= { lista: A.lista(rutaEnt) };
     datosEnt.lista[o.indice][F.offCombate] = k;
     cambios.push(`${t.nombre} (n.º ${o.indice}): combate ${o.combate} → ${t.combate}`);
   }
   if (datosEnt) A.guardar(rutaEnt, datosEnt.lista);
+  if (equipos) A.guardar(F.trpoke, equipos);
 
   // ---- Otras secciones que aún no se escriben
   const otras = [['habilidades', 'habilidades'], ['objetos', 'objetos'], ['tipos', 'tipos']];

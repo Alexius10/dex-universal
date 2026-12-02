@@ -1,4 +1,5 @@
 <script>
+  import EditorEquipo from './EditorEquipo.svelte';
   import { guardarSprites } from '../lib/sprites.svelte.js';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
@@ -80,13 +81,15 @@
   // En 4.ª generación solo hay combates individuales y dobles
   const COMBATES = $derived(['hgss', 'pt', ...GBA].includes(hack?.base.manifiesto.juego_base) ? TODOS.slice(0, 2) : TODOS);
   const MIN = { individual: 1, doble: 2, triple: 3, rotatorio: 3 };
-  let buscaEnt = $state(''), soloEsp = $state(true), guardandoEnt = $state(false);
+  let buscaEnt = $state(''), soloEsp = $state(false), guardandoEnt = $state(false), editando = $state(null);
+  const sinCombate = false;
+  const nombreEsp = id => ix.especies.get(id)?.nombre ?? id;
   const ents = $derived(ix.p.entrenadores ?? []);
   const cuenta = $derived(Object.fromEntries(TODOS.map(([k]) => [k, ents.filter(t => t.combate === k).length])));
   const baseEnt = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
   const listaEnt = $derived.by(() => {
     const q = buscaEnt.trim().toLowerCase();
-    return ents.filter(t => (q ? t.nombre.toLowerCase().includes(q) || String(t.indice) === q : !soloEsp || t.combate !== 'individual' || baseEnt.get(t.id)?.combate !== 'individual'));
+    return ents.filter(t => (q ? t.nombre.toLowerCase().includes(q) || String(t.indice) === q : !soloEsp || t.combate !== 'individual' || baseEnt.get(t.id)?.combate !== 'individual' || JSON.stringify(baseEnt.get(t.id)?.equipo) !== JSON.stringify(t.equipo)));
   });
   async function cambiarCombate(lista, combate) {
     guardandoEnt = true;
@@ -118,31 +121,40 @@
       <div class="arch-cab"><span class="paso">✓</span><div><b>{hack.hijo.manifiesto.nombre}</b><small>Basado en {hack.base.manifiesto.nombre}</small></div></div>
     </div>
     <h2>Editar</h2>
-    <p class="sub">{contarCambios(hack.hijo)} cambios guardados. Abre un Pokémon o un movimiento y pulsa «Editar».</p>
+    <p class="sub">{contarCambios(hack.hijo) === 1 ? '1 cambio guardado' : `${contarCambios(hack.hijo)} cambios guardados`}. Abre un Pokémon o un movimiento y pulsa «Editar»; los entrenadores se editan más abajo.</p>
     <div class="acciones">
       <button onclick={() => irVista('pokedex')}>Pokémon</button>
       <button onclick={() => irVista('movimientos')}>Movimientos</button>
     </div>
-    <p class="nota">Se escriben en la ROM: el tipo de combate de los entrenadores; estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos, Pokémon o movimientos nuevos, entrenadores y Pokémon salvajes.</p>
+    <p class="nota">Se escriben en la ROM: el equipo y el tipo de combate de los entrenadores; estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos, Pokémon o movimientos nuevos y Pokémon salvajes.</p>
 
     {#if ents.length}
-      <h2>Combates contra entrenadores</h2>
-      <p class="sub">{cuenta.individual} individuales · {cuenta.doble} dobles{#if COMBATES.length > 2} · {cuenta.triple} triples · {cuenta.rotatorio} rotatorios{/if}</p>
+      <h2>Entrenadores</h2>
+      <p class="sub">{cuenta.individual} individuales · {cuenta.doble} dobles{#if COMBATES.length > 2}{' · '}{cuenta.triple} triples · {cuenta.rotatorio} rotatorios{/if}</p>
       <div class="acciones">
         <button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => t.combate !== 'individual'), 'individual')}>Hacer todos individuales</button>
       </div>
       <div class="filtros-ent">
         <input type="search" placeholder="Buscar entrenador por nombre o número" bind:value={buscaEnt} aria-label="Buscar entrenador" />
-        <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> Solo los que no son individuales (o han cambiado)</label>
+        <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> Solo combates no individuales o con cambios</label>
       </div>
       <ul class="ents">
         {#each listaEnt.slice(0, 150) as t (t.id)}
           {@const o = baseEnt.get(t.id)}
-          <li>
-            <span class="nom">{t.nombre} <small>n.º {t.indice} · {t.n_pokemon} Pokémon</small>{#if o && o.combate !== t.combate}<small class="cambiado"> (antes {o.combate})</small>{/if}</span>
-            <select value={t.combate} disabled={guardandoEnt} aria-label="Tipo de combate de {t.nombre}" onchange={e => cambiarCombate([t], e.currentTarget.value)}>
-              {#each COMBATES as [k, n]}<option value={k} disabled={t.n_pokemon < MIN[k]}>{n}</option>{/each}
-            </select>
+          <li class:abierto={editando === t.id}>
+            <div class="cab-ent">
+              <span class="nom"><b>{t.nombre}</b> <small class="sin-salto">n.º {t.indice}</small>
+                {#if o && o.combate !== t.combate}<small class="cambiado">antes {o.combate}</small>{/if}
+                {#if o && t.equipo && JSON.stringify(o.equipo) !== JSON.stringify(t.equipo)}<small class="cambiado">equipo cambiado</small>{/if}
+                {#if t.equipo}<small class="resumen">{t.equipo.map(m => `${nombreEsp(m.especie)} ${m.nivel}`).join(' · ')}</small>{/if}</span>
+              {#if COMBATES.length > 1 && !sinCombate}
+                <select value={t.combate} disabled={guardandoEnt} aria-label="Tipo de combate de {t.nombre}" onchange={e => cambiarCombate([t], e.currentTarget.value)}>
+                  {#each COMBATES as [k, n]}<option value={k} disabled={t.n_pokemon < MIN[k]}>{n}</option>{/each}
+                </select>
+              {/if}
+              {#if t.equipo}<button class="mini" onclick={() => (editando = editando === t.id ? null : t.id)} aria-expanded={editando === t.id}>{editando === t.id ? 'Cerrar' : 'Equipo'}</button>{/if}
+            </div>
+            {#if editando === t.id}<EditorEquipo {t} {ix} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/if}
           </li>
         {:else}<li class="sub">Ningún entrenador.</li>{/each}
       </ul>
@@ -191,7 +203,12 @@
   .filtros-ent input[type=search] { padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: inherit; background: var(--card); }
   .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
   .ents { list-style: none; padding: 0; margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
-  .ents li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .ents li { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .cab-ent { display: flex; align-items: center; gap: 10px; }
+  .resumen { display: block; margin-top: 2px; }
+  .sin-salto { white-space: nowrap; }
+  .ents .nom .cambiado { display: inline-block; margin-left: 6px; }
+  .mini { padding: 6px 10px; min-height: 36px; }
   .ents li:last-child { border-bottom: 0; }
   .ents .nom { flex: 1; }
   .ents small { color: var(--muted, #777); }

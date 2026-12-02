@@ -5,6 +5,7 @@
 import { extraerSprites5 } from './sprites5.js';
 import { abrirGB, esGB, familiaGB, leerGB } from './gb.js';
 import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA } from './gba.js';
+import { leerEquipo, tamMiembro } from './equipos.js';
 import { abrirNDS, narc, textosGen4, textosGen5, u16 } from './nds.js';
 
 // Formatos de datos por generación
@@ -31,14 +32,14 @@ export const FAMILIAS = {
   pt: {
     ...G4, nombre: 'Platino', oficial: 'platino', rutaTextos: 'msgdata/pl_msg.narc',
     personal: 'poketool/personal/pl_personal.narc', aprend: 'poketool/personal/wotbl.narc', evos: 'poketool/personal/evo.narc', movs: 'poketool/waza/pl_waza_tbl.narc',
-    huevoOverlay: 5, entrenadores: 'poketool/trainer/trdata.narc',
+    huevoOverlay: 5, entrenadores: 'poketool/trainer/trdata.narc', trpoke: 'poketool/trainer/trpoke.narc',
     textos: { especies: 412, movimientos: 647, descMov: 646, habilidades: 610, descHab: 612, objetos: 392, descObj: 391, tipos: 624 },
     max: { especies: 493, movimientos: 467, habilidades: 123, objetos: 467 }, especiales: [494, 495],
     mo: [15, 19, 57, 70, 432, 249, 127, 431], combateDoble: 2,
     formas: { 386: 496, 413: 499, 487: 501, 492: 502, 479: 503 },
   },
   hgss: {
-    ...G4, nombre: 'HeartGold / SoulSilver', oficial: 'heartgold-soulsilver', huevo: 'a/2/2/9', entrenadores: 'a/0/5/5',
+    ...G4, nombre: 'HeartGold / SoulSilver', oficial: 'heartgold-soulsilver', huevo: 'a/2/2/9', entrenadores: 'a/0/5/5', trpoke: 'a/0/5/6',
     textos: { especies: 237, movimientos: 750, descMov: 749, habilidades: 720, descHab: 722, objetos: 222, descObj: 221, tipos: 735 },
     max: { especies: 493, movimientos: 467, habilidades: 123, objetos: 536 }, especiales: [494, 495],
     mo: [15, 19, 57, 70, 250, 249, 127, 431], combateDoble: 2,
@@ -48,12 +49,12 @@ export const FAMILIAS = {
   bw: {
     ...G5,
     nombre: 'Negro / Blanco', oficial: 'negro-blanco', huevo: 'a/1/2/3',
-    entrenadores: 'a/0/9/2', textos: { especies: 70, movimientos: 203, descMov: 202, habilidades: 182, descHab: 183, objetos: 54, descObj: 53, tipos: 199 },
+    entrenadores: 'a/0/9/2', trpoke: 'a/0/9/3', textos: { especies: 70, movimientos: 203, descMov: 202, habilidades: 182, descHab: 183, objetos: 54, descObj: 53, tipos: 199 },
     max: { especies: 649, movimientos: 559, habilidades: 164, objetos: 632 }, especiales: [650, 649],
   },
   b2w2: {
     ...G5, nombre: 'Negro 2 / Blanco 2', oficial: 'negro2-blanco2', huevo: 'a/1/2/4',
-    entrenadores: 'a/0/9/1', textos: { especies: 90, movimientos: 403, descMov: 402, habilidades: 374, descHab: 375, objetos: 64, descObj: 63, tipos: 398 },
+    entrenadores: 'a/0/9/1', trpoke: 'a/0/9/2', textos: { especies: 90, movimientos: 403, descMov: 402, habilidades: 374, descHab: 375, objetos: 64, descObj: 63, tipos: 398 },
     // En Negro 2/Blanco 2 los nombres 650-686 son atrezo de los Estudios Pokéwood, no especies
     max: { especies: 649, movimientos: 559, habilidades: 164, objetos: 638 }, especiales: [650, 686],
   },
@@ -578,11 +579,33 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
       try { const t = decod(txt[i]); if (t.filter(x => /^[\p{L} .'&-]{2,}$/u.test(x)).length > td.length / 2) nomEnt = t; } catch { /* otro archivo */ }
     }
     const COMBATE = ['individual', 'doble', 'triple', 'rotatorio'];
+    // Equipos: archivo propio por entrenador en DS; en GBA, puntero dentro del registro
+    let partes = null;
+    try { partes = vista ? null : narc(await rom.archivo(F.trpoke)); } catch { avisos.push('No se pudieron leer los equipos de los entrenadores.'); }
+    const formaDe = new Map(especies.filter(e => e.forma_de).map(e => [`${e.forma_de}|${e.indice_forma}`, e.id]));
     td.forEach((d, i) => {
       const np = d[F.offNumPoke ?? 3];
       if (i === 0 || d.length < 4 || !np) return;
       const c = d[F.offCombate];
-      entrenadores.push({ id: `entrenador-${i}`, nombre: nomEnt[i] || `Entrenador ${i}`, indice: i, combate: F.gen <= 4 ? (c ? 'doble' : 'individual') : COMBATE[c] ?? 'individual', n_pokemon: np });
+      const ent = { id: `entrenador-${i}`, nombre: nomEnt[i] || `Entrenador ${i}`, indice: i, combate: F.gen <= 4 ? (c ? 'doble' : 'individual') : COMBATE[c] ?? 'individual', n_pokemon: np };
+      const band = d[0] & 3;
+      const bytes = vista ? vista.equipo(d, np * tamMiembro(F.gen, band)) : partes?.[i];
+      if (bytes && np <= 6 && bytes.length >= np * tamMiembro(F.gen, band)) {
+        const miembros = leerEquipo(bytes, np, band, F.gen);
+        if (miembros.every(m => idEspArr[m.esp])) {
+          ent.con_objetos = !!(band & 2); ent.con_movimientos = !!(band & 1);
+          ent.equipo = miembros.map(m => {
+            const base = esp(m.esp);
+            const id = m.forma ? formaDe.get(`${base}|${m.forma}`) ?? base : base;
+            return {
+              especie: id, nivel: m.nivel, objeto: m.obj ? obj(m.obj) : null,
+              movimientos: m.movs ? m.movs.filter(Boolean).map(x => mov(x)).filter(Boolean) : null,
+              iv: m.iv, crudo: { forma: m.forma, extra: m.extra ?? 0, relleno: m.relleno ?? 0, capsula: m.capsula ?? 0 },
+            };
+          });
+        }
+      }
+      entrenadores.push(ent);
     });
   } catch { avisos.push('No se pudieron leer los entrenadores.'); }
 
