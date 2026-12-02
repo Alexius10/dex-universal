@@ -40,7 +40,7 @@
     {/if}
     {#if !m.categoria && cat && cat !== 'estado'}<p class="sub">Categoría deducida del tipo (regla de esta generación).</p>{/if}
   </header>
-  {#if dif}<p class="leyenda-cambio">Los datos en ámbar cambian respecto a {ix.refNombre}.</p>{/if}
+  {#if dif}<p class="leyenda-cambio">Los datos en ámbar cambian respecto a {dif.refNombre ?? ix.refNombre}.</p>{/if}
   {#if dif && ('tipo' in dif || 'categoria' in dif)}
     <p class="cambio">Oficial:{#if 'tipo' in dif}{' '}<TipoBadge {ix} id={dif.tipo} peque />{/if}{#if 'categoria' in dif}{' '}{CATEGORIA[dif.categoria] ?? '—'}{/if}</p>
   {/if}

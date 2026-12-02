@@ -60,7 +60,7 @@
       {#if editando}{#key e.id}<EditorEspecie {ix} {e} guardar={x => { ed.guardar('especies', x); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
     {/if}
     {#if dif?.tipos}<p class="cambio">Tipo cambiado · oficial: <span class="tipos">{#each dif.tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span></p>{/if}
-    {#if dif}<p class="leyenda-cambio">Los datos en ámbar cambian respecto a {ix.refNombre}.</p>{/if}
+    {#if dif}<p class="leyenda-cambio">Los datos en ámbar cambian respecto a {dif.refNombre ?? ix.refNombre}.</p>{/if}
     {#if e.forma_de}<p class="sub">Forma de <button class="enlace" onclick={() => abrir('especie', e.forma_de)}>{nombreDe(ix.especies, e.forma_de)}</button></p>{/if}
   </header>
 

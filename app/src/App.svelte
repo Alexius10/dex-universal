@@ -80,8 +80,29 @@
       if (!cacheRef.has(refId)) cacheRef.set(refId, indexar(await cargarResuelto(refId, importados)));
       const ref = cacheRef.get(refId);
       x.ref = ref; x.refNombre = x.nombreJuego(refId);
-      for (const e of x.p.especies) { const d = difEspecie(e, ref.especies.get(e.id)); if (d?.hay) x.difEsp.set(e.id, d); }
-      for (const mv of x.p.movimientos) { const d = difMovimiento(mv, ref.movimientos.get(mv.id)); if (d?.hay) x.difMov.set(mv.id, d); }
+      // Lo que no existe en el juego de referencia (p. ej. Pokémon de generaciones posteriores en un hack)
+      // se compara con el juego oficial más reciente que lo tenga
+      const extra = [];
+      const sinRef = x.p.especies.some(e => !ref.especies.has(e.id) && !e.nuevo_hack);
+      if (sinRef) for (const id of ['escarlata-purpura', 'espada-escudo', 'ultrasol-ultraluna']) {
+        try {
+          if (!cacheRef.has(id)) cacheRef.set(id, indexar(await cargarResuelto(id, importados)));
+          extra.push([id, cacheRef.get(id)]);
+        } catch { /* juego no disponible */ }
+      }
+      const opc = { sinHabilidades: !!m.lectura?.habilidades_dudosas };
+      for (const e of x.p.especies) {
+        let r = ref, rid = null;
+        if (!r.especies.has(e.id)) { const f = extra.find(([, ix2]) => ix2.especies.has(e.id)); if (!f) continue; [rid, r] = f; }
+        const d = difEspecie(e, r.especies.get(e.id), rid ? { ...opc, soloBasicos: true } : opc);
+        if (d?.hay) { if (rid) d.refNombre = x.nombreJuego(rid); x.difEsp.set(e.id, d); }
+      }
+      for (const mv of x.p.movimientos) {
+        let o = ref.movimientos.get(mv.id), rid = null;
+        if (!o) { const f = extra.find(([, ix2]) => ix2.movimientos.has(mv.id)); if (f) { o = f[1].movimientos.get(mv.id); rid = f[0]; } }
+        const d = difMovimiento(mv, o);
+        if (d?.hay) { if (rid) d.refNombre = x.nombreJuego(rid); x.difMov.set(mv.id, d); }
+      }
     } catch { x.ref = null; }
     return x;
   }
@@ -135,7 +156,11 @@
   }
 
   function abrirPk(pk, especieDe) { pila = [...pila, { tipo: 'pk', pk, especieDe }]; scrollTo(0, 0); }
-  const oficialBW = () => cargarResuelto('negro-blanco', importados);
+  const cargarOficial = id => cargarResuelto(id, importados);
+  let nombresCache = null;
+  const cargarNombres = async () => (nombresCache ??= await (await fetch('mapas/nombres.json')).json());
+  // Índices internos del juego activo: los del paquete leído de la ROM o, si no, los originales de Gen 5
+  const mapaJuego = $derived(mapa && ix?.p.indices_juego ? { ...mapa, ...ix.p.indices_juego, naturalezas: mapa.naturalezas, tipos: mapa.tipos } : mapa);
   function editarPk(pk, e, c) {
     const eN = c.especie ?? e;
     const nivelAntes = pk.nivel ?? nivelDeExp(e.crecimiento, pk.exp), nivel = c.nivel;
@@ -154,7 +179,7 @@
     const generoActual = pk.sinGenero ? null : pk.hembra ? 'hembra' : 'macho';
     const cambiaPID = variocolor !== pk.variocolor || bit !== bitActual || genero !== generoActual || generoDePID(pk.pid, umbral) !== genero;
     const pid = cambiaPID ? generarPID({ tid: pk.tid, sid: pk.sid, variocolor, umbral, genero, bitHab: bit }) : pk.pid;
-    pl = aplicarIdentidad(pl, { pid, especie: eN.numero, forma: eN.indice_forma ?? 0, genero });
+    pl = aplicarIdentidad(pl, { pid, especie: eN.indice_juego ?? eN.numero, forma: eN.indice_forma ?? 0, genero });
     const nuevoBuf = escribirPokemon(sav.buf, pk.lugar, aplicarCambios(pl, cambios));
     const nuevo = aplicarSav(nuevoBuf);
     const lista = pk.lugar.tipo === 'equipo' ? nuevo.equipo : nuevo.cajas[pk.lugar.caja].pokemon;
@@ -169,18 +194,18 @@
       const ivs = Object.fromEntries(['ps', 'ataque', 'defensa', 'velocidad', 'at_esp', 'def_esp'].map(s => [s, Math.floor(Math.random() * 32)]));
       const ev0 = Object.fromEntries(Object.keys(ivs).map(s => [s, 0]));
       const ap = (e.aprendizaje?.nivel?.length ? e.aprendizaje : ix.especies.get(e.forma_de)?.aprendizaje) ?? { nivel: [] };
-      const inv = new Map(Object.entries(mapa.movimientos).map(([k, v]) => [v, Number(k)]));
+      const inv = new Map(Object.entries(mapaJuego.movimientos).map(([k, v]) => [v, Number(k)]));
       const movs = [];
       for (const [lv, id] of [...ap.nivel].filter(x => x[0] <= nivel).reverse()) if (inv.has(id) && !movs.includes(inv.get(id)) && movs.length < 4) movs.push(inv.get(id));
       movs.reverse();
-      const pp = movs.map(n => ix.movimientos.get(mapa.movimientos[n])?.pp ?? 0);
+      const pp = movs.map(n => ix.movimientos.get(mapaJuego.movimientos[n])?.pp ?? 0);
       while (movs.length < 4) { movs.push(0); pp.push(0); }
       const habs = e.habilidades ?? [], h = habs.find(x => !x.oculta);
-      const invHab = new Map(Object.entries(mapa.habilidades).map(([k, v]) => [v, Number(k)]));
+      const invHab = new Map(Object.entries(mapaJuego.habilidades).map(([k, v]) => [v, Number(k)]));
       const umbral = umbralGenero(e.ratio_hembra);
       const pid = generarPID({ tid, sid, variocolor, umbral, genero, bitHab: 0 });
       let d = plantillaNueva(plano(sav.buf, tmpl.lugar), nivel);
-      d = aplicarIdentidad(d, { pid, especie: e.numero, forma: e.indice_forma ?? 0, genero });
+      d = aplicarIdentidad(d, { pid, especie: e.indice_juego ?? e.numero, forma: e.indice_forma ?? 0, genero });
       const cambios = { exp: expParaNivel(e.crecimiento, nivel), naturaleza, iv: ivs, ev: ev0, movimientos: movs, pp, mote: e.nombre, conMote: false,
         objeto: 0, habilidad: h ? invHab.get(h.id) ?? 0 : 0, habOculta: false };
       let nuevoBuf, lugar;
@@ -272,11 +297,11 @@
       <button class="volver" onclick={volver}>← Volver</button>
       {#if detalle.tipo === 'especie' && ix.especies.has(detalle.id)}<Especie {ix} id={detalle.id} {abrir} {ed} />
       {:else if detalle.tipo === 'movimiento' && ix.movimientos.has(detalle.id)}<Movimiento {ix} id={detalle.id} {abrir} {ed} />
-      {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} {mapa} mochila={sav.mochila} guardar={editarMochila} />{/key}
-      {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} {mapa} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
+      {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} mapa={mapaJuego} mochila={sav.mochila} guardar={editarMochila} />{/key}
+      {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} mapa={mapaJuego} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
       {:else}<p class="sub">No existe en el juego activo.</p>{/if}
     {:else if vista === 'partida'}
-      {#if mapa}<Partida {ix} {mapa} bind:sav {abrirPk} {guardarPaqueteRom} {oficialBW} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
+      {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={mapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />
     {:else if vista === 'tipos'}<Tipos {ix} {ed} bind:sel={selTipos} />

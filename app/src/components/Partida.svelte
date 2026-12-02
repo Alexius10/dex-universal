@@ -1,25 +1,28 @@
 <script>
   import { lectorDeArchivo } from '../lib/rom/nds.js';
-  import { leerRomBW } from '../lib/rom/bw.js';
+  import { leerRomGen5, FAMILIAS } from '../lib/rom/gen5.js';
   import { leerSavBW } from '../lib/sav/bw.js';
   import { nivelDeExp } from '../lib/sav/pk5.js';
   import { colorTipo } from '../lib/ui.js';
   import CrearPk from './CrearPk.svelte';
-  let { ix, mapa, sav = $bindable(null), abrirPk, abrirMochila, editarDinero, crearPokemon, guardarPaqueteRom, oficialBW, descargarSav, descartarCambios } = $props();
+  let { ix, mapa, sav = $bindable(null), abrirPk, abrirMochila, editarDinero, crearPokemon, guardarPaqueteRom, cargarOficial, cargarNombres, mapaBase, descargarSav, descartarCambios } = $props();
 
-  let archivoRom = $state(null), nombreRom = $state(''), leyendoRom = $state(false), msgRom = $state(''), errRom = $state('');
+  let avisosRom = $state([]), archivoRom = $state(null), nombreRom = $state(''), leyendoRom = $state(false), msgRom = $state(''), errRom = $state('');
   let errSav = $state(''), caja = $state(0), creando = $state(false);
   let editandoDinero = $state(false), dineroTxt = $state(''), errDinero = $state('');
 
   const esGen5 = $derived(ix.reglas.motor === 'gen5');
+  // El editor de partidas solo está hecho para Negro/Blanco; Negro 2/Blanco 2 de momento solo lee datos
+  const juegoBase = $derived(ix.p.manifiesto.juego_base ?? (esGen5 ? 'bw' : null));
+  const savCompatible = $derived(juegoBase === 'bw');
   const deRom = $derived(ix.p.manifiesto.autor === 'Extraído de la ROM del usuario');
 
   const especieDe = pk => {
     if (pk.forma) {
-      const f = ix.p.especies.find(e => e.numero === pk.especie && e.indice_forma === pk.forma);
+      const f = ix.p.especies.find(e => (e.indice_juego ?? e.numero) === pk.especie && e.indice_forma === pk.forma);
       if (f) return f;
     }
-    return ix.p.especies.find(e => e.numero === pk.especie && !e.forma_de);
+    return ix.p.especies.find(e => (e.indice_juego ?? e.numero) === pk.especie && !e.forma_de);
   };
   const resumen = pk => {
     const e = especieDe(pk);
@@ -33,11 +36,12 @@
   async function leerRom() {
     errRom = ''; msgRom = ''; leyendoRom = true;
     try {
-      const oficial = await oficialBW();
       const id = 'rom-' + (nombreRom || 'hack').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const r = await leerRomBW(lectorDeArchivo(archivoRom), mapa, oficial, { id, nombre: nombreRom || 'Mi hack' });
+      const r = await leerRomGen5(lectorDeArchivo(archivoRom), mapaBase, await cargarNombres(), cargarOficial, { id, nombre: nombreRom || 'Mi hack' });
       await guardarPaqueteRom(r.paquete);
-      msgRom = `${r.paquete.especies.length} Pokémon y ${r.paquete.movimientos.length} movimientos leídos.`;
+      const nv = r.info.nuevos;
+      msgRom = `${r.info.juego}: ${r.paquete.especies.length} Pokémon y formas, ${r.paquete.movimientos.length} movimientos y ${r.paquete.habilidades.length} habilidades leídos.` + (nv.especies + nv.movimientos + nv.habilidades ? ` Propios del hack: ${nv.especies} Pokémon, ${nv.movimientos} movimientos, ${nv.habilidades} habilidades.` : '');
+      avisosRom = r.avisos.filter(a => !a.startsWith('Naturalezas'));
       archivoRom = null;
     } catch (e) { errRom = e.message; }
     leyendoRom = false;
@@ -74,7 +78,7 @@
 <!-- Archivos -->
 <section class="archivos">
   <div class="archivo" class:hecho={deRom}>
-    <div class="arch-cab"><span class="paso">{deRom ? '✓' : '1'}</span><div><b>Datos del juego</b><small>{deRom ? ix.p.manifiesto.nombre : esGen5 ? 'Negro / Blanco oficial' : 'Elige Negro/Blanco o carga tu ROM'}</small></div>
+    <div class="arch-cab"><span class="paso">{deRom ? '✓' : '1'}</span><div><b>Datos del juego</b><small>{deRom ? ix.p.manifiesto.nombre : 'ROM de Negro/Blanco, Negro 2/Blanco 2 o un hack suyo'}</small></div>
       {#if deRom}<label class="boton-archivo mini">Cambiar<input type="file" accept=".nds" onchange={e => elegirRom(e.currentTarget.files?.[0])} /></label>{/if}</div>
     {#if !deRom}<label class="boton-archivo">Cargar ROM (.nds)<input type="file" accept=".nds" onchange={e => elegirRom(e.currentTarget.files?.[0])} /></label>{/if}
     {#if archivoRom}
@@ -84,17 +88,19 @@
       </div>
     {/if}
     {#if msgRom}<p class="msg">{msgRom}</p>{/if}
+    {#each avisosRom as a}<p class="nota aviso">{a}</p>{/each}
     {#if errRom}<p class="error">{errRom}</p>{/if}
     {#if !deRom && !archivoRom}<p class="sub">Opcional, pero recomendado si juegas un hack: la app usa sus estadísticas, movimientos y evoluciones.</p>{/if}
   </div>
   <div class="archivo" class:hecho={!!sav}>
-    <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : 'Archivo .sav de Negro / Blanco'}</small></div>
+    <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : savCompatible ? 'Archivo .sav de Negro / Blanco' : 'Aún no disponible para este juego'}</small></div>
       {#if sav}<label class="boton-archivo mini">Cambiar<input type="file" accept=".sav,.dsv,.bin" onchange={e => elegirSav(e.currentTarget.files?.[0])} /></label>{/if}</div>
-    {#if !sav}<label class="boton-archivo">Cargar partida (.sav)<input type="file" accept=".sav,.dsv,.bin" onchange={e => elegirSav(e.currentTarget.files?.[0])} /></label>{/if}
+    {#if !sav && savCompatible}<label class="boton-archivo">Cargar partida (.sav)<input type="file" accept=".sav,.dsv,.bin" onchange={e => elegirSav(e.currentTarget.files?.[0])} /></label>{/if}
+    {#if !savCompatible && juegoBase === 'b2w2'}<p class="sub">El editor de partidas de Negro 2 / Blanco 2 llegará cuando tengamos una partida real para probarlo. Mientras, puedes consultar todos los datos del juego.</p>{/if}
     {#if errSav}<p class="error">{errSav}</p>{/if}
   </div>
 </section>
-{#if !esGen5}<p class="nota aviso">El juego activo no es de 5.ª generación. Para editar partidas de Negro/Blanco, carga tu ROM o elige Negro y Blanco en Juegos.</p>{/if}
+{#if !esGen5}<p class="nota aviso">El juego activo no es de 5.ª generación. Carga tu ROM o elige Negro y Blanco en Juegos.</p>{/if}
 <p class="privacidad">Tus archivos se procesan solo en este dispositivo. Al guardar se descarga un archivo nuevo; el original no se toca.</p>
 
 {#if sav}
@@ -151,6 +157,6 @@
       <li>Editar nivel, naturaleza, habilidad, objeto, movimientos, IV, EV, mote, especie y variocolor.</li>
       <li>Crear Pokémon, editar la mochila y el dinero.</li>
     </ul>
-    <p class="sub">Compatible con Pokémon Negro / Blanco y sus hacks (si no cambian el formato de la partida).</p>
+    <p class="sub">Lectura de datos: Pokémon Negro / Blanco, Negro 2 / Blanco 2 y sus hacks. Edición de partidas: Negro / Blanco y sus hacks (si no cambian el formato de la partida).</p>
   </section>
 {/if}

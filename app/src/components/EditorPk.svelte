@@ -14,7 +14,8 @@
   let movs = $state([0, 1, 2, 3].map(i => (ini.movimientos[i] ? nomMov(ini.movimientos[i]) : '')));
   let objTxt = $state(ini.objeto ? (ix.objetos.get(mapa.objetos[ini.objeto])?.nombre ?? '') : '');
   // Especies elegibles: las que el juego puede guardar (n.º 1-649; formas solo si el paquete sabe su índice de forma)
-  const elegibles = ix.p.especies.filter(x => x.numero >= 1 && x.numero <= 649 && (!x.forma_de || x.indice_forma));
+  // Especies que el juego puede guardar: con índice interno (datos leídos de ROM) o n.º 1-649 (datos oficiales)
+  const elegibles = ix.p.especies.filter(x => (x.indice_juego != null || (x.numero >= 1 && x.numero <= 649)) && (!x.forma_de || x.indice_forma));
   const espPorNombre = new Map(elegibles.map(x => [x.nombre.toLowerCase(), x]));
   let especieTxt = $state(untrack(() => e.nombre));
   const eSel = $derived(espPorNombre.get(especieTxt.trim().toLowerCase()) ?? null);

@@ -46,7 +46,20 @@ export async function abrirNDS(leer) {
     return leer(a, b - a);
   }
   const arm9 = async () => descomprimirCodigo(await leer(u32(cab, 0x20), u32(cab, 0x2c)));
-  return { titulo, codigo, archivo, arm9 };
+  /** Lista de overlays del ARM9: [{ id, archivo, comprimido }]. */
+  async function overlays() {
+    const tabla = await leer(u32(cab, 0x50), u32(cab, 0x54));
+    const out = [];
+    for (let i = 0; i + 32 <= tabla.length; i += 32) out.push({ id: u32(tabla, i), fid: u32(tabla, i + 0x18), comprimido: !!((u32(tabla, i + 0x1c) >>> 24) & 1) });
+    return out;
+  }
+  async function overlay(ov) {
+    const [a, b] = rango(ov.fid);
+    const d = await leer(a, b - a);
+    if (!ov.comprimido) return d;
+    try { return descomprimirCodigo(d); } catch { return d; }
+  }
+  return { titulo, codigo, archivo, arm9, overlays, overlay };
 }
 
 // Archivo NARC -> lista de Uint8Array
@@ -99,10 +112,8 @@ export function descomprimirCodigo(datos) {
     const extra = u32(d, n - 4);
     if (extra === 0) continue;
     const cab = d[n - 5], comp = Math.min(u32(d, n - 8) & 0xffffff, n);
-    if (cab < 8 || cab > 0x20 || comp > n) continue;
-    let ok = true;
-    for (let i = n - cab; i < n - 8; i++) if (d[i] !== 0xff) { ok = false; break; }
-    if (!ok) continue;
+    // Algunas herramientas de hacks no rellenan la cabecera con 0xFF: solo se comprueban los tamaños
+    if (cab < 8 || cab > 0x20 || comp > n || comp < cab) continue;
     const pase = n - comp;
     const fuente = d.subarray(pase, pase + comp - cab);
     const salida = new Uint8Array(n + extra - pase);

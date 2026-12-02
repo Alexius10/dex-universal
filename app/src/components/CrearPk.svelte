@@ -3,7 +3,8 @@
   import { umbralGenero } from '../lib/sav/pk5.js';
   import { huecosCaja, tamEquipo } from '../lib/sav/bw.js';
   let { ix, mapa, sav, crear, cerrar } = $props();
-  const elegibles = ix.p.especies.filter(x => x.numero >= 1 && x.numero <= 649 && (!x.forma_de || x.indice_forma));
+  // Especies que el juego puede guardar: con índice interno (datos leídos de ROM) o n.º 1-649 (datos oficiales)
+  const elegibles = ix.p.especies.filter(x => (x.indice_juego != null || (x.numero >= 1 && x.numero <= 649)) && (!x.forma_de || x.indice_forma));
   const porNombre = new Map(elegibles.map(x => [x.nombre.toLowerCase(), x]));
   let especieTxt = $state(''), nivel = $state(5), variocolor = $state(false), genero = $state('macho');
   let nat = $state(Math.floor(Math.random() * 25)), error = $state('');

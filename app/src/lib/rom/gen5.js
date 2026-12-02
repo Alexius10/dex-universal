@@ -1,0 +1,375 @@
+// Lector de ROMs de 5.ª generación (Negro/Blanco, Negro 2/Blanco 2 y sus hacks) -> paquete de datos.
+// Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
+// para que sirva también con hacks que añaden contenido o lo reordenan.
+import { abrirNDS, narc, textosGen5, u16 } from './nds.js';
+
+export const FAMILIAS = {
+  bw: {
+    nombre: 'Negro / Blanco', oficial: 'negro-blanco', huevo: 'a/1/2/3',
+    textos: { especies: 70, movimientos: 203, descMov: 202, habilidades: 182, descHab: 183, objetos: 54, descObj: 53, tipos: 199 },
+    max: { especies: 649, movimientos: 559, habilidades: 164, objetos: 632 }, especiales: [650, 649],
+  },
+  b2w2: {
+    nombre: 'Negro 2 / Blanco 2', oficial: 'negro2-blanco2', huevo: 'a/1/2/4',
+    textos: { especies: 90, movimientos: 403, descMov: 402, habilidades: 374, descHab: 375, objetos: 64, descObj: 63, tipos: 398 },
+    // En Negro 2/Blanco 2 los nombres 650-686 son atrezo de los Estudios Pokéwood, no especies
+    max: { especies: 649, movimientos: 559, habilidades: 164, objetos: 638 }, especiales: [650, 686],
+  },
+};
+
+export function detectarFamilia(titulo, codigo) {
+  const t = (titulo || '').toUpperCase(), c = (codigo || '').slice(0, 3);
+  if (/^POKEMON [BW]2/.test(t) || c === 'IRE' || c === 'IRD') return 'b2w2';
+  if (/^POKEMON [BW]\b/.test(t) || c === 'IRB' || c === 'IRA') return 'bw';
+  return null;
+}
+
+export function normalizarNombre(s) {
+  return (s || '').replace(/[♀⑮]/g, 'f').replace(/[♂⑭]/g, 'm').toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+}
+const RELLENO = new Set(['', 'egg', 'badegg', 'huevo', 'huevomalo', 'none', 'ninguno', 'ninguna', 'nada']);
+const esRelleno = s => /^[\s\-–—―?]*$/.test(s || '') || RELLENO.has(normalizarNombre(s));
+
+/** Busca un nombre abreviado (p. ej. "Bramblghst") entre los oficiales: misma inicial y letras en orden. */
+function aproximado(n, tabla) {
+  if (n.length < 5) return null;
+  const cand = [];
+  for (const [k, id] of Object.entries(tabla)) {
+    if (k.length < n.length || k.length - n.length > 5 || k.slice(0, 3) !== n.slice(0, 3)) continue;
+    let j = 0;
+    for (const ch of k) if (ch === n[j]) j++;
+    if (j === n.length) cand.push(id);
+  }
+  const unicos = [...new Set(cand)];
+  return unicos.length === 1 ? unicos[0] : null;
+}
+
+/**
+ * Identifica cada posición de una tabla de nombres de la ROM.
+ * Devuelve array de { id, oficial } o null (relleno).
+ */
+function identificar(nombres, { porNombre, porIndice, max, prefijo, especiales }) {
+  const usados = new Set();
+  return nombres.map((nom, i) => {
+    if (i === 0) return null;
+    const n = normalizarNombre(nom);
+    const porNom = porNombre[n] ?? null;
+    let id;
+    if (i <= max && porIndice[i]) {
+      // Rango original: se confía en la posición (el juego abrevia nombres: "ViceGrip", "Golpe Karate"),
+      // salvo que el nombre corresponda claramente a otra cosa oficial (el hack ha sustituido ese hueco)
+      id = porNom && porNom !== porIndice[i] && !usados.has(porNom) ? porNom : porIndice[i];
+    } else id = porNom;
+    if (!id && especiales && i >= especiales[0] && i <= especiales[1]) return null;
+    if (!id && esRelleno(nom)) return null;
+    if (!id) id = aproximado(n, porNombre);
+    if (id && !usados.has(id)) { usados.add(id); return { id, oficial: true }; }
+    if (id && usados.has(id) && i <= max) return { id, oficial: true };
+    // Contenido propio del hack
+    let nuevo = `${prefijo}-${n || i}`, k = 2;
+    while (usados.has(nuevo)) nuevo = `${prefijo}-${n || i}-${k++}`;
+    usados.add(nuevo);
+    return { id: nuevo, oficial: false };
+  });
+}
+
+const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 'lento'];
+const CLASE = ['estado', 'fisico', 'especial'];
+const ESTADO = { 1: 'paralizar', 2: 'dormir', 3: 'congelar', 4: 'quemar', 5: 'envenenar', 6: 'confundir' };
+const GENERO = { 0: 0, 31: 0.125, 63: 0.25, 127: 0.5, 191: 0.75, 225: 0.875, 254: 1, 255: null };
+const MOV_FORMA = { 'rotom-heat': 'overheat', 'rotom-wash': 'hydro-pump', 'rotom-frost': 'blizzard', 'rotom-fan': 'air-slash', 'rotom-mow': 'leaf-storm' };
+const MULT = { 0: 0, 2: 0.5, 4: 1, 8: 2 };
+
+function evolucion(met, param, ids) {
+  const c = {};
+  let metodo = 'subir_nivel';
+  switch (met) {
+    case 1: c.amistad_minima = 220; break;
+    case 2: c.amistad_minima = 220; c.momento = 'dia'; break;
+    case 3: c.amistad_minima = 220; c.momento = 'noche'; break;
+    case 4: c.nivel_minimo = param; break;
+    case 5: metodo = 'intercambio'; break;
+    case 6: metodo = 'intercambio'; c.objeto_equipado = ids.obj(param); break;
+    case 7: metodo = 'intercambio'; c.intercambio_por = ids.esp(param); break;
+    case 8: metodo = 'usar_objeto'; c.objeto = ids.obj(param); break;
+    case 9: c.nivel_minimo = param; c.ataque_vs_defensa = 'mayor'; break;
+    case 10: c.nivel_minimo = param; c.ataque_vs_defensa = 'igual'; break;
+    case 11: c.nivel_minimo = param; c.ataque_vs_defensa = 'menor'; break;
+    case 12: case 13: c.nivel_minimo = param; c.detalle = 'según el valor de personalidad'; break;
+    case 14: c.nivel_minimo = param; break;
+    case 15: metodo = 'muda'; c.nivel_minimo = param; break;
+    case 16: c.belleza_minima = param; break;
+    case 17: metodo = 'usar_objeto'; c.objeto = ids.obj(param); c.genero = 'macho'; break;
+    case 18: metodo = 'usar_objeto'; c.objeto = ids.obj(param); c.genero = 'hembra'; break;
+    case 19: c.objeto_equipado = ids.obj(param); c.momento = 'dia'; break;
+    case 20: c.objeto_equipado = ids.obj(param); c.momento = 'noche'; break;
+    case 21: c.movimiento = ids.mov(param); break;
+    case 22: c.especie_en_equipo = ids.esp(param); break;
+    case 23: c.nivel_minimo = param; c.genero = 'macho'; break;
+    case 24: c.nivel_minimo = param; c.genero = 'hembra'; break;
+    case 25: c.detalle = 'en un lugar con campo magnético'; break;
+    case 26: c.cerca_de_roca = true; c.detalle = 'roca musgo'; break;
+    case 27: c.cerca_de_roca = true; c.detalle = 'roca hielo'; break;
+    default: metodo = 'otro'; c.detalle = `método ${met} del hack (parámetro ${param})`;
+  }
+  return { metodo, condiciones: c };
+}
+
+/** Busca la tabla de tipos (N×N bytes con 0/2/4/8) en el código del juego. */
+async function buscarTablaTipos(rom, n) {
+  const fila = [4, 4, 4, 4, 4, 2, 4, 0, 2, ...Array(n - 9).fill(4)];
+  const lista = await rom.overlays();
+  const fuentes = [() => rom.arm9(), ...lista.map(ov => () => rom.overlay(ov))];
+  for (const f of fuentes) {
+    let d;
+    try { d = await f(); } catch { continue; }
+    outer: for (let i = 0; i + n * n <= d.length; i++) {
+      for (let j = 0; j < n; j++) if (d[i + j] !== fila[j]) continue outer;
+      for (let j = 0; j < n * n; j++) if (!(d[i + j] in MULT)) continue outer;
+      return d.subarray(i, i + n * n);
+    }
+  }
+  return null;
+}
+
+/**
+ * Lee una ROM de 5.ª generación y devuelve { paquete, info, avisos }.
+ * @param leer (offset, longitud) -> Promise<Uint8Array>
+ * @param mapa public/mapas/gen5.json (índices originales de Gen 5)
+ * @param nombres public/mapas/nombres.json (nombres oficiales -> ids)
+ * @param cargarOficial (id) -> Promise<paquete resuelto>
+ */
+export async function leerRomGen5(leer, mapa, nombres, cargarOficial, { id, nombre } = {}) {
+  const rom = await abrirNDS(leer);
+  const fam = detectarFamilia(rom.titulo, rom.codigo);
+  if (!fam) throw new Error(`Esta ROM ("${rom.titulo}", ${rom.codigo}) no es de Negro/Blanco ni de Negro 2/Blanco 2. Por ahora solo se admiten esos juegos base.`);
+  const F = FAMILIAS[fam];
+  const oficial = await cargarOficial(F.oficial);
+  const avisos = [];
+
+  const txt = narc(await rom.archivo('a/0/0/2'));
+  const texto = i => (txt[i] ? textosGen5(txt[i]) : []);
+  const T = F.textos;
+  const nEsp = texto(T.especies), nMov = texto(T.movimientos), dMov = texto(T.descMov);
+  const nHab = texto(T.habilidades), dHab = texto(T.descHab), nObj = texto(T.objetos), dObj = texto(T.descObj), nTip = texto(T.tipos);
+  const personal = narc(await rom.archivo('a/0/1/6'));
+  const aprend = narc(await rom.archivo('a/0/1/8'));
+  const evos = narc(await rom.archivo('a/0/1/9'));
+  const movs = narc(await rom.archivo('a/0/2/1'));
+  let huevos = [];
+  try { huevos = narc(await rom.archivo(F.huevo)); } catch { avisos.push('No se encontraron los movimientos huevo en la ROM.'); }
+
+  // ---- idioma de la ROM: el que más nombres originales reconoce (movimientos, que cambian más entre idiomas que las especies)
+  let idioma = 'en', mejor = -1;
+  for (const l of Object.keys(nombres.movimientos)) {
+    let k = 0;
+    for (let i = 1; i <= F.max.movimientos && i < nMov.length; i++) if (nombres.movimientos[l][normalizarNombre(nMov[i])] === mapa.movimientos[i]) k += 2;
+    for (let i = 1; i <= F.max.especies && i < nEsp.length; i++) if (nombres.especies[l][normalizarNombre(nEsp[i])] === mapa.especies[i]) k++;
+    if (k > mejor) { mejor = k; idioma = l; }
+  }
+  const N = { especies: nombres.especies[idioma], movimientos: nombres.movimientos[idioma], habilidades: nombres.habilidades[idioma], objetos: nombres.objetos[idioma], tipos: nombres.tipos[idioma] };
+
+  // ---- identificación por nombre
+  const nomArr = arr => [...arr];
+  const idEspArr = identificar(nomArr(nEsp), { porNombre: N.especies, porIndice: mapa.especies, max: F.max.especies, prefijo: 'hack', especiales: F.especiales });
+  const idMovArr = identificar(nomArr(nMov), { porNombre: N.movimientos, porIndice: mapa.movimientos, max: Math.min(F.max.movimientos, movs.length - 1), prefijo: 'hack-mov' });
+  const idHabArr = identificar(nomArr(nHab), { porNombre: N.habilidades, porIndice: mapa.habilidades, max: F.max.habilidades, prefijo: 'hack-hab' });
+  const idObjArr = identificar(nomArr(nObj), { porNombre: N.objetos, porIndice: mapa.objetos, max: F.max.objetos, prefijo: 'hack-obj' });
+  const idTipoArr = nTip.map((t, i) => N.tipos[normalizarNombre(t)] ?? mapa.tipos[i] ?? `hack-tipo-${normalizarNombre(t) || i}`);
+  const esp = i => idEspArr[i]?.id ?? `especie-${i}`;
+  const mov = i => idMovArr[i]?.id ?? null;
+  const hab = i => idHabArr[i]?.id ?? null;
+  const obj = i => idObjArr[i]?.id ?? `objeto-${i}`;
+  const tipo = i => idTipoArr[i] ?? `tipo-${i}`;
+  const limpio = s => (s ?? '').replace(/\n/g, ' ').trim();
+  const ids = { esp, mov: i => mov(i) ?? `movimiento-${i}`, obj };
+
+  if (nHab.length > 256) avisos.push(`Este hack tiene ${nHab.length - 1} habilidades: las que pasan de la 255 se guardan de una forma que la app aún no sabe leer, así que algunas habilidades pueden salir mal.`);
+
+  // ---- tipos y tabla de tipos
+  const tipos = nTip.map((t, i) => ({ id: tipo(i), nombre: t || tipo(i) }));
+  let tabla_tipos = {};
+  const tablaRom = await buscarTablaTipos(rom, tipos.length).catch(() => null);
+  if (tablaRom) {
+    for (let a = 0; a < tipos.length; a++) for (let d = 0; d < tipos.length; d++) {
+      const v = MULT[tablaRom[a * tipos.length + d]];
+      if (v !== 1) (tabla_tipos[tipos[a].id] ??= {})[tipos[d].id] = v;
+    }
+  } else {
+    // Sin tabla legible: si el hack añade Hada se usa la tabla moderna (6.ª gen en adelante); si no, la oficial
+    const conHada = tipos.some(t => t.id === 'fairy');
+    if (conHada) {
+      const moderna = await cargarOficial('x-y');
+      tabla_tipos = structuredClone(moderna.tabla_tipos);
+      avisos.push('La tabla de tipos de este hack no se pudo leer de la ROM; se usa la tabla oficial desde X/Y (con el tipo Hada).');
+    } else {
+      tabla_tipos = structuredClone(oficial.tabla_tipos);
+      avisos.push('La tabla de tipos no se pudo leer de la ROM; se usa la oficial.');
+    }
+  }
+  const tiposValidos = new Set(tipos.map(t => t.id));
+  for (const [a, fila] of Object.entries(tabla_tipos)) {
+    if (!tiposValidos.has(a)) { delete tabla_tipos[a]; continue; }
+    for (const d of Object.keys(fila)) if (!tiposValidos.has(d)) delete fila[d];
+  }
+
+  // ---- movimientos
+  const movimientos = [], movIds = new Set();
+  for (let n = 1; n < movs.length && n < nMov.length; n++) {
+    const m = movs[n], ident = idMovArr[n];
+    if (!ident || m.length < 16) continue;
+    const prec = m[4], estado = u16(m, 8), prob = m[10];
+    movimientos.push({
+      id: ident.id, nombre: nMov[n] || ident.id, tipo: tipo(m[0]), categoria: CLASE[m[2]] ?? null,
+      potencia: m[3] > 1 ? m[3] : null, precision: prec > 100 || prec === 0 ? null : prec, pp: m[5], prioridad: (m[6] << 24) >> 24,
+      efecto: ESTADO[estado] ? { codigo: ESTADO[estado], probabilidad: prob || (m[2] === 0 ? 100 : null) } : m[15] ? { codigo: 'amedrentar', probabilidad: m[15] } : null,
+      descripcion: limpio(dMov[n]), descripcion_de: null, descripcion_cambio: false,
+      ...(ident.oficial ? {} : { nuevo_hack: true }),
+    });
+    movIds.add(ident.id);
+  }
+
+  // ---- lista de MT/MO (código ARM9). Tabla: MT01-92, MO01-06, MT93-95; bits: MT01-95 y MO01-06
+  let listaMaq = null;
+  try {
+    const a9 = await rom.arm9();
+    const mo = [15, 19, 57, 70, 127, 291];
+    for (let k = 184; k + 18 <= a9.length; k += 2) {
+      if (mo.every((x, i) => u16(a9, k + i * 2) === x)) {
+        const mt = [...Array(92)].map((_, i) => u16(a9, k - 184 + i * 2)).concat([0, 1, 2].map(i => u16(a9, k + 12 + i * 2)));
+        if (mt.every(x => x > 0 && x < movs.length)) {
+          listaMaq = [...mt.map((x, i) => ({ id: `tm${String(i + 1).padStart(2, '0')}`, nombre: `MT${String(i + 1).padStart(2, '0')}`, movimiento: ids.mov(x) })),
+            ...mo.map((x, i) => ({ id: `hm${String(i + 1).padStart(2, '0')}`, nombre: `MO${String(i + 1).padStart(2, '0')}`, movimiento: ids.mov(x) }))];
+        }
+        break;
+      }
+    }
+  } catch { /* se usa la oficial */ }
+  if (!listaMaq) {
+    avisos.push('No se pudo leer la lista de MT de la ROM: se usa la oficial.');
+    listaMaq = [...oficial.maquinas].sort((a, b) => (a.id.startsWith('hm') - b.id.startsWith('hm')) || a.id.localeCompare(b.id, 'en', { numeric: true }));
+  }
+
+  const movsHuevo = i => {
+    const h = huevos[i];
+    if (!h || h.length < 2) return [];
+    const k = u16(h, 0), out = [];
+    for (let j = 0; j < k && 2 + j * 2 + 1 < h.length; j++) { const x = mov(u16(h, 2 + j * 2)); if (x) out.push(x); }
+    return [...new Set(out)].filter(x => movIds.has(x)).sort();
+  };
+
+  // ---- especies y formas
+  const especies = [], habUsadas = new Set();
+  // Orden de las formas en el juego cuando no coincide con el de los datos oficiales
+  const ORDEN_FORMAS = { kyurem: ['kyurem-white', 'kyurem-black'] };
+  const formasOficiales = base => {
+    const l = oficial.especies.filter(e => e.forma_de === base && e.tipo_forma !== 'mega' && e.tipo_forma !== 'gigamax');
+    const orden = ORDEN_FORMAS[base];
+    return orden ? orden.map(id => l.find(e => e.id === id)).filter(Boolean) : l;
+  };
+  const vistos = new Set();
+  for (let n = 1; n < nEsp.length && n < personal.length; n++) {
+    const ident = idEspArr[n];
+    if (!ident) continue;
+    const pb = personal[n];
+    if (pb.length < 0x38 || pb.slice(0, 6).every(x => x === 0)) continue;
+    const fo = u16(pb, 0x1c), nf = pb[0x20];
+    const ofi = ident.oficial ? formasOficiales(ident.id) : [];
+    for (let f = 0; f < (fo && nf > 1 ? nf : 1); f++) {
+      const idx = f === 0 ? n : fo + f - 1;
+      const p = personal[idx];
+      if (!p || p.length < 0x38) continue;
+      const idF = f === 0 ? ident.id : (ofi.length === nf - 1 ? ofi[f - 1].id : `${ident.id}-forma-${f}`);
+      if (vistos.has(idF)) continue;
+      vistos.add(idF);
+      const nomBase = nEsp[n] || ident.id;
+      const nomF = f === 0 ? nomBase : (ofi.length === nf - 1 ? ofi[f - 1].nombre : `${nomBase} (forma ${f})`);
+      const hs = [p[0x18], p[0x19], p[0x1a]];
+      const habilidades = [];
+      if (hab(hs[0])) habilidades.push({ id: hab(hs[0]), oculta: false });
+      if (hs[1] && hs[1] !== hs[0] && hab(hs[1])) habilidades.push({ id: hab(hs[1]), oculta: false });
+      if (hs[2] && hab(hs[2])) habilidades.push({ id: hab(hs[2]), oculta: true });
+      habilidades.forEach(h => habUsadas.add(h.id));
+      const nivel = [];
+      const a = aprend[idx] ?? new Uint8Array();
+      for (let o = 0; o + 3 < a.length; o += 4) {
+        const mv = u16(a, o), lv = u16(a, o + 2);
+        if (mv === 0xffff) break;
+        const x = mov(mv);
+        if (x) nivel.push([lv, x]);
+      }
+      const maquinas = [];
+      for (let b = 0; b < listaMaq.length; b++) if (p[0x28 + (b >> 3)] & (1 << (b & 7))) maquinas.push(listaMaq[b].movimiento);
+      const evoluciones = [];
+      const e = evos[idx] ?? new Uint8Array();
+      for (let o = 0; o + 5 < e.length; o += 6) {
+        const met = u16(e, o), param = u16(e, o + 2), dest = u16(e, o + 4);
+        if (!met || !dest || !idEspArr[dest]) continue;
+        evoluciones.push({ a: esp(dest), ...evolucion(met, param, ids) });
+      }
+      const g = p[0x12];
+      const ent = {
+        id: idF, numero: nombres.nacional[ident.id] ?? n, nombre: nomF,
+        tipos: p[6] === p[7] ? [tipo(p[6])] : [tipo(p[6]), tipo(p[7])],
+        stats: { ps: p[0], ataque: p[1], defensa: p[2], at_esp: p[4], def_esp: p[5], velocidad: p[3] },
+        habilidades, crecimiento: CRECIMIENTO[p[0x15]] ?? 'medio', ratio_captura: p[8], ratio_hembra: g in GENERO ? GENERO[g] : g / 254,
+        evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: [] },
+        indice_juego: n,
+      };
+      if (!ident.oficial) ent.nuevo_hack = true;
+      if (f > 0) Object.assign(ent, { forma_de: ident.id, tipo_forma: 'alternativa', requiere_objeto: null, indice_forma: f });
+      if (MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
+      especies.push(ent);
+    }
+  }
+  // Las evoluciones solo pueden apuntar a especies leídas
+  const espIds = new Set(especies.map(e => e.id));
+  for (const e of especies) e.evoluciones = e.evoluciones.filter(v => espIds.has(v.a));
+
+  const habilidades = [];
+  for (let n = 1; n < nHab.length; n++) {
+    const ident = idHabArr[n];
+    if (!ident) continue;
+    habilidades.push({ id: ident.id, nombre: nHab[n] || ident.id, descripcion: limpio(dHab[n]), descripcion_de: null, descripcion_cambio: false, ...(ident.oficial ? {} : { nuevo_hack: true }) });
+  }
+
+  const catOficial = new Map(oficial.objetos.map(o => [o.id, o.categoria]));
+  const objetos = [], objVistos = new Set();
+  for (let n = 1; n < nObj.length; n++) {
+    const ident = idObjArr[n];
+    if (!ident || !nObj[n] || nObj[n] === '???' || objVistos.has(ident.id)) continue;
+    objVistos.add(ident.id);
+    objetos.push({ id: ident.id, nombre: nObj[n], categoria: catOficial.get(ident.id) ?? null, descripcion: limpio(dObj[n]), descripcion_de: null, descripcion_cambio: false });
+  }
+
+  // ---- índices internos (para leer y escribir partidas de este juego)
+  const aMapa = arr => Object.fromEntries(arr.map((x, i) => [i, x?.id]).filter(([, v]) => v));
+  const bolsilloDe = idO => {
+    const k = Object.entries(mapa.objetos).find(([, v]) => v === idO)?.[0];
+    return (k && mapa.bolsillos[k]) || 'objetos';
+  };
+  const indices_juego = {
+    especies: Object.fromEntries(especies.filter(e => !e.forma_de).map(e => [e.indice_juego, e.id])),
+    movimientos: aMapa(idMovArr), habilidades: aMapa(idHabArr), objetos: aMapa(idObjArr),
+    bolsillos: Object.fromEntries(idObjArr.map((x, i) => [i, x ? bolsilloDe(x.id) : null]).filter(([, v]) => v)),
+  };
+
+  avisos.push('Naturalezas tomadas del juego oficial (no cambian en los hacks).');
+  if (fam === 'b2w2') avisos.push('Los movimientos de los tutores de Negro 2/Blanco 2 aún no se leen de la ROM.');
+  const nuevos = { especies: especies.filter(e => e.nuevo_hack && !e.forma_de).length, movimientos: movimientos.filter(m => m.nuevo_hack).length, habilidades: habilidades.filter(h => h.nuevo_hack).length };
+
+  return {
+    paquete: {
+      manifiesto: { id: id ?? `rom-${rom.codigo.toLowerCase()}`, nombre: nombre ?? `ROM ${rom.titulo}`, version: '0.2.0', formato: '0.6', extiende: null,
+        autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam,
+        lectura: { habilidades_dudosas: nHab.length > 256 }, notas: avisos.join(' ') },
+      reglas: { ...structuredClone(oficial.reglas), habilidades: true },
+      tipos, tabla_tipos, especies, movimientos, habilidades,
+      naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),
+      indices_juego,
+    },
+    info: { titulo: rom.titulo, codigo: rom.codigo, juego: F.nombre, familia: fam, idioma, nuevos },
+    avisos,
+  };
+}
