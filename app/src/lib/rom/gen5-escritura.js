@@ -1,10 +1,12 @@
-// Escritura de cambios en ROMs de Nintendo DS (4.ª: HeartGold/SoulSilver; 5.ª: Negro/Blanco, Negro 2/Blanco 2) y sus hacks.
+// Escritura de cambios en ROMs (3.ª: Rojo Fuego/Verde Hoja, Esmeralda; 4.ª: Platino, HeartGold/SoulSilver;
+// 5.ª: Negro/Blanco, Negro 2/Blanco 2) y sus hacks.
 // Compara el paquete editado con el paquete leído de esa misma ROM y solo toca lo que cambia:
 // el resto de bytes queda igual que en la ROM original.
 
 import { narc } from './nds.js';
 import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { FAMILIAS } from './gen5.js';
+import { abrirGBA, almacenGBA } from './gba.js';
 
 const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 'lento'];
 const CLASE = ['estado', 'fisico', 'especial'], CLASE4 = ['fisico', 'especial', 'estado'];
@@ -22,16 +24,26 @@ const u16 = (b, o) => b[o] | (b[o + 1] << 8);
 export function escribirGen5(buffer, base, editado) {
   const F = FAMILIAS[base.manifiesto.juego_base];
   if (!F) throw new Error('Este juego base todavía no se puede escribir.');
-  const g4 = F.gen === 4, rutaEnt = F.entrenadores;
-  const R = romEditable(buffer);
+  const g4 = F.gen <= 4, g3 = F.gen === 3, rutaEnt = F.entrenadores;
+  // Almacén: listas de registros por clave y forma de devolverlas a la ROM (NARC en DS, tablas en GBA)
+  let A;
+  if (g3) A = almacenGBA(abrirGBA(new Uint8Array(buffer)), base.manifiesto.lectura?.tmCompat ?? -1);
+  else {
+    const R = romEditable(buffer), crudos = {};
+    A = {
+      lista: ruta => { crudos[ruta] = R.leer(ruta); return narc(crudos[ruta]).map(x => x.slice()); },
+      guardar: (ruta, lista) => R.escribir(ruta, construirNARC(crudos[ruta], lista)),
+      resultado: () => ({ rom: R.rom, paginas: R.paginas }),
+    };
+  }
   const cambios = [], noAplicados = [];
   const ij = base.indices_juego ?? {};
   const iMov = invertir(ij.movimientos), iHab = invertir(ij.habilidades), iObj = invertir(ij.objetos), iTipo = invertir(ij.tipos), iEsp = invertir(ij.especies);
   const nombre = (lista, id) => lista.find(x => x.id === id)?.nombre ?? id;
   const bEsp = new Map(base.especies.map(e => [e.id, e])), bMov = new Map(base.movimientos.map(m => [m.id, m]));
 
-  const crudo = { personal: R.leer(F.personal), nivel: R.leer(F.aprend), evo: R.leer(F.evos), mov: R.leer(F.movs) };
-  const archivos = Object.fromEntries(Object.entries(crudo).map(([k, d]) => [k, narc(d).map(x => x.slice())]));
+  const rutas = { personal: F.personal, nivel: F.aprend, evo: F.evos, mov: F.movs };
+  const archivos = Object.fromEntries(Object.entries(rutas).map(([k, r]) => [k, A.lista(r)]));
   const tocado = new Set();
 
   const idx = (mapa, id, que) => { const i = mapa.get(id); if (i == null) throw new Error(`${que} «${id}» no existe en la ROM`); return i; };
@@ -67,11 +79,12 @@ export function escribirGen5(buffer, base, editado) {
         const hx = id => { const i = idx(iHab, id, 'La habilidad'); if (i > 255) throw new Error(`la habilidad ${id} tiene un número mayor de 255 y no cabe en los datos del Pokémon`); return i; };
         if (!nor.length) throw new Error('necesita al menos una habilidad normal');
         if (nor.length > 2) throw new Error('como máximo dos habilidades normales');
+        if (g3) for (const h of nor) if (idx(iHab, h.id, 'La habilidad') > 77) throw new Error(`la habilidad ${h.id} no existe en la 3.ª generación`);
         const [h1, h2, h3] = F.p.habs;
         p[h1] = hx(nor[0].id);
         p[h2] = nor[1] ? hx(nor[1].id) : (p[h2] === 0 ? 0 : p[h1]);
         if (h3 != null) p[h3] = oc ? hx(oc.id) : 0;
-        else if (oc) throw new Error('las habilidades ocultas no existen en la 4.ª generación');
+        else if (oc) throw new Error('las habilidades ocultas no existen antes de la 5.ª generación');
         hechos.push('habilidades');
       }
       const mq = x => [...(x.aprendizaje?.maquinas ?? [])].sort();
@@ -117,7 +130,8 @@ export function escribirGen5(buffer, base, editado) {
           if (v && iEsp.get(v.a) === dest) { orig.set(clvE(v), ev0.slice(k, k + 6)); j++; }
         }
         const nuevas = e.evoluciones ?? [];
-        if (nuevas.length > 7) throw new Error('como máximo 7 evoluciones');
+        const maxEvo = g3 ? 5 : 7;
+        if (nuevas.length > maxEvo) throw new Error(`como máximo ${maxEvo} evoluciones`);
         const d = new Uint8Array(ev0.length || 42);
         nuevas.forEach((v, i) => d.set(orig.get(clvE(v)) ?? codificarEvo(v, { iEsp, iObj, iMov }, F.gen), i * 6));
         archivos.evo[n] = d; tocado.add('evo');
@@ -138,9 +152,10 @@ export function escribirGen5(buffer, base, editado) {
     const hechos = [];
     try {
       // Posiciones: 5.ª gen tipo 0, clase 2, potencia 3, precisión 4, PP 5, prioridad 6; 4.ª gen clase 2, potencia 3, tipo 4, precisión 5, PP 6, prioridad 10
-      const O = g4 ? { tipo: 4, clase: 2, pot: 3, prec: 5, pp: 6, prio: 10 } : { tipo: 0, clase: 2, pot: 3, prec: 4, pp: 5, prio: 6 };
+      const O = g3 ? { tipo: 2, clase: null, pot: 1, prec: 3, pp: 4, prio: 7 } : g4 ? { tipo: 4, clase: 2, pot: 3, prec: 5, pp: 6, prio: 10 } : { tipo: 0, clase: 2, pot: 3, prec: 4, pp: 5, prio: 6 };
       if (m.tipo !== o.tipo) { d[O.tipo] = idx(iTipo, m.tipo, 'El tipo'); hechos.push('tipo'); }
-      if (m.categoria !== o.categoria) { const k = (g4 ? CLASE4 : CLASE).indexOf(m.categoria); if (k < 0) throw new Error('categoría desconocida'); d[O.clase] = k; hechos.push('categoría'); }
+      if (m.categoria !== o.categoria && g3) noAplicados.push(`${m.nombre}: en la 3.ª generación la categoría (física o especial) depende del tipo; no se puede elegir.`);
+      else if (m.categoria !== o.categoria) { const k = (g4 ? CLASE4 : CLASE).indexOf(m.categoria); if (k < 0) throw new Error('categoría desconocida'); d[O.clase] = k; hechos.push('categoría'); }
       if (m.potencia !== o.potencia) { if (m.potencia != null && !(m.potencia >= 2 && m.potencia <= 255)) throw new Error('potencia fuera de rango (2-255)'); d[O.pot] = m.potencia ?? 0; hechos.push('potencia'); }
       if (m.precision !== o.precision) { if (m.precision != null && !(m.precision >= 1 && m.precision <= 100)) throw new Error('precisión fuera de rango (1-100)'); d[O.prec] = m.precision ?? (g4 ? 0 : 101); hechos.push('precisión'); }
       if (m.pp !== o.pp) { if (!(m.pp >= 1 && m.pp <= 64)) throw new Error('PP fuera de rango (1-64)'); d[O.pp] = m.pp; hechos.push('PP'); }
@@ -166,29 +181,28 @@ export function escribirGen5(buffer, base, editado) {
       k = k ? F.combateDoble : 0;
     }
     if (o.n_pokemon < MIN[t.combate]) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): tiene ${o.n_pokemon} Pokémon; un combate ${t.combate} necesita al menos ${MIN[t.combate]}.`); continue; }
-    datosEnt ??= { crudo: R.leer(rutaEnt), lista: null };
-    datosEnt.lista ??= narc(datosEnt.crudo).map(x => x.slice());
+    datosEnt ??= { lista: A.lista(rutaEnt) };
     datosEnt.lista[o.indice][F.offCombate] = k;
     cambios.push(`${t.nombre} (n.º ${o.indice}): combate ${o.combate} → ${t.combate}`);
   }
-  if (datosEnt) R.escribir(rutaEnt, construirNARC(datosEnt.crudo, datosEnt.lista));
+  if (datosEnt) A.guardar(rutaEnt, datosEnt.lista);
 
   // ---- Otras secciones que aún no se escriben
   const otras = [['habilidades', 'habilidades'], ['objetos', 'objetos'], ['tipos', 'tipos']];
   for (const [k, txt] of otras) if (!igual(editado[k], base[k])) noAplicados.push(`Los cambios en ${txt} todavía no se escriben en la ROM.`);
   if (!igual(editado.tabla_tipos, base.tabla_tipos)) noAplicados.push('Los cambios en la tabla de tipos todavía no se escriben en la ROM.');
 
-  const rutas = { personal: F.personal, nivel: F.aprend, evo: F.evos, mov: F.movs };
-  for (const k of tocado) R.escribir(rutas[k], construirNARC(crudo[k], archivos[k]));
-  return { rom: R.rom, paginas: R.paginas, cambios, noAplicados };
+  for (const k of tocado) A.guardar(rutas[k], archivos[k]);
+  return { ...A.resultado(), cambios, noAplicados };
 }
 
 function codificarEvo(v, idx, gen) {
   const d = codificarEvo5(v, idx);
-  if (gen === 4) {
+  if (gen <= 4) {
     const met = u16(d, 0);
     if (met === 7) throw new Error('evolucionar por intercambio con otro Pokémon no existe en la 4.ª generación');
     if (met > 7) w16(d, 0, met - 1);
+    if (gen === 3 && u16(d, 0) > 15) throw new Error('esta forma de evolucionar no existe en la 3.ª generación');
   }
   return d;
 }

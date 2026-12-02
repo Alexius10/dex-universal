@@ -63,19 +63,21 @@
       paso = 'Creando el parche…';
       await new Promise(r => setTimeout(r, 30));
       const parche = crearBPSPaginas(r.rom, r.paginas, crc);
+      const ext = GBA.includes(hack.base.manifiesto.juego_base) ? 'gba' : 'nds';
       const limpio = hack.hijo.manifiesto.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'hack';
       resultado = {
         cambios: r.cambios, noAplicados: r.noAplicados,
         rom: URL.createObjectURL(new Blob([r.rom], { type: 'application/octet-stream' })), parche: URL.createObjectURL(new Blob([parche])),
-        nombreRom: `${limpio}.nds`, nombreParche: `${limpio}.bps`, tamParche: parche.length,
+        nombreRom: `${limpio}.${ext}`, nombreParche: `${limpio}.bps`, tamParche: parche.length,
       };
     } catch (e) { error = e.message; }
     paso = '';
   }
   // ---- Entrenadores: tipo de combate
+  const GBA = ['frlg', 'e'];
   const TODOS = [['individual', 'Individual'], ['doble', 'Doble'], ['triple', 'Triple'], ['rotatorio', 'Rotatorio']];
   // En 4.ª generación solo hay combates individuales y dobles
-  const COMBATES = $derived(['hgss', 'pt'].includes(hack?.base.manifiesto.juego_base) ? TODOS.slice(0, 2) : TODOS);
+  const COMBATES = $derived(['hgss', 'pt', ...GBA].includes(hack?.base.manifiesto.juego_base) ? TODOS.slice(0, 2) : TODOS);
   const MIN = { individual: 1, doble: 2, triple: 3, rotatorio: 3 };
   let buscaEnt = $state(''), soloEsp = $state(true), guardandoEnt = $state(false);
   const ents = $derived(ix.p.entrenadores ?? []);
@@ -96,11 +98,11 @@
 <section class="hack">
   <h1>Crear hack</h1>
   {#if !hack}
-    <p class="sub">Parte de una ROM de <b>Platino</b>, <b>HeartGold / SoulSilver</b>, <b>Negro / Blanco</b> o <b>Negro 2 / Blanco 2</b> (limpia o de un hack que ya juegues), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
+    <p class="sub">Parte de una ROM de <b>Rojo Fuego / Verde Hoja</b>, <b>Esmeralda</b>, <b>Platino</b>, <b>HeartGold / SoulSilver</b>, <b>Negro / Blanco</b> o <b>Negro 2 / Blanco 2</b> (limpia o de un hack que ya juegues), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
     <div class="archivo">
       <div class="arch-cab"><span class="paso">1</span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
       <label class="campo">Nombre del hack<input bind:value={nombre} placeholder="Mi hack" aria-label="Nombre del nuevo hack" /></label>
-      <label class="boton-archivo">Cargar ROM limpia (.nds)<input type="file" accept=".nds" disabled={!!paso} onchange={e => empezar(e.currentTarget.files?.[0])} /></label>
+      <label class="boton-archivo">Cargar ROM limpia (.nds o .gba)<input type="file" accept=".nds,.gba" disabled={!!paso} onchange={e => empezar(e.currentTarget.files?.[0])} /></label>
     </div>
     {#if hacks.length}
       <h2>Tus hacks</h2>
@@ -153,13 +155,13 @@
       <div class="acciones"><button class="prim" disabled={!!paso} onclick={() => generar()}>Generar ROM y parche</button></div>
     {:else}
       <p class="sub">Elige la ROM original con la que empezaste este hack ({hack.base.manifiesto.lectura?.archivo ?? 'sin modificar'}).</p>
-      <label class="boton-archivo">Elegir ROM base y generar<input type="file" accept=".nds" disabled={!!paso} onchange={e => generar(e.currentTarget.files?.[0])} /></label>
+      <label class="boton-archivo">Elegir ROM base y generar<input type="file" accept=".nds,.gba" disabled={!!paso} onchange={e => generar(e.currentTarget.files?.[0])} /></label>
     {/if}
     {#if resultado}
       <div class="resultado">
         <h3>Listo: {resultado.cambios.length} {resultado.cambios.length === 1 ? 'elemento cambiado' : 'elementos cambiados'}</h3>
         <div class="acciones">
-          <a class="boton" href={resultado.rom} download={resultado.nombreRom}>Descargar ROM (.nds)</a>
+          <a class="boton" href={resultado.rom} download={resultado.nombreRom}>Descargar ROM (.{resultado.nombreRom.split(".").pop()})</a>
           <a class="boton" href={resultado.parche} download={resultado.nombreParche}>Descargar parche (.bps, {kb(resultado.tamParche)})</a>
         </div>
         <p class="nota">El parche .bps sirve para compartir el hack sin compartir el juego: se aplica a la misma ROM original con Floating IPS u otro parcheador. Prueba la ROM en un emulador antes de jugar en serio.</p>

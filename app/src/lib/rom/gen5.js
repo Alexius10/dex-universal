@@ -3,6 +3,7 @@
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
 import { extraerSprites5 } from './sprites5.js';
+import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA } from './gba.js';
 import { abrirNDS, narc, textosGen4, textosGen5, u16 } from './nds.js';
 
 // Formatos de datos por generación
@@ -16,7 +17,16 @@ const G4 = {
   p: { min: 0x2c, genero: 0x10, crecimiento: 0x13, habs: [0x16, 0x17], mt: 0x1c }, offCombate: 16,
   tm: 92, tmExtra: 0,
 };
+const G3 = {
+  gen: 3, p: { min: 36, genero: 16, crecimiento: 19, habs: [22, 23], mt: 28 }, offCombate: 24, offNumPoke: 32, combateDoble: 1,
+  tm: 50, tmExtra: 0, mo: [15, 19, 57, 70, 148, 249, 127, 291],
+  personal: 'personal', aprend: 'aprend', evos: 'evos', movs: 'movs', entrenadores: 'entrenadores',
+  textos: { especies: 'especies', movimientos: 'movimientos', descMov: '-', habilidades: 'habilidades', descHab: '-', objetos: 'objetos', descObj: 'descObj', tipos: 'tipos' },
+  especiales: [252, 276], // huecos sin usar entre Celebi y Treecko
+};
 export const FAMILIAS = {
+  frlg: { ...G3, nombre: 'Rojo Fuego / Verde Hoja', oficial: 'rojofuego-verdehoja', max: { especies: 411, movimientos: 354, habilidades: 77, objetos: 374 } },
+  e: { ...G3, nombre: 'Esmeralda', oficial: 'esmeralda', max: { especies: 411, movimientos: 354, habilidades: 77, objetos: 376 } },
   pt: {
     ...G4, nombre: 'Platino', oficial: 'platino', rutaTextos: 'msgdata/pl_msg.narc',
     personal: 'poketool/personal/pl_personal.narc', aprend: 'poketool/personal/wotbl.narc', evos: 'poketool/personal/evo.narc', movs: 'poketool/waza/pl_waza_tbl.narc',
@@ -201,31 +211,67 @@ async function buscarTablaTipos4(rom, n) {
  * @param cargarOficial (id) -> Promise<paquete resuelto>
  */
 export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre } = {}) {
-  const rom = await abrirNDS(leer);
-  const fam = detectarFamilia(rom.titulo, rom.codigo);
-  if (!fam) throw new Error(`Esta ROM ("${rom.titulo}", ${rom.codigo}) no es de un juego base admitido. Por ahora: Platino, HeartGold/SoulSilver, Negro/Blanco y Negro 2/Blanco 2.`);
+  // GBA (3.ª gen) o DS (4.ª y 5.ª)
+  const cab = await leer(0, 0x200);
+  let rom, fam, gba = null;
+  if (esGBA(cab)) {
+    gba = abrirGBA(await leer(0, 0x2000000));
+    rom = { titulo: gba.titulo, codigo: gba.codigo, arm9: async () => gba.datos, overlays: async () => [], overlay: async () => new Uint8Array() };
+    fam = detectarGBA(gba.titulo, gba.codigo);
+  } else {
+    rom = await abrirNDS(leer);
+    fam = detectarFamilia(rom.titulo, rom.codigo);
+  }
+  if (!fam) throw new Error(`Esta ROM ("${rom.titulo}", ${rom.codigo}) no es de un juego base admitido. Por ahora: Rojo Fuego/Verde Hoja, Esmeralda, Platino, HeartGold/SoulSilver, Negro/Blanco y Negro 2/Blanco 2.`);
   const F = FAMILIAS[fam];
   if (typeof mapa === 'function') mapa = await mapa(F.gen);
   const oficial = await cargarOficial(F.oficial);
   const avisos = [];
 
-  const txt = narc(await rom.archivo(F.rutaTextos));
+  // Acceso a los datos: archivos NARC en DS, tablas localizadas en GBA
+  let vista = null;
+  if (gba) {
+    // La compatibilidad con MT se localiza con los datos oficiales de algunas especies
+    const mtRom = [...Array(58)].map((_, k) => u16(gba.datos, gba.o.mt + k * 2));
+    const porId = new Map(oficial.especies.map(e => [e.id, e]));
+    const patrones = [];
+    for (const n of [1, 2, 4, 5, 7, 8, 25, 26]) {
+      const e = porId.get(mapa.especies[n]);
+      if (!e) continue;
+      const set = new Set(e.aprendizaje?.maquinas ?? []), bits = new Uint8Array(8);
+      const idMov = k => mapa.movimientos[k];
+      mtRom.forEach((m, b) => { if (set.has(idMov(m))) bits[b >> 3] |= 1 << (b & 7); });
+      patrones.push([n, bits]);
+    }
+    const tmCompat = gba.o.mt >= 0 ? buscarTMCompat(gba.datos, patrones, gba.o.tmCompat) : -1;
+    if (tmCompat < 0) avisos.push('No se encontró la compatibilidad con MT en la ROM: se usa la oficial.');
+    vista = vistaGBA(gba, { tmCompat, nObj: F.max.objetos + 1 });
+    vista.tmCompat = tmCompat;
+  }
+  const cargar = async ruta => (vista ? vista.lista(ruta) : narc(await rom.archivo(ruta)));
+  const txt = vista ? [] : narc(await rom.archivo(F.rutaTextos));
   const decod = F.gen === 4 ? textosGen4 : textosGen5;
-  const texto = i => (txt[i] ? decod(txt[i]) : []);
+  const texto = i => (vista ? vista.textos(i) : txt[i] ? decod(txt[i]) : []);
   const T = F.textos;
-  // En 4.ª gen los nombres de especie y de tipo van en mayúsculas: se muestran como nombre propio
-  const propio = s => (F.gen === 4 && s && s === s.toUpperCase() && /\p{Lu}/u.test(s) ? s.toLowerCase().replace(/(^|[\s.-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : s);
-  const nEsp = texto(T.especies).map(propio), nMov = texto(T.movimientos), dMov = texto(T.descMov);
-  const nHab = texto(T.habilidades), dHab = texto(T.descHab), nObj = texto(T.objetos), dObj = texto(T.descObj), nTip = texto(T.tipos).map(propio);
-  const personal = narc(await rom.archivo(F.personal));
-  const aprend = narc(await rom.archivo(F.aprend));
-  const evos = narc(await rom.archivo(F.evos));
-  const movs = narc(await rom.archivo(F.movs));
+  // En 3.ª y 4.ª gen muchos nombres van en mayúsculas: se muestran como nombre propio
+  const MINUS = new Set(['de', 'del', 'la', 'el', 'y', 'en', 'al', 'a', 'los', 'las']);
+  const propio = s => (F.gen <= 4 && s && s === s.toUpperCase() && /\p{Lu}/u.test(s)
+    ? s.toLowerCase().replace(/(^|[\s.-])(\p{L}+)/gu, (m, a, w) => a + (a === ' ' && MINUS.has(w) ? w : w[0].toUpperCase() + w.slice(1))) : s);
+  const g3 = F.gen === 3 ? propio : (x => x);
+  const nEsp = texto(T.especies).map(propio), nMov = texto(T.movimientos).map(g3), dMov = texto(T.descMov);
+  const nHab = texto(T.habilidades).map(g3), dHab = texto(T.descHab), nObj = texto(T.objetos).map(g3), dObj = texto(T.descObj), nTip = texto(T.tipos).map(propio);
+  const personal = await cargar(F.personal);
+  const aprend = await cargar(F.aprend);
+  const evos = await cargar(F.evos);
+  const movs = await cargar(F.movs);
   let huevos = [];
   // 4.ª gen: una tabla con bloques "especie + 20000" seguidos de sus movimientos (archivo propio en HGSS, dentro de un overlay en Platino)
   let tablaHuevo4 = null, iniHuevo4 = 0;
   try {
-    if (F.huevoOverlay != null) {
+    if (vista) {
+      if (!vista.huevo) throw new Error();
+      tablaHuevo4 = vista.huevo.tabla; iniHuevo4 = vista.huevo.ini;
+    } else if (F.huevoOverlay != null) {
       const ov = (await rom.overlays()).find(o => o.id === F.huevoOverlay);
       tablaHuevo4 = await rom.overlay(ov);
       iniHuevo4 = -1;
@@ -237,7 +283,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     }
   } catch { avisos.push('No se encontraron los movimientos huevo en la ROM.'); }
   let huevos4 = null;
-  if (F.gen === 4 && tablaHuevo4) {
+  if (F.gen <= 4 && tablaHuevo4) {
     huevos4 = new Map();
     const h = tablaHuevo4;
     let actual = null;
@@ -263,8 +309,23 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   const idEspArr = identificar(nomArr(nEsp), { porNombre: N.especies, porIndice: mapa.especies, max: F.max.especies, prefijo: 'hack', especiales: F.especiales });
   const idMovArr = identificar(nomArr(nMov), { porNombre: N.movimientos, porIndice: mapa.movimientos, max: Math.min(F.max.movimientos, movs.length - 1), prefijo: 'hack-mov' });
   const idHabArr = identificar(nomArr(nHab), { porNombre: N.habilidades, porIndice: mapa.habilidades, max: F.max.habilidades, prefijo: 'hack-hab' });
+  if (F.gen === 3) {
+    idHabArr[76] = null; // Cacofonía: habilidad sin usar en 3.ª gen
+  }
   const idObjArr = identificar(nomArr(nObj), { porNombre: N.objetos, porIndice: mapa.objetos, max: F.max.objetos, prefijo: 'hack-obj' });
   const idTipoArr = nTip.map((t, i) => N.tipos[normalizarNombre(t)] ?? mapa.tipos[i] ?? `hack-tipo-${normalizarNombre(t) || i}`);
+  // Especies cuya forma por defecto cambia según el juego (Deoxys en Rojo Fuego es la Forma Ataque): se usa la forma
+  // oficial de ese juego cuyas estadísticas coinciden con las de la ROM
+  {
+    const ofIds = new Set(oficial.especies.map(e => e.id));
+    idEspArr.forEach((ident, n) => {
+      if (!ident || ofIds.has(ident.id) || !personal[n]) return;
+      const raiz = ident.id.replace(/-normal$/, '');
+      const st = [...personal[n].slice(0, 6)];
+      const c = oficial.especies.filter(x => x.id.startsWith(raiz + '-') && x.stats && [x.stats.ps, x.stats.ataque, x.stats.defensa, x.stats.velocidad, x.stats.at_esp, x.stats.def_esp].every((v, k) => v === st[k]));
+      if (c.length === 1) idEspArr[n] = { ...ident, id: c[0].id, nacional: nombres.nacional[ident.id] };
+    });
+  }
   const esp = i => idEspArr[i]?.id ?? `especie-${i}`;
   const mov = i => idMovArr[i]?.id ?? null;
   const hab = i => idHabArr[i]?.id ?? null;
@@ -278,8 +339,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // ---- tipos y tabla de tipos
   const tipos = nTip.map((t, i) => ({ id: tipo(i), nombre: t || tipo(i) }));
   let tabla_tipos = {};
-  const tablaRom = F.gen === 4 ? null : await buscarTablaTipos(rom, tipos.length).catch(() => null);
-  const tabla4 = F.gen === 4 ? await buscarTablaTipos4(rom, tipos.length).catch(() => null) : null;
+  const tablaRom = F.gen <= 4 ? null : await buscarTablaTipos(rom, tipos.length).catch(() => null);
+  const tabla4 = F.gen <= 4 ? await buscarTablaTipos4(rom, tipos.length).catch(() => null) : null;
   if (tabla4) {
     for (const [a, d, v] of tabla4) if (tipos[a] && tipos[d]) (tabla_tipos[tipos[a].id] ??= {})[tipos[d].id] = v;
   } else if (tablaRom) {
@@ -309,7 +370,22 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   const movimientos = [], movIds = new Set();
   for (let n = 1; n < movs.length && n < nMov.length; n++) {
     const m = movs[n], ident = idMovArr[n];
-    if (!ident || m.length < (F.gen === 4 ? 14 : 16)) continue;
+    if (!ident || m.length < (F.gen === 3 ? 12 : F.gen === 4 ? 14 : 16)) continue;
+    if (F.gen === 3) {
+      // 3.ª gen: efecto, potencia, tipo, precisión, PP, prob. efecto, objetivo, prioridad. La categoría depende del tipo.
+      const prec = m[3], tp = tipo(m[2]);
+      const ofi = ident.oficial ? oficial.movimientos.find(x => x.id === ident.id) : null;
+      movimientos.push({
+        // Sin división física/especial: como en los datos oficiales de 3.ª gen, solo «estado» para los que no hacen daño
+        id: ident.id, nombre: nMov[n] || ident.id, tipo: tp, categoria: m[1] === 0 ? 'estado' : null,
+        potencia: m[1] > 1 ? m[1] : null, precision: prec === 0 || prec > 100 ? null : prec, pp: m[4], prioridad: (m[7] << 24) >> 24,
+        efecto: ofi ? structuredClone(ofi.efecto ?? null) : null,
+        descripcion: ofi?.descripcion ?? '', descripcion_de: null, descripcion_cambio: false,
+        ...(ident.oficial ? {} : { nuevo_hack: true }),
+      });
+      movIds.add(ident.id);
+      continue;
+    }
     if (F.gen === 4) {
       // 4.ª gen: efecto (u16), clase, potencia, tipo, precisión, PP, prob. efecto, objetivo (u16), prioridad
       const prec = m[5];
@@ -337,7 +413,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // ---- lista de MT/MO (código ARM9). Tabla: MT01-92, MO01-06, MT93-95; bits: MT01-95 y MO01-06
   let listaMaq = null;
-  try {
+  if (vista && gba.o.mt >= 0) {
+    const mt = vista.listaMT();
+    listaMaq = mt.map((x, i) => i < 50
+      ? { id: `tm${String(i + 1).padStart(2, '0')}`, nombre: `MT${String(i + 1).padStart(2, '0')}`, movimiento: ids.mov(x) }
+      : { id: `hm${String(i - 49).padStart(2, '0')}`, nombre: `MO${String(i - 49).padStart(2, '0')}`, movimiento: ids.mov(x) });
+  } else try {
     const a9 = await rom.arm9();
     const mo = F.mo, antes = F.tm * 2;
     for (let k = antes; k + mo.length * 2 + 6 <= a9.length; k += 2) {
@@ -346,8 +427,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         if (mt.every(x => x > 0 && x < movs.length)) {
           listaMaq = [...mt.map((x, i) => ({ id: `tm${String(i + 1).padStart(2, '0')}`, nombre: `MT${String(i + 1).padStart(2, '0')}`, movimiento: ids.mov(x) })),
             ...mo.map((x, i) => ({ id: `hm${String(i + 1).padStart(2, '0')}`, nombre: `MO${String(i + 1).padStart(2, '0')}`, movimiento: ids.mov(x) }))];
+          break;
         }
-        break;
       }
     }
   } catch { /* se usa la oficial */ }
@@ -382,7 +463,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     const pb = personal[n];
     if (!pb || pb.length < F.p.min || pb.slice(0, 6).every(x => x === 0)) continue;
     let fo, nf;
-    if (F.gen === 4) {
+    if (F.gen <= 4) {
       const ini = ident.oficial ? F.formas?.[nombres.nacional[ident.id]] : null;
       const nOf = ini ? formasOficiales(ident.id).length : 0;
       fo = ini ?? 0; nf = ini ? nOf + 1 : 1;
@@ -405,7 +486,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
       habilidades.forEach(h => habUsadas.add(h.id));
       const nivel = [];
       const a = aprend[idx] ?? new Uint8Array();
-      if (F.gen === 4) {
+      if (F.gen <= 4) {
         for (let o = 0; o + 1 < a.length; o += 2) {
           const v = u16(a, o);
           if (v === 0xffff) break;
@@ -426,11 +507,11 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         const met = u16(e, o), param = u16(e, o + 2), dest = u16(e, o + 4);
         if (!met || !dest || !idEspArr[dest]) continue;
         // 4.ª gen no tiene "intercambio por otro Pokémon" (7 en 5.ª): sus métodos desde el 7 van uno por detrás
-        evoluciones.push({ a: esp(dest), ...evolucion(F.gen === 4 && met >= 7 ? met + 1 : met, param, ids) });
+        evoluciones.push({ a: esp(dest), ...evolucion(F.gen <= 4 && met >= 7 ? met + 1 : met, param, ids) });
       }
       const g = p[F.p.genero];
       const ent = {
-        id: idF, numero: nombres.nacional[ident.id] ?? n, nombre: nomF,
+        id: idF, numero: nombres.nacional[ident.id] ?? ident.nacional ?? n, nombre: nomF,
         tipos: p[6] === p[7] ? [tipo(p[6])] : [tipo(p[6]), tipo(p[7])],
         stats: { ps: p[0], ataque: p[1], defensa: p[2], at_esp: p[4], def_esp: p[5], velocidad: p[3] },
         habilidades, crecimiento: CRECIMIENTO[p[F.p.crecimiento]] ?? 'medio', ratio_captura: p[8], ratio_hembra: g in GENERO ? GENERO[g] : g / 254,
@@ -452,7 +533,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   for (let n = 1; n < nHab.length; n++) {
     const ident = idHabArr[n];
     if (!ident) continue;
-    habilidades.push({ id: ident.id, nombre: nHab[n] || ident.id, descripcion: limpio(dHab[n]), descripcion_de: null, descripcion_cambio: false, ...(ident.oficial ? {} : { nuevo_hack: true }) });
+    habilidades.push({ id: ident.id, nombre: nHab[n] || ident.id, descripcion: limpio(dHab[n]) || (F.gen === 3 ? oficial.habilidades.find(x => x.id === ident.id)?.descripcion ?? '' : ''), descripcion_de: null, descripcion_cambio: false, ...(ident.oficial ? {} : { nuevo_hack: true }) });
   }
 
   const catOficial = new Map(oficial.objetos.map(o => [o.id, o.categoria]));
@@ -479,18 +560,19 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // ---- entrenadores (de momento: nombre, tipo de combate y n.º de Pokémon)
   const entrenadores = [];
   try {
-    const td = narc(await rom.archivo(F.entrenadores));
-    // Nombres: el archivo de texto con tantas entradas como entrenadores
-    let nomEnt = [];
+    const td = await cargar(F.entrenadores);
+    // Nombres: el archivo de texto con tantas entradas como entrenadores (en GBA van dentro de cada registro)
+    let nomEnt = vista ? vista.textos('entrenadores').map(propio) : [];
     for (let i = 0; i < txt.length && !nomEnt.length; i++) {
       if (u16(txt[i], F.gen === 4 ? 0 : 2) !== td.length) continue;
       try { const t = decod(txt[i]); if (t.filter(x => /^[\p{L} .'&-]{2,}$/u.test(x)).length > td.length / 2) nomEnt = t; } catch { /* otro archivo */ }
     }
     const COMBATE = ['individual', 'doble', 'triple', 'rotatorio'];
     td.forEach((d, i) => {
-      if (i === 0 || d.length < 4 || !d[3]) return;
+      const np = d[F.offNumPoke ?? 3];
+      if (i === 0 || d.length < 4 || !np) return;
       const c = d[F.offCombate];
-      entrenadores.push({ id: `entrenador-${i}`, nombre: nomEnt[i] || `Entrenador ${i}`, indice: i, combate: F.gen === 4 ? (c ? 'doble' : 'individual') : COMBATE[c] ?? 'individual', n_pokemon: d[3] });
+      entrenadores.push({ id: `entrenador-${i}`, nombre: nomEnt[i] || `Entrenador ${i}`, indice: i, combate: F.gen <= 4 ? (c ? 'doble' : 'individual') : COMBATE[c] ?? 'individual', n_pokemon: np });
     });
   } catch { avisos.push('No se pudieron leer los entrenadores.'); }
 
@@ -501,13 +583,14 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   avisos.push('Naturalezas tomadas del juego oficial (no cambian en los hacks).');
   if (fam === 'b2w2') avisos.push('Los movimientos de los tutores de Negro 2/Blanco 2 aún no se leen de la ROM.');
   if (F.gen === 4) avisos.push('4.ª generación: los efectos secundarios de los movimientos se toman del juego oficial; los tutores aún no se leen de la ROM.');
+  if (F.gen === 3) avisos.push('3.ª generación: los efectos secundarios y las descripciones de movimientos y habilidades se toman del juego oficial; los tutores aún no se leen de la ROM.');
   const nuevos = { especies: especies.filter(e => e.nuevo_hack && !e.forma_de).length, movimientos: movimientos.filter(m => m.nuevo_hack).length, habilidades: habilidades.filter(h => h.nuevo_hack).length };
 
   return {
     paquete: {
       manifiesto: { id: id ?? `rom-${rom.codigo.toLowerCase()}`, nombre: nombre ?? `ROM ${rom.titulo}`, version: '0.2.0', formato: '0.6', extiende: null,
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam,
-        lectura: { habilidades_dudosas: nHab.length > 256 }, notas: avisos.join(' ') },
+        lectura: { habilidades_dudosas: nHab.length > 256, ...(vista ? { tmCompat: vista.tmCompat } : {}) }, notas: avisos.join(' ') },
       reglas: { ...structuredClone(oficial.reglas), habilidades: true },
       tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores,
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),

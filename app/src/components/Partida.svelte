@@ -33,7 +33,7 @@
 
   function elegirRom(f) {
     errRom = ''; msgRom = ''; archivoRom = f ?? null;
-    if (f) nombreRom = f.name.replace(/\.nds$/i, '').replace(/^\d+\s*-\s*/, '').replace(/[_]+/g, ' ').trim();
+    if (f) nombreRom = f.name.replace(/\.(nds|gba)$/i, '').replace(/^\d+\s*-\s*/, '').replace(/[_]+/g, ' ').trim();
   }
   async function leerRom() {
     errRom = ''; msgRom = ''; leyendoRom = true;
@@ -83,8 +83,8 @@
 <section class="archivos">
   <div class="archivo" class:hecho={deRom}>
     <div class="arch-cab"><span class="paso">{deRom ? '✓' : '1'}</span><div><b>Datos del juego</b><small>{deRom ? ix.p.manifiesto.nombre : 'ROM de Negro/Blanco, Negro 2/Blanco 2 o un hack suyo'}</small></div>
-      {#if deRom}<label class="boton-archivo mini">Cambiar<input type="file" accept=".nds" onchange={e => elegirRom(e.currentTarget.files?.[0])} /></label>{/if}</div>
-    {#if !deRom}<label class="boton-archivo">Cargar ROM (.nds)<input type="file" accept=".nds" onchange={e => elegirRom(e.currentTarget.files?.[0])} /></label>{/if}
+      {#if deRom}<label class="boton-archivo mini">Cambiar<input type="file" accept=".nds,.gba" onchange={e => elegirRom(e.currentTarget.files?.[0])} /></label>{/if}</div>
+    {#if !deRom}<label class="boton-archivo">Cargar ROM (.nds)<input type="file" accept=".nds,.gba" onchange={e => elegirRom(e.currentTarget.files?.[0])} /></label>{/if}
     {#if archivoRom}
       <div class="nuevo">
         <input bind:value={nombreRom} placeholder="Nombre del hack" aria-label="Nombre del hack" />
