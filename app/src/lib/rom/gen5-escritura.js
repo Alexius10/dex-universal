@@ -1,0 +1,175 @@
+// Escritura de cambios en ROMs de 5.ª generación (Negro/Blanco, Negro 2/Blanco 2 y hacks).
+// Compara el paquete editado con el paquete leído de esa misma ROM y solo toca lo que cambia:
+// el resto de bytes queda igual que en la ROM original.
+
+import { narc } from './nds.js';
+import { construirNARC, romEditable, w16 } from './nds-escritura.js';
+
+const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 'lento'];
+const CLASE = ['estado', 'fisico', 'especial'];
+const GENERO = { 0: 0, 31: 0.125, 63: 0.25, 127: 0.5, 191: 0.75, 225: 0.875, 254: 1 };
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const invertir = m => { const r = new Map(); for (const [k, v] of Object.entries(m ?? {})) if (v && !r.has(v)) r.set(v, +k); return r; };
+const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+
+/**
+ * @param buffer ArrayBuffer con la ROM original (se modifica)
+ * @param base paquete leído de esa ROM (sin editar)
+ * @param editado paquete resuelto con los cambios
+ * @returns { rom: Uint8Array, cambios: string[], noAplicados: string[] }
+ */
+export function escribirGen5(buffer, base, editado) {
+  const R = romEditable(buffer);
+  const cambios = [], noAplicados = [];
+  const ij = base.indices_juego ?? {};
+  const iMov = invertir(ij.movimientos), iHab = invertir(ij.habilidades), iObj = invertir(ij.objetos), iTipo = invertir(ij.tipos), iEsp = invertir(ij.especies);
+  const nombre = (lista, id) => lista.find(x => x.id === id)?.nombre ?? id;
+  const bEsp = new Map(base.especies.map(e => [e.id, e])), bMov = new Map(base.movimientos.map(m => [m.id, m]));
+
+  const crudo = { personal: R.leer('a/0/1/6'), nivel: R.leer('a/0/1/8'), evo: R.leer('a/0/1/9'), mov: R.leer('a/0/2/1') };
+  const archivos = Object.fromEntries(Object.entries(crudo).map(([k, d]) => [k, narc(d).map(x => x.slice())]));
+  const tocado = new Set();
+
+  const idx = (mapa, id, que) => { const i = mapa.get(id); if (i == null) throw new Error(`${que} «${id}» no existe en la ROM`); return i; };
+
+  // ---- Pokémon
+  for (const e of editado.especies) {
+    const o = bEsp.get(e.id);
+    if (!o) { noAplicados.push(`${e.nombre}: es un Pokémon nuevo; todavía no se pueden añadir especies a la ROM.`); continue; }
+    const n = o.indice_personal ?? o.indice_juego;
+    const p = archivos.personal[n];
+    if (!p) { noAplicados.push(`${e.nombre}: no se encontraron sus datos en la ROM.`); continue; }
+    const hechos = [];
+    try {
+      if (!igual(e.stats, o.stats)) {
+        const orden = ['ps', 'ataque', 'defensa', 'velocidad', 'at_esp', 'def_esp'];
+        for (const [k, s] of orden.entries()) { const v = e.stats[s]; if (!(v >= 1 && v <= 255)) throw new Error(`estadística ${s} fuera de rango (1-255)`); p[k] = v; }
+        hechos.push('estadísticas');
+      }
+      if (!igual(e.tipos, o.tipos)) {
+        p[6] = idx(iTipo, e.tipos[0], 'El tipo'); p[7] = idx(iTipo, e.tipos[1] ?? e.tipos[0], 'El tipo');
+        hechos.push('tipos');
+      }
+      if (e.ratio_captura !== o.ratio_captura) { if (!(e.ratio_captura >= 0 && e.ratio_captura <= 255)) throw new Error('ratio de captura fuera de rango (0-255)'); p[8] = e.ratio_captura; hechos.push('ratio de captura'); }
+      if (e.ratio_hembra !== o.ratio_hembra) {
+        const r = e.ratio_hembra;
+        const k = r == null ? 255 : Object.entries(GENERO).find(([, v]) => v === r)?.[0] ?? Math.min(253, Math.max(1, Math.round(r * 254)));
+        p[0x12] = +k; hechos.push('género');
+      }
+      if (e.crecimiento !== o.crecimiento) { const k = CRECIMIENTO.indexOf(e.crecimiento); if (k < 0) throw new Error('crecimiento desconocido'); p[0x15] = k; hechos.push('crecimiento'); }
+      const clvH = x => (x.habilidades ?? []).map(h => h.id + (h.oculta ? '*' : '')).join(',');
+      if (clvH(e) !== clvH(o)) {
+        const nor = e.habilidades.filter(h => !h.oculta), oc = e.habilidades.find(h => h.oculta);
+        const hx = id => { const i = idx(iHab, id, 'La habilidad'); if (i > 255) throw new Error(`la habilidad ${id} tiene un número mayor de 255 y no cabe en los datos del Pokémon`); return i; };
+        if (!nor.length) throw new Error('necesita al menos una habilidad normal');
+        p[0x18] = hx(nor[0].id);
+        p[0x19] = nor[1] ? hx(nor[1].id) : (p[0x19] === 0 ? 0 : p[0x18]);
+        p[0x1a] = oc ? hx(oc.id) : 0;
+        hechos.push('habilidades');
+      }
+      const mq = x => [...(x.aprendizaje?.maquinas ?? [])].sort();
+      if (!igual(mq(e), mq(o))) {
+        const quiere = new Set(e.aprendizaje.maquinas);
+        const enLista = new Set(base.maquinas.map(m => m.movimiento));
+        for (const m of quiere) if (!enLista.has(m)) throw new Error(`${m} no se enseña con ninguna MT/MO de este juego`);
+        for (const m of base.maquinas) {
+          if (m.bit == null) throw new Error('la lista de MT de esta ROM no tiene posiciones; vuelve a leer la ROM');
+          const byte = 0x28 + (m.bit >> 3), bit = 1 << (m.bit & 7);
+          if (quiere.has(m.movimiento)) p[byte] |= bit; else p[byte] &= ~bit;
+        }
+        hechos.push('compatibilidad con MT');
+      }
+      // Movimientos por nivel
+      if (!igual(e.aprendizaje?.nivel ?? [], o.aprendizaje?.nivel ?? [])) {
+        const lista = [...e.aprendizaje.nivel].sort((a, b) => a[0] - b[0]);
+        const d = new Uint8Array(lista.length * 4 + 4).fill(0xff);
+        lista.forEach(([lv, mv], i) => { if (!(lv >= 0 && lv <= 100)) throw new Error(`nivel ${lv} fuera de rango`); w16(d, i * 4, idx(iMov, mv, 'El movimiento')); w16(d, i * 4 + 2, lv); });
+        archivos.nivel[n] = d; tocado.add('nivel');
+        hechos.push('movimientos por nivel');
+      }
+      // Evoluciones (las que no cambian conservan sus bytes originales)
+      const clvE = v => JSON.stringify([v.a, v.metodo, v.condiciones ?? {}]);
+      if (!igual((e.evoluciones ?? []).map(clvE), (o.evoluciones ?? []).map(clvE))) {
+        const orig = new Map();
+        const ev0 = archivos.evo[n];
+        // Emparejar las evoluciones originales con sus bytes, en el mismo orden en que se leyeron
+        let j = 0;
+        for (let k = 0; k + 5 < ev0.length && j < (o.evoluciones ?? []).length; k += 6) {
+          const met = u16(ev0, k), dest = u16(ev0, k + 4);
+          if (!met || !dest) continue;
+          const v = o.evoluciones[j];
+          if (v && iEsp.get(v.a) === dest) { orig.set(clvE(v), ev0.slice(k, k + 6)); j++; }
+        }
+        const nuevas = e.evoluciones ?? [];
+        if (nuevas.length > 7) throw new Error('como máximo 7 evoluciones');
+        const d = new Uint8Array(ev0.length || 42);
+        nuevas.forEach((v, i) => d.set(orig.get(clvE(v)) ?? codificarEvo(v, { iEsp, iObj, iMov }), i * 6));
+        archivos.evo[n] = d; tocado.add('evo');
+        hechos.push('evoluciones');
+      }
+    } catch (err) { noAplicados.push(`${e.nombre}: ${err.message}.`); continue; }
+    if (hechos.length) { tocado.add('personal'); cambios.push(`${e.nombre}: ${hechos.join(', ')}`); }
+    if (e.nombre !== o.nombre) noAplicados.push(`${e.nombre}: el cambio de nombre todavía no se escribe en la ROM.`);
+  }
+  for (const o of base.especies) if (!editado.especies.some(e => e.id === o.id)) noAplicados.push(`${o.nombre}: eliminar Pokémon no se aplica a la ROM (sigue en el juego).`);
+
+  // ---- Movimientos
+  for (const m of editado.movimientos) {
+    const o = bMov.get(m.id);
+    if (!o) { noAplicados.push(`${m.nombre}: es un movimiento nuevo; todavía no se pueden añadir movimientos a la ROM.`); continue; }
+    const n = iMov.get(m.id), d = archivos.mov[n];
+    if (n == null || !d) { noAplicados.push(`${m.nombre}: no se encontraron sus datos en la ROM.`); continue; }
+    const hechos = [];
+    try {
+      if (m.tipo !== o.tipo) { d[0] = idx(iTipo, m.tipo, 'El tipo'); hechos.push('tipo'); }
+      if (m.categoria !== o.categoria) { const k = CLASE.indexOf(m.categoria); if (k < 0) throw new Error('categoría desconocida'); d[2] = k; hechos.push('categoría'); }
+      if (m.potencia !== o.potencia) { if (m.potencia != null && !(m.potencia >= 2 && m.potencia <= 255)) throw new Error('potencia fuera de rango (2-255)'); d[3] = m.potencia ?? 0; hechos.push('potencia'); }
+      if (m.precision !== o.precision) { if (m.precision != null && !(m.precision >= 1 && m.precision <= 100)) throw new Error('precisión fuera de rango (1-100)'); d[4] = m.precision ?? 101; hechos.push('precisión'); }
+      if (m.pp !== o.pp) { if (!(m.pp >= 1 && m.pp <= 64)) throw new Error('PP fuera de rango (1-64)'); d[5] = m.pp; hechos.push('PP'); }
+      if (m.prioridad !== o.prioridad) { if (!(m.prioridad >= -7 && m.prioridad <= 7)) throw new Error('prioridad fuera de rango (-7 a 7)'); d[6] = m.prioridad & 255; hechos.push('prioridad'); }
+    } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
+    if (!igual(m.efecto, o.efecto)) noAplicados.push(`${m.nombre}: el efecto secundario todavía no se escribe en la ROM.`);
+    if (m.nombre !== o.nombre || m.descripcion !== o.descripcion) noAplicados.push(`${m.nombre}: el nombre y la descripción todavía no se escriben en la ROM.`);
+    if (hechos.length) { tocado.add('mov'); cambios.push(`${m.nombre}: ${hechos.join(', ')}`); }
+  }
+
+  // ---- Otras secciones que aún no se escriben
+  const otras = [['habilidades', 'habilidades'], ['objetos', 'objetos'], ['tipos', 'tipos']];
+  for (const [k, txt] of otras) if (!igual(editado[k], base[k])) noAplicados.push(`Los cambios en ${txt} todavía no se escriben en la ROM.`);
+  if (!igual(editado.tabla_tipos, base.tabla_tipos)) noAplicados.push('Los cambios en la tabla de tipos todavía no se escriben en la ROM.');
+
+  const rutas = { personal: 'a/0/1/6', nivel: 'a/0/1/8', evo: 'a/0/1/9', mov: 'a/0/2/1' };
+  for (const k of tocado) R.escribir(rutas[k], construirNARC(crudo[k], archivos[k]));
+  return { rom: R.rom, paginas: R.paginas, cambios, noAplicados };
+}
+
+function codificarEvo(v, { iEsp, iObj, iMov }) {
+  const c = v.condiciones ?? {};
+  const dest = iEsp.get(v.a);
+  if (dest == null) throw new Error(`la evolución a «${v.a}» apunta a un Pokémon que no está en la ROM`);
+  const ob = id => { const i = iObj.get(id); if (i == null) throw new Error(`el objeto «${id}» no existe en la ROM`); return i; };
+  let met, param = 0;
+  if (v.metodo === 'subir_nivel') {
+    if (c.amistad_minima) met = c.momento === 'dia' ? 2 : c.momento === 'noche' ? 3 : 1;
+    else if (c.ataque_vs_defensa) { met = { mayor: 9, igual: 10, menor: 11 }[c.ataque_vs_defensa]; param = c.nivel_minimo ?? 1; }
+    else if (c.objeto_equipado) { met = c.momento === 'noche' ? 20 : 19; param = ob(c.objeto_equipado); }
+    else if (c.movimiento) { met = 21; param = iMov.get(c.movimiento); if (param == null) throw new Error(`el movimiento «${c.movimiento}» no existe en la ROM`); }
+    else if (c.especie_en_equipo) { met = 22; param = iEsp.get(c.especie_en_equipo); if (param == null) throw new Error('el Pokémon necesario en el equipo no está en la ROM'); }
+    else if (c.genero && c.nivel_minimo) { met = c.genero === 'macho' ? 23 : 24; param = c.nivel_minimo; }
+    else if (c.belleza_minima) { met = 16; param = c.belleza_minima; }
+    else if (c.detalle === 'roca musgo') met = 26;
+    else if (c.detalle === 'roca hielo') met = 27;
+    else if (/campo magn/.test(c.detalle ?? '')) met = 25;
+    else if (c.nivel_minimo) { met = 4; param = c.nivel_minimo; }
+  } else if (v.metodo === 'intercambio') {
+    if (c.objeto_equipado) { met = 6; param = ob(c.objeto_equipado); }
+    else if (c.intercambio_por) { met = 7; param = iEsp.get(c.intercambio_por); }
+    else met = 5;
+  } else if (v.metodo === 'usar_objeto') { met = c.genero === 'macho' ? 17 : c.genero === 'hembra' ? 18 : 8; param = ob(c.objeto); }
+  else if (v.metodo === 'muda') { met = 15; param = c.nivel_minimo ?? 20; }
+  else if (v.metodo === 'otro') { const m = /método (\d+) del hack \(parámetro (\d+)\)/.exec(c.detalle ?? ''); if (m) { met = +m[1]; param = +m[2]; } }
+  if (met == null || param == null) throw new Error('esta forma de evolucionar no existe en la 5.ª generación');
+  const d = new Uint8Array(6);
+  w16(d, 0, met); w16(d, 2, param); w16(d, 4, dest);
+  return d;
+}

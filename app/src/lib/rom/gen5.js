@@ -247,6 +247,7 @@ export async function leerRomGen5(leer, mapa, nombres, cargarOficial, { id, nomb
       }
     }
   } catch { /* se usa la oficial */ }
+  if (listaMaq) listaMaq = listaMaq.map((m, b) => ({ ...m, bit: b })); // bit: posición en la compatibilidad de MT de cada especie
   if (!listaMaq) {
     avisos.push('No se pudo leer la lista de MT de la ROM: se usa la oficial.');
     listaMaq = [...oficial.maquinas].sort((a, b) => (a.id.startsWith('hm') - b.id.startsWith('hm')) || a.id.localeCompare(b.id, 'en', { numeric: true }));
@@ -316,7 +317,7 @@ export async function leerRomGen5(leer, mapa, nombres, cargarOficial, { id, nomb
         stats: { ps: p[0], ataque: p[1], defensa: p[2], at_esp: p[4], def_esp: p[5], velocidad: p[3] },
         habilidades, crecimiento: CRECIMIENTO[p[0x15]] ?? 'medio', ratio_captura: p[8], ratio_hembra: g in GENERO ? GENERO[g] : g / 254,
         evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: [] },
-        indice_juego: n,
+        indice_juego: n, indice_personal: idx,
       };
       if (!ident.oficial) ent.nuevo_hack = true;
       if (f > 0) Object.assign(ent, { forma_de: ident.id, tipo_forma: 'alternativa', requiere_objeto: null, indice_forma: f });
@@ -353,7 +354,7 @@ export async function leerRomGen5(leer, mapa, nombres, cargarOficial, { id, nomb
   };
   const indices_juego = {
     especies: Object.fromEntries(especies.filter(e => !e.forma_de).map(e => [e.indice_juego, e.id])),
-    movimientos: aMapa(idMovArr), habilidades: aMapa(idHabArr), objetos: aMapa(idObjArr),
+    movimientos: aMapa(idMovArr), habilidades: aMapa(idHabArr), objetos: aMapa(idObjArr), tipos: Object.fromEntries(tipos.map((t, i) => [i, t.id])),
     bolsillos: Object.fromEntries(idObjArr.map((x, i) => [i, x ? bolsilloDe(x.id) : null]).filter(([, v]) => v)),
   };
 

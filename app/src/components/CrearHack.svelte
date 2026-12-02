@@ -1,0 +1,144 @@
+<script>
+  import { guardarSprites } from '../lib/sprites.svelte.js';
+  import { lectorDeArchivo } from '../lib/rom/nds.js';
+  import { leerRomGen5 } from '../lib/rom/gen5.js';
+  import { escribirGen5 } from '../lib/rom/gen5-escritura.js';
+  import { crearBPSPaginas, crc32Archivo } from '../lib/rom/nds-escritura.js';
+  import { contarCambios, cargarResuelto } from '../lib/datos.js';
+  // hack: { hijo, base } si el juego activo es una copia editable de una ROM leída; si no, null
+  let { ix, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
+
+  let paso = $state(''), progreso = $state(0), error = $state(''), nombre = $state('');
+  let resultado = $state.raw(null);
+  const hex = n => n.toString(16).padStart(8, '0');
+  const ROM = 'Extraído de la ROM del usuario';
+
+  async function huella(file) {
+    if (romSesion?.file === file) return romSesion.crc;
+    paso = 'Comprobando la ROM…'; progreso = 0;
+    const crc = await crc32Archivo(file, x => (progreso = x));
+    romSesion = { file, crc };
+    return crc;
+  }
+
+  // 1. Empezar un hack desde una ROM limpia
+  async function empezar(file) {
+    if (!file) return;
+    error = ''; resultado = null;
+    try {
+      const crc = await huella(file);
+      const idBase = `rom-${hex(crc)}`;
+      let base = importados.find(p => p.manifiesto.id === idBase);
+      if (!base) {
+        paso = 'Leyendo los datos del juego…';
+        const r = await leerRomGen5(lectorDeArchivo(file), mapaBase, await cargarNombres(), cargarOficial, { id: idBase, nombre: '' });
+        const p = r.paquete;
+        p.manifiesto.nombre = `${r.info.juego} (ROM ${hex(crc).toUpperCase()})`;
+        p.manifiesto.lectura = { ...p.manifiesto.lectura, crc32: crc, archivo: file.name, tamano: file.size };
+        if (r.sprites) await guardarSprites(idBase, r.sprites);
+        await guardarPaqueteRom(p, { sinElegir: true });
+        base = p;
+      }
+      const n = (nombre.trim() || `Mi hack de ${base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}`);
+      await crearHack(`hack-${Date.now().toString(36)}`, n, idBase);
+      nombre = '';
+    } catch (e) { error = e.message; }
+    paso = '';
+  }
+
+  // 2. Generar la ROM modificada y el parche
+  async function generar(file) {
+    error = ''; resultado = null;
+    try {
+      const crcBase = hack.base.manifiesto.lectura?.crc32;
+      const f = file ?? romSesion?.file;
+      if (!f) throw new Error('Elige la ROM base.');
+      const crc = await huella(f);
+      if (crcBase != null && crc !== crcBase) { romSesion = null; throw new Error('Esta ROM no es la misma con la que empezaste el hack. Elige la ROM original (sin modificar).'); }
+      paso = 'Escribiendo los cambios…';
+      await new Promise(r => setTimeout(r, 30));
+      const buffer = await f.arrayBuffer();
+      const base = await cargarResuelto(hack.base.manifiesto.id, importados);
+      const r = escribirGen5(buffer, base, ix.p);
+      paso = 'Creando el parche…';
+      await new Promise(r => setTimeout(r, 30));
+      const parche = crearBPSPaginas(r.rom, r.paginas, crc);
+      const limpio = hack.hijo.manifiesto.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'hack';
+      resultado = {
+        cambios: r.cambios, noAplicados: r.noAplicados,
+        rom: URL.createObjectURL(new Blob([r.rom], { type: 'application/octet-stream' })), parche: URL.createObjectURL(new Blob([parche])),
+        nombreRom: `${limpio}.nds`, nombreParche: `${limpio}.bps`, tamParche: parche.length,
+      };
+    } catch (e) { error = e.message; }
+    paso = '';
+  }
+  const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
+</script>
+
+<section class="hack">
+  <h1>Crear hack</h1>
+  {#if !hack}
+    <p class="sub">Parte de una ROM limpia de <b>Negro 2 / Blanco 2</b> (o Negro / Blanco), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
+    <div class="archivo">
+      <div class="arch-cab"><span class="paso">1</span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
+      <label class="campo">Nombre del hack<input bind:value={nombre} placeholder="Mi hack" aria-label="Nombre del nuevo hack" /></label>
+      <label class="boton-archivo">Cargar ROM limpia (.nds)<input type="file" accept=".nds" disabled={!!paso} onchange={e => empezar(e.currentTarget.files?.[0])} /></label>
+    </div>
+    {#if hacks.length}
+      <h2>Tus hacks</h2>
+      <ul class="lista">
+        {#each hacks as h (h.manifiesto.id)}
+          <li><button onclick={() => elegir(h.manifiesto.id)}><span class="nom">{h.manifiesto.nombre}</span><span class="sub">{contarCambios(h)} cambios</span></button></li>
+        {/each}
+      </ul>
+    {/if}
+  {:else}
+    <div class="archivo hecho">
+      <div class="arch-cab"><span class="paso">✓</span><div><b>{hack.hijo.manifiesto.nombre}</b><small>Basado en {hack.base.manifiesto.nombre}</small></div></div>
+    </div>
+    <h2>Editar</h2>
+    <p class="sub">{contarCambios(hack.hijo)} cambios guardados. Abre un Pokémon o un movimiento y pulsa «Editar».</p>
+    <div class="acciones">
+      <button onclick={() => irVista('pokedex')}>Pokémon</button>
+      <button onclick={() => irVista('movimientos')}>Movimientos</button>
+    </div>
+    <p class="nota">Se escriben en la ROM: estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos, Pokémon o movimientos nuevos, entrenadores y Pokémon salvajes.</p>
+
+    <h2>Generar ROM</h2>
+    {#if romSesion && romSesion.crc === hack.base.manifiesto.lectura?.crc32}
+      <p class="sub">ROM base lista: {romSesion.file.name}</p>
+      <div class="acciones"><button class="prim" disabled={!!paso} onclick={() => generar()}>Generar ROM y parche</button></div>
+    {:else}
+      <p class="sub">Elige la ROM original con la que empezaste este hack ({hack.base.manifiesto.lectura?.archivo ?? 'sin modificar'}).</p>
+      <label class="boton-archivo">Elegir ROM base y generar<input type="file" accept=".nds" disabled={!!paso} onchange={e => generar(e.currentTarget.files?.[0])} /></label>
+    {/if}
+    {#if resultado}
+      <div class="resultado">
+        <h3>Listo: {resultado.cambios.length} {resultado.cambios.length === 1 ? 'elemento cambiado' : 'elementos cambiados'}</h3>
+        <div class="acciones">
+          <a class="boton" href={resultado.rom} download={resultado.nombreRom}>Descargar ROM (.nds)</a>
+          <a class="boton" href={resultado.parche} download={resultado.nombreParche}>Descargar parche (.bps, {kb(resultado.tamParche)})</a>
+        </div>
+        <p class="nota">El parche .bps sirve para compartir el hack sin compartir el juego: se aplica a la misma ROM original con Floating IPS u otro parcheador. Prueba la ROM en un emulador antes de jugar en serio.</p>
+        {#if resultado.cambios.length}<details><summary>Qué se ha escrito</summary><ul>{#each resultado.cambios as c}<li>{c}</li>{/each}</ul></details>{/if}
+        {#if resultado.noAplicados.length}<div class="aviso-bloque"><b>No se ha podido escribir:</b><ul>{#each resultado.noAplicados as c}<li>{c}</li>{/each}</ul></div>{/if}
+      </div>
+    {/if}
+    <p class="sub otro"><button class="enlace" onclick={() => elegir(hack.base.manifiesto.comparar_con ?? 'negro2-blanco2')}>Salir del hack</button> · Puedes volver a él desde aquí o desde Juegos.</p>
+  {/if}
+  {#if paso}<p class="msg">{paso}{progreso > 0 && progreso < 1 ? ` ${Math.round(progreso * 100)} %` : ''}</p>{/if}
+  {#if error}<p class="error">{error}</p>{/if}
+</section>
+
+<style>
+  .hack h2 { margin-top: 22px; }
+  .campo { display: grid; gap: 4px; margin-bottom: 10px; font-size: 14px; color: var(--muted, #666); }
+  .campo input { padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: inherit; background: var(--card); }
+  .boton { display: inline-flex; align-items: center; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 16px; min-height: 44px; font-weight: 600; text-decoration: none; color: inherit; box-shadow: var(--sombra); }
+  .resultado { margin-top: 14px; padding: 12px; border: 1px solid color-mix(in srgb, var(--good) 45%, var(--line)); border-radius: var(--r); background: var(--card); }
+  .resultado h3 { margin: 0 0 10px; }
+  .aviso-bloque { margin-top: 10px; padding: 10px; border-radius: 10px; background: color-mix(in srgb, #e0a100 14%, transparent); }
+  .aviso-bloque ul, details ul { margin: 6px 0 0; padding-left: 20px; }
+  .lista .sub { margin-left: auto; }
+  .otro { margin-top: 24px; }
+</style>

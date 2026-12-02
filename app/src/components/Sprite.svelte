@@ -1,11 +1,22 @@
 <script>
-  import { urlSprite } from '../lib/sprites.svelte.js';
+  import { urlSprite, sprites } from '../lib/sprites.svelte.js';
   let { id, idBase = null, variocolor = false, tam = 48, alt = '' } = $props();
-  const url = $derived(urlSprite(id, variocolor, idBase));
+  // El sprite se dibuja solo cuando está cerca de la pantalla (listas largas)
+  let visible = $state(false), caja = $state(null);
+  $effect(() => {
+    if (!caja || visible) return;
+    if (typeof IntersectionObserver === 'undefined') { visible = true; return; }
+    const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { visible = true; io.disconnect(); } }, { rootMargin: '300px' });
+    io.observe(caja);
+    return () => io.disconnect();
+  });
+  const hay = $derived(!!sprites.conjunto && (id in sprites.conjunto.indice || (idBase && idBase in sprites.conjunto.indice)));
+  const url = $derived(visible && hay ? urlSprite(id, variocolor, idBase) : null);
 </script>
 
-{#if url}<img class="sprite" src={url} {alt} width={tam} height={tam} loading="lazy" />{/if}
+{#if hay}<span class="caja" bind:this={caja} style:width="{tam}px" style:height="{tam}px">{#if url}<img class="sprite" src={url} {alt} width={tam} height={tam} />{/if}</span>{/if}
 
 <style>
-  .sprite { image-rendering: pixelated; object-fit: contain; flex: none; }
+  .caja { display: inline-block; flex: none; }
+  .sprite { image-rendering: pixelated; object-fit: contain; display: block; }
 </style>

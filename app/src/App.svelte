@@ -13,10 +13,12 @@
   import PokemonPartida from './components/PokemonPartida.svelte';
   import { leerSavBW, escribirPokemon, plano, escribirMochila, escribirDinero, huecosCaja, anadirAlEquipo } from './lib/sav/bw.js';
   import Mochila from './components/Mochila.svelte';
+  import CrearHack from './components/CrearHack.svelte';
   import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, generarPID, aplicarIdentidad, plantillaNueva } from './lib/sav/pk5.js';
 
-  const VISTAS = [['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['juegos', 'Juegos']];
+  const VISTAS = [['hack', 'Crear hack'], ['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['juegos', 'Juegos']];
   const ICONOS = {
+    hack: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
     partida: 'M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7',
     pokedex: 'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z',
     movimientos: 'M13 2 4 14h7l-1 8 9-12h-7z',
@@ -27,7 +29,7 @@
   let actual = $state(''), ix = $state.raw(null), validacion = $state.raw(null);
   let edHijo = $state.raw(null), edBase = $state.raw(null);
   let cargando = $state(true), error = $state(''), mensaje = $state('');
-  let vista = $state('partida'), pila = $state([]);
+  let vista = $state('hack'), pila = $state([]);
   let mapa = $state.raw(null), sav = $state.raw(null);
   let fPoke = $state({ texto: '', tipo: '', formas: true, mod: false }), fMov = $state({ texto: '', tipo: '', cat: '' }), selTipos = $state(['', '']);
 
@@ -249,13 +251,19 @@
     sav = { ...leerSavBW(sav.original), archivo: sav.archivo, buf: sav.original, original: sav.original, cambios: 0 };
     pila = pila.filter(x => x.tipo !== 'pk');
   }
-  async function guardarPaqueteRom(p) {
+  async function guardarPaqueteRom(p, { sinElegir = false } = {}) {
     const id = p.manifiesto.id;
     olvidarCrudo(id);
     importados = [...importados.filter(x => x.manifiesto.id !== id), p];
     try { await guardarImportado(p); } catch { error = 'El paquete de la ROM solo se mantiene en esta sesión (el navegador no permite guardarlo).'; }
-    await elegir(id);
+    if (!sinElegir) await elegir(id);
   }
+  // Hacks: copias editables de un juego leído de una ROM
+  const DE_ROM = 'Extraído de la ROM del usuario';
+  const baseRomDe = p => importados.find(b => b.manifiesto.id === p?.manifiesto.extiende && b.manifiesto.autor === DE_ROM && b.manifiesto.lectura?.crc32 != null);
+  const hacks = $derived(importados.filter(p => baseRomDe(p)));
+  const hack = $derived(edHijo && baseRomDe(edHijo) ? { hijo: edHijo, base: baseRomDe(edHijo) } : null);
+  let romSesion = $state.raw(null);
 
   async function borrar(id) {
     await borrarImportado(id); olvidarCrudo(id); borrarSprites(id);
@@ -305,6 +313,7 @@
       {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} mapa={mapaJuego} mochila={sav.mochila} guardar={editarMochila} />{/key}
       {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} mapa={mapaJuego} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
       {:else}<p class="sub">No existe en el juego activo.</p>{/if}
+    {:else if vista === 'hack'}<CrearHack {ix} {hack} {hacks} {importados} mapaBase={mapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
     {:else if vista === 'partida'}
       {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={mapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
