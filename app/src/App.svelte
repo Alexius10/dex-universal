@@ -1,4 +1,5 @@
 <script>
+  import { cargarSprites, borrarSprites } from './lib/sprites.svelte.js';
   import { onMount } from 'svelte';
   import { difEspecie, difMovimiento } from './lib/diferencias.js';
   import { cargarResuelto, validar, indexar, listarImportados, guardarImportado, borrarImportado, olvidarCrudo, resolver, fijarEntidad, restaurarEntidad, fijarCelda, nuevoHijo, eliminarEntidad, restaurarEliminado, idLibre, aprendizajeDe } from './lib/datos.js';
@@ -45,6 +46,10 @@
       const imp = importados.find(x => x.manifiesto.id === id);
       if (imp?.manifiesto.extiende) { edHijo = imp; edBase = await cargarResuelto(imp.manifiesto.extiende, importados); }
       else { edHijo = null; edBase = null; }
+      // Sprites: los del juego leído de una ROM (también para sus copias editables)
+      let sid = id;
+      for (let x = imp; x?.manifiesto.extiende; x = importados.find(y => y.manifiesto.id === x.manifiesto.extiende)) sid = x.manifiesto.extiende;
+      await cargarSprites(importados.some(x => x.manifiesto.id === sid) ? sid : null);
       try { localStorage.setItem('dex-paquete', id); } catch {}
     } catch (e) { error = e.message; }
     cargando = false;
@@ -253,7 +258,7 @@
   }
 
   async function borrar(id) {
-    await borrarImportado(id); olvidarCrudo(id);
+    await borrarImportado(id); olvidarCrudo(id); borrarSprites(id);
     importados = importados.filter(p => p.manifiesto.id !== id);
     if (actual === id) await elegir(indice[0].id);
   }

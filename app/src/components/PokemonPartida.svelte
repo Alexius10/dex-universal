@@ -1,4 +1,5 @@
 <script>
+  import Sprite from './Sprite.svelte';
   import TipoBadge from './TipoBadge.svelte';
   import { STAT_NOMBRE, nombreDe } from '../lib/ui.js';
   import { calcularStats, nivelDeExp, efectoNaturaleza } from '../lib/sav/pk5.js';
@@ -23,6 +24,7 @@
 
 <article class="ficha">
   <header>
+    {#if e && !pk.huevo}<span class="sprite-cab"><Sprite id={e.id} variocolor={pk.variocolor} tam={112} alt={e.nombre} /></span>{/if}
     <span class="num">{pk.lugar.tipo === 'equipo' ? `Equipo · ${pk.lugar.i + 1}` : `Caja ${pk.lugar.caja + 1} · ${pk.lugar.i + 1}`}</span>
     <h1>{pk.mote || e?.nombre || `Especie ${pk.especie}`}{#if pk.variocolor}{' '}<span class="mod" title="Variocolor">★</span>{/if}</h1>
     {#if e}

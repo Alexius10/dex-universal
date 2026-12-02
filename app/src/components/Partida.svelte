@@ -1,4 +1,6 @@
 <script>
+  import { guardarSprites } from '../lib/sprites.svelte.js';
+  import Sprite from './Sprite.svelte';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5, FAMILIAS } from '../lib/rom/gen5.js';
   import { leerSavBW } from '../lib/sav/bw.js';
@@ -38,6 +40,7 @@
     try {
       const id = 'rom-' + (nombreRom || 'hack').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const r = await leerRomGen5(lectorDeArchivo(archivoRom), mapaBase, await cargarNombres(), cargarOficial, { id, nombre: nombreRom || 'Mi hack' });
+      if (r.sprites) await guardarSprites(r.paquete.manifiesto.id, r.sprites);
       await guardarPaqueteRom(r.paquete);
       const nv = r.info.nuevos;
       msgRom = `${r.info.juego}: ${r.paquete.especies.length} Pokémon y formas, ${r.paquete.movimientos.length} movimientos y ${r.paquete.habilidades.length} habilidades leídos.` + (nv.especies + nv.movimientos + nv.habilidades ? ` Propios del hack: ${nv.especies} Pokémon, ${nv.movimientos} movimientos, ${nv.habilidades} habilidades.` : '');
@@ -69,6 +72,7 @@
   {@const r = resumen(pk)}
   <button class="pkcard" onclick={() => abrirPk(pk, especieDe)} style:--c1={colorTipo(r.e?.tipos[0])} style:--c2={colorTipo(r.e?.tipos[1] ?? r.e?.tipos[0])}>
     <span class="pkfranja"></span>
+    {#if r.e && !pk.huevo}<span class="pkspr"><Sprite id={r.e.id} variocolor={pk.variocolor} tam={56} /></span>{/if}
     <span class="pknom">{r.nombre}{#if pk.variocolor}<span class="estrella" title="Variocolor">★</span>{/if}</span>
     <span class="pkesp">{r.e?.nombre ?? '¿?'}{pk.huevo ? ' · huevo' : ''}</span>
     <span class="pknv">Nv. {r.nivel}</span>

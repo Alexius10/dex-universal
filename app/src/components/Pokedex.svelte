@@ -1,4 +1,6 @@
 <script>
+  import Sprite from './Sprite.svelte';
+  import { sprites } from '../lib/sprites.svelte.js';
   import TipoBadge from './TipoBadge.svelte';
   import { normalizar } from '../lib/ui.js';
   let { ix, abrir, ed, filtro = $bindable({ texto: '', tipo: '', formas: true, mod: false, cambios: false }) } = $props();
@@ -33,6 +35,7 @@
 <ul class="lista">
   {#each lista as e (e.id)}
     <li><button onclick={() => abrir('especie', e.id)}>
+      {#if sprites.conjunto}<span class="ranura"><Sprite id={e.id} tam={36} /></span>{/if}
       <span class="num">{String(e.numero).padStart(4, '0')}</span>
       <span class="nom">{e.nombre}{#if ed.activo && ed.modificado('especies', e.id)}{' '}<span class="mod">mod.</span>{/if}{#if ix.difEsp?.get(e.id)?.basicos}{' '}<span class="tag-cambio">cambios</span>{/if}</span>
       <span class="tipos">{#each e.tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span>

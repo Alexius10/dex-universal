@@ -1,6 +1,7 @@
 // Lector de ROMs de 5.ª generación (Negro/Blanco, Negro 2/Blanco 2 y sus hacks) -> paquete de datos.
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
+import { extraerSprites5 } from './sprites5.js';
 import { abrirNDS, narc, textosGen5, u16 } from './nds.js';
 
 export const FAMILIAS = {
@@ -268,7 +269,7 @@ export async function leerRomGen5(leer, mapa, nombres, cargarOficial, { id, nomb
     const orden = ORDEN_FORMAS[base];
     return orden ? orden.map(id => l.find(e => e.id === id)).filter(Boolean) : l;
   };
-  const vistos = new Set();
+  const vistos = new Set(), paraSprites = [];
   for (let n = 1; n < nEsp.length && n < personal.length; n++) {
     const ident = idEspArr[n];
     if (!ident) continue;
@@ -321,6 +322,7 @@ export async function leerRomGen5(leer, mapa, nombres, cargarOficial, { id, nomb
       if (f > 0) Object.assign(ent, { forma_de: ident.id, tipo_forma: 'alternativa', requiere_objeto: null, indice_forma: f });
       if (MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
       especies.push(ent);
+      paraSprites.push({ id: idF, nacional: nombres.nacional[ident.id] ?? null, indice: f === 0 ? n : idx, forma: f });
     }
   }
   // Las evoluciones solo pueden apuntar a especies leídas
@@ -355,6 +357,10 @@ export async function leerRomGen5(leer, mapa, nombres, cargarOficial, { id, nomb
     bolsillos: Object.fromEntries(idObjArr.map((x, i) => [i, x ? bolsilloDe(x.id) : null]).filter(([, v]) => v)),
   };
 
+  // ---- sprites (solo para este dispositivo)
+  let sprites = null;
+  try { sprites = extraerSprites5(narc(await rom.archivo('a/0/0/4')), fam, paraSprites); } catch { sprites = null; }
+
   avisos.push('Naturalezas tomadas del juego oficial (no cambian en los hacks).');
   if (fam === 'b2w2') avisos.push('Los movimientos de los tutores de Negro 2/Blanco 2 aún no se leen de la ROM.');
   const nuevos = { especies: especies.filter(e => e.nuevo_hack && !e.forma_de).length, movimientos: movimientos.filter(m => m.nuevo_hack).length, habilidades: habilidades.filter(h => h.nuevo_hack).length };
@@ -369,6 +375,7 @@ export async function leerRomGen5(leer, mapa, nombres, cargarOficial, { id, nomb
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),
       indices_juego,
     },
+    sprites,
     info: { titulo: rom.titulo, codigo: rom.codigo, juego: F.nombre, familia: fam, idioma, nuevos },
     avisos,
   };

@@ -209,3 +209,11 @@ input[type=file]{font:15px Barlow,sans-serif;max-width:100%}
 .stats td.ofi{font-size:13px;color:var(--sub);padding-left:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .stats td.ofi span{color:#c0532b}.stats td.ofi span.sube{color:var(--good)}
 .stats td.bar{width:40%}
+/* Sprites (solo si el juego activo viene de una ROM con sprites) */
+.ficha header{position:relative}
+.sprite-cab{position:absolute;right:0;top:0;pointer-events:none}
+.sprite-cab:has(img)~h1,.sprite-cab:has(img)~.num,.sprite-cab:has(img)~.sub{padding-right:120px}
+.ficha header:has(.sprite-cab img){min-height:116px}
+.pkspr{position:absolute;right:6px;bottom:4px;opacity:.95}
+.pkcard:has(.pkspr img){padding-right:64px}
+.lista .ranura{width:36px;height:36px;flex:none;display:grid;place-items:center}

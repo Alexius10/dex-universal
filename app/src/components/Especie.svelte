@@ -1,4 +1,5 @@
 <script>
+  import Sprite from './Sprite.svelte';
   import TipoBadge from './TipoBadge.svelte';
   import EditorEspecie from './EditorEspecie.svelte';
   import EditorAprendizaje from './EditorAprendizaje.svelte';
@@ -36,6 +37,7 @@
 
 <article class="ficha">
   <header>
+    <span class="sprite-cab"><Sprite id={e.id} tam={112} alt={e.nombre} /></span>
     <span class="num">N.º {String(e.numero).padStart(4, '0')}</span>
     <h1>{e.nombre}</h1>
     <div class="tipos">{#each e.tipos as t}<TipoBadge {ix} id={t} />{/each}</div>
