@@ -7,6 +7,7 @@ import { narc } from './nds.js';
 import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA } from './gba.js';
+import { escribirGB } from './gb.js';
 
 const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 'lento'];
 const CLASE = ['estado', 'fisico', 'especial'], CLASE4 = ['fisico', 'especial', 'estado'];
@@ -22,6 +23,7 @@ const u16 = (b, o) => b[o] | (b[o + 1] << 8);
  * @returns { rom: Uint8Array, cambios: string[], noAplicados: string[] }
  */
 export function escribirGen5(buffer, base, editado) {
+  if (['amarillo', 'rojo-azul', 'cristal', 'oro-plata'].includes(base.manifiesto.juego_base)) return escribirGB(buffer, base, editado);
   const F = FAMILIAS[base.manifiesto.juego_base];
   if (!F) throw new Error('Este juego base todavía no se puede escribir.');
   const g4 = F.gen <= 4, g3 = F.gen === 3, rutaEnt = F.entrenadores;

@@ -1,0 +1,410 @@
+// ROMs de Game Boy / Game Boy Color (1.ª gen: Rojo/Azul/Amarillo; 2.ª gen: Oro/Plata/Cristal).
+// No hay sistema de archivos ni posiciones iguales entre idiomas: las tablas se localizan buscando datos conocidos
+// (Bulbasaur, Destructor, la lista de MT…). Los datos de evolución y movimientos por nivel van en un bloque por especie
+// apuntado por una tabla de punteros de 16 bits dentro de su banco de 16 KB.
+
+const u16 = (d, o) => d[o] | (d[o + 1] << 8);
+const BANCO = 0x4000;
+
+// ---- Tabla de caracteres (versiones occidentales; acentos de las versiones españolas comprobados con los nombres oficiales)
+function tablaCar(gen) {
+  const t = new Map([[0x7f, ' ']]);
+  for (let i = 0; i < 26; i++) { t.set(0x80 + i, String.fromCharCode(65 + i)); t.set(0xa0 + i, String.fromCharCode(97 + i)); }
+  for (let i = 0; i < 10; i++) t.set(0xf6 + i, String(i));
+  const comun = { 0x9a: '(', 0x9b: ')', 0x9c: ':', 0x9d: ';', 0xe0: '’', 0xe3: '-', 0xe6: '?', 0xe7: '!', 0xe8: '.', 0xef: '♂', 0xf3: '/', 0xf4: ',', 0xf5: '♀',
+    0xbc: 'é', 0xbf: 'Á', 0xc2: 'Ü', 0xc7: 'É', 0xc9: 'Í', 0xcc: 'Ó', 0xce: 'Ú' };
+  for (const [k, v] of Object.entries(comun)) t.set(+k, v);
+  if (gen === 1) { t.set(0xd1, 'Í'); t.set(0xd2, 'Ñ'); } else t.set(0xca, 'Ñ');
+  return t;
+}
+const texto = (d, o, car, max = 30) => { let s = ''; for (let i = o; i < o + max && d[i] !== 0x50; i++) { if (d[i] === 0x54) s += 'POKé'; else s += car.get(d[i]) ?? ''; } return s; };
+const codificar = (s, car) => { const inv = new Map([...car].map(([k, v]) => [v, k])); return [...s].map(c => inv.get(c) ?? 0x7f); };
+
+// Tabla de movimientos: registros que empiezan por su propio número (1, 2, 3…)
+function tablaMovs(d, paso) {
+  for (let p = 0; p + paso * 60 <= d.length; p++) {
+    if (d[p] !== 1) continue;
+    let ok = true;
+    for (let k = 1; k < 60 && ok; k++) ok = d[p + k * paso] === k + 1 && d[p + k * paso + 3] <= 27 && d[p + k * paso + 5] <= 64;
+    if (ok) return p;
+  }
+  return -1;
+}
+
+function buscar(d, patron, desde = 0) {
+  const n = patron.length;
+  for (let i = desde; i + n <= d.length; i++) {
+    let ok = true;
+    for (let j = 0; j < n; j++) if (patron[j] !== null && d[i + j] !== patron[j]) { ok = false; break; }
+    if (ok) return i;
+  }
+  return -1;
+}
+// Lista de cadenas terminadas en 0x50 a partir de o
+function listaCadenas(d, o, n, car) {
+  const out = [];
+  for (let k = 0; k < n && o < d.length; k++) { let e = o; while (e < d.length && d[e] !== 0x50) e++; out.push(texto(d, o, car, e - o)); o = e + 1; }
+  return out;
+}
+
+export function esGB(cab) { return cab.length >= 0x150 && cab[0x104] === 0xce && cab[0x105] === 0xed && cab[0x106] === 0x66 && cab[0x107] === 0x66; }
+
+// Tipos: índice interno -> id
+const TIPOS = { 0: 'normal', 1: 'fighting', 2: 'flying', 3: 'poison', 4: 'ground', 5: 'rock', 7: 'bug', 8: 'ghost', 9: 'steel', 19: 'unknown', 20: 'fire', 21: 'water', 22: 'grass', 23: 'electric', 24: 'psychic', 25: 'ice', 26: 'dragon', 27: 'dark' };
+const TIPO_IDX = Object.fromEntries(Object.entries(TIPOS).map(([k, v]) => [v, +k]));
+const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 'lento'];
+const GENERO2 = { 0xff: null, 0x00: 0, 0x1f: 0.125, 0x3f: 0.25, 0x7f: 0.5, 0xbf: 0.75, 0xfe: 1 };
+const acc = v => (v ? Math.round((v * 100) / 255) : null);
+
+/** Localiza las tablas. Devuelve null si no es un juego de 1.ª/2.ª gen reconocible. */
+export function abrirGB(d) {
+  // En Game Boy Color el título ocupa 11 bytes y le sigue el código del juego
+  const titulo = String.fromCharCode(...d.subarray(0x134, d[0x143] & 0x80 ? 0x13f : 0x143)).replace(/[\0\x80\xc0]+$/g, '').replace(/\0.*$/, '').trim();
+  const codigo = String.fromCharCode(...d.subarray(0x13f, 0x143)).replace(/\0+$/, '');
+  // Tabla de datos de especie: registros de 28 (1.ª) o 32 bytes (2.ª) que empiezan por su n.º de Pokédex 1, 2, 3…
+  // (se busca por esa estructura y no por valores concretos, para que siga funcionando si se han editado)
+  const tabla = (paso, n, tipo) => { for (let p = 0; p + paso * n <= d.length; p++) { if (d[p] !== 1) continue; let ok = true; for (let k = 1; k < n && ok; k++) ok = d[p + k * paso] === k + 1 && d[p + k * paso + tipo] <= 27; if (ok) return p; } return -1; };
+  const gen2 = tabla(32, 40, 7);
+  const gen1 = gen2 < 0 ? tabla(28, 40, 6) : -1;
+  if (gen1 < 0 && gen2 < 0) return null;
+  const gen = gen2 >= 0 ? 2 : 1;
+  const car = tablaCar(gen);
+  const o = { stats: gen === 2 ? gen2 : gen1 };
+  if (gen === 1) {
+    // Orden interno de especies -> n.º de Pokédex (190 entradas): Rhydon, Kangaskhan, Nidoran♂, Clefairy…
+    o.orden = buscar(d, [112, 115, 32, 35, 21, 100, 34, 80, 2]);
+    // Mew: en Rojo/Azul va aparte de la tabla
+    o.mew = d[o.stats + 150 * 28] === 151 ? o.stats + 150 * 28 : buscar(d, [151, 100, 100, 100, 100, 100, 24, 24, 45]);
+    o.nombresEsp = buscar(d, [...codificar('RHYDON', car), 0x50]);
+    o.movs = tablaMovs(d, 6);
+    o.mt = buscar(d, [5, 13, 14, 18, 25, 92, 32, 34]);
+  } else {
+    o.nombresEsp = buscar(d, [...codificar('BULBASAUR', car), 0x50]);
+    o.movs = tablaMovs(d, 7);
+    o.mt = buscar(d, [223, 29, 174, 205, 46]);
+    // Movimientos huevo de Bulbasaur (Pantalla de Luz, Cabezazo, Velo Sagrado, Viento Cortante, Danza Pétalo)
+    const h = buscar(d, [113, 130, 219, 13, 80, 0xff]);
+    o.huevo = -1;
+    if (h >= 0) { const p = (h % BANCO) + 0x4000, b = Math.floor(h / BANCO); const k = buscar(d.subarray(b * BANCO, (b + 1) * BANCO), [p & 255, p >> 8]); if (k >= 0) o.huevo = b * BANCO + k; }
+  }
+  // Nombres de movimiento (lista variable) y de objeto
+  o.nombresMov = buscar(d, [...codificar('DESTRUCTOR', car), 0x50]);
+  if (o.nombresMov < 0) o.nombresMov = buscar(d, [...codificar('POUND', car), 0x50]);
+  o.nombresObj = buscar(d, [...codificar('MASTER BALL', car), 0x50]);
+  // Tabla de punteros de evolución + movimientos: se localiza por el bloque de Bulbasaur (evoluciona a nivel 16)
+  const interno = n => (gen === 1 ? 1 + [...d.subarray(o.orden, o.orden + 190)].indexOf(n) : n);
+  // Se prueba con varias especies por si alguna se ha editado; la tabla debe dar punteros válidos para todas
+  o.evos = -1;
+  for (const [n, nv, a] of [[1, 16, 2], [4, 16, 5], [7, 16, 8], [10, 7, 11], [13, 7, 14], [16, 18, 17], [19, 20, 20], [21, 20, 22]]) {
+    for (let bloque = buscar(d, [1, nv, interno(a), 0]); bloque >= 0 && o.evos < 0; bloque = buscar(d, [1, nv, interno(a), 0], bloque + 1)) {
+      const b = Math.floor(bloque / BANCO), p = (bloque % BANCO) + 0x4000;
+      for (let k = buscar(d.subarray(b * BANCO, (b + 1) * BANCO), [p & 255, p >> 8]); k >= 0; k = buscar(d.subarray(b * BANCO, (b + 1) * BANCO), [p & 255, p >> 8], k + 1)) {
+        const t = b * BANCO + k - (interno(n) - 1) * 2;
+        const nE = gen === 1 ? 190 : 251;
+        if (t >= b * BANCO && [...Array(nE)].every((_, j) => { const v = u16(d, t + j * 2); return v >= 0x4000 && v < 0x8000; })) { o.evos = t; break; }
+      }
+    }
+    if (o.evos >= 0) break;
+  }
+  const falta = Object.entries(o).filter(([k, v]) => v < 0 && k !== 'huevo').map(([k]) => k);
+  return { gen, titulo, codigo, car, o, falta, interno };
+}
+
+/** Familia y paquete oficial de referencia. */
+export function familiaGB(g) {
+  const t = g.titulo.toUpperCase();
+  if (g.gen === 1) return /YEL/.test(t) ? { fam: 'amarillo', oficial: 'amarillo', nombre: 'Amarillo' } : { fam: 'rojo-azul', oficial: 'rojo-azul', nombre: 'Rojo / Azul' };
+  return /CRYSTAL|BYT/.test(t + g.codigo) ? { fam: 'cristal', oficial: 'cristal', nombre: 'Cristal' } : { fam: 'oro-plata', oficial: 'oro-plata', nombre: 'Oro / Plata' };
+}
+
+/** Bloque de evoluciones y movimientos por nivel de una especie: { evos: [[tipo, ...]], nivel: [[nv, mov]], ini, fin } */
+function leerBloque(d, gen, ptrTabla, idx) {
+  const b = Math.floor(ptrTabla / BANCO);
+  const p = u16(d, ptrTabla + idx * 2);
+  let q = b * BANCO + (p - 0x4000);
+  const ini = q;
+  const evos = [];
+  while (d[q] !== 0) {
+    const t = d[q];
+    const largo = gen === 1 ? (t === 2 ? 4 : 3) : (t === 5 ? 4 : 3);
+    evos.push([...d.subarray(q, q + largo)]);
+    q += largo;
+    if (evos.length > 8) break;
+  }
+  q++;
+  const nivel = [];
+  while (d[q] !== 0 && nivel.length < 40) { nivel.push([d[q], d[q + 1]]); q += 2; }
+  q++;
+  return { evos, nivel, ini, fin: q };
+}
+
+/**
+ * Lee la ROM y crea el paquete.
+ * @param d datos de la ROM
+ * @param mapa índices de objetos/movimientos de la generación
+ * @param nombres tablas de nombres (para el n.º nacional)
+ * @param oficial paquete oficial resuelto del juego
+ */
+export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
+  const { gen, o, car } = g;
+  if (g.falta.length) throw new Error(`No se encontraron estas tablas en la ROM: ${g.falta.join(', ')}. Puede que sea un hack con un motor cambiado, que todavía no se admite.`);
+  const avisos = [];
+  const porNacional = new Map(Object.entries(nombres.nacional).map(([k, v]) => [v, k]));
+  // Ids oficiales por n.º (la forma por defecto)
+  const ofPorNum = new Map();
+  for (const e of oficial.especies) if (!e.forma_de && !ofPorNum.has(e.numero)) ofPorNum.set(e.numero, e.id);
+  const idEsp = num => ofPorNum.get(num) ?? porNacional.get(num) ?? `especie-${num}`;
+  const nEsp = gen === 1 ? 190 : 251, nMov = gen === 1 ? 165 : 251;
+  const nombresEsp = [...Array(nEsp)].map((_, k) => texto(d, o.nombresEsp + k * 10, car, 10));
+  const nombresMov = listaCadenas(d, o.nombresMov, nMov, car);
+  const nombresObj = o.nombresObj >= 0 ? listaCadenas(d, o.nombresObj, 255, car) : [];
+  const ofMov = new Map(oficial.movimientos.map(m => [m.id, m]));
+  const MINUS = new Set(['de', 'del', 'la', 'el', 'y', 'en', 'al', 'a', 'los', 'las']);
+  const propio = s => s.toLowerCase().replace(/(^|[\s.-])(\p{L}+)/gu, (m, a, w) => a + (a === ' ' && MINUS.has(w) ? w : w[0].toUpperCase() + w.slice(1)));
+  const idMov = k => mapa.movimientos[k] ?? null;
+  const idObj = k => mapa.objetos[k] ?? null;
+
+  // ---- movimientos
+  const movimientos = [];
+  for (let k = 1; k <= nMov; k++) {
+    const id = idMov(k); if (!id) continue;
+    const r = o.movs + (k - 1) * (gen === 1 ? 6 : 7);
+    const pot = d[r + 2], tp = TIPOS[d[r + 3]] ?? 'normal';
+    const of = ofMov.get(id);
+    movimientos.push({
+      id, nombre: nombresMov[k - 1] ? propio(nombresMov[k - 1]) : of?.nombre ?? id, tipo: tp, categoria: of?.categoria ?? null,
+      // Bomba Sónica y Furia Dragón: el valor es el daño fijo, no la potencia
+      potencia: pot > 1 && k !== 49 && k !== 82 ? pot : null, precision: d[r + 4] === 255 && of && of.precision == null ? null : acc(d[r + 4]), pp: d[r + 5], prioridad: of?.prioridad ?? 0,
+      efecto: of ? structuredClone(of.efecto ?? null) : null, descripcion: of?.descripcion ?? '', descripcion_de: null, descripcion_cambio: false,
+    });
+  }
+  // ---- MT/MO (1.ª: 50 MT + 5 MO; 2.ª: 50 MT + 7 MO + 3 tutores de Cristal)
+  const nMT = 50, nMO = gen === 1 ? 5 : 7, nTut = gen === 2 ? 3 : 0;
+  const listaMT = [...d.subarray(o.mt, o.mt + nMT + nMO + nTut)];
+  const maquinas = listaMT.slice(0, nMT + nMO).map((m, i) => (i < nMT
+    ? { id: `tm${String(i + 1).padStart(2, '0')}`, nombre: `MT${String(i + 1).padStart(2, '0')}`, movimiento: idMov(m), bit: i }
+    : { id: `hm${String(i - nMT + 1).padStart(2, '0')}`, nombre: `MO${String(i - nMT + 1).padStart(2, '0')}`, movimiento: idMov(m), bit: i }));
+  const tutores = listaMT.slice(nMT + nMO).map((m, i) => ({ movimiento: idMov(m), bit: nMT + nMO + i }));
+
+  // ---- huevo (2.ª gen)
+  const huevo = new Map();
+  if (gen === 2 && o.huevo >= 0) {
+    const b = Math.floor(o.huevo / BANCO);
+    for (let n = 1; n <= 251; n++) {
+      let q = b * BANCO + (u16(d, o.huevo + (n - 1) * 2) - 0x4000);
+      const l = [];
+      while (d[q] !== 0xff && l.length < 20) { const m = idMov(d[q]); if (m) l.push(m); q++; }
+      huevo.set(n, [...new Set(l)].sort());
+    }
+  } else if (gen === 2) avisos.push('No se encontraron los movimientos huevo en la ROM.');
+
+  // ---- especies
+  const especies = [];
+  const indicesEsp = {};
+  const statsDe = num => (gen === 1 && num === 151 ? o.mew : o.stats + (num - 1) * (gen === 1 ? 28 : 32));
+  const numDeInterno = i => (gen === 1 ? d[o.orden + i - 1] : i);
+  for (let i = 1; i <= nEsp; i++) {
+    const num = numDeInterno(i);
+    if (!num || num > (gen === 1 ? 151 : 251)) continue;
+    indicesEsp[i] = idEsp(num);
+  }
+  for (let i = 1; i <= nEsp; i++) {
+    const num = numDeInterno(i);
+    if (!num || num > (gen === 1 ? 151 : 251)) continue;
+    const s = statsDe(num);
+    if (d[s] !== num) { avisos.push(`Los datos de la especie n.º ${num} no están donde se esperaba.`); continue; }
+    const id = idEsp(num);
+    const bl = leerBloque(d, gen, o.evos, i - 1);
+    const nivel = [];
+    if (gen === 1) for (let k = 15; k < 19; k++) if (d[s + k]) { const m = idMov(d[s + k]); if (m) nivel.push([1, m]); }
+    for (const [nv, mv] of bl.nivel) { const m = idMov(mv); if (m) nivel.push([nv, m]); }
+    const bits = gen === 1 ? d.subarray(s + 20, s + 27) : d.subarray(s + 24, s + 32);
+    const aprende = b => bits[b >> 3] & (1 << (b & 7));
+    const evoluciones = bl.evos.map(ev => evo(ev, gen, x => indicesEsp[x], idObj)).filter(Boolean);
+    const ent = {
+      id, numero: num, nombre: propio(nombresEsp[i - 1] || id),
+      tipos: [...new Set([TIPOS[d[s + (gen === 1 ? 6 : 7)]], TIPOS[d[s + (gen === 1 ? 7 : 8)]]])].filter(Boolean),
+      stats: gen === 1
+        ? { ps: d[s + 1], ataque: d[s + 2], defensa: d[s + 3], especial: d[s + 5], velocidad: d[s + 4] }
+        : { ps: d[s + 1], ataque: d[s + 2], defensa: d[s + 3], at_esp: d[s + 5], def_esp: d[s + 6], velocidad: d[s + 4] },
+      habilidades: [], crecimiento: CRECIMIENTO[d[s + (gen === 1 ? 19 : 22)]] ?? 'medio', ratio_captura: d[s + (gen === 1 ? 8 : 9)],
+      ...(gen === 2 ? { ratio_hembra: d[s + 13] in GENERO2 ? GENERO2[d[s + 13]] : Math.round((d[s + 13] / 254) * 1000) / 1000 } : {}),
+      evoluciones,
+      aprendizaje: {
+        nivel, maquinas: maquinas.filter(m => m.movimiento && aprende(m.bit)).map(m => m.movimiento).filter((x, k, a) => a.indexOf(x) === k).sort(),
+        ...(gen === 2 ? { huevo: huevo.get(num) ?? [], tutor: tutores.filter(t => t.movimiento && aprende(t.bit)).map(t => t.movimiento).sort() } : {}),
+      },
+      indice_juego: i, indice_personal: i,
+    };
+    especies.push(ent);
+  }
+  especies.sort((a, b) => a.numero - b.numero);
+
+  const ofTipos = new Map((oficial.tipos ?? []).map(t => [t.id, t]));
+  const usados = new Set(Object.values(TIPOS).filter(t => ofTipos.has(t)));
+  const tipos = [...usados].map(t => structuredClone(ofTipos.get(t)));
+  const objetos = [];
+  nombresObj.forEach((n, k) => { const idO = idObj(k + 1); if (idO && n && n !== '?????' && !objetos.some(x => x.id === idO)) objetos.push({ id: idO, nombre: propio(n), categoria: oficial.objetos?.find(x => x.id === idO)?.categoria ?? null, descripcion: oficial.objetos?.find(x => x.id === idO)?.descripcion ?? '' }); });
+  avisos.push(`${gen}.ª generación: la tabla de tipos, los efectos y las descripciones se toman del juego oficial.`);
+  return {
+    paquete: {
+      manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, lectura: {}, notas: avisos.join(' ') },
+      reglas: structuredClone(oficial.reglas), tipos, tabla_tipos: structuredClone(oficial.tabla_tipos ?? {}),
+      especies, movimientos, habilidades: [], entrenadores: [], naturalezas: [], objetos,
+      maquinas: maquinas.filter(m => m.movimiento), tutores_gb: tutores,
+      indices_juego: { especies: indicesEsp, movimientos: Object.fromEntries(movimientos.map(m => [Object.entries(mapa.movimientos).find(([, v]) => v === m.id)?.[0], m.id])), objetos: mapa.objetos },
+    },
+    avisos,
+  };
+}
+
+function evo(ev, gen, esp, obj) {
+  const [t] = ev;
+  const destino = esp(ev[ev.length - 1]);
+  if (!destino) return null;
+  if (t === 1) return { a: destino, metodo: 'subir_nivel', condiciones: { nivel_minimo: ev[1] } };
+  if (gen === 1) {
+    if (t === 2) return { a: destino, metodo: 'usar_objeto', condiciones: { objeto: obj(ev[1]) } };
+    if (t === 3) return { a: destino, metodo: 'intercambio', condiciones: {} };
+    return null;
+  }
+  if (t === 2) return { a: destino, metodo: 'usar_objeto', condiciones: { objeto: obj(ev[1]) } };
+  if (t === 3) return { a: destino, metodo: 'intercambio', condiciones: ev[1] === 0xff ? {} : { objeto_equipado: obj(ev[1]) } };
+  if (t === 4) return { a: destino, metodo: 'subir_nivel', condiciones: { amistad_minima: 220, ...(ev[1] === 2 ? { momento: 'dia' } : ev[1] === 3 ? { momento: 'noche' } : {}) } };
+  if (t === 5) return { a: destino, metodo: 'subir_nivel', condiciones: { nivel_minimo: ev[1], ataque_vs_defensa: { 1: 'mayor', 2: 'menor', 3: 'igual' }[ev[2]] } };
+  return null;
+}
+
+// ---------------------------------------------------------------- escritura
+
+/** Escribe en la ROM los cambios de `editado` respecto a `base` (leído de esa misma ROM). */
+export function escribirGB(buffer, base, editado) {
+  const d = new Uint8Array(buffer);
+  const g = abrirGB(d);
+  if (!g || g.falta.length) throw new Error('No se reconocen las tablas de esta ROM.');
+  const { gen, o } = g;
+  const cambios = [], noAplicados = [];
+  const paginas = new Map();
+  const marcar = (off, len) => { for (let p = off >> 12; p <= (off + len - 1) >> 12; p++) if (!paginas.has(p)) paginas.set(p, d.slice(p * 4096, (p + 1) * 4096)); };
+  const poner = (off, bytes) => { marcar(off, bytes.length); d.set(bytes, off); };
+  const inv = m => { const r = new Map(); for (const [k, v] of Object.entries(m ?? {})) if (v && !r.has(v)) r.set(v, +k); return r; };
+  const iEsp = inv(base.indices_juego.especies), iMov = inv(base.indices_juego.movimientos), iObj = inv(base.indices_juego.objetos);
+  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const bEsp = new Map(base.especies.map(e => [e.id, e])), bMov = new Map(base.movimientos.map(m => [m.id, m]));
+  const ix = (m, k, que) => { const v = m.get(k); if (v == null) throw new Error(`${que} «${k}» no existe en este juego`); return v; };
+  // Espacio libre por banco: el tramo final de ceros o 0xFF
+  const libre = new Map();
+  const reservar = (banco, n) => {
+    if (!libre.has(banco)) { let e = (banco + 1) * BANCO; const relleno = d[e - 1]; while (e > banco * BANCO && d[e - 1] === relleno && (relleno === 0 || relleno === 0xff)) e--; libre.set(banco, e + 16); }
+    const p = libre.get(banco);
+    if (p + n > (banco + 1) * BANCO) throw new Error('no queda espacio libre en el banco de datos de la ROM');
+    libre.set(banco, p + n);
+    return p;
+  };
+
+  for (const e of editado.especies) {
+    const o0 = bEsp.get(e.id);
+    if (!o0) { noAplicados.push(`${e.nombre}: es un Pokémon nuevo; no se pueden añadir especies en este juego.`); continue; }
+    const i = o0.indice_juego, num = o0.numero;
+    const s = gen === 1 && num === 151 ? o.mew : o.stats + (num - 1) * (gen === 1 ? 28 : 32);
+    const st = d.slice(s, s + (gen === 1 ? 28 : 32));
+    const hechos = [];
+    try {
+      if (!igual(e.stats, o0.stats)) {
+        const orden = gen === 1 ? ['ps', 'ataque', 'defensa', 'velocidad', 'especial'] : ['ps', 'ataque', 'defensa', 'velocidad', 'at_esp', 'def_esp'];
+        orden.forEach((k, j) => { const v = e.stats[k]; if (!(v >= 1 && v <= 255)) throw new Error(`estadística ${k} fuera de rango (1-255)`); st[1 + j] = v; });
+        hechos.push('estadísticas');
+      }
+      if (!igual(e.tipos, o0.tipos)) {
+        const t = e.tipos.map(x => { const k = TIPO_IDX[x]; if (k == null || !base.tipos.some(y => y.id === x)) throw new Error(`el tipo ${x} no existe en este juego`); return k; });
+        st[gen === 1 ? 6 : 7] = t[0]; st[gen === 1 ? 7 : 8] = t[1] ?? t[0]; hechos.push('tipos');
+      }
+      if (e.ratio_captura !== o0.ratio_captura) { st[gen === 1 ? 8 : 9] = e.ratio_captura; hechos.push('ratio de captura'); }
+      if (e.crecimiento !== o0.crecimiento) { const k = CRECIMIENTO.indexOf(e.crecimiento); if (k < 0) throw new Error('crecimiento desconocido'); st[gen === 1 ? 19 : 22] = k; hechos.push('crecimiento'); }
+      if (gen === 2 && e.ratio_hembra !== o0.ratio_hembra) {
+        const r = e.ratio_hembra;
+        st[13] = r == null ? 0xff : +(Object.entries(GENERO2).find(([, v]) => v === r)?.[0] ?? Math.min(0xfd, Math.max(1, Math.round(r * 254))));
+        hechos.push('género');
+      }
+      if ((e.habilidades ?? []).length) noAplicados.push(`${e.nombre}: las habilidades no existen en la ${gen}.ª generación.`);
+      // MT/MO y tutores
+      const bits = gen === 1 ? [20, 7] : [24, 8];
+      const mq = x => [...(x.aprendizaje?.maquinas ?? [])].sort().join() + '|' + [...(x.aprendizaje?.tutor ?? [])].sort().join();
+      if (mq(e) !== mq(o0)) {
+        const quiere = new Set([...(e.aprendizaje.maquinas ?? []), ...(e.aprendizaje.tutor ?? [])]);
+        const lista = [...base.maquinas, ...(base.tutores_gb ?? [])];
+        for (const m of quiere) if (!lista.some(x => x.movimiento === m)) throw new Error(`${m} no se enseña con ninguna MT, MO ni tutor de este juego`);
+        for (const m of lista) { const by = bits[0] + (m.bit >> 3), bt = 1 << (m.bit & 7); if (quiere.has(m.movimiento)) st[by] |= bt; else st[by] &= ~bt; }
+        hechos.push('compatibilidad con MT');
+      }
+      // Evoluciones y movimientos por nivel (mismo bloque)
+      const nivelCambia = !igual(e.aprendizaje?.nivel ?? [], o0.aprendizaje?.nivel ?? []);
+      const evoCambia = !igual(e.evoluciones ?? [], o0.evoluciones ?? []);
+      if (nivelCambia || evoCambia) {
+        const lista = [...(e.aprendizaje?.nivel ?? [])].sort((a, b) => a[0] - b[0]);
+        for (const [nv] of lista) if (!(nv >= 1 && nv <= 100)) throw new Error(`nivel ${nv} fuera de rango`);
+        let resto = lista;
+        if (gen === 1) {
+          // Los movimientos de nivel 1 van en los datos de la especie (4 huecos)
+          const n1 = lista.filter(x => x[0] === 1).slice(0, 4);
+          for (let k = 0; k < 4; k++) st[15 + k] = n1[k] ? ix(iMov, n1[k][1], 'El movimiento') : 0;
+          resto = lista.filter(x => !n1.includes(x));
+        }
+        const evBytes = [];
+        for (const v of e.evoluciones ?? []) evBytes.push(...codEvo(v, gen, x => ix(iEsp, x, 'El Pokémon'), x => ix(iObj, x, 'El objeto')));
+        const bloque = Uint8Array.from([...evBytes, 0, ...resto.flatMap(([nv, m]) => [nv, ix(iMov, m, 'El movimiento')]), 0]);
+        const bl = leerBloque(d, gen, o.evos, i - 1);
+        const banco = Math.floor(o.evos / BANCO);
+        const compartido = Object.keys(base.indices_juego.especies).some(k => +k !== i && u16(d, o.evos + (+k - 1) * 2) === u16(d, o.evos + (i - 1) * 2));
+        if (!compartido && bloque.length <= bl.fin - bl.ini) poner(bl.ini, bloque);
+        else {
+          const q = reservar(banco, bloque.length);
+          poner(q, bloque);
+          const p = (q % BANCO) + 0x4000;
+          poner(o.evos + (i - 1) * 2, Uint8Array.of(p & 255, p >> 8));
+        }
+        if (nivelCambia) hechos.push('movimientos por nivel');
+        if (evoCambia) hechos.push('evoluciones');
+      }
+      if (gen === 2 && !igual(e.aprendizaje?.huevo ?? [], o0.aprendizaje?.huevo ?? [])) noAplicados.push(`${e.nombre}: los movimientos huevo todavía no se escriben en este juego.`);
+    } catch (err) { noAplicados.push(`${e.nombre}: ${err.message}.`); continue; }
+    if (!igual(st, d.subarray(s, s + st.length))) poner(s, st);
+    if (hechos.length) cambios.push(`${e.nombre}: ${hechos.join(', ')}`);
+    if (e.nombre !== o0.nombre) noAplicados.push(`${e.nombre}: el cambio de nombre todavía no se escribe en la ROM.`);
+  }
+  for (const m of editado.movimientos) {
+    const o0 = bMov.get(m.id);
+    if (!o0) { noAplicados.push(`${m.nombre}: es un movimiento nuevo; no se pueden añadir.`); continue; }
+    const k = iMov.get(m.id);
+    const r = o.movs + (k - 1) * (gen === 1 ? 6 : 7);
+    const hechos = [];
+    try {
+      if (m.tipo !== o0.tipo) { const t = TIPO_IDX[m.tipo]; if (t == null || !base.tipos.some(y => y.id === m.tipo)) throw new Error(`el tipo ${m.tipo} no existe en este juego`); poner(r + 3, [t]); hechos.push('tipo'); }
+      if (m.potencia !== o0.potencia) { if (m.potencia != null && !(m.potencia >= 2 && m.potencia <= 255)) throw new Error('potencia fuera de rango (2-255)'); poner(r + 2, [m.potencia ?? 0]); hechos.push('potencia'); }
+      if (m.precision !== o0.precision) { if (m.precision != null && !(m.precision >= 1 && m.precision <= 100)) throw new Error('precisión fuera de rango (1-100)'); poner(r + 4, [m.precision == null ? 255 : Math.floor((m.precision * 255) / 100)]); hechos.push('precisión'); }
+      if (m.pp !== o0.pp) { if (!(m.pp >= 1 && m.pp <= 40)) throw new Error('PP fuera de rango (1-40)'); poner(r + 5, [m.pp]); hechos.push('PP'); }
+      if (m.categoria !== o0.categoria) noAplicados.push(`${m.nombre}: en la ${gen}.ª generación la categoría depende del tipo; no se puede elegir.`);
+      if (m.prioridad !== o0.prioridad) noAplicados.push(`${m.nombre}: la prioridad va ligada al efecto en la ${gen}.ª generación; no se puede cambiar.`);
+    } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
+    if (hechos.length) cambios.push(`${m.nombre}: ${hechos.join(', ')}`);
+  }
+  if (!igual(editado.tabla_tipos, base.tabla_tipos)) noAplicados.push('Los cambios en la tabla de tipos todavía no se escriben en la ROM.');
+  // Suma de comprobación global de la cabecera (algunos emuladores la comprueban)
+  if (paginas.size) {
+    let suma = 0;
+    for (let k = 0; k < d.length; k++) if (k !== 0x14e && k !== 0x14f) suma += d[k];
+    poner(0x14e, Uint8Array.of((suma >> 8) & 255, suma & 255));
+  }
+  return { rom: d, paginas, cambios, noAplicados };
+}
+
+function codEvo(v, gen, esp, obj) {
+  const c = v.condiciones ?? {};
+  const dst = esp(v.a);
+  if (v.metodo === 'subir_nivel' && c.amistad_minima && gen === 2) return [4, c.momento === 'dia' ? 2 : c.momento === 'noche' ? 3 : 1, dst];
+  if (v.metodo === 'subir_nivel' && c.ataque_vs_defensa && gen === 2) return [5, c.nivel_minimo ?? 1, { mayor: 1, menor: 2, igual: 3 }[c.ataque_vs_defensa], dst];
+  if (v.metodo === 'subir_nivel' && c.nivel_minimo && Object.keys(c).every(k => k === 'nivel_minimo')) return [1, c.nivel_minimo, dst];
+  if (v.metodo === 'usar_objeto' && c.objeto && Object.keys(c).length === 1) return gen === 1 ? [2, obj(c.objeto), 1, dst] : [2, obj(c.objeto), dst];
+  if (v.metodo === 'intercambio' && !c.intercambio_por) return gen === 1 ? [3, 1, dst] : [3, c.objeto_equipado ? obj(c.objeto_equipado) : 0xff, dst];
+  throw new Error(`esa forma de evolucionar no existe en la ${gen}.ª generación`);
+}

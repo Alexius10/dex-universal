@@ -3,6 +3,7 @@
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
 import { extraerSprites5 } from './sprites5.js';
+import { abrirGB, esGB, familiaGB, leerGB } from './gb.js';
 import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA } from './gba.js';
 import { abrirNDS, narc, textosGen4, textosGen5, u16 } from './nds.js';
 
@@ -214,6 +215,15 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // GBA (3.ª gen) o DS (4.ª y 5.ª)
   const cab = await leer(0, 0x200);
   let rom, fam, gba = null;
+  if (esGB(cab)) {
+    // Game Boy / Game Boy Color (1.ª y 2.ª gen): lector propio
+    const datos = await leer(0, 0x400000);
+    const g = abrirGB(datos);
+    if (!g) throw new Error('Esta ROM de Game Boy no es de un juego Pokémon admitido (Rojo/Azul/Amarillo, Oro/Plata/Cristal).');
+    const fg = familiaGB(g);
+    const r = leerGB(g, datos, { mapa: await mapa(g.gen), nombres, oficial: await cargarOficial(fg.oficial), id: id ?? `rom-${fg.fam}`, nombre: nombre ?? `ROM ${g.titulo}` });
+    return { ...r, sprites: null, info: { titulo: g.titulo, codigo: g.codigo, juego: fg.nombre, familia: fg.fam, idioma: 'es', nuevos: { especies: 0, movimientos: 0, habilidades: 0 } } };
+  }
   if (esGBA(cab)) {
     gba = abrirGBA(await leer(0, 0x2000000));
     rom = { titulo: gba.titulo, codigo: gba.codigo, arm9: async () => gba.datos, overlays: async () => [], overlay: async () => new Uint8Array() };

@@ -63,7 +63,8 @@
       paso = 'Creando el parche…';
       await new Promise(r => setTimeout(r, 30));
       const parche = crearBPSPaginas(r.rom, r.paginas, crc);
-      const ext = GBA.includes(hack.base.manifiesto.juego_base) ? 'gba' : 'nds';
+      const jb = hack.base.manifiesto.juego_base;
+      const ext = GBA.includes(jb) ? 'gba' : jb === 'cristal' || jb === 'oro-plata' ? 'gbc' : jb === 'amarillo' || jb === 'rojo-azul' ? 'gb' : 'nds';
       const limpio = hack.hijo.manifiesto.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'hack';
       resultado = {
         cambios: r.cambios, noAplicados: r.noAplicados,
@@ -98,11 +99,11 @@
 <section class="hack">
   <h1>Crear hack</h1>
   {#if !hack}
-    <p class="sub">Parte de una ROM de <b>Rojo Fuego / Verde Hoja</b>, <b>Esmeralda</b>, <b>Platino</b>, <b>HeartGold / SoulSilver</b>, <b>Negro / Blanco</b> o <b>Negro 2 / Blanco 2</b> (limpia o de un hack que ya juegues), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
+    <p class="sub">Parte de una ROM de <b>Amarillo</b>, <b>Cristal</b>, <b>Rojo Fuego / Verde Hoja</b>, <b>Esmeralda</b>, <b>Platino</b>, <b>HeartGold / SoulSilver</b>, <b>Negro / Blanco</b> o <b>Negro 2 / Blanco 2</b> (limpia o de un hack que ya juegues), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
     <div class="archivo">
       <div class="arch-cab"><span class="paso">1</span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
       <label class="campo">Nombre del hack<input bind:value={nombre} placeholder="Mi hack" aria-label="Nombre del nuevo hack" /></label>
-      <label class="boton-archivo">Cargar ROM limpia (.nds o .gba)<input type="file" accept=".nds,.gba" disabled={!!paso} onchange={e => empezar(e.currentTarget.files?.[0])} /></label>
+      <label class="boton-archivo">Cargar ROM limpia (.gb, .gbc, .gba o .nds)<input type="file" accept=".nds,.gba,.gb,.gbc" disabled={!!paso} onchange={e => empezar(e.currentTarget.files?.[0])} /></label>
     </div>
     {#if hacks.length}
       <h2>Tus hacks</h2>
@@ -155,7 +156,7 @@
       <div class="acciones"><button class="prim" disabled={!!paso} onclick={() => generar()}>Generar ROM y parche</button></div>
     {:else}
       <p class="sub">Elige la ROM original con la que empezaste este hack ({hack.base.manifiesto.lectura?.archivo ?? 'sin modificar'}).</p>
-      <label class="boton-archivo">Elegir ROM base y generar<input type="file" accept=".nds,.gba" disabled={!!paso} onchange={e => generar(e.currentTarget.files?.[0])} /></label>
+      <label class="boton-archivo">Elegir ROM base y generar<input type="file" accept=".nds,.gba,.gb,.gbc" disabled={!!paso} onchange={e => generar(e.currentTarget.files?.[0])} /></label>
     {/if}
     {#if resultado}
       <div class="resultado">

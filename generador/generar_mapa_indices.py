@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Genera app/public/mapas/genN.json: índices internos del juego -> ids de los paquetes (PokeAPI).
-Uso: python3 generar_mapa_gen5.py <dir_csv_pokeapi> <salida.json> [generación 3|4|5]"""
+Uso: python3 generar_mapa_gen5.py <dir_csv_pokeapi> <salida.json> [generación 1-5]"""
 import csv, json, sys, os
 D, OUT = sys.argv[1], sys.argv[2]
 GEN = int(sys.argv[3]) if len(sys.argv) > 3 else 5
-LIM = {3: (386, 354, 76), 4: (493, 467, 123), 5: (649, 559, 164)}[GEN]
+LIM = {1: (151, 165, 0), 2: (251, 251, 0), 3: (386, 354, 76), 4: (493, 467, 123), 5: (649, 559, 164)}[GEN]
 leer = lambda n: list(csv.DictReader(open(os.path.join(D, n + '.csv'), encoding='utf-8')))
 pokemon = leer('pokemon')
 especies = {int(p['species_id']): p['identifier'] for p in pokemon if p['is_default'] == '1' and int(p['species_id']) <= LIM[0]}
