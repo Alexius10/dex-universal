@@ -166,6 +166,9 @@
   function abrirPk(pk, especieDe) { pila = [...pila, { tipo: 'pk', pk, especieDe }]; scrollTo(0, 0); }
   const cargarOficial = id => cargarResuelto(id, importados);
   let nombresCache = null;
+  const mapasCache = {};
+  // Índices internos por generación (para leer ROMs)
+  const cargarMapa = async g => (g === 5 && mapa) ? mapa : (mapasCache[g] ??= await (await fetch(`mapas/gen${g}.json`)).json());
   const cargarNombres = async () => (nombresCache ??= await (await fetch('mapas/nombres.json')).json());
   // Índices internos del juego activo: los del paquete leído de la ROM o, si no, los originales de Gen 5
   const mapaJuego = $derived(mapa && ix?.p.indices_juego ? { ...mapa, ...ix.p.indices_juego, naturalezas: mapa.naturalezas, tipos: mapa.tipos } : mapa);
@@ -314,9 +317,9 @@
       {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} mapa={mapaJuego} mochila={sav.mochila} guardar={editarMochila} />{/key}
       {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} mapa={mapaJuego} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
       {:else}<p class="sub">No existe en el juego activo.</p>{/if}
-    {:else if vista === 'hack'}<CrearHack {ix} {ed} {hack} {hacks} {importados} mapaBase={mapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
+    {:else if vista === 'hack'}<CrearHack {ix} {ed} {hack} {hacks} {importados} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
     {:else if vista === 'partida'}
-      {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={mapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
+      {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={cargarMapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => { pila = [...pila, { tipo: 'mochila' }]; scrollTo(0, 0); }} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />
     {:else if vista === 'tipos'}<Tipos {ix} {ed} bind:sel={selTipos} />

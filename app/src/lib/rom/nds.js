@@ -114,6 +114,53 @@ export function textosGen5(d) {
   return out;
 }
 
+// ---- Texto de 4.ª generación (Diamante/Perla/Platino/HeartGold/SoulSilver): cifrado propio y tabla de caracteres
+const CAR4 = (() => {
+  const t = new Map();
+  for (let i = 0; i < 10; i++) t.set(0x121 + i, String(i));
+  for (let i = 0; i < 26; i++) { t.set(0x12b + i, String.fromCharCode(65 + i)); t.set(0x145 + i, String.fromCharCode(97 + i)); }
+  // 0x15F en adelante: letras acentuadas y signos (comprobado con los nombres oficiales en español)
+  const resto = 'ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿŒœŞşªº';
+  [...resto].forEach((c, i) => t.set(0x15f + i, c));
+  const signos = { 0x1a9: '¡', 0x1aa: '¿', 0x1ab: '!', 0x1ac: '?', 0x1ad: ',', 0x1ae: '.', 0x1af: '…', 0x1b0: '·', 0x1b1: '/', 0x1b2: '‘', 0x1b3: '’', 0x1b4: '“', 0x1b5: '”', 0x1b6: '„', 0x1b7: '«', 0x1b8: '»', 0x1b9: '(', 0x1ba: ')', 0x1bb: '♂', 0x1bc: '♀', 0x1bd: '+', 0x1be: '-', 0x1bf: '*', 0x1c0: '#', 0x1c1: '=', 0x1c2: '&', 0x1c3: '~', 0x1c4: ':', 0x1c5: ';', 0x1de: ' ', 0x1e2: ' ' };
+  for (const [k, v] of Object.entries(signos)) t.set(+k, v);
+  return t;
+})();
+
+/** Texto cifrado de Gen 4 -> lista de cadenas. */
+export function textosGen4(d) {
+  const n = u16(d, 0), semilla = u16(d, 2);
+  const clave = (semilla * 0x2fd) & 0xffff;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const k2 = (clave * (i + 1)) & 0xffff, rk = (k2 | (k2 << 16)) >>> 0;
+    const off = (u32(d, 4 + i * 8) ^ rk) >>> 0, ln = (u32(d, 8 + i * 8) ^ rk) >>> 0;
+    let k = (0x91bd3 * (i + 1)) & 0xffff;
+    const cs = [];
+    for (let j = 0; j < ln && off + j * 2 + 1 < d.length; j++) { cs.push(u16(d, off + j * 2) ^ k); k = (k + 0x493d) & 0xffff; }
+    let lista = cs;
+    if (cs[0] === 0xf100) {
+      lista = [];
+      let acc = 0, bits = 0, fin = false;
+      // En 4.ª gen cada palabra aporta 15 bits (en 5.ª, 16)
+      for (let j = 1; j < cs.length && !fin && cs[j] !== 0xffff; j++) {
+        acc |= (cs[j] & 0x7fff) << bits; bits += 15;
+        while (bits >= 9) { const c = acc & 0x1ff; acc >>>= 9; bits -= 9; if (c === 0x1ff) { fin = true; break; } lista.push(c); }
+      }
+    }
+    let s = '';
+    for (let j = 0; j < lista.length; j++) {
+      const c = lista[j];
+      if (c === 0xffff) break;
+      if (c === 0xe000 || c === 0x25bc || c === 0x25bd) { s += '\n'; continue; }
+      if (c === 0xfffe) { j += 2 + (lista[j + 2] ?? 0); continue; } // variable del juego: se omite
+      s += CAR4.get(c) ?? '';
+    }
+    out.push(s);
+  }
+  return out;
+}
+
 /** Descomprime código ARM9 con la compresión "LZ inversa" de Nintendo (implementación propia a partir del formato). */
 export function descomprimirCodigo(datos) {
   for (const anexo of [0, 12]) {

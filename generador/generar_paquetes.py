@@ -263,6 +263,8 @@ def habilidades_en_gen(pid, gen):
     out = []
     for slot in sorted(slots):
         aid, oculta = slots[slot]
+        if oculta and gen < 5:
+            continue  # las habilidades ocultas existen desde la 5.ª generación
         if aid and int(abilities[aid]['generation_id']) <= gen:
             out.append({'id': abilities[aid]['identifier'], 'oculta': oculta})
     return out

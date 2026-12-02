@@ -100,7 +100,7 @@
     <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : savCompatible ? 'Archivo .sav de Negro / Blanco' : 'Aún no disponible para este juego'}</small></div>
       {#if sav}<label class="boton-archivo mini">Cambiar<input type="file" accept=".sav,.dsv,.bin" onchange={e => elegirSav(e.currentTarget.files?.[0])} /></label>{/if}</div>
     {#if !sav && savCompatible}<label class="boton-archivo">Cargar partida (.sav)<input type="file" accept=".sav,.dsv,.bin" onchange={e => elegirSav(e.currentTarget.files?.[0])} /></label>{/if}
-    {#if !savCompatible && juegoBase === 'b2w2'}<p class="sub">El editor de partidas de Negro 2 / Blanco 2 llegará cuando tengamos una partida real para probarlo. Mientras, puedes consultar todos los datos del juego.</p>{/if}
+    {#if !savCompatible && juegoBase && juegoBase !== 'bw'}<p class="sub">El editor de partidas de este juego llegará cuando tengamos una partida real para probarlo. Mientras, puedes consultar sus datos y modificar la ROM en «Crear hack».</p>{/if}
     {#if errSav}<p class="error">{errSav}</p>{/if}
   </div>
 </section>

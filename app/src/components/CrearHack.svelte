@@ -73,11 +73,13 @@
     paso = '';
   }
   // ---- Entrenadores: tipo de combate
-  const COMBATES = [['individual', 'Individual'], ['doble', 'Doble'], ['triple', 'Triple'], ['rotatorio', 'Rotatorio']];
+  const TODOS = [['individual', 'Individual'], ['doble', 'Doble'], ['triple', 'Triple'], ['rotatorio', 'Rotatorio']];
+  // En 4.ª generación solo hay combates individuales y dobles
+  const COMBATES = $derived(hack?.base.manifiesto.juego_base === 'hgss' ? TODOS.slice(0, 2) : TODOS);
   const MIN = { individual: 1, doble: 2, triple: 3, rotatorio: 3 };
   let buscaEnt = $state(''), soloEsp = $state(true), guardandoEnt = $state(false);
   const ents = $derived(ix.p.entrenadores ?? []);
-  const cuenta = $derived(Object.fromEntries(COMBATES.map(([k]) => [k, ents.filter(t => t.combate === k).length])));
+  const cuenta = $derived(Object.fromEntries(TODOS.map(([k]) => [k, ents.filter(t => t.combate === k).length])));
   const baseEnt = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
   const listaEnt = $derived.by(() => {
     const q = buscaEnt.trim().toLowerCase();
@@ -94,7 +96,7 @@
 <section class="hack">
   <h1>Crear hack</h1>
   {#if !hack}
-    <p class="sub">Parte de una ROM de <b>Negro 2 / Blanco 2</b> o <b>Negro / Blanco</b> (limpia o de un hack que ya juegues), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
+    <p class="sub">Parte de una ROM de <b>HeartGold / SoulSilver</b>, <b>Negro / Blanco</b> o <b>Negro 2 / Blanco 2</b> (limpia o de un hack que ya juegues), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
     <div class="archivo">
       <div class="arch-cab"><span class="paso">1</span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
       <label class="campo">Nombre del hack<input bind:value={nombre} placeholder="Mi hack" aria-label="Nombre del nuevo hack" /></label>
@@ -122,7 +124,7 @@
 
     {#if ents.length}
       <h2>Combates contra entrenadores</h2>
-      <p class="sub">{cuenta.individual} individuales · {cuenta.doble} dobles · {cuenta.triple} triples · {cuenta.rotatorio} rotatorios</p>
+      <p class="sub">{cuenta.individual} individuales · {cuenta.doble} dobles{#if COMBATES.length > 2} · {cuenta.triple} triples · {cuenta.rotatorio} rotatorios{/if}</p>
       <div class="acciones">
         <button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => t.combate !== 'individual'), 'individual')}>Hacer todos individuales</button>
       </div>
