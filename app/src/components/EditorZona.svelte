@@ -88,7 +88,7 @@
 <style>
   .zona { padding: 10px 0 4px; display: grid; gap: 10px; }
   .met { display: grid; gap: 3px; font-size: 13px; color: var(--muted, #666); }
-  select, input { padding: 7px; border: 1px solid var(--line); border-radius: 8px; font: inherit; color: var(--text, inherit); background: var(--card); min-width: 0; width: 100%; box-sizing: border-box; }
+  select, input { padding: 7px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 42px; min-width: 0; width: 100%; box-sizing: border-box; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   th { font-size: 12px; font-weight: 600; color: var(--muted, #777); text-align: left; padding: 0 4px 4px; }
   th:first-child { width: 34px; }

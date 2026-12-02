@@ -101,7 +101,7 @@
   fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 10px; margin: 0; display: grid; gap: 8px; }
   legend { font-size: 13px; color: var(--muted, #777); padding: 0 4px; }
   label { display: grid; gap: 3px; font-size: 13px; color: var(--muted, #666); }
-  input:not([type=checkbox]) { padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; color: var(--text, inherit); background: var(--card); min-width: 0; }
+  input:not([type=checkbox]) { padding: 8px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 42px; min-width: 0; }
   .fila { display: flex; gap: 8px; align-items: end; }
   .esp { flex: 1; }
   .nv { width: 76px; }

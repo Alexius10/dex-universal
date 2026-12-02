@@ -4,7 +4,7 @@
   import EditorEspecie from './EditorEspecie.svelte';
   import EditorAprendizaje from './EditorAprendizaje.svelte';
   import { aprendizajeDe } from '../lib/datos.js';
-  import { STAT_NOMBRE, CRECIMIENTO, CATEGORIA, perfilDefensivo, fmtMult, textoEvolucion, nombreDe, categoriaMov } from '../lib/ui.js';
+  import { colorTipo, STAT_NOMBRE, CRECIMIENTO, CATEGORIA, perfilDefensivo, fmtMult, textoEvolucion, nombreDe, categoriaMov } from '../lib/ui.js';
   let { ix, id, abrir, ed } = $props();
   let editando = $state(false), editandoAp = $state(false), confirmar = $state(false);
   const e = $derived(ix.especies.get(id));
@@ -36,7 +36,7 @@
 </script>
 
 <article class="ficha">
-  <header>
+  <header class="hero" data-num={String(e.numero).padStart(3, '0')} style:--c1={colorTipo(e.tipos[0])} style:--c2={colorTipo(e.tipos[1] ?? e.tipos[0])}>
     <span class="sprite-cab"><Sprite id={e.id} tam={112} alt={e.nombre} /></span>
     <span class="num">N.º {String(e.numero).padStart(4, '0')}</span>
     <h1>{e.nombre}</h1>

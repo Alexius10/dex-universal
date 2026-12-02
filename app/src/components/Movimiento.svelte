@@ -1,7 +1,7 @@
 <script>
   import TipoBadge from './TipoBadge.svelte';
   import EditorMovimiento from './EditorMovimiento.svelte';
-  import { CATEGORIA, EFECTO, categoriaMov, nombreDe } from '../lib/ui.js';
+  import { CATEGORIA, EFECTO, categoriaMov, nombreDe, colorTipo } from '../lib/ui.js';
   let { ix, id, abrir, ed } = $props();
   let editando = $state(false), confirmar = $state(false);
   const m = $derived(ix.movimientos.get(id));
@@ -17,7 +17,7 @@
   const TIT = { nivel: 'Por nivel', maquinas: 'Por máquina', huevo: 'Por huevo', tutor: 'Por tutor' };
 </script>
 <article class="ficha">
-  <header>
+  <header class="hero" style:--c1={colorTipo(m.tipo)} style:--c2={colorTipo(m.tipo)}>
     <h1>{m.nombre}</h1>
     {#if ed.activo && ed.nuevo('movimientos', m.id)}<span class="mod">Nuevo</span>{/if}
     <div class="tipos"><TipoBadge {ix} id={m.tipo} /> <span class="cat">{CATEGORIA[cat] ?? '—'}</span></div>

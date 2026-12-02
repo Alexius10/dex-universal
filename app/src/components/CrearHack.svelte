@@ -122,11 +122,11 @@
 <section class="hack">
   <h1>Crear hack</h1>
   {#if !hack}
-    <p class="sub">Parte de una ROM de <b>Amarillo</b>, <b>Cristal</b>, <b>Rojo Fuego / Verde Hoja</b>, <b>Esmeralda</b>, <b>Platino</b>, <b>HeartGold / SoulSilver</b>, <b>Negro / Blanco</b> o <b>Negro 2 / Blanco 2</b> (limpia o de un hack que ya juegues), cambia Pokémon y movimientos, y descarga la ROM modificada y un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
+    <p class="sub">Carga la ROM de un juego, cambia sus Pokémon, movimientos, entrenadores y Pokémon salvajes, y descarga la ROM modificada junto con un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
     <div class="archivo">
       <div class="arch-cab"><span class="paso">1</span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
       <label class="campo">Nombre del hack<input bind:value={nombre} placeholder="Mi hack" aria-label="Nombre del nuevo hack" /></label>
-      <label class="boton-archivo">Cargar ROM limpia (.gb, .gbc, .gba o .nds)<input type="file" disabled={!!paso} onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; empezar(f); }} /></label>
+      <label class="boton-archivo">Elegir ROM (.gb, .gbc, .gba o .nds)<input type="file" disabled={!!paso} onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; empezar(f); }} /></label>
     </div>
     {#if hacks.length}
       <h2>Tus hacks</h2>
@@ -136,6 +136,9 @@
         {/each}
       </ul>
     {/if}
+    <h3 class="compat-tit">Juegos compatibles</h3>
+    <ul class="compat">{#each ['Amarillo', 'Cristal', 'Rojo Fuego / Verde Hoja', 'Esmeralda', 'Platino', 'HeartGold / SoulSilver', 'Negro / Blanco', 'Negro 2 / Blanco 2'] as j}<li>{j}</li>{/each}</ul>
+    <p class="sub">También sirven los hacks hechos sobre estos juegos.</p>
   {:else}
     <div class="archivo hecho">
       <div class="arch-cab"><span class="paso">✓</span><div><b>{hack.hijo.manifiesto.nombre}</b><small>Basado en {hack.base.manifiesto.nombre}</small></div></div>
@@ -234,8 +237,7 @@
 <style>
   .hack h2 { margin-top: 22px; }
   .campo { display: grid; gap: 4px; margin-bottom: 10px; font-size: 14px; color: var(--muted, #666); }
-  .campo input { padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: inherit; background: var(--card); }
-  .boton { display: inline-flex; align-items: center; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 16px; min-height: 44px; font-weight: 600; text-decoration: none; color: inherit; box-shadow: var(--sombra); }
+  .campo input { width: 100%; }
   .resultado { margin-top: 14px; padding: 12px; border: 1px solid color-mix(in srgb, var(--good) 45%, var(--line)); border-radius: var(--r); background: var(--card); }
   .resultado h3 { margin: 0 0 10px; }
   .aviso-bloque { margin-top: 10px; padding: 10px; border-radius: 10px; background: color-mix(in srgb, #e0a100 14%, transparent); }
@@ -243,15 +245,15 @@
   .lista .sub { margin-left: auto; }
   .otro { margin-top: 24px; }
   .filtros-ent { display: grid; gap: 8px; margin: 10px 0; }
-  .filtros-ent input[type=search] { padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: inherit; background: var(--card); }
   .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
-  .ents { list-style: none; padding: 0; margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
-  .ents li { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .ents { list-style: none; padding: 0; margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--sombra); overflow: hidden; }
+  .ents li { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .ents li.abierto { background: var(--card2); }
   .cab-ent { display: flex; align-items: center; gap: 10px; }
   .resumen { display: block; margin-top: 2px; }
   .sin-salto { white-space: nowrap; }
   .ents .nom .cambiado { display: inline-block; margin-left: 6px; }
-  .mini { padding: 6px 10px; min-height: 36px; }
+  .mini { padding: 6px 12px; min-height: 38px; border: 1px solid var(--line2); background: var(--card); border-radius: 10px; font-weight: 600; cursor: pointer; }
   .ents li:last-child { border-bottom: 0; }
   .ents .nom { flex: 1; }
   .ents small { color: var(--muted, #777); }

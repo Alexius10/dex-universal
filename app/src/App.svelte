@@ -16,7 +16,7 @@
   import CrearHack from './components/CrearHack.svelte';
   import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, generarPID, aplicarIdentidad, plantillaNueva } from './lib/sav/pk5.js';
 
-  const VISTAS = [['hack', 'Crear hack'], ['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['juegos', 'Juegos']];
+  const VISTAS = [['hack', 'Hack'], ['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['juegos', 'Juegos']];
   const ICONOS = {
     hack: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
     partida: 'M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7',
@@ -296,16 +296,48 @@
     } catch (e) { error = 'No se pudieron cargar los paquetes: ' + e.message; cargando = false; }
   });
   const detalle = $derived(pila.at(-1));
+  // ---- Tema: automático (el del sistema), claro u oscuro
+  const TEMAS = ['auto', 'claro', 'oscuro'];
+  let tema = $state((() => { try { return localStorage.getItem('dex-tema') || 'auto'; } catch { return 'auto'; } })());
+  $effect(() => {
+    const r = document.documentElement;
+    if (tema === 'auto') delete r.dataset.theme; else r.dataset.theme = tema === 'oscuro' ? 'dark' : 'light';
+    try { localStorage.setItem('dex-tema', tema); } catch { /* sin almacenamiento */ }
+    const oscuro = tema === 'oscuro' || (tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', oscuro ? '#0e1014' : '#f2f3f6');
+  });
+  const temaTexto = { auto: 'Tema automático (como el sistema)', claro: 'Tema claro', oscuro: 'Tema oscuro' };
+  // ---- Cabecera con borde al desplazarse e indicador de la pestaña activa
+  let desplazado = $state(false), navEl = $state(null), ind = $state({ x: 0, w: 0, ok: false });
+  $effect(() => {
+    const f = () => (desplazado = scrollY > 4);
+    addEventListener('scroll', f, { passive: true }); f();
+    return () => removeEventListener('scroll', f);
+  });
+  function medirNav() {
+    const b = navEl?.querySelector('button.on');
+    if (!b) { ind = { ...ind, ok: false }; return; }
+    ind = { x: b.offsetLeft - 6, w: b.offsetWidth, ok: true };
+  }
+  $effect(() => { vista; detalle; navEl; queueMicrotask(medirNav); });
+  $effect(() => { addEventListener('resize', medirNav); return () => removeEventListener('resize', medirNav); });
   const nombreActual = $derived(indice.find(i => i.id === actual)?.nombre ?? importados.find(p => p.manifiesto.id === actual)?.manifiesto.nombre ?? '');
 </script>
 
-<header class="barra">
-  <div class="marca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="3.2" fill="currentColor"/><path d="M8 17h8" stroke="currentColor" stroke-width="2"/></svg>Dex Universal</div>
-  <button class="juego-btn" onclick={() => irVista('juegos')} title="Cambiar de juego">
-    <small>Juego{edHijo ? ' · editable' : ''}</small><b>{nombreActual.replace(/^Pokémon:? /, '') || '…'}</b>
+<header class="barra" class:con-borde={desplazado}>
+  <div class="marca"><span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17H6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="10" r="3" fill="currentColor"/><path d="M9 16.5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span class="txt">Dex Universal</span></div>
+  <button class="juego-btn" class:editable={!!edHijo} onclick={() => irVista('juegos')} title="Cambiar de juego">
+    <span><small>{edHijo ? 'Editando' : 'Juego'}</small><b>{nombreActual.replace(/^Pokémon:? /, '') || '…'}</b></span>
+    <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+  </button>
+  <button class="tema-btn" onclick={() => (tema = TEMAS[(TEMAS.indexOf(tema) + 1) % 3])} title={temaTexto[tema]} aria-label={`${temaTexto[tema]}. Pulsa para cambiar`}>
+    {#if tema === 'auto'}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" /></svg>
+    {:else if tema === 'claro'}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></svg>
+    {:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>{/if}
   </button>
 </header>
-<nav class="tabs" aria-label="Secciones">
+<nav class="tabs" aria-label="Secciones" bind:this={navEl}>
+  <span class="indicador" aria-hidden="true" style:transform="translateX({ind.x}px)" style:width="{ind.w}px" style:opacity={ind.ok ? 1 : 0}></span>
   {#each VISTAS as [k, t]}
     <button class:on={vista === k && !detalle} aria-current={vista === k ? 'page' : undefined} onclick={() => irVista(k)}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONOS[k]} /></svg><span>{t}</span>
@@ -318,18 +350,23 @@
   {#if cargando}<p class="sub">Cargando {nombreActual}…</p>{/if}
   {#if ix}
     {#if detalle}
-      <button class="volver" onclick={volver}>← Volver</button>
+      {#key pila.length}<div class="entra-lado">
+      <button class="volver" onclick={volver}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>Volver</button>
       {#if detalle.tipo === 'especie' && ix.especies.has(detalle.id)}<Especie {ix} id={detalle.id} {abrir} {ed} />
       {:else if detalle.tipo === 'movimiento' && ix.movimientos.has(detalle.id)}<Movimiento {ix} id={detalle.id} {abrir} {ed} />
       {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} mapa={mapaJuego} mochila={sav.mochila} guardar={editarMochila} />{/key}
       {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} mapa={mapaJuego} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
       {:else}<p class="sub">No existe en el juego activo.</p>{/if}
-    {:else if vista === 'hack'}<CrearHack {ix} {ed} {hack} {hacks} {importados} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
+      </div>{/key}
+    {:else}{#key vista}<div class="entra">
+    {#if vista === 'hack'}<CrearHack {ix} {ed} {hack} {hacks} {importados} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
     {:else if vista === 'partida'}
       {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={cargarMapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => apilar({ tipo: 'mochila' })} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />
     {:else if vista === 'tipos'}<Tipos {ix} {ed} bind:sel={selTipos} />
+    {/if}
+    </div>{/key}
     {/if}
   {/if}
   {#if vista === 'juegos' && !detalle && indice.length}
