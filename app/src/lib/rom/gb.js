@@ -3,7 +3,8 @@
 // (Bulbasaur, Destructor, la lista de MT…). Los datos de evolución y movimientos por nivel van en un bloque por especie
 // apuntado por una tabla de punteros de 16 bits dentro de su banco de 16 KB.
 
-import { leerSalvajes2, escribirSalvajes2 } from './salvajes2.js';
+import { leerSalvajes2, escribirSalvajes2, localizar2, nombresLugares } from './salvajes2.js';
+import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
@@ -247,7 +248,13 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   const usados = new Set(Object.values(TIPOS).filter(t => ofTipos.has(t)));
   const tipos = [...usados].map(t => structuredClone(ofTipos.get(t)));
   const objetos = [];
-  nombresObj.forEach((n, k) => { const idO = idObj(k + 1); if (idO && n && n !== '?????' && !objetos.some(x => x.id === idO)) objetos.push({ id: idO, nombre: propio(n), categoria: oficial.objetos?.find(x => x.id === idO)?.categoria ?? null, descripcion: oficial.objetos?.find(x => x.id === idO)?.descripcion ?? '' }); });
+  // En Cristal: precio y bolsillo de cada objeto, y un id propio para los que no están en el mapa interno
+  // (cartas y algunos objetos sin equivalente oficial), para poder usarlos en tiendas y en el suelo
+  const cristal = familiaGB(g).fam === 'cristal';
+  const attrs = cristal ? atributosObjetos2(d) : null;
+  const objExtra = {};
+  const idObjX = k => idObj(k) ?? (cristal && nombresObj[k - 1] && nombresObj[k - 1] !== '?????' ? (objExtra[k] = `objeto-cristal-${k}`) : null);
+  nombresObj.forEach((n, k) => { const idO = idObjX(k + 1); if (idO && n && n !== '?????' && !objetos.some(x => x.id === idO)) objetos.push({ id: idO, nombre: propio(n), categoria: oficial.objetos?.find(x => x.id === idO)?.categoria ?? null, descripcion: oficial.objetos?.find(x => x.id === idO)?.descripcion ?? '', ...(attrs?.get(k + 1) ?? {}) }); });
   avisos.push(`${gen}.ª generación: la tabla de tipos, los efectos y las descripciones se toman del juego oficial.`);
   // Pokémon salvajes (por ahora, solo Cristal: es el único comprobado). En los nombres de lugar, 0x1F es un salto de línea.
   let zonas = [];
@@ -256,19 +263,30 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
     try { const s = leerSalvajes2(d, { texto: (dd, q, m) => texto(dd, q, carL, m), especie: idEsp, propio }); zonas = s.zonas; avisos.push(...s.avisos); }
     catch (e) { avisos.push(`No se pudieron leer los Pokémon salvajes: ${e.message}`); }
   }
+  // Objetos del suelo y tiendas (por ahora, solo Cristal)
+  let objetos_mapa = [], tiendas = [];
+  if (cristal) {
+    try {
+      const L = localizar2(d), carL = new Map(car); carL.set(0x1f, ' ');
+      const lugares = nombresLugares(d, (dd, q, m) => texto(dd, q, carL, m).replace(/\s+/g, ' ')).map(propio);
+      const nombreMapa = (gr, m) => { const { w, B } = L.mapas; const h = B + w[gr - 1] - 0x4000 + (m - 1) * 9; return lugares[d[h + 5]] ?? `Mapa ${gr}-${m}`; };
+      const r = leerObjetos2(d, { objeto: idObjX, mapas: L?.mapas, nombreMapa });
+      objetos_mapa = r.objetos_mapa; tiendas = r.tiendas; avisos.push(...r.avisos);
+    } catch (e) { avisos.push(`No se pudieron leer los objetos del suelo ni las tiendas: ${e.message}`); }
+  }
   // Entrenadores (por ahora, solo Cristal)
   let entrenadores = [], espacioEnt = null;
   if (familiaGB(g).fam === 'cristal') {
-    try { const r = leerEntrenadores2(d, { texto: (dd, q, m) => texto(dd, q, car, m), especie: idEsp, movimiento: idMov, objeto: idObj, propio }); entrenadores = r.entrenadores; espacioEnt = r.espacio; avisos.push(...r.avisos); }
+    try { const r = leerEntrenadores2(d, { texto: (dd, q, m) => texto(dd, q, car, m), especie: idEsp, movimiento: idMov, objeto: idObjX, propio }); entrenadores = r.entrenadores; espacioEnt = r.espacio; avisos.push(...r.avisos); }
     catch (e) { avisos.push(`No se pudieron leer los entrenadores: ${e.message}`); }
   }
   return {
     paquete: {
       manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, lectura: espacioEnt ? { espacio_entrenadores: espacioEnt } : {}, notas: avisos.join(' ') },
       reglas: structuredClone(oficial.reglas), tipos, tabla_tipos: structuredClone(oficial.tabla_tipos ?? {}),
-      especies, movimientos, habilidades: [], entrenadores, naturalezas: [], objetos, zonas,
+      especies, movimientos, habilidades: [], entrenadores, naturalezas: [], objetos, zonas, objetos_mapa, tiendas,
       maquinas: maquinas.filter(m => m.movimiento), tutores_gb: tutores,
-      indices_juego: { especies: indicesEsp, movimientos: Object.fromEntries(movimientos.map(m => [Object.entries(mapa.movimientos).find(([, v]) => v === m.id)?.[0], m.id])), objetos: mapa.objetos },
+      indices_juego: { especies: indicesEsp, movimientos: Object.fromEntries(movimientos.map(m => [Object.entries(mapa.movimientos).find(([, v]) => v === m.id)?.[0], m.id])), objetos: { ...mapa.objetos, ...objExtra } },
     },
     avisos,
   };
@@ -415,6 +433,11 @@ export function escribirGB(buffer, base, editado) {
       });
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     }
+  }
+  // Objetos del suelo y tiendas
+  if (!igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) || !igual(editado.tiendas ?? [], base.tiendas ?? [])) {
+    if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los objetos del suelo y las tiendas de este juego todavía no se escriben en la ROM.');
+    else { const r = escribirObjetos2(d, poner, base, editado, { ixObj: id => iObj.get(id), reservar }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
   }
   // Pokémon salvajes
   if (!igual(editado.zonas ?? [], base.zonas ?? [])) {

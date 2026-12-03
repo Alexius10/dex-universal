@@ -121,7 +121,7 @@ export function localizar2(d) {
 }
 
 /** Nombres de los lugares (tabla de lugares: x, y, puntero al nombre) */
-function nombresLugares(d, texto) {
+export function nombresLugares(d, texto) {
   // El primer lugar es «ESPECIAL» (x = y = 0). Se busca la tabla por estructura: ≥ 90 entradas de 4 bytes con
   // punteros al mismo banco (en la versión española no van en orden) cuyos textos son nombres de lugar
   for (let t = 0; t + 4 * 90 < d.length; t++) {
