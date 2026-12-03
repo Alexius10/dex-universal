@@ -293,14 +293,14 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   let regalos = [];
   if (cristal) { try { regalos = leerRegalos2(d, { especie: idEsp, objeto: idObjX }); } catch (e) { avisos.push(`No se pudieron leer los regalos: ${e.message}`); } }
   // Entrenadores (por ahora, solo Cristal)
-  let entrenadores = [], espacioEnt = null;
+  let entrenadores = [], espacioEnt = null, espacioBanco = null;
   if (familiaGB(g).fam === 'cristal') {
-    try { const r = leerEntrenadores2(d, { texto: (dd, q, m) => texto(dd, q, car, m), especie: idEsp, movimiento: idMov, objeto: idObjX, propio }); entrenadores = r.entrenadores; espacioEnt = r.espacio; avisos.push(...r.avisos); }
+    try { const r = leerEntrenadores2(d, { texto: (dd, q, m) => texto(dd, q, car, m), especie: idEsp, movimiento: idMov, objeto: idObjX, propio }); entrenadores = r.entrenadores; espacioEnt = r.espacio; espacioBanco = r.espacioBanco; avisos.push(...r.avisos); }
     catch (e) { avisos.push(`No se pudieron leer los entrenadores: ${e.message}`); }
   }
   return {
     paquete: {
-      manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, lectura: espacioEnt ? { espacio_entrenadores: espacioEnt } : {}, notas: avisos.join(' ') },
+      manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, lectura: espacioEnt ? { espacio_entrenadores: espacioEnt, espacio_entrenadores_banco: espacioBanco } : {}, notas: avisos.join(' ') },
       reglas: structuredClone(oficial.reglas), tipos, tabla_tipos: structuredClone(oficial.tabla_tipos ?? {}),
       especies, movimientos, habilidades: [], entrenadores, naturalezas: [], objetos, zonas, objetos_mapa, tiendas, regalos,
       maquinas: maquinas.filter(m => m.movimiento), tutores_gb: tutores,
@@ -453,7 +453,7 @@ export function escribirGB(buffer, base, editado) {
       const r = escribirEntrenadores2(d, poner, base.entrenadores ?? [], editado.entrenadores ?? [], {
         ixEsp: id => bEsp.get(id)?.numero, ixMov: id => iMov.get(id), ixObj: id => iObj.get(id),
         // Si en ese banco ya se ha reservado espacio libre para otra cosa, los entrenadores no pueden pasar de ahí
-        limite: banco => (libre.has(banco) ? libreIni.get(banco) : null),
+        limite: banco => (libre.has(banco) ? libreIni.get(banco) : null), reservar,
       });
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     }

@@ -42,8 +42,8 @@
   }
 
   // Versión del lector de ROMs: un juego leído con una versión anterior se puede volver a leer para tener
-  // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30, objetos y tiendas desde v0.33, probabilidad de efectos desde v0.34, regalos desde v0.35). Los cambios del hack no se tocan.
-  const LECTOR = 6;
+  // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30, objetos y tiendas desde v0.33, probabilidad de efectos desde v0.34, regalos desde v0.35, más espacio para entrenadores desde v0.37). Los cambios del hack no se tocan.
+  const LECTOR = 7;
   const desactualizado = $derived(!!hack && hack.base.manifiesto.juego_base === 'cristal' && (hack.base.manifiesto.lectura?.lector ?? 1) < LECTOR);
   let intentadoAct = null;
   async function actualizarBase(file, crcConocido = null) {
@@ -156,6 +156,7 @@
   const sinCombate = $derived(['cristal', 'oro-plata', 'amarillo', 'rojo-azul'].includes(hack?.base.manifiesto.juego_base));
   // Cristal: los equipos comparten un espacio fijo en la ROM; se muestra cuánto queda
   const espacioEnt = $derived(hack?.base.manifiesto.lectura?.espacio_entrenadores ?? null);
+  const espacioBanco = $derived(hack?.base.manifiesto.lectura?.espacio_entrenadores_banco ?? null);
   const usadoEnt = $derived(espacioEnt ? ents.reduce((s, t) => s + tamEntrenador2(t), 0) : 0);
   const nombreEsp = id => ix.especies.get(id)?.nombre ?? id;
   const ents = $derived(ix.p.entrenadores ?? []);
@@ -292,7 +293,7 @@
         {#if espacioEnt}
           <div class="espacio" class:lleno={usadoEnt > espacioEnt}>
             <div class="barra"><span style="width: {Math.min(100, (usadoEnt / espacioEnt) * 100)}%"></span></div>
-            <small>{usadoEnt > espacioEnt ? `Los equipos ocupan ${usadoEnt - espacioEnt} bytes más de los que caben: quita Pokémon, objetos o movimientos a algunos entrenadores.` : `Espacio para equipos: quedan ${espacioEnt - usadoEnt} bytes. Cada Pokémon ocupa 2, +1 con objeto y +4 con movimientos propios.`}</small>
+            <small>{usadoEnt > espacioEnt ? `Los equipos ocupan ${usadoEnt - espacioEnt} bytes más de los que caben: quita Pokémon, objetos o movimientos a algunos entrenadores.` : `Espacio para equipos: quedan ${espacioEnt - usadoEnt} bytes. Cada Pokémon ocupa 2, +1 con objeto y +4 con movimientos propios.${espacioBanco && espacioEnt > espacioBanco ? (usadoEnt > espacioBanco ? ' Los equipos no caben en su sitio original: al generar la ROM se trasladan a un banco libre.' : ` Si pasan de ${espacioBanco} bytes, al generar la ROM se trasladan a un banco libre.`) : ''}`}</small>
           </div>
         {/if}
       {:else}
