@@ -80,14 +80,18 @@ export function escribirGen5(buffer, base, editado) {
       const clvH = x => (x.habilidades ?? []).map(h => h.id + (h.oculta ? '*' : '')).join(',');
       if (clvH(e) !== clvH(o)) {
         const nor = e.habilidades.filter(h => !h.oculta), oc = e.habilidades.find(h => h.oculta);
-        const hx = id => { const i = idx(iHab, id, 'La habilidad'); if (i > 255) throw new Error(`la habilidad ${id} tiene un número mayor de 255 y no cabe en los datos del Pokémon`); return i; };
+        // En hacks con habilidades ampliadas (Boundless Black 2) el byte alto va en lectura.hab_altas
+        const altas = base.manifiesto.lectura?.hab_altas ?? null;
+        const hx = id => { const i = idx(iHab, id, 'La habilidad'); if (i > (altas ? 0xffff : 255)) throw new Error(`la habilidad ${id} tiene un número mayor de 255 y no cabe en los datos del Pokémon`); return i; };
         if (!nor.length) throw new Error('necesita al menos una habilidad normal');
         if (nor.length > 2) throw new Error('como máximo dos habilidades normales');
         if (g3) for (const h of nor) if (idx(iHab, h.id, 'La habilidad') > 77) throw new Error(`la habilidad ${h.id} no existe en la 3.ª generación`);
         const [h1, h2, h3] = F.p.habs;
-        p[h1] = hx(nor[0].id);
-        p[h2] = nor[1] ? hx(nor[1].id) : (p[h2] === 0 ? 0 : p[h1]);
-        if (h3 != null) p[h3] = oc ? hx(oc.id) : 0;
+        const pon = (o, k, v) => { p[o] = v & 255; if (altas) p[altas[k]] = v >> 8; };
+        const v1 = hx(nor[0].id);
+        const v2 = nor[1] ? hx(nor[1].id) : (p[h2] === 0 && !(altas && p[altas[1]]) ? 0 : v1);
+        pon(h1, 0, v1); pon(h2, 1, v2);
+        if (h3 != null) pon(h3, 2, oc ? hx(oc.id) : 0);
         else if (oc) throw new Error('las habilidades ocultas no existen antes de la 5.ª generación');
         hechos.push('habilidades');
       }

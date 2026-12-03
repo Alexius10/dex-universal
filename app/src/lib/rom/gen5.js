@@ -82,11 +82,12 @@ const RELLENO = new Set(['', 'egg', 'badegg', 'huevo', 'huevomalo', 'none', 'nin
 const esRelleno = s => /^[\s\-–—―?]*$/.test(s || '') || RELLENO.has(normalizarNombre(s));
 
 /** Busca un nombre abreviado (p. ej. "Bramblghst") entre los oficiales: misma inicial y letras en orden. */
-function aproximado(n, tabla) {
+// Con un punto en el nombre («Arenas Ard.», «Tormenta Diam.») se admite que falte más texto.
+function aproximado(n, tabla, abreviado = false) {
   if (n.length < 5) return null;
   const cand = [];
   for (const [k, id] of Object.entries(tabla)) {
-    if (k.length < n.length || k.length - n.length > 5 || k.slice(0, 3) !== n.slice(0, 3)) continue;
+    if (k.length < n.length || k.length - n.length > (abreviado ? 10 : 5) || k.slice(0, 3) !== n.slice(0, 3)) continue;
     let j = 0;
     for (const ch of k) if (ch === n[j]) j++;
     if (j === n.length) cand.push(id);
@@ -113,7 +114,7 @@ function identificar(nombres, { porNombre, porIndice, max, prefijo, especiales }
     } else id = porNom;
     if (!id && especiales && i >= especiales[0] && i <= especiales[1]) return null;
     if (!id && esRelleno(nom)) return null;
-    if (!id) id = aproximado(n, porNombre);
+    if (!id) id = aproximado(n, porNombre, /\./.test(nom || ''));
     if (id && !usados.has(id)) { usados.add(id); return { id, oficial: true }; }
     if (id && usados.has(id) && i <= max) return { id, oficial: true };
     // Contenido propio del hack
@@ -353,7 +354,20 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   const limpio = s => (s ?? '').replace(/\n/g, ' ').trim();
   const ids = { esp, mov: i => mov(i) ?? `movimiento-${i}`, obj };
 
-  if (nHab.length > 256) avisos.push(`Este hack tiene ${nHab.length - 1} habilidades: las que pasan de la 255 se guardan de una forma que la app aún no sabe leer, así que algunas habilidades pueden salir mal.`);
+  // Hacks con más de 255 habilidades (Boundless Black 2): el byte alto de cada una va en los bytes 0x35-0x37 de
+  // los datos de especie (sin uso en el juego original: son el final del campo de MT/MO). Se comprueba que en todas
+  // las especies valen 0 o 1 y que el resultado es una habilidad que existe.
+  const HAB_ALTAS = [0x35, 0x36, 0x37];
+  let habAltas = false, altaValida = () => false;
+  if (F.gen === 5 && nHab.length > 256) {
+    const validos = pp => HAB_ALTAS.every((o, k) => pp[o] <= 1 && (pp[F.p.habs[k]] + (pp[o] << 8)) < nHab.length);
+    const conDatos = personal.filter(pp => pp && pp.length >= 0x38);
+    const malos = conDatos.filter(pp => !validos(pp)).length, usan = conDatos.filter(pp => validos(pp) && HAB_ALTAS.some(o => pp[o])).length;
+    // Se admiten unas pocas entradas raras (especies de relleno del hack): en ellas se ignora el byte alto
+    habAltas = malos <= 5 && usan >= 5;
+    if (habAltas) altaValida = validos;
+    if (!habAltas) avisos.push(`Este hack tiene ${nHab.length - 1} habilidades: las que pasan de la 255 se guardan de una forma que la app aún no sabe leer, así que algunas habilidades pueden salir mal.`);
+  } else if (nHab.length > 256) avisos.push(`Este hack tiene ${nHab.length - 1} habilidades: las que pasan de la 255 pueden salir mal.`);
 
   // ---- tipos y tabla de tipos
   const tipos = nTip.map((t, i) => ({ id: tipo(i), nombre: t || tipo(i) }));
@@ -497,7 +511,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
       vistos.add(idF);
       const nomBase = nEsp[n] || ident.id;
       const nomF = f === 0 ? nomBase : (ofi.length === nf - 1 ? ofi[f - 1].nombre : `${nomBase} (forma ${f})`);
-      const hs = F.p.habs.map(o => p[o]);
+      const alta = habAltas && altaValida(p);
+      const hs = F.p.habs.map((o, k) => p[o] + (alta ? p[HAB_ALTAS[k]] << 8 : 0));
       const habilidades = [];
       if (hab(hs[0])) habilidades.push({ id: hab(hs[0]), oculta: false });
       if (hs[1] && hs[1] !== hs[0] && hab(hs[1])) habilidades.push({ id: hab(hs[1]), oculta: false });
@@ -627,7 +642,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
       let lugares = [];
       for (let i = 0; i < txt.length && !lugares.length; i++) {
         const n = u16(txt[i], F.gen === 5 ? 2 : 0);
-        if (n < 80 || n > 300) continue;
+        if (n < 80 || n > 400) continue;
         try { const t = decod(txt[i]); if (F.gen === 5 ? RUTA.test(t[14] ?? '') : t.some(x => RUTA.test(x))) lugares = t; } catch { /* otro */ }
       }
       const nombreDe = new Map();
@@ -676,7 +691,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     paquete: {
       manifiesto: { id: id ?? `rom-${rom.codigo.toLowerCase()}`, nombre: nombre ?? `ROM ${rom.titulo}`, version: '0.2.0', formato: '0.6', extiende: null,
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam,
-        lectura: { habilidades_dudosas: nHab.length > 256, ...(vista ? { tmCompat: vista.tmCompat } : {}) }, notas: avisos.join(' ') },
+        lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}) }, notas: avisos.join(' ') },
       reglas: { ...structuredClone(oficial.reglas), habilidades: true },
       tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas,
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),
