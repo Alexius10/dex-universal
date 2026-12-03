@@ -169,24 +169,33 @@
   // ---- Dificultad automática (de momento, Cristal): se calcula desde el juego original
   let difPct = $state(20), difEvo = $state(true), difJefes = $state(true), difMsg = $state('');
   // La dificultad se aplica sobre los equipos actuales (así respeta el aleatorio y los cambios a mano). Para que
-  // aplicarla otra vez no acumule, se guarda en este dispositivo de qué equipos partió la última vez: si los
-  // equipos siguen siendo el resultado de entonces, se vuelve a partir de aquellos.
+  // aplicarla otra vez no acumule, se guarda en este dispositivo, por entrenador, de qué equipo partió y qué
+  // resultado dio: si un entrenador sigue igual que aquel resultado, se vuelve a partir de su equipo de origen;
+  // si se ha retocado a mano después, se deja como está (el retoque manda).
   const hashTexto = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h; };
   async function aplicarDif() {
     difMsg = ''; error = '';
     const pct = Number(difPct);
     if (!Number.isFinite(pct) || pct < 0 || pct > 300) { error = 'El porcentaje debe estar entre 0 y 300.'; return; }
     const clave = `fragua-dificultad-${hack.hijo.manifiesto.id}`;
+    let guardado = {};
+    try { guardado = JSON.parse(localStorage.getItem(clave) ?? '{}') ?? {}; } catch { guardado = {}; }
+    if (Array.isArray(guardado) || typeof guardado !== 'object' || guardado.res != null) guardado = {}; // formato de v0.36
     const actuales = $state.snapshot(ents);
-    let origen = actuales;
-    try { const g = JSON.parse(localStorage.getItem(clave) ?? 'null'); if (g && g.res === hashTexto(JSON.stringify(actuales))) origen = g.origen; } catch { /* sin almacenamiento: parte de los actuales */ }
+    // Retocados a mano después de la última dificultad: no se tocan
+    const retocado = actuales.map(t => { const g = guardado[t.id]; return !!g && g.h !== hashTexto(JSON.stringify(t)); });
+    const origen = actuales.map(t => { const g = guardado[t.id]; return g && g.h === hashTexto(JSON.stringify(t)) ? g.o : t; });
     guardandoEnt = true;
     try {
-      const r = aplicarDificultad(ix.p, origen, { porcentaje: pct, evolucionar: difEvo, jefes: difJefes });
+      const calc = aplicarDificultad(ix.p, origen, { porcentaje: pct, evolucionar: difEvo, jefes: difJefes });
+      const r = calc.map((t, i) => (retocado[i] ? actuales[i] : t));
       await ed.guardarVarios('entrenadores', r);
-      try { localStorage.setItem(clave, JSON.stringify({ res: hashTexto(JSON.stringify(r)), origen })); } catch { /* lleno o no disponible */ }
-      const n = r.filter(t => JSON.stringify(t) !== JSON.stringify(baseEntMap.get(t.id))).length;
-      difMsg = `Aplicado a ${n} entrenadores (${r.filter(esJefe).length} jefes). Revisa los equipos y retoca lo que quieras.`;
+      const nuevo = {};
+      r.forEach((t, i) => { nuevo[t.id] = retocado[i] ? guardado[t.id] : { h: hashTexto(JSON.stringify(t)), o: origen[i] }; });
+      try { localStorage.setItem(clave, JSON.stringify(nuevo)); } catch { /* lleno o no disponible */ }
+      const n = r.filter((t, i) => !retocado[i] && JSON.stringify(t) !== JSON.stringify(baseEntMap.get(t.id))).length;
+      const nr = retocado.filter(Boolean).length;
+      difMsg = `Aplicado a ${n} entrenadores (${r.filter((t, i) => !retocado[i] && esJefe(t)).length} jefes).${nr ? ` ${nr === 1 ? 'Un entrenador retocado a mano se ha dejado' : `${nr} entrenadores retocados a mano se han dejado`} como estaba${nr === 1 ? '' : 'n'}.` : ''} Revisa los equipos y retoca lo que quieras.`;
     } catch (e) { error = e.message; }
     guardandoEnt = false;
   }
@@ -282,8 +291,10 @@
       <button onclick={() => irVista('pokedex')}>Pokémon</button>
       <button onclick={() => irVista('movimientos')}>Movimientos</button>
     </div>
-    <EvolucionesFaciles {ix} {ed} />
-    {#if hack.base.manifiesto.juego_base === 'cristal'}<Aleatorio {ix} {ed} {hack} />{/if}
+    {#key hack.hijo.manifiesto.id}
+      <EvolucionesFaciles {ix} {ed} />
+      {#if hack.base.manifiesto.juego_base === 'cristal'}<Aleatorio {ix} {ed} {hack} />{/if}
+    {/key}
     <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Cristal, Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo de los entrenadores (en Cristal y de la 3.ª a la 5.ª generación) y su tipo de combate; los objetos del suelo, las tiendas, los iniciales y los regalos (en Cristal); estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos, y en Cristal la probabilidad de su efecto secundario. Aún no: nombres y descripciones, el tipo de efecto de los movimientos y Pokémon o movimientos nuevos.</p>
 
     {#if ents.length}
@@ -366,8 +377,10 @@
       <p class="nota">Las probabilidades (%) de cada ranura las fija el juego; cambia qué Pokémon hay en cada una y su nivel. Las zonas sin nombre son mapas que el juego elige durante la partida.</p>
     {/if}
 
-    {#if (ix.p.regalos ?? []).length}<Regalos {ix} {ed} {hack} />{/if}
-    {#if (ix.p.objetos_mapa ?? []).length || (ix.p.tiendas ?? []).length}<ObjetosMapa {ix} {ed} {hack} />{/if}
+    {#key hack.hijo.manifiesto.id}
+      {#if (ix.p.regalos ?? []).length}<Regalos {ix} {ed} {hack} />{/if}
+      {#if (ix.p.objetos_mapa ?? []).length || (ix.p.tiendas ?? []).length}<ObjetosMapa {ix} {ed} {hack} />{/if}
+    {/key}
 
     <h2>Generar ROM</h2>
     {#if romGuardada || (romSesion && romSesion.crc === hack.base.manifiesto.lectura?.crc32)}

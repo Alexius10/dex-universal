@@ -102,3 +102,20 @@ export function azarRegalos(p, regalos, rnd) {
     return { ...structuredClone(x), especie: n };
   });
 }
+
+/** Solo el rival: sus Pokémon de la línea de cada inicial antiguo pasan a la línea del nuevo (según su nivel) */
+export function rivalConIniciales(p, entrenadores, iniciales) {
+  const ctx = preparar(p);
+  const movs = new Map(p.movimientos.map(m => [m.id, m]));
+  const lineas = [...iniciales].filter(([de, a]) => de !== a).map(([de, a]) => [linea(ctx, de), a]);
+  return entrenadores.filter(t => /^Rival\b/.test(t.nombre) && t.equipo?.some(m => lineas.some(([s]) => s.has(m.especie)))).map(t0 => {
+    const t = structuredClone(t0);
+    for (const m of t.equipo) {
+      const l = lineas.find(([s]) => s.has(m.especie));
+      if (!l) continue;
+      m.especie = evolucionada(ctx, l[1], m.nivel);
+      if (t.con_movimientos) m.movimientos = mejoresMovimientos(ctx.esp.get(m.especie), m.nivel, movs);
+    }
+    return t;
+  });
+}

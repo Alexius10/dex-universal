@@ -1,6 +1,6 @@
 <script>
   // Aleatorio de salvajes, entrenadores, iniciales y regalos (parte de los datos originales; semilla reproducible)
-  import { generador, azarSalvajes, azarEntrenadores, azarRegalos } from '../lib/aleatorio.js';
+  import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales } from '../lib/aleatorio.js';
   let { ix, ed, hack } = $props();
 
   let salv = $state(true), ent = $state(true), reg = $state(true);
@@ -24,7 +24,11 @@
       if (secciones.includes('regalos')) {
         const r = azarRegalos(p, b.regalos, rnd);
         iniciales = new Map(b.regalos.map((x, i) => [x, r[i]]).filter(([x]) => x.inicial).map(([x, n]) => [x.especie, n.especie]));
+        // Si los entrenadores no entran en el aleatorio, se ajusta igualmente al rival (desde los iniciales actuales)
+        const actuales = new Map((p.regalos ?? []).map(x => [x.id, x]));
+        const desdeActual = new Map(r.filter(x => x.inicial).map(x => [actuales.get(x.id)?.especie ?? x.especie, x.especie]));
         await ed.guardarVarios('regalos', r);
+        if (!secciones.includes('entrenadores')) { const rv = rivalConIniciales(p, p.entrenadores ?? [], desdeActual); if (rv.length) await ed.guardarVarios('entrenadores', rv); }
       }
       if (secciones.includes('zonas')) await ed.guardarVarios('zonas', azarSalvajes(p, b.zonas, rnd));
       if (secciones.includes('entrenadores')) await ed.guardarVarios('entrenadores', azarEntrenadores(p, b.entrenadores, rnd, { iniciales }));
