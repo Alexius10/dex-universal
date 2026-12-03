@@ -58,7 +58,7 @@
 {/if}
 
 <style>
-  .aviso-sprites { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--red); border-radius: var(--r); padding: 10px 14px; margin: 0 0 14px; box-shadow: var(--sombra); }
+  .aviso-sprites { margin: 0 0 14px; }
   .aviso-sprites p { margin: 4px 0; font-size: 14.5px; }
   .fila { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; }
   .chk { font-size: 14px; color: var(--sub); min-height: 38px; }

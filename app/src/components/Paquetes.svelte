@@ -1,5 +1,8 @@
 <script>
   import { VERSION } from '../lib/version.js';
+  import { COLOR_JUEGO } from '../lib/juegos-color.js';
+  // Colores claros (Amarillo, Oro…): texto oscuro encima para que se lea
+  const claro = hex => { if (!hex) return false; const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150; };
   import { contarCambios } from '../lib/datos.js';
   let { indice, importados, actual, validacion, elegir, importar, borrar, crearHack, hijoActivo, restaurarEliminado, nombreBase, mensaje } = $props();
   let input;
@@ -97,7 +100,7 @@
   {#each porGen as [gen, lista]}
     <h3>{gen}.ª generación</h3>
     <div class="chips-juego">
-      {#each lista as p (p.id)}<button class:on={actual === p.id} onclick={() => elegir(p.id)}>{p.nombre.replace(/^Pokémon:? /, '')}</button>{/each}
+      {#each lista as p (p.id)}<button class:on={actual === p.id} class:claro={claro(COLOR_JUEGO[p.id])} style:--cj={COLOR_JUEGO[p.id] ?? 'var(--line2)'} onclick={() => elegir(p.id)}>{p.nombre.replace(/^Pokémon:? /, '')}</button>{/each}
     </div>
   {/each}
   <p class="sub">En los juegos de 1.ª a 5.ª generación, algunas descripciones proceden de juegos posteriores; se indica en cada caso.</p>

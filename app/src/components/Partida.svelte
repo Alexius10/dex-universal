@@ -109,7 +109,7 @@
 
 {#if sav}
   <!-- Entrenador -->
-  <section class="entrenador">
+  <section class="entrenador tarjeta-ent">
     <div>
       <h1>{sav.entrenador.nombre}</h1>
       <p class="sub">ID {sav.entrenador.tid} · {sav.entrenador.medallas} medallas</p>

@@ -290,7 +290,6 @@
   .sel { position: relative; overflow: hidden; display: inline-block; }
   .sel input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .guardar { font-size: 14px; color: var(--sub); margin-top: 6px; }
-  .resultado { margin-top: 14px; padding: 12px; border: 1px solid color-mix(in srgb, var(--good) 45%, var(--line)); border-radius: var(--r); background: var(--card); }
   .resultado h3 { margin: 0 0 10px; }
   .aviso-bloque { margin-top: 10px; padding: 10px; border-radius: 10px; background: color-mix(in srgb, #e0a100 14%, transparent); }
   .aviso-bloque ul, details ul { margin: 6px 0 0; padding-left: 20px; }

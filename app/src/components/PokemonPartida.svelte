@@ -24,7 +24,7 @@
 
 <article class="ficha">
   <header>
-    {#if e && !pk.huevo}<span class="sprite-cab"><Sprite id={e.id} numero={e.numero} variocolor={pk.variocolor} tam={112} alt={e.nombre} animado /></span>{/if}
+    {#if e && !pk.huevo}<span class="sprite-cab"><Sprite id={e.id} numero={e.numero} variocolor={pk.variocolor} tam={120} alt={e.nombre} animado /><i class="plataforma" aria-hidden="true"></i></span>{/if}
     <span class="num">{pk.lugar.tipo === 'equipo' ? `Equipo · ${pk.lugar.i + 1}` : `Caja ${pk.lugar.caja + 1} · ${pk.lugar.i + 1}`}</span>
     <h1>{pk.mote || e?.nombre || `Especie ${pk.especie}`}{#if pk.variocolor}{' '}<span class="mod" title="Variocolor">★</span>{/if}</h1>
     {#if e}

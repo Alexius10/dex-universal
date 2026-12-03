@@ -1,6 +1,7 @@
 <script>
   import { cargarSprites, borrarSprites, sprites } from './lib/sprites.svelte.js';
   import { juegoSprites } from './lib/sprites-web.js';
+  import { COLOR_JUEGO } from './lib/juegos-color.js';
   import AvisoSprites from './components/AvisoSprites.svelte';
   import { onMount } from 'svelte';
   import { difEspecie, difMovimiento } from './lib/diferencias.js';
@@ -61,6 +62,7 @@
       let of = id;
       for (let k = 0, x = imp; x && k < 10; k++) { of = x.manifiesto.comparar_con ?? x.manifiesto.extiende; x = importados.find(y => y.manifiesto.id === of); }
       sprites.web = juegoSprites(of);
+      document.documentElement.style.setProperty('--juego', COLOR_JUEGO[of] ?? '#d42a3c');
       try { localStorage.setItem('dex-paquete', id); } catch {}
     } catch (e) { error = e.message; }
     cargando = false;
@@ -335,7 +337,7 @@
 <header class="barra" class:con-borde={desplazado}>
   <div class="marca"><span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17H6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="10" r="3" fill="currentColor"/><path d="M9 16.5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span class="txt">Dex Universal</span></div>
   <button class="juego-btn" class:editable={!!edHijo} onclick={() => irVista('juegos')} title="Cambiar de juego">
-    <span><small>{edHijo ? 'Editando' : 'Juego'}</small><b>{nombreActual.replace(/^Pokémon:? /, '') || '…'}</b></span>
+    <i class="punto" aria-hidden="true"></i><span><small>{edHijo ? 'Editando' : 'Juego'}</small><b>{nombreActual.replace(/^Pokémon:? /, '') || '…'}</b></span>
     <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
   </button>
   <button class="tema-btn" onclick={() => (tema = TEMAS[(TEMAS.indexOf(tema) + 1) % 3])} title={temaTexto[tema]} aria-label={`${temaTexto[tema]}. Pulsa para cambiar`}>
