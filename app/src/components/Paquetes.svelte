@@ -1,4 +1,5 @@
 <script>
+  import { VERSION } from '../lib/version.js';
   import { contarCambios } from '../lib/datos.js';
   let { indice, importados, actual, validacion, elegir, importar, borrar, crearHack, hijoActivo, restaurarEliminado, nombreBase, mensaje } = $props();
   let input;
@@ -126,3 +127,9 @@
     {#if mensaje}<p class="msg">{mensaje}</p>{/if}
   </div>
 </details>
+
+<p class="version">Dex Universal {VERSION}</p>
+
+<style>
+  .version { margin-top: 28px; font-size: 13px; color: var(--sub); text-align: center; }
+</style>

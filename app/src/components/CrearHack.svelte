@@ -1,7 +1,7 @@
 <script>
   import EditorEquipo from './EditorEquipo.svelte';
   import EditorZona from './EditorZona.svelte';
-  import { guardarSprites, sprites } from '../lib/sprites.svelte.js';
+  import { guardarSprites } from '../lib/sprites.svelte.js';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
   import { escribirGen5 } from '../lib/rom/gen5-escritura.js';
@@ -33,23 +33,6 @@
   async function quitarRom(r) {
     if (!confirm(`¿Quitar «${r.juego}» (${r.archivo}) de este dispositivo?\n\nTus hacks no se borran; para generar uno de ellos tendrás que volver a elegir la ROM.`)) return;
     await borrarRom(r.crc); await refrescarRoms();
-  }
-
-  // Sprites de un hack creado antes de que la app supiera leerlos (o si el navegador los borró)
-  async function leerSprites(file = null) {
-    error = '';
-    try {
-      const crcBase = hack.base.manifiesto.lectura?.crc32;
-      let f = file ?? (romSesion?.crc === crcBase ? romSesion.file : null);
-      if (!f && romGuardada) f = await leerRomGuardada(romGuardada.crc);
-      if (!f) return;
-      if (await huella(f) !== crcBase) throw new Error('Esta ROM no es la misma con la que empezaste el hack.');
-      paso = 'Leyendo los sprites…';
-      const r = await leerRomGen5(lectorDeArchivo(f), mapaBase, await cargarNombres(), cargarOficial, { id: hack.base.manifiesto.id, nombre: '' });
-      if (r.sprites) await guardarSprites(hack.base.manifiesto.id, r.sprites);
-      else error = 'No se han encontrado sprites que la app sepa leer en esta ROM.';
-    } catch (e) { error = e.message; }
-    paso = '';
   }
 
   async function huella(file) {
@@ -204,12 +187,6 @@
       <div class="arch-cab"><span class="paso">✓</span><div><b>{hack.hijo.manifiesto.nombre}</b><small>Basado en {hack.base.manifiesto.nombre}</small></div></div>
     </div>
     <h2>Editar</h2>
-    {#if !sprites.conjunto}
-      <p class="nota">Este hack todavía no tiene sprites.
-        {#if romGuardada || (romSesion && romSesion.crc === hack.base.manifiesto.lectura?.crc32)}<button class="enlace" disabled={!!paso} onclick={() => leerSprites()}>Leerlos de la ROM</button>
-        {:else}<label class="enlace sel">Elige la ROM base para leerlos<input type="file" disabled={!!paso} onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; leerSprites(f); }} /></label>{/if}
-      </p>
-    {/if}
     <p class="sub">{contarCambios(hack.hijo) === 1 ? '1 cambio guardado' : `${contarCambios(hack.hijo)} cambios guardados`}. Abre un Pokémon o un movimiento y pulsa «Editar»; los entrenadores y los Pokémon salvajes se editan más abajo.</p>
     <div class="acciones">
       <button onclick={() => irVista('pokedex')}>Pokémon</button>

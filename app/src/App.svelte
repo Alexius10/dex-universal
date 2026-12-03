@@ -1,5 +1,6 @@
 <script>
-  import { cargarSprites, borrarSprites } from './lib/sprites.svelte.js';
+  import { cargarSprites, borrarSprites, sprites } from './lib/sprites.svelte.js';
+  import AvisoSprites from './components/AvisoSprites.svelte';
   import { onMount } from 'svelte';
   import { difEspecie, difMovimiento } from './lib/diferencias.js';
   import { cargarResuelto, validar, indexar, listarImportados, guardarImportado, borrarImportado, olvidarCrudo, resolver, fijarEntidad, restaurarEntidad, fijarCelda, nuevoHijo, eliminarEntidad, restaurarEliminado, idLibre, aprendizajeDe } from './lib/datos.js';
@@ -271,6 +272,8 @@
   const DE_ROM = 'Extraído de la ROM del usuario';
   const baseRomDe = p => importados.find(b => b.manifiesto.id === p?.manifiesto.extiende && b.manifiesto.autor === DE_ROM && b.manifiesto.lectura?.crc32 != null);
   const hacks = $derived(importados.filter(p => baseRomDe(p)));
+  // Juego leído de una ROM del que salen los sprites del juego activo
+  const baseSprites = $derived(importados.find(b => b.manifiesto.id === sprites.id && b.manifiesto.lectura) ?? null);
   const hack = $derived(edHijo && baseRomDe(edHijo) ? { hijo: edHijo, base: baseRomDe(edHijo) } : null);
   let romSesion = $state.raw(null);
 
@@ -347,6 +350,7 @@
 
 <main>
   {#if error}<p class="error">{error}</p>{/if}
+  {#if baseSprites && !cargando}<AvisoSprites base={baseSprites} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} />{/if}
   {#if cargando}<p class="sub">Cargando {nombreActual}…</p>{/if}
   {#if ix}
     {#if detalle}
