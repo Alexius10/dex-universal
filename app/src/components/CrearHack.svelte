@@ -9,6 +9,7 @@
   import { contarCambios, cargarResuelto } from '../lib/datos.js';
   import { listarRoms, guardarRom, leerRomGuardada, borrarRom } from '../lib/biblioteca.js';
   import { tamEntrenador2 } from '../lib/rom/entrenadores2.js';
+  import { aplicarDificultad, esJefe } from '../lib/dificultad.js';
   // hack: { hijo, base } si el juego activo es una copia editable de una ROM leída; si no, null
   let { ix, ed, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
 
@@ -160,6 +161,25 @@
     const q = buscaEnt.trim().toLowerCase();
     return ents.filter(t => (q ? t.nombre.toLowerCase().includes(q) || String(t.indice) === q : !soloEsp || t.combate !== 'individual' || baseEnt.get(t.id)?.combate !== 'individual' || JSON.stringify(baseEnt.get(t.id)?.equipo) !== JSON.stringify(t.equipo)));
   });
+  // ---- Dificultad automática (de momento, Cristal): se calcula desde el juego original
+  let difPct = $state(20), difEvo = $state(true), difJefes = $state(true), difMsg = $state('');
+  async function aplicarDif() {
+    difMsg = ''; error = '';
+    const pct = Number(difPct);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 300) { error = 'El porcentaje debe estar entre 0 y 300.'; return; }
+    const baseEnt = hack.base.entrenadores ?? [];
+    const tocados = ents.filter(t => { const o = baseEntMap.get(t.id); return o && JSON.stringify(o) !== JSON.stringify($state.snapshot(t)); }).length;
+    if (tocados && !confirm(`Hay ${tocados} entrenadores con cambios. La dificultad se calcula desde el juego original y los sustituye. ¿Seguir?`)) return;
+    guardandoEnt = true;
+    try {
+      const r = aplicarDificultad(ix.p, baseEnt, { porcentaje: pct, evolucionar: difEvo, jefes: difJefes });
+      await ed.guardarVarios('entrenadores', r);
+      const n = r.filter(t => JSON.stringify(t) !== JSON.stringify(baseEntMap.get(t.id))).length;
+      difMsg = `Aplicado a ${n} entrenadores (${r.filter(esJefe).length} jefes). Revisa los equipos y retoca lo que quieras.`;
+    } catch (e) { error = e.message; }
+    guardandoEnt = false;
+  }
+  const baseEntMap = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
   async function cambiarCombate(lista, combate) {
     guardandoEnt = true;
     try { await ed.guardarVarios('entrenadores', lista.map(t => ({ ...$state.snapshot(t), combate }))); } catch (e) { error = e.message; }
@@ -269,6 +289,19 @@
           <button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => t.combate !== 'individual'), 'individual')}>Hacer todos individuales</button>
         </div>
       {/if}
+      {#if sinCombate && espacioEnt}
+        <details class="dif">
+          <summary>Dificultad automática</summary>
+          <p class="nota">Sube el nivel de todos los entrenadores y refuerza a los jefes (líderes, Alto Mando, Campeón, rival y entrenadores especiales): un Pokémon más del tipo principal de su equipo, si tienen menos de 6, y los mejores movimientos que aprenden o ya llevaban. Se calcula desde el juego original: aplicarlo otra vez no acumula.</p>
+          <div class="dif-fila">
+            <label>Subir niveles (%)<input type="number" min="0" max="300" step="5" bind:value={difPct} aria-label="Porcentaje de subida de nivel" /></label>
+            <label class="chk"><input type="checkbox" bind:checked={difEvo} /> Evolucionar por nivel</label>
+            <label class="chk"><input type="checkbox" bind:checked={difJefes} /> Reforzar a los jefes</label>
+          </div>
+          <div class="acciones"><button class="prim" disabled={guardandoEnt} onclick={aplicarDif}>Aplicar dificultad</button></div>
+          {#if difMsg}<p class="ok">{difMsg}</p>{/if}
+        </details>
+      {/if}
       <div class="filtros-ent">
         <input type="search" placeholder="Buscar entrenador por nombre o número" bind:value={buscaEnt} aria-label="Buscar entrenador" />
         <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> {sinCombate ? 'Solo con cambios' : 'Solo combates no individuales o con cambios'}</label>
@@ -353,6 +386,12 @@
   .espacio.lleno .barra span { background: var(--error, #c0392b); }
   .espacio small { font-size: 13px; color: var(--sub); }
   .espacio.lleno small { color: var(--error, #c0392b); }
+  .dif { margin: 4px 0 12px; border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px; background: var(--card2); }
+  .dif summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+  .dif-fila { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 8px 0; }
+  .dif-fila label:not(.chk) { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
+  .dif-fila input[type=number] { width: 110px; padding: 8px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card); min-height: 42px; }
+  .dif .ok { font-size: 14px; color: var(--sub); }
   .aviso-act { margin: 6px 0 14px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--card2); }
   .aviso-act p { margin: 0 0 8px; font-size: 14.5px; }
   .hack h2 { margin-top: 22px; }
