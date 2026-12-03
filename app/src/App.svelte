@@ -335,7 +335,7 @@
 </script>
 
 <header class="barra" class:con-borde={desplazado}>
-  <div class="marca"><span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17H6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="10" r="3" fill="currentColor"/><path d="M9 16.5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span class="txt">Dex Universal</span></div>
+  <div class="marca"><span class="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fl-cab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a3d"/><stop offset="1" stop-color="#c62a1e"/></linearGradient></defs><path d="M50 10 C58 26 76 34 76 58 C76 75 64 88 50 88 C36 88 24 75 24 58 C24 46 31 38 36 30 C38 40 42 44 46 46 C44 34 46 20 50 10 Z" fill="url(#fl-cab)"/> <circle cx="50" cy="62" r="15" fill="#fff"/><circle cx="50" cy="62" r="10" fill="#3fb0d3"/><circle cx="50" cy="62" r="10" fill="none" stroke="#1b6e88" stroke-width="1.6"/> <ellipse cx="46" cy="58" rx="3.6" ry="2.6" fill="#fff" opacity=".85" transform="rotate(-35 46 58)"/></svg></span><span class="txt">Fragua</span></div>
   <button class="juego-btn" class:editable={!!edHijo} onclick={() => irVista('juegos')} title="Cambiar de juego">
     <i class="punto" aria-hidden="true"></i><span><small>{edHijo ? 'Editando' : 'Juego'}</small><b>{nombreActual.replace(/^Pokémon:? /, '') || '…'}</b></span>
     <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>

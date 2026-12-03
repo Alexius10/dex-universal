@@ -10,14 +10,14 @@ export default defineConfig({
       injectRegister: false,
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Dex Universal', short_name: 'Dex', lang: 'es',
-        description: 'Datos de Pokémon para cualquier juego o ROM hack',
-        theme_color: '#c8322b', background_color: '#f6f6f4', display: 'standalone',
+        name: 'Fragua · Hacks y partidas de Pokémon', short_name: 'Fragua', lang: 'es',
+        description: 'Crea hacks de los juegos de Pokémon y edita tus partidas',
+        theme_color: '#1d1b21', background_color: '#1d1b21', display: 'standalone',
         start_url: './', scope: './',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

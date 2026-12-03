@@ -131,7 +131,7 @@
   </div>
 </details>
 
-<p class="version">Dex Universal {VERSION}</p>
+<p class="version">Fragua {VERSION}</p>
 
 <style>
   .version { margin-top: 28px; font-size: 13px; color: var(--sub); text-align: center; }
