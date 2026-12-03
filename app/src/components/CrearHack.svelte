@@ -40,8 +40,8 @@
   }
 
   // Versión del lector de ROMs: un juego leído con una versión anterior se puede volver a leer para tener
-  // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30, objetos y tiendas desde v0.33). Los cambios del hack no se tocan.
-  const LECTOR = 4;
+  // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30, objetos y tiendas desde v0.33, probabilidad de efectos desde v0.34). Los cambios del hack no se tocan.
+  const LECTOR = 5;
   const desactualizado = $derived(!!hack && hack.base.manifiesto.juego_base === 'cristal' && (hack.base.manifiesto.lectura?.lector ?? 1) < LECTOR);
   let intentadoAct = null;
   async function actualizarBase(file, crcConocido = null) {
@@ -262,7 +262,7 @@
       <div class="aviso-act">
         {#if paso}<p>{paso}</p>
         {:else}
-          <p><b>Hay datos nuevos para este juego</b> (Pokémon salvajes, entrenadores, objetos del suelo y tiendas). Elige la ROM original para leerlos; tus cambios se conservan.</p>
+          <p><b>Hay datos nuevos para este juego</b> (Pokémon salvajes, entrenadores, objetos, tiendas y efectos de los ataques). Elige la ROM original para leerlos; tus cambios se conservan.</p>
           <label class="boton-archivo mini">Elegir la ROM<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) actualizarBase(f); }} /></label>
         {/if}
       </div>
@@ -274,7 +274,7 @@
       <button onclick={() => irVista('movimientos')}>Movimientos</button>
     </div>
     <EvolucionesFaciles {ix} {ed} />
-    <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Cristal, Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo de los entrenadores (en Cristal y de la 3.ª a la 5.ª generación) y su tipo de combate; los objetos del suelo y las tiendas (en Cristal); estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos y Pokémon o movimientos nuevos.</p>
+    <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Cristal, Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo de los entrenadores (en Cristal y de la 3.ª a la 5.ª generación) y su tipo de combate; los objetos del suelo y las tiendas (en Cristal); estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos, y en Cristal la probabilidad de su efecto secundario. Aún no: nombres y descripciones, el tipo de efecto de los movimientos y Pokémon o movimientos nuevos.</p>
 
     {#if ents.length}
       <h2>Entrenadores</h2>

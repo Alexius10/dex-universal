@@ -58,6 +58,13 @@ const TIPOS = { 0: 'normal', 1: 'fighting', 2: 'flying', 3: 'poison', 4: 'ground
 const TIPO_IDX = Object.fromEntries(Object.entries(TIPOS).map(([k, v]) => [v, +k]));
 const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 'lento'];
 const GENERO2 = { 0xff: null, 0x00: 0, 0x1f: 0.125, 0x3f: 0.25, 0x7f: 0.5, 0xbf: 0.75, 0xfe: 1 };
+// Efectos secundarios que el paquete oficial no recoge (bajadas y subidas de estadísticas, etc.)
+const EFECTO_EXTRA = {
+  acid: 'bajar_defensa', 'bubble-beam': 'bajar_velocidad', 'aurora-beam': 'bajar_ataque', 'low-kick': 'amedrentar', psychic: 'bajar_def_esp',
+  constrict: 'bajar_velocidad', 'tri-attack': 'quemar_congelar_paralizar', thief: 'robar_objeto', 'mud-slap': 'bajar_precision', octazooka: 'bajar_precision',
+  'icy-wind': 'bajar_velocidad', 'steel-wing': 'subir_defensa', 'iron-tail': 'bajar_defensa', 'metal-claw': 'subir_ataque', crunch: 'bajar_def_esp',
+  'ancient-power': 'subir_todas', 'shadow-ball': 'bajar_def_esp', 'rock-smash': 'bajar_defensa', bubble: 'bajar_velocidad',
+};
 const acc = v => (v ? Math.round((v * 100) / 255) : null);
 
 /** Localiza las tablas. Devuelve null si no es un juego de 1.ª/2.ª gen reconocible. */
@@ -169,6 +176,13 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   const idObj = k => mapa.objetos[k] ?? null;
 
   // ---- movimientos
+  // Efecto secundario: el tipo, del juego oficial; en 2.ª gen, la probabilidad sale de la ROM (byte 6, sobre 255).
+  // Si la ROM no da probabilidad (efecto seguro, como Onda Trueno, o sin efecto), se deja el dato oficial.
+  const efectoGB = (of, b) => {
+    const e = of?.efecto ? structuredClone(of.efecto) : null;
+    if (!b) return e;
+    return { codigo: e?.codigo ?? EFECTO_EXTRA[of?.id] ?? 'efecto_secundario', probabilidad: Math.round((b * 100) / 255) };
+  };
   const movimientos = [];
   for (let k = 1; k <= nMov; k++) {
     const id = idMov(k); if (!id) continue;
@@ -179,7 +193,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
       id, nombre: nombresMov[k - 1] ? propio(nombresMov[k - 1]) : of?.nombre ?? id, tipo: tp, categoria: of?.categoria ?? null,
       // Bomba Sónica y Furia Dragón: el valor es el daño fijo, no la potencia
       potencia: pot > 1 && k !== 49 && k !== 82 ? pot : null, precision: d[r + 4] === 255 && of && of.precision == null ? null : acc(d[r + 4]), pp: d[r + 5], prioridad: of?.prioridad ?? 0,
-      efecto: of ? structuredClone(of.efecto ?? null) : null, descripcion: of?.descripcion ?? '', descripcion_de: null, descripcion_cambio: false,
+      efecto: efectoGB(of, gen === 2 ? d[r + 6] : null), descripcion: of?.descripcion ?? '', descripcion_de: null, descripcion_cambio: false,
     });
   }
   // ---- MT/MO (1.ª: 50 MT + 5 MO; 2.ª: 50 MT + 7 MO + 3 tutores de Cristal)
@@ -417,6 +431,12 @@ export function escribirGB(buffer, base, editado) {
       if (m.potencia !== o0.potencia) { if (m.potencia != null && !(m.potencia >= 2 && m.potencia <= 255)) throw new Error('potencia fuera de rango (2-255)'); poner(r + 2, [m.potencia ?? 0]); hechos.push('potencia'); }
       if (m.precision !== o0.precision) { if (m.precision != null && !(m.precision >= 1 && m.precision <= 100)) throw new Error('precisión fuera de rango (1-100)'); poner(r + 4, [m.precision == null ? 255 : Math.floor((m.precision * 255) / 100)]); hechos.push('precisión'); }
       if (m.pp !== o0.pp) { if (!(m.pp >= 1 && m.pp <= 40)) throw new Error('PP fuera de rango (1-40)'); poner(r + 5, [m.pp]); hechos.push('PP'); }
+      const pE = m.efecto?.probabilidad ?? null, pE0 = o0.efecto?.probabilidad ?? null;
+      if (pE !== pE0) {
+        if (gen !== 2 || pE0 == null || !d[r + 6]) noAplicados.push(`${m.nombre}: este movimiento no tiene un efecto secundario con probabilidad (su efecto es seguro o no tiene).`);
+        else { if (!(Number.isInteger(pE) && pE >= 1 && pE <= 100)) throw new Error('probabilidad del efecto fuera de rango (1-100)'); poner(r + 6, [Math.floor((pE * 255) / 100)]); hechos.push('probabilidad del efecto'); }
+      }
+      if ((m.efecto?.codigo ?? null) !== (o0.efecto?.codigo ?? null)) noAplicados.push(`${m.nombre}: el tipo de efecto secundario no se puede cambiar.`);
       if (m.categoria !== o0.categoria) noAplicados.push(`${m.nombre}: en la ${gen}.ª generación la categoría depende del tipo; no se puede elegir.`);
       if (m.prioridad !== o0.prioridad) noAplicados.push(`${m.nombre}: la prioridad va ligada al efecto en la ${gen}.ª generación; no se puede cambiar.`);
     } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }

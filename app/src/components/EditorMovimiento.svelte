@@ -1,4 +1,5 @@
 <script>
+  import { EFECTO } from '../lib/ui.js';
   let { ix, m, guardar, cerrar } = $props();
   let f = $state(structuredClone($state.snapshot(m)));
   const porTipo = ix.reglas.categoria_dano === 'por_tipo';
@@ -19,6 +20,7 @@
         potencia: num(f.potencia, 1, 255, 'Potencia'), precision: num(f.precision, 1, 100, 'Precisión'),
         pp: num(f.pp, 1, 64, 'PP', false), prioridad: num(f.prioridad, -7, 5, 'Prioridad', false),
         descripcion: (f.descripcion ?? '').trim() };
+      if (m.efecto?.probabilidad != null) out.efecto = { ...m.efecto, probabilidad: num(f.efecto?.probabilidad, 1, 100, 'Probabilidad del efecto', false) };
       // Si se reescribe la descripción, deja de ser texto de otro juego
       if (out.descripcion !== (m.descripcion ?? '')) { out.descripcion_de = null; out.descripcion_cambio = false; }
       if (!porTipo && !out.categoria) throw new Error('Elige una categoría.');
@@ -44,6 +46,9 @@
     <label>Prioridad <input type="number" inputmode="numeric" bind:value={f.prioridad} /></label>
   </div>
   <p class="sub">Potencia o precisión vacías = sin valor (por ejemplo, movimientos que no fallan).</p>
+  {#if m.efecto?.probabilidad != null}
+    <label class="prob">Probabilidad del efecto (%){#if EFECTO[m.efecto.codigo]}: {EFECTO[m.efecto.codigo].toLowerCase()}{/if}<input type="number" inputmode="numeric" min="1" max="100" bind:value={f.efecto.probabilidad} /></label>
+  {/if}
   <label>Descripción <textarea rows="3" bind:value={f.descripcion}></textarea></label>
   {#if error}<p class="error">{error}</p>{/if}
   <div class="acciones"><button type="submit" class="prim">Guardar</button><button type="button" onclick={cerrar}>Cancelar</button></div>

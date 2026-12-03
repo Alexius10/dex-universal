@@ -18,7 +18,9 @@ export const CRECIMIENTO = {
 export const CATEGORIA = { fisico: 'Físico', especial: 'Especial', estado: 'Estado' };
 export const EFECTO = {
   quemar: 'Quemar', paralizar: 'Paralizar', dormir: 'Dormir', congelar: 'Congelar',
-  envenenar: 'Envenenar', confundir: 'Confundir', amedrentar: 'Amedrentar',
+  envenenar: 'Envenenar', confundir: 'Confundir', amedrentar: 'Amedrentar', efecto_secundario: 'Efecto secundario',
+  bajar_ataque: 'Bajar Ataque', bajar_defensa: 'Bajar Defensa', bajar_def_esp: 'Bajar Def. Esp.', bajar_velocidad: 'Bajar Velocidad', bajar_precision: 'Bajar precisión',
+  subir_ataque: 'Subir su Ataque', subir_defensa: 'Subir su Defensa', subir_todas: 'Subir todas sus estadísticas', robar_objeto: 'Robar el objeto', quemar_congelar_paralizar: 'Quemar, congelar o paralizar',
 };
 
 export function nombreDe(mapa, id) { return mapa.get(id)?.nombre ?? id; }

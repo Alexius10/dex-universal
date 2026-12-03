@@ -40,7 +40,7 @@
     {/if}
     {#if !m.categoria && cat && cat !== 'estado'}<p class="sub">Categoría deducida del tipo (regla de esta generación).</p>{/if}
   </header>
-  {#if dif}<p class="leyenda-cambio">Los datos en ámbar cambian respecto a {dif.refNombre ?? ix.refNombre}.</p>{/if}
+  {#if dif && Object.keys(dif).some(k => k !== 'efecto' || dif.efecto)}<p class="leyenda-cambio">Los datos en ámbar cambian respecto a {dif.refNombre ?? ix.refNombre}.</p>{/if}
   {#if dif && ('tipo' in dif || 'categoria' in dif)}
     <p class="cambio">Oficial:{#if 'tipo' in dif}{' '}<TipoBadge {ix} id={dif.tipo} peque />{/if}{#if 'categoria' in dif}{' '}{CATEGORIA[dif.categoria] ?? '—'}{/if}</p>
   {/if}
@@ -56,8 +56,9 @@
       <p class="nota" class:aviso={m.descripcion_cambio}>Texto de {ix.nombreJuego(m.descripcion_de)}: este juego no tiene descripción en español.{#if m.descripcion_cambio}{' '}El movimiento cambió entre ambos juegos; la descripción puede no corresponder a sus datos aquí.{/if}</p>
     {/if}
   {:else}<p class="sub">Sin descripción en español.</p>{/if}
-  {#if m.efecto}<p class:cambiado={dif && 'efecto' in dif}>Efecto: {EFECTO[m.efecto.codigo] ?? m.efecto.codigo}{#if m.efecto.probabilidad != null}{' '}({m.efecto.probabilidad} %){/if}</p>{/if}
-  {#if dif && 'efecto' in dif}<p class="cambio">Efecto oficial: {dif.efecto ? `${EFECTO[dif.efecto.codigo] ?? dif.efecto.codigo}${dif.efecto.probabilidad != null ? ` (${dif.efecto.probabilidad} %)` : ''}` : 'ninguno'}</p>{/if}
+  <!-- El paquete oficial no recoge todos los efectos (p. ej. bajadas de estadísticas): si allí no hay efecto, no se marca como cambio -->
+  {#if m.efecto}<p class:cambiado={dif && 'efecto' in dif && dif.efecto}>Efecto: {EFECTO[m.efecto.codigo] ?? m.efecto.codigo}{#if m.efecto.probabilidad != null}{' '}({m.efecto.probabilidad} %){/if}</p>{/if}
+  {#if dif && 'efecto' in dif && (dif.efecto || !m.efecto)}<p class="cambio">Efecto oficial: {dif.efecto ? `${EFECTO[dif.efecto.codigo] ?? dif.efecto.codigo}${dif.efecto.probabilidad != null ? ` (${dif.efecto.probabilidad} %)` : ''}` : 'ninguno'}</p>{/if}
   {#if mq}<p>Máquina: {mq.nombre}</p>{/if}
   <section>
     <h2>Quién lo aprende</h2>
