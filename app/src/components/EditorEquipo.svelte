@@ -105,6 +105,6 @@
   .fila { display: flex; gap: 8px; align-items: end; }
   .esp { flex: 1; }
   .nv { width: 76px; }
-  .quitar { padding: 8px 10px; }
+  .quitar { padding: 8px 12px; min-height: 42px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink); cursor: pointer; }
   .movs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 </style>

@@ -4,6 +4,7 @@
 // apuntado por una tabla de punteros de 16 bits dentro de su banco de 16 KB.
 
 import { leerSalvajes2, escribirSalvajes2 } from './salvajes2.js';
+import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const BANCO = 0x4000;
@@ -255,11 +256,17 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
     try { const s = leerSalvajes2(d, { texto: (dd, q, m) => texto(dd, q, carL, m), especie: idEsp, propio }); zonas = s.zonas; avisos.push(...s.avisos); }
     catch (e) { avisos.push(`No se pudieron leer los Pokémon salvajes: ${e.message}`); }
   }
+  // Entrenadores (por ahora, solo Cristal)
+  let entrenadores = [], espacioEnt = null;
+  if (familiaGB(g).fam === 'cristal') {
+    try { const r = leerEntrenadores2(d, { texto: (dd, q, m) => texto(dd, q, car, m), especie: idEsp, movimiento: idMov, objeto: idObj, propio }); entrenadores = r.entrenadores; espacioEnt = r.espacio; avisos.push(...r.avisos); }
+    catch (e) { avisos.push(`No se pudieron leer los entrenadores: ${e.message}`); }
+  }
   return {
     paquete: {
-      manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, lectura: {}, notas: avisos.join(' ') },
+      manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, lectura: espacioEnt ? { espacio_entrenadores: espacioEnt } : {}, notas: avisos.join(' ') },
       reglas: structuredClone(oficial.reglas), tipos, tabla_tipos: structuredClone(oficial.tabla_tipos ?? {}),
-      especies, movimientos, habilidades: [], entrenadores: [], naturalezas: [], objetos, zonas,
+      especies, movimientos, habilidades: [], entrenadores, naturalezas: [], objetos, zonas,
       maquinas: maquinas.filter(m => m.movimiento), tutores_gb: tutores,
       indices_juego: { especies: indicesEsp, movimientos: Object.fromEntries(movimientos.map(m => [Object.entries(mapa.movimientos).find(([, v]) => v === m.id)?.[0], m.id])), objetos: mapa.objetos },
     },
@@ -302,9 +309,9 @@ export function escribirGB(buffer, base, editado) {
   const bEsp = new Map(base.especies.map(e => [e.id, e])), bMov = new Map(base.movimientos.map(m => [m.id, m]));
   const ix = (m, k, que) => { const v = m.get(k); if (v == null) throw new Error(`${que} «${k}» no existe en este juego`); return v; };
   // Espacio libre por banco: el tramo final de ceros o 0xFF
-  const libre = new Map();
+  const libre = new Map(), libreIni = new Map();
   const reservar = (banco, n) => {
-    if (!libre.has(banco)) { let e = (banco + 1) * BANCO; const relleno = d[e - 1]; while (e > banco * BANCO && d[e - 1] === relleno && (relleno === 0 || relleno === 0xff)) e--; libre.set(banco, e + 16); }
+    if (!libre.has(banco)) { let e = (banco + 1) * BANCO; const relleno = d[e - 1]; while (e > banco * BANCO && d[e - 1] === relleno && (relleno === 0 || relleno === 0xff)) e--; libre.set(banco, e + 16); libreIni.set(banco, e + 8); }
     const p = libre.get(banco);
     if (p + n > (banco + 1) * BANCO) throw new Error('no queda espacio libre en el banco de datos de la ROM');
     libre.set(banco, p + n);
@@ -396,6 +403,18 @@ export function escribirGB(buffer, base, editado) {
       if (m.prioridad !== o0.prioridad) noAplicados.push(`${m.nombre}: la prioridad va ligada al efecto en la ${gen}.ª generación; no se puede cambiar.`);
     } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
     if (hechos.length) cambios.push(`${m.nombre}: ${hechos.join(', ')}`);
+  }
+  // Entrenadores
+  if (!igual(editado.entrenadores ?? [], base.entrenadores ?? [])) {
+    if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los entrenadores de este juego todavía no se escriben en la ROM.');
+    else {
+      const r = escribirEntrenadores2(d, poner, base.entrenadores ?? [], editado.entrenadores ?? [], {
+        ixEsp: id => bEsp.get(id)?.numero, ixMov: id => iMov.get(id), ixObj: id => iObj.get(id),
+        // Si en ese banco ya se ha reservado espacio libre para otra cosa, los entrenadores no pueden pasar de ahí
+        limite: banco => (libre.has(banco) ? libreIni.get(banco) : null),
+      });
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    }
   }
   // Pokémon salvajes
   if (!igual(editado.zonas ?? [], base.zonas ?? [])) {

@@ -8,6 +8,7 @@
   import { crearBPSPaginas, crc32Archivo } from '../lib/rom/nds-escritura.js';
   import { contarCambios, cargarResuelto } from '../lib/datos.js';
   import { listarRoms, guardarRom, leerRomGuardada, borrarRom } from '../lib/biblioteca.js';
+  import { tamEntrenador2 } from '../lib/rom/entrenadores2.js';
   // hack: { hijo, base } si el juego activo es una copia editable de una ROM leída; si no, null
   let { ix, ed, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
 
@@ -36,8 +37,8 @@
   }
 
   // Versión del lector de ROMs: un juego leído con una versión anterior se puede volver a leer para tener
-  // los datos nuevos (por ejemplo, los Pokémon salvajes de Cristal desde v0.29). Los cambios del hack no se tocan.
-  const LECTOR = 2;
+  // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30). Los cambios del hack no se tocan.
+  const LECTOR = 3;
   const desactualizado = $derived(!!hack && hack.base.manifiesto.juego_base === 'cristal' && (hack.base.manifiesto.lectura?.lector ?? 1) < LECTOR);
   let intentadoAct = null;
   async function actualizarBase(file, crcConocido = null) {
@@ -50,7 +51,7 @@
       const r = await leerRomGen5(lectorDeArchivo(file), mapaBase, await cargarNombres(), cargarOficial, { id: b.manifiesto.id, nombre: b.manifiesto.nombre });
       const p = r.paquete;
       p.manifiesto.nombre = b.manifiesto.nombre;
-      p.manifiesto.lectura = { ...b.manifiesto.lectura, lector: LECTOR };
+      p.manifiesto.lectura = { ...b.manifiesto.lectura, ...p.manifiesto.lectura, lector: LECTOR };
       await guardarPaqueteRom(p, { sinElegir: true });
       await elegir(hack.hijo.manifiesto.id);
     } catch (e) { error = e.message; }
@@ -146,7 +147,11 @@
   const COMBATES = $derived(['hgss', 'pt', ...GBA].includes(hack?.base.manifiesto.juego_base) ? TODOS.slice(0, 2) : TODOS);
   const MIN = { individual: 1, doble: 2, triple: 3, rotatorio: 3 };
   let buscaEnt = $state(''), soloEsp = $state(false), guardandoEnt = $state(false), editando = $state(null);
-  const sinCombate = false;
+  // En 1.ª y 2.ª generación no hay combates dobles
+  const sinCombate = $derived(['cristal', 'oro-plata', 'amarillo', 'rojo-azul'].includes(hack?.base.manifiesto.juego_base));
+  // Cristal: los equipos comparten un espacio fijo en la ROM; se muestra cuánto queda
+  const espacioEnt = $derived(hack?.base.manifiesto.lectura?.espacio_entrenadores ?? null);
+  const usadoEnt = $derived(espacioEnt ? ents.reduce((s, t) => s + tamEntrenador2(t), 0) : 0);
   const nombreEsp = id => ix.especies.get(id)?.nombre ?? id;
   const ents = $derived(ix.p.entrenadores ?? []);
   const cuenta = $derived(Object.fromEntries(TODOS.map(([k]) => [k, ents.filter(t => t.combate === k).length])));
@@ -235,7 +240,7 @@
       <div class="aviso-act">
         {#if paso}<p>{paso}</p>
         {:else}
-          <p><b>Hay datos nuevos para este juego</b> (los Pokémon salvajes). Elige la ROM original para leerlos; tus cambios se conservan.</p>
+          <p><b>Hay datos nuevos para este juego</b> (Pokémon salvajes y entrenadores). Elige la ROM original para leerlos; tus cambios se conservan.</p>
           <label class="boton-archivo mini">Elegir la ROM<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) actualizarBase(f); }} /></label>
         {/if}
       </div>
@@ -246,17 +251,27 @@
       <button onclick={() => irVista('pokedex')}>Pokémon</button>
       <button onclick={() => irVista('movimientos')}>Movimientos</button>
     </div>
-    <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Cristal, Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo y el tipo de combate de los entrenadores; estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos y Pokémon o movimientos nuevos.</p>
+    <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Cristal, Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo de los entrenadores (en Cristal y de la 3.ª a la 5.ª generación) y su tipo de combate; estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos y Pokémon o movimientos nuevos.</p>
 
     {#if ents.length}
       <h2>Entrenadores</h2>
-      <p class="sub">{cuenta.individual} individuales · {cuenta.doble} dobles{#if COMBATES.length > 2}{' · '}{cuenta.triple} triples · {cuenta.rotatorio} rotatorios{/if}</p>
-      <div class="acciones">
-        <button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => t.combate !== 'individual'), 'individual')}>Hacer todos individuales</button>
-      </div>
+      {#if sinCombate}
+        <p class="sub">{ents.length} entrenadores</p>
+        {#if espacioEnt}
+          <div class="espacio" class:lleno={usadoEnt > espacioEnt}>
+            <div class="barra"><span style="width: {Math.min(100, (usadoEnt / espacioEnt) * 100)}%"></span></div>
+            <small>{usadoEnt > espacioEnt ? `Los equipos ocupan ${usadoEnt - espacioEnt} bytes más de los que caben: quita Pokémon, objetos o movimientos a algunos entrenadores.` : `Espacio para equipos: quedan ${espacioEnt - usadoEnt} bytes. Cada Pokémon ocupa 2, +1 con objeto y +4 con movimientos propios.`}</small>
+          </div>
+        {/if}
+      {:else}
+        <p class="sub">{cuenta.individual} individuales · {cuenta.doble} dobles{#if COMBATES.length > 2}{' · '}{cuenta.triple} triples · {cuenta.rotatorio} rotatorios{/if}</p>
+        <div class="acciones">
+          <button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => t.combate !== 'individual'), 'individual')}>Hacer todos individuales</button>
+        </div>
+      {/if}
       <div class="filtros-ent">
         <input type="search" placeholder="Buscar entrenador por nombre o número" bind:value={buscaEnt} aria-label="Buscar entrenador" />
-        <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> Solo combates no individuales o con cambios</label>
+        <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> {sinCombate ? 'Solo con cambios' : 'Solo combates no individuales o con cambios'}</label>
       </div>
       <ul class="ents">
         {#each listaEnt.slice(0, 150) as t (t.id)}
@@ -279,7 +294,7 @@
         {:else}<li class="sub">Ningún entrenador.</li>{/each}
       </ul>
       {#if listaEnt.length > 150}<p class="nota">Se muestran 150 de {listaEnt.length}; usa el buscador.</p>{/if}
-      <p class="nota">Los combates en pareja que el juego prepara con dos entrenadores distintos (o con un compañero tuyo) se deciden en los eventos del juego, no aquí. Si dejas uno de esos entrenadores en individual, el juego podría seguir planteándolo como doble.</p>
+      {#if !sinCombate}<p class="nota">Los combates en pareja que el juego prepara con dos entrenadores distintos (o con un compañero tuyo) se deciden en los eventos del juego, no aquí. Si dejas uno de esos entrenadores en individual, el juego podría seguir planteándolo como doble.</p>{/if}
     {/if}
 
     {#if zonas.length}
@@ -332,6 +347,12 @@
 </section>
 
 <style>
+  .espacio { display: grid; gap: 4px; margin: 4px 0 10px; }
+  .espacio .barra { height: 8px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line); overflow: hidden; }
+  .espacio .barra span { display: block; height: 100%; background: var(--juego, var(--acento)); }
+  .espacio.lleno .barra span { background: var(--error, #c0392b); }
+  .espacio small { font-size: 13px; color: var(--sub); }
+  .espacio.lleno small { color: var(--error, #c0392b); }
   .aviso-act { margin: 6px 0 14px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--card2); }
   .aviso-act p { margin: 0 0 8px; font-size: 14.5px; }
   .hack h2 { margin-top: 22px; }
