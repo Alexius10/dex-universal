@@ -52,12 +52,14 @@
 
 <form class="zona" onsubmit={enviar}>
   <datalist id="espz-{uid}">{#each elegibles as e}<option value={e.nombre}></option>{/each}</datalist>
+  {#if z.descripcion}<p class="nota">{z.descripcion}</p>{/if}
   {#if copia.metodos.length > 1}
     <label class="met">Forma de encuentro
       <select bind:value={met} aria-label="Forma de encuentro">{#each copia.metodos as x, k}<option value={k}>{x.nombre}</option>{/each}</select>
     </label>
   {:else}<p class="sub">{m.nombre}</p>{/if}
   {#if m.sin_nivel}<p class="nota">Estos Pokémon sustituyen a las ranuras 3 y 4 de «Hierba» en esa franja del día y usan sus niveles; los niveles se cambian allí.</p>{/if}
+  {#if m.hueco_hora != null}<p class="nota">Este Pokémon sale solo {m.clave.includes('_noche_') ? 'de noche' : 'de día'}; la otra franja se edita en su propia forma de encuentro.{#if m.nombre.includes('compartido')}{' '}Esta ranura la usa también otra zona de pesca: el cambio afecta a las dos.{/if}</p>{/if}
   {#if comunes}<p class="nota">En este juego los niveles de la hierba son los mismos por la mañana, de día y de noche: al cambiar uno cambia en las tres.</p>{/if}
   <table>
     <thead><tr><th>%</th><th>Pokémon</th>{#if m.sin_nivel}{:else if m.nivel_unico}<th>Nivel</th>{:else}<th>Mín.</th><th>Máx.</th>{/if}</tr></thead>

@@ -3,6 +3,8 @@
 // (Bulbasaur, Destructor, la lista de MT…). Los datos de evolución y movimientos por nivel van en un bloque por especie
 // apuntado por una tabla de punteros de 16 bits dentro de su banco de 16 KB.
 
+import { leerSalvajes2, escribirSalvajes2 } from './salvajes2.js';
+
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const BANCO = 0x4000;
 
@@ -246,11 +248,18 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   const objetos = [];
   nombresObj.forEach((n, k) => { const idO = idObj(k + 1); if (idO && n && n !== '?????' && !objetos.some(x => x.id === idO)) objetos.push({ id: idO, nombre: propio(n), categoria: oficial.objetos?.find(x => x.id === idO)?.categoria ?? null, descripcion: oficial.objetos?.find(x => x.id === idO)?.descripcion ?? '' }); });
   avisos.push(`${gen}.ª generación: la tabla de tipos, los efectos y las descripciones se toman del juego oficial.`);
+  // Pokémon salvajes (por ahora, solo Cristal: es el único comprobado). En los nombres de lugar, 0x1F es un salto de línea.
+  let zonas = [];
+  if (familiaGB(g).fam === 'cristal') {
+    const carL = new Map(car); carL.set(0x1f, ' ');
+    try { const s = leerSalvajes2(d, { texto: (dd, q, m) => texto(dd, q, carL, m), especie: idEsp, propio }); zonas = s.zonas; avisos.push(...s.avisos); }
+    catch (e) { avisos.push(`No se pudieron leer los Pokémon salvajes: ${e.message}`); }
+  }
   return {
     paquete: {
       manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, lectura: {}, notas: avisos.join(' ') },
       reglas: structuredClone(oficial.reglas), tipos, tabla_tipos: structuredClone(oficial.tabla_tipos ?? {}),
-      especies, movimientos, habilidades: [], entrenadores: [], naturalezas: [], objetos,
+      especies, movimientos, habilidades: [], entrenadores: [], naturalezas: [], objetos, zonas,
       maquinas: maquinas.filter(m => m.movimiento), tutores_gb: tutores,
       indices_juego: { especies: indicesEsp, movimientos: Object.fromEntries(movimientos.map(m => [Object.entries(mapa.movimientos).find(([, v]) => v === m.id)?.[0], m.id])), objetos: mapa.objetos },
     },
@@ -387,6 +396,15 @@ export function escribirGB(buffer, base, editado) {
       if (m.prioridad !== o0.prioridad) noAplicados.push(`${m.nombre}: la prioridad va ligada al efecto en la ${gen}.ª generación; no se puede cambiar.`);
     } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
     if (hechos.length) cambios.push(`${m.nombre}: ${hechos.join(', ')}`);
+  }
+  // Pokémon salvajes
+  if (!igual(editado.zonas ?? [], base.zonas ?? [])) {
+    if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los Pokémon salvajes de este juego todavía no se escriben en la ROM.');
+    else {
+      const numDe = id => bEsp.get(id)?.numero;
+      const r = escribirSalvajes2(d, poner, base.zonas ?? [], editado.zonas ?? [], numDe);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    }
   }
   if (!igual(editado.tabla_tipos, base.tabla_tipos)) noAplicados.push('Los cambios en la tabla de tipos todavía no se escriben en la ROM.');
   // Suma de comprobación global de la cabecera (algunos emuladores la comprueban)

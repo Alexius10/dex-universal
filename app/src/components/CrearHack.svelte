@@ -35,6 +35,33 @@
     await borrarRom(r.crc); await refrescarRoms();
   }
 
+  // Versión del lector de ROMs: un juego leído con una versión anterior se puede volver a leer para tener
+  // los datos nuevos (por ejemplo, los Pokémon salvajes de Cristal desde v0.29). Los cambios del hack no se tocan.
+  const LECTOR = 2;
+  const desactualizado = $derived(!!hack && hack.base.manifiesto.juego_base === 'cristal' && (hack.base.manifiesto.lectura?.lector ?? 1) < LECTOR);
+  let intentadoAct = null;
+  async function actualizarBase(file, crcConocido = null) {
+    error = '';
+    try {
+      const b = hack.base, crcBase = b.manifiesto.lectura?.crc32;
+      const crc = crcConocido ?? await huella(file);
+      if (crc !== crcBase) throw new Error('Esta ROM no es la misma con la que empezaste el hack. Elige la ROM original (sin modificar).');
+      paso = 'Leyendo los datos nuevos de la ROM…';
+      const r = await leerRomGen5(lectorDeArchivo(file), mapaBase, await cargarNombres(), cargarOficial, { id: b.manifiesto.id, nombre: b.manifiesto.nombre });
+      const p = r.paquete;
+      p.manifiesto.nombre = b.manifiesto.nombre;
+      p.manifiesto.lectura = { ...b.manifiesto.lectura, lector: LECTOR };
+      await guardarPaqueteRom(p, { sinElegir: true });
+      await elegir(hack.hijo.manifiesto.id);
+    } catch (e) { error = e.message; }
+    paso = '';
+  }
+  $effect(() => {
+    if (!desactualizado || !romGuardada || intentadoAct === hack.base.manifiesto.id) return;
+    intentadoAct = hack.base.manifiesto.id;
+    (async () => { const f = await leerRomGuardada(romGuardada.crc); if (f) await actualizarBase(f, parseInt(romGuardada.crc, 16)); })();
+  });
+
   async function huella(file) {
     if (romSesion?.file === file) return romSesion.crc;
     paso = 'Comprobando la ROM…'; progreso = 0;
@@ -58,7 +85,7 @@
         const r = await leerRomGen5(lectorDeArchivo(file), mapaBase, await cargarNombres(), cargarOficial, { id: idBase, nombre: '' });
         const p = r.paquete;
         p.manifiesto.nombre = `${r.info.juego} (ROM ${hex(crc).toUpperCase()})`;
-        p.manifiesto.lectura = { ...p.manifiesto.lectura, crc32: crc, archivo: file.name, tamano: file.size };
+        p.manifiesto.lectura = { ...p.manifiesto.lectura, crc32: crc, archivo: file.name, tamano: file.size, lector: LECTOR };
         if (r.sprites) await guardarSprites(idBase, r.sprites);
         await guardarPaqueteRom(p, { sinElegir: true });
         base = p;
@@ -134,6 +161,24 @@
     guardandoEnt = false;
   }
   // ---- Pokémon salvajes
+  // En Cristal, los huecos de día/noche de la pesca pueden ser compartidos por varias zonas: al cambiar uno se
+  // copia a las demás que lo usan, para que lo que se ve coincida con lo que se escribe en la ROM.
+  function guardarZona(nz) {
+    const lado = m => (m.clave.includes('_noche_') ? 'noche' : 'dia');
+    const otras = [];
+    for (const m of nz.metodos.filter(x => x.hueco_hora != null)) {
+      for (const z of zonas) {
+        if (z.id === nz.id) continue;
+        let tocada = otras.find(x => x.id === z.id);
+        for (const [k, m2] of (tocada ?? z).metodos.entries()) {
+          if (m2.hueco_hora !== m.hueco_hora || lado(m2) !== lado(m) || JSON.stringify(m2.ranuras) === JSON.stringify(m.ranuras)) continue;
+          if (!tocada) { tocada = $state.snapshot(z); otras.push(tocada); }
+          tocada.metodos[k] = { ...tocada.metodos[k], ranuras: structuredClone($state.snapshot(m.ranuras)) };
+        }
+      }
+    }
+    return otras.length ? ed.guardarVarios('zonas', [nz, ...otras]) : ed.guardar('zonas', nz);
+  }
   let buscaZona = $state(''), editandoZ = $state(null);
   const zonas = $derived(ix.p.zonas ?? []);
   const baseZona = $derived(new Map((hack?.base.zonas ?? []).map(z => [z.id, z])));
@@ -186,13 +231,22 @@
     <div class="archivo hecho">
       <div class="arch-cab"><span class="paso">✓</span><div><b>{hack.hijo.manifiesto.nombre}</b><small>Basado en {hack.base.manifiesto.nombre}</small></div></div>
     </div>
+    {#if desactualizado}
+      <div class="aviso-act">
+        {#if paso}<p>{paso}</p>
+        {:else}
+          <p><b>Hay datos nuevos para este juego</b> (los Pokémon salvajes). Elige la ROM original para leerlos; tus cambios se conservan.</p>
+          <label class="boton-archivo mini">Elegir la ROM<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) actualizarBase(f); }} /></label>
+        {/if}
+      </div>
+    {/if}
     <h2>Editar</h2>
     <p class="sub">{contarCambios(hack.hijo) === 1 ? '1 cambio guardado' : `${contarCambios(hack.hijo)} cambios guardados`}. Abre un Pokémon o un movimiento y pulsa «Editar»; los entrenadores y los Pokémon salvajes se editan más abajo.</p>
     <div class="acciones">
       <button onclick={() => irVista('pokedex')}>Pokémon</button>
       <button onclick={() => irVista('movimientos')}>Movimientos</button>
     </div>
-    <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo y el tipo de combate de los entrenadores; estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos y Pokémon o movimientos nuevos.</p>
+    <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Cristal, Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo y el tipo de combate de los entrenadores; estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos. Aún no: nombres y descripciones, efectos de movimientos y Pokémon o movimientos nuevos.</p>
 
     {#if ents.length}
       <h2>Entrenadores</h2>
@@ -240,10 +294,10 @@
             <div class="cab-ent">
               <span class="nom"><b>{z.nombre}</b>
                 {#if zonaCambiada(z)}<small class="cambiado">con cambios</small>{/if}
-                <small class="resumen">{z.metodos.map(m => m.nombre.replace(/ \(.*\)$/, '')).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: {resumenZona(z)}</small></span>
+                <small class="resumen">{z.metodos.map(m => m.nombre.replace(/ \(.*$/, '')).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: {resumenZona(z)}</small></span>
               <button class="mini" onclick={() => (editandoZ = editandoZ === z.id ? null : z.id)} aria-expanded={editandoZ === z.id}>{editandoZ === z.id ? 'Cerrar' : 'Editar'}</button>
             </div>
-            {#if editandoZ === z.id}<EditorZona {z} {ix} guardar={nz => ed.guardar('zonas', nz)} cerrar={() => (editandoZ = null)} />{/if}
+            {#if editandoZ === z.id}<EditorZona {z} {ix} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/if}
           </li>
         {:else}<li class="sub">Ninguna zona.</li>{/each}
       </ul>
@@ -278,6 +332,8 @@
 </section>
 
 <style>
+  .aviso-act { margin: 6px 0 14px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--card2); }
+  .aviso-act p { margin: 0 0 8px; font-size: 14.5px; }
   .hack h2 { margin-top: 22px; }
   .campo { display: grid; gap: 4px; margin-bottom: 10px; font-size: 14px; color: var(--muted, #666); }
   .campo input { width: 100%; }
