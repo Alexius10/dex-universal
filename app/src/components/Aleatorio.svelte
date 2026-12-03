@@ -1,0 +1,62 @@
+<script>
+  // Aleatorio de salvajes, entrenadores, iniciales y regalos (parte de los datos originales; semilla reproducible)
+  import { generador, azarSalvajes, azarEntrenadores, azarRegalos } from '../lib/aleatorio.js';
+  let { ix, ed, hack } = $props();
+
+  let salv = $state(true), ent = $state(true), reg = $state(true);
+  let semilla = $state(Math.floor(Math.random() * 1e6)), msg = $state(''), error = $state(''), ocupado = $state(false);
+  const hay = s => (hack.base[s] ?? []).length > 0;
+
+  async function aplicar() {
+    msg = ''; error = '';
+    const sem = Number(semilla);
+    if (!Number.isInteger(sem) || sem < 0) { error = 'La semilla debe ser un número entero positivo.'; return; }
+    const secciones = [salv && hay('zonas') && 'zonas', ent && hay('entrenadores') && 'entrenadores', reg && hay('regalos') && 'regalos'].filter(Boolean);
+    if (!secciones.length) { error = 'Marca al menos una opción.'; return; }
+    const tocados = secciones.filter(s => JSON.stringify(ix.p[s] ?? []) !== JSON.stringify(hack.base[s] ?? []));
+    const nombres = { zonas: 'Pokémon salvajes', entrenadores: 'entrenadores', regalos: 'iniciales y regalos' };
+    if (tocados.length && !confirm(`Ya hay cambios en: ${tocados.map(s => nombres[s]).join(', ')}. El aleatorio parte del juego original y los sustituye. ¿Seguir?`)) return;
+    ocupado = true;
+    try {
+      const rnd = generador(sem), b = hack.base;
+      const p = ix.p;
+      let iniciales = null;
+      if (secciones.includes('regalos')) {
+        const r = azarRegalos(p, b.regalos, rnd);
+        iniciales = new Map(b.regalos.map((x, i) => [x, r[i]]).filter(([x]) => x.inicial).map(([x, n]) => [x.especie, n.especie]));
+        await ed.guardarVarios('regalos', r);
+      }
+      if (secciones.includes('zonas')) await ed.guardarVarios('zonas', azarSalvajes(p, b.zonas, rnd));
+      if (secciones.includes('entrenadores')) await ed.guardarVarios('entrenadores', azarEntrenadores(p, b.entrenadores, rnd, { iniciales }));
+      msg = `Hecho con la semilla ${sem}. Con la misma semilla y las mismas opciones sale lo mismo.`;
+    } catch (e) { error = e.message; }
+    ocupado = false;
+  }
+</script>
+
+<details class="azar">
+  <summary>Aleatorio</summary>
+  <p class="nota">Cambia cada Pokémon por otro de fuerza parecida (estadísticas base totales ±10 %), sin legendarios. En los salvajes, dentro de cada zona la misma especie pasa siempre a la misma. Los líderes, el Alto Mando y el Campeón reciben Pokémon de su tipo; el rival lleva la línea del inicial nuevo. Parte del juego original: se aplica antes de la dificultad y de los retoques.</p>
+  <div class="opc">
+    {#if hay('zonas')}<label class="chk"><input type="checkbox" bind:checked={salv} /> Pokémon salvajes</label>{/if}
+    {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={ent} /> Entrenadores</label>{/if}
+    {#if hay('regalos')}<label class="chk"><input type="checkbox" bind:checked={reg} /> Iniciales y regalos</label>{/if}
+  </div>
+  <div class="fila acciones">
+    <label>Semilla<input type="number" min="0" bind:value={semilla} aria-label="Semilla del aleatorio" /></label>
+    <button class="prim" disabled={ocupado} onclick={aplicar}>Hacer aleatorio</button>
+  </div>
+  {#if error}<p class="error">{error}</p>{/if}
+  {#if msg}<p class="ok">{msg}</p>{/if}
+</details>
+
+<style>
+  .azar { margin: 10px 0 4px; border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px; background: var(--card2); }
+  summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+  .opc { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0; }
+  .chk { display: flex; gap: 6px; align-items: center; font-size: 14px; min-height: 36px; }
+  .fila { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+  .fila label { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
+  input[type=number] { width: 130px; padding: 8px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card); min-height: 42px; }
+  .ok { font-size: 14px; color: var(--sub); }
+</style>

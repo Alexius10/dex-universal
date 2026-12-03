@@ -63,7 +63,9 @@
   }
   // Campos editables de cada fila
   let campos = $state({});
-  $effect(() => { for (const x of regalos) if (!campos[x.id]) campos[x.id] = { esp: nomEsp.get(x.especie) ?? x.especie, nivel: x.nivel, obj: x.objeto ? nomObj.get(x.objeto) ?? x.objeto : '' }; });
+  // Se rellenan de nuevo cuando el dato cambia por otra vía (aleatorio, restaurar…)
+  const visto = {};
+  $effect(() => { for (const x of regalos) { const k = JSON.stringify(x); if (visto[x.id] !== k) { visto[x.id] = k; campos[x.id] = { esp: nomEsp.get(x.especie) ?? x.especie, nivel: x.nivel, obj: x.objeto ? nomObj.get(x.objeto) ?? x.objeto : '' }; } } });
 </script>
 
 <h2>Iniciales y regalos</h2>
