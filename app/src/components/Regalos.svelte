@@ -1,0 +1,107 @@
+<script>
+  // Pokémon iniciales y regalos (Cristal). Al cambiar un inicial se puede ajustar también al rival, que lleva
+  // el inicial que tiene ventaja sobre el tuyo: sus Pokémon de la línea antigua pasan a la línea nueva, con la
+  // evolución que corresponda a su nivel.
+  import { mejoresMovimientos } from '../lib/dificultad.js';
+  let { ix, ed, hack } = $props();
+
+  const uid = Math.random().toString(36).slice(2);
+  const regalos = $derived(ix.p.regalos ?? []);
+  const base = $derived(new Map((hack.base.regalos ?? []).map(x => [x.id, x])));
+  const nomEsp = $derived(new Map(ix.p.especies.map(e => [e.id, e.nombre])));
+  const idEsp = $derived(new Map(ix.p.especies.filter(e => !e.forma_de).map(e => [e.nombre.toLowerCase(), e.id])));
+  const nomObj = $derived(new Map((ix.p.objetos ?? []).map(o => [o.id, o.nombre])));
+  const idObj = $derived(new Map((ix.p.objetos ?? []).map(o => [o.nombre.toLowerCase(), o.id])));
+  let rival = $state(true), error = $state(''), msg = $state('');
+
+  // Línea evolutiva (la especie y todo lo que sale de ella)
+  function linea(id) {
+    const out = new Set([id]);
+    let cola = [id];
+    while (cola.length) { const e = ix.especies.get(cola.pop()); for (const v of e?.evoluciones ?? []) if (!out.has(v.a)) { out.add(v.a); cola.push(v.a); } }
+    return out;
+  }
+  // La evolución por nivel que le corresponde a ese nivel
+  function evolucionada(id, nivel) {
+    for (let k = 0; k < 3; k++) {
+      const v = (ix.especies.get(id)?.evoluciones ?? []).find(x => x.metodo === 'subir_nivel' && x.condiciones?.nivel_minimo && Object.keys(x.condiciones).length === 1 && x.condiciones.nivel_minimo <= nivel);
+      if (!v) break;
+      id = v.a;
+    }
+    return id;
+  }
+
+  async function guardar(x, f) {
+    error = ''; msg = '';
+    const esp = idEsp.get(f.esp.trim().toLowerCase());
+    if (!esp) { error = `${x.nombre}: «${f.esp}» no existe en este juego.`; return; }
+    const nivel = Number(f.nivel);
+    if (!Number.isInteger(nivel) || nivel < 1 || nivel > 100) { error = `${x.nombre}: el nivel debe estar entre 1 y 100.`; return; }
+    let objeto = null;
+    if (!x.huevo && f.obj.trim()) { objeto = idObj.get(f.obj.trim().toLowerCase()); if (!objeto) { error = `${x.nombre}: el objeto «${f.obj}» no existe.`; return; } }
+    const nuevo = { ...$state.snapshot(x), especie: esp, nivel, ...(x.huevo ? {} : { objeto }) };
+    try {
+      await ed.guardar('regalos', nuevo);
+      let n = 0;
+      if (x.inicial && rival && esp !== x.especie) {
+        const vieja = linea(x.especie), movs = new Map(ix.p.movimientos.map(m => [m.id, m]));
+        const cambiados = [];
+        for (const t of ix.p.entrenadores ?? []) {
+          if (!/^Rival\b/.test(t.nombre) || !t.equipo?.some(m => vieja.has(m.especie))) continue;
+          const c = $state.snapshot(t);
+          for (const m of c.equipo) if (vieja.has(m.especie)) {
+            m.especie = evolucionada(esp, m.nivel);
+            if (c.con_movimientos) m.movimientos = mejoresMovimientos(ix.especies.get(m.especie), m.nivel, movs);
+          }
+          cambiados.push(c);
+        }
+        if (cambiados.length) await ed.guardarVarios('entrenadores', cambiados);
+        n = cambiados.length;
+      }
+      msg = `${x.nombre}: guardado.${n ? ` También se han cambiado ${n} equipos del rival.` : ''}`;
+    } catch (e) { error = e.message; }
+  }
+  // Campos editables de cada fila
+  let campos = $state({});
+  $effect(() => { for (const x of regalos) if (!campos[x.id]) campos[x.id] = { esp: nomEsp.get(x.especie) ?? x.especie, nivel: x.nivel, obj: x.objeto ? nomObj.get(x.objeto) ?? x.objeto : '' }; });
+</script>
+
+<h2>Iniciales y regalos</h2>
+<datalist id="espr-{uid}">{#each ix.p.especies.filter(e => !e.forma_de) as e}<option value={e.nombre}></option>{/each}</datalist>
+<datalist id="objr-{uid}">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>
+<label class="chk"><input type="checkbox" bind:checked={rival} /> Al cambiar un inicial, cambiar también al rival</label>
+<ul class="reg">
+  {#each regalos as x (x.id)}
+    {@const b = base.get(x.id)}
+    {@const f = campos[x.id]}
+    {#if f}
+      <li>
+        <b>{x.nombre}</b>{#if b && (b.especie !== x.especie || b.nivel !== x.nivel || b.objeto !== x.objeto)} <small class="cambiado">antes {nomEsp.get(b.especie)} nv. {b.nivel}</small>{/if}
+        <form class="fila" onsubmit={e => { e.preventDefault(); guardar(x, f); }}>
+          <label class="esp">Pokémon<input list="espr-{uid}" bind:value={f.esp} aria-label="Pokémon de {x.nombre}" /></label>
+          <label class="nv">Nivel<input type="number" min="1" max="100" bind:value={f.nivel} aria-label="Nivel de {x.nombre}" /></label>
+          {#if !x.huevo}<label class="ob">Objeto<input list="objr-{uid}" bind:value={f.obj} placeholder="Ninguno" aria-label="Objeto de {x.nombre}" /></label>{/if}
+          <button>Guardar</button>
+        </form>
+      </li>
+    {/if}
+  {/each}
+</ul>
+{#if error}<p class="error">{error}</p>{/if}
+{#if msg}<p class="ok">{msg}</p>{/if}
+<p class="nota">Los textos del juego no cambian: el Prof. Elm, por ejemplo, seguirá diciendo el nombre del inicial original. Si cambias el Huevo, el Prof. Elm no reconocerá al Pokémon que nace y no te dará la Piedraeterna. El Shuckle de Ciudad Orquídea, el Huevo Raro y el Spearow de Kenya los da el código del juego o dependen de la especie, así que no se cambian aquí.</p>
+
+<style>
+  .reg { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+  .reg li { padding: 8px 0; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+  .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  label { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
+  .chk { display: flex; gap: 6px; align-items: center; font-size: 14px; min-height: 38px; }
+  .esp { flex: 1 1 140px; }
+  .nv input { width: 70px; }
+  .ob { flex: 1 1 120px; }
+  input { padding: 7px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 40px; min-width: 0; }
+  button { padding: 8px 12px; min-height: 40px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
+  .ok { font-size: 14px; color: var(--sub); }
+  .cambiado { color: var(--juego, var(--acento)); }
+</style>
