@@ -1,7 +1,7 @@
 <script>
   // Aleatorio de salvajes, entrenadores, iniciales y regalos (parte de los datos originales; semilla reproducible)
   import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales } from '../lib/aleatorio.js';
-  let { ix, ed, hack } = $props();
+  let { ix, ed, hack, solo = false } = $props();
 
   let salv = $state(true), ent = $state(true), reg = $state(true);
   let semilla = $state(Math.floor(Math.random() * 1e6)), msg = $state(''), error = $state(''), ocupado = $state(false);
@@ -38,7 +38,7 @@
   }
 </script>
 
-<details class="azar">
+<details class="azar" class:solo open={solo}>
   <summary>Aleatorio</summary>
   <p class="nota">Cambia cada Pokémon por otro de fuerza parecida (estadísticas base totales ±10 %), sin legendarios. En los salvajes, dentro de cada zona la misma especie pasa siempre a la misma. Los líderes, el Alto Mando y el Campeón reciben Pokémon de su tipo; el rival lleva la línea del inicial nuevo. Parte del juego original: se aplica antes de la dificultad y de los retoques.</p>
   <div class="opc">
@@ -55,6 +55,8 @@
 </details>
 
 <style>
+  .azar.solo { border: 0; background: none; padding: 0; margin: 0; }
+  .azar.solo > summary { display: none; }
   .azar { margin: 10px 0 4px; border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px; background: var(--card2); }
   summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
   .opc { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0; }

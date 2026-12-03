@@ -1,5 +1,6 @@
 <script>
   import EditorEquipo from './EditorEquipo.svelte';
+  import Icono from './Icono.svelte';
   import EditorZona from './EditorZona.svelte';
   import EvolucionesFaciles from './EvolucionesFaciles.svelte';
   import ObjetosMapa from './ObjetosMapa.svelte';
@@ -234,11 +235,32 @@
     return zonas.filter(z => z.nombre.toLowerCase().includes(q) || z.metodos.some(m => m.ranuras.some(r => r.especie && nombreEsp(r.especie).toLowerCase().includes(q))));
   });
   const resumenZona = z => [...new Set(z.metodos.flatMap(m => m.ranuras.map(r => r.especie)).filter(Boolean))].slice(0, 6).map(nombreEsp).join(' · ');
+  // ---- Secciones del editor (v0.40): una pantalla de inicio con teselas y cada sección en su propia vista
+  let seccion = $state(null);
+  const abrir = k => { seccion = k; editando = null; editandoZ = null; window.scrollTo?.({ top: 0 }); };
+  const hackId = $derived(hack?.hijo.manifiesto.id ?? null);
+  $effect(() => { hackId; seccion = null; });
+  const nCambios = $derived(hack ? contarCambios(hack.hijo) : 0);
+  const nSec = (...ss) => ss.reduce((n, x) => n + (hack?.hijo[x] ?? []).length, 0);
+  const secciones = $derived(hack ? [
+    { k: 'pokemon', t: 'Pokémon', d: 'Estadísticas, tipos, movimientos, evoluciones', ir: 'pokedex', c: nSec('especies') },
+    { k: 'movimientos', t: 'Movimientos', d: 'Potencia, precisión, tipo, PP', ir: 'movimientos', c: nSec('movimientos') },
+    ...(ents.length ? [{ k: 'entrenadores', t: 'Entrenadores', d: `${ents.length} equipos`, c: nSec('entrenadores') }] : []),
+    ...(zonas.length ? [{ k: 'salvajes', t: 'Pokémon salvajes', d: `${zonas.length} zonas`, c: nSec('zonas') }] : []),
+    ...((ix.p.objetos_mapa ?? []).length || (ix.p.tiendas ?? []).length ? [{ k: 'objetos', t: 'Objetos y tiendas', d: `${(ix.p.objetos_mapa ?? []).length} objetos · ${(ix.p.tiendas ?? []).length} tiendas`, c: nSec('objetos_mapa', 'tiendas') }] : []),
+    ...((ix.p.regalos ?? []).length ? [{ k: 'regalos', t: 'Iniciales y regalos', d: `${(ix.p.regalos ?? []).length} Pokémon`, c: nSec('regalos') }] : []),
+  ] : []);
+  const herramientas = $derived(hack ? [
+    ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'aleatorio', t: 'Aleatorio', d: 'Salvajes, entrenadores, iniciales' }] : []),
+    ...(sinCombate && espacioEnt ? [{ k: 'dificultad', t: 'Dificultad', d: 'Sube niveles y refuerza jefes' }] : []),
+    ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto' }] : []),
+    { k: 'evoluciones', t: 'Evoluciones', d: 'Quita las de intercambio' },
+  ] : []);
   const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
 </script>
 
 <section class="hack">
-  <h1>Crear hack</h1>
+  {#if !hack}<h1>Crear hack</h1>{/if}
   {#if !hack}
     <p class="sub">Carga la ROM de un juego, cambia sus Pokémon, movimientos, entrenadores y Pokémon salvajes, y descarga la ROM modificada junto con un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
     <div class="archivo">
@@ -273,8 +295,10 @@
     <ul class="compat">{#each ['Amarillo', 'Cristal', 'Rojo Fuego / Verde Hoja', 'Esmeralda', 'Platino', 'HeartGold / SoulSilver', 'Negro / Blanco', 'Negro 2 / Blanco 2'] as j}<li>{j}</li>{/each}</ul>
     <p class="sub">También sirven los hacks hechos sobre estos juegos.</p>
   {:else}
-    <div class="archivo hecho">
-      <div class="arch-cab"><span class="paso">✓</span><div><b>{hack.hijo.manifiesto.nombre}</b><small>Basado en {hack.base.manifiesto.nombre}</small></div></div>
+    <div class="hack-cab">
+      <div class="hack-nom"><b>{hack.hijo.manifiesto.nombre}</b><small><span class="base-txt">Basado en {hack.base.manifiesto.nombre}</span><span class="n-movil">{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</span></small></div>
+      <button class="cambios-n" class:hay={nCambios > 0} onclick={() => abrir('generar')}>{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</button>
+      <button class="gen-btn" onclick={() => abrir('generar')}><Icono n="generar" tam={20} />Generar</button>
     </div>
     {#if desactualizado}
       <div class="aviso-act">
@@ -285,25 +309,52 @@
         {/if}
       </div>
     {/if}
-    <h2>Editar</h2>
-    <p class="sub">{contarCambios(hack.hijo) === 1 ? '1 cambio guardado' : `${contarCambios(hack.hijo)} cambios guardados`}. Abre un Pokémon o un movimiento y pulsa «Editar»; los entrenadores y los Pokémon salvajes se editan más abajo.</p>
-    <div class="acciones">
-      <button onclick={() => irVista('pokedex')}>Pokémon</button>
-      <button onclick={() => irVista('movimientos')}>Movimientos</button>
-    </div>
-    {#key hack.hijo.manifiesto.id}
-      <EvolucionesFaciles {ix} {ed} />
-      {#if hack.base.manifiesto.juego_base === 'cristal'}<Aleatorio {ix} {ed} {hack} />{/if}
-    {/key}
-    <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Cristal, Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo de los entrenadores (en Cristal y de la 3.ª a la 5.ª generación) y su tipo de combate; los objetos del suelo, las tiendas, los iniciales y los regalos (en Cristal); estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos, y en Cristal la probabilidad de su efecto secundario. Aún no: nombres y descripciones, el tipo de efecto de los movimientos y Pokémon o movimientos nuevos.</p>
+    {#if !seccion}
+      <h2 class="grupo">Qué quieres cambiar</h2>
+      <div class="teselas">
+        {#each secciones as x (x.k)}
+          <button class="tesela" onclick={() => (x.ir ? irVista(x.ir) : abrir(x.k))}>
+            <span class="t-ico"><Icono n={x.k} tam={24} /></span>
+            <span class="t-txt"><b>{x.t}</b><small>{x.d}</small></span>
+            {#if x.c}<span class="t-cambios" title="Cambios en esta sección">{x.c}</span>{/if}
+          </button>
+        {/each}
+      </div>
+      {#if herramientas.length}
+        <h2 class="grupo">Herramientas</h2>
+        <div class="teselas herr">
+          {#each herramientas as x (x.k)}
+            <button class="tesela" onclick={() => abrir(x.k)}>
+              <span class="t-ico"><Icono n={x.k} tam={24} /></span>
+              <span class="t-txt"><b>{x.t}</b><small>{x.d}</small></span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+      {#if espacioEnt}
+        <div class="espacio" class:lleno={usadoEnt > espacioEnt}>
+          <div class="medidor"><span style:width="{Math.min(100, (usadoEnt / espacioEnt) * 100)}%"></span></div>
+          <small>Espacio para equipos de entrenadores: {usadoEnt > espacioEnt ? `te pasas en ${usadoEnt - espacioEnt} bytes` : `queda el ${Math.round((1 - usadoEnt / espacioEnt) * 100)} %`}</small>
+        </div>
+      {/if}
+      <details class="que-se">
+        <summary><Icono n="aviso" tam={18} />Qué se puede cambiar en cada juego</summary>
+        <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Cristal, Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo de los entrenadores (en Cristal y de la 3.ª a la 5.ª generación) y su tipo de combate; los objetos del suelo, las tiendas, los iniciales y los regalos (en Cristal); estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos, y en Cristal la probabilidad de su efecto secundario. Aún no: nombres y descripciones, el tipo de efecto de los movimientos y Pokémon o movimientos nuevos.</p>
 
+      </details>
+      <p class="sub otro"><button class="enlace" onclick={() => elegir(hack.base.manifiesto.comparar_con ?? 'negro2-blanco2')}>Salir del hack</button> · Puedes volver a él desde aquí o desde Juegos.</p>
+    {:else}
+      {@const info = [...secciones, ...herramientas, { k: 'generar', t: 'Generar ROM', d: '' }].find(x => x.k === seccion)}
+      <button class="volver" onclick={() => (seccion = null)}><Icono n="volver" tam={18} grosor={2.2} />Secciones</button>
+      <h2 class="sec-tit"><span class="t-ico"><Icono n={seccion} tam={24} /></span>{info?.t ?? ''}</h2>
+      {#key hack.hijo.manifiesto.id}
+      {#if seccion === 'entrenadores'}
     {#if ents.length}
-      <h2>Entrenadores</h2>
       {#if sinCombate}
         <p class="sub">{ents.length} entrenadores</p>
         {#if espacioEnt}
           <div class="espacio" class:lleno={usadoEnt > espacioEnt}>
-            <div class="barra"><span style="width: {Math.min(100, (usadoEnt / espacioEnt) * 100)}%"></span></div>
+            <div class="medidor"><span style="width: {Math.min(100, (usadoEnt / espacioEnt) * 100)}%"></span></div>
             <small>{usadoEnt > espacioEnt ? `Los equipos ocupan ${usadoEnt - espacioEnt} bytes más de los que caben: quita Pokémon, objetos o movimientos a algunos entrenadores.` : `Espacio para equipos: quedan ${espacioEnt - usadoEnt} bytes. Cada Pokémon ocupa 2, +1 con objeto y +4 con movimientos propios.${espacioBanco && espacioEnt > espacioBanco ? (usadoEnt > espacioBanco ? ' Los equipos no caben en su sitio original: al generar la ROM se trasladan a un banco libre.' : ` Si pasan de ${espacioBanco} bytes, al generar la ROM se trasladan a un banco libre.`) : ''}`}</small>
           </div>
         {/if}
@@ -312,19 +363,6 @@
         <div class="acciones">
           <button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => t.combate !== 'individual'), 'individual')}>Hacer todos individuales</button>
         </div>
-      {/if}
-      {#if sinCombate && espacioEnt}
-        <details class="dif">
-          <summary>Dificultad automática</summary>
-          <p class="nota">Sube el nivel de todos los entrenadores y refuerza a los jefes (líderes, Alto Mando, Campeón, rival y entrenadores especiales): un Pokémon más del tipo principal de su equipo, si tienen menos de 6, y los mejores movimientos que aprenden o ya llevaban. Se aplica sobre los equipos actuales (por ejemplo, después del aleatorio); si la vuelves a aplicar sin tocar nada entre medias, no se acumula.</p>
-          <div class="dif-fila">
-            <label>Subir niveles (%)<input type="number" min="0" max="300" step="5" bind:value={difPct} aria-label="Porcentaje de subida de nivel" /></label>
-            <label class="chk"><input type="checkbox" bind:checked={difEvo} /> Evolucionar por nivel</label>
-            <label class="chk"><input type="checkbox" bind:checked={difJefes} /> Reforzar a los jefes</label>
-          </div>
-          <div class="acciones"><button class="prim" disabled={guardandoEnt} onclick={aplicarDif}>Aplicar dificultad</button></div>
-          {#if difMsg}<p class="ok">{difMsg}</p>{/if}
-        </details>
       {/if}
       <div class="filtros-ent">
         <input type="search" placeholder="Buscar entrenador por nombre o número" bind:value={buscaEnt} aria-label="Buscar entrenador" />
@@ -354,8 +392,8 @@
       {#if !sinCombate}<p class="nota">Los combates en pareja que el juego prepara con dos entrenadores distintos (o con un compañero tuyo) se deciden en los eventos del juego, no aquí. Si dejas uno de esos entrenadores en individual, el juego podría seguir planteándolo como doble.</p>{/if}
     {/if}
 
+      {:else if seccion === 'salvajes'}
     {#if zonas.length}
-      <h2>Pokémon salvajes</h2>
       <p class="sub">{zonas.length} zonas{#if zonas.filter(zonaCambiada).length}{' · '}{zonas.filter(zonaCambiada).length} con cambios{/if}</p>
       <div class="filtros-ent">
         <input type="search" placeholder="Buscar zona o Pokémon" bind:value={buscaZona} aria-label="Buscar zona o Pokémon salvaje" />
@@ -377,12 +415,28 @@
       <p class="nota">Las probabilidades (%) de cada ranura las fija el juego; cambia qué Pokémon hay en cada una y su nivel. Las zonas sin nombre son mapas que el juego elige durante la partida.</p>
     {/if}
 
-    {#key hack.hijo.manifiesto.id}
-      {#if (ix.p.regalos ?? []).length}<Regalos {ix} {ed} {hack} />{/if}
-      {#if (ix.p.objetos_mapa ?? []).length || (ix.p.tiendas ?? []).length}<ObjetosMapa {ix} {ed} {hack} />{/if}
-    {/key}
-
-    <h2>Generar ROM</h2>
+      {:else if seccion === 'objetos'}
+        <ObjetosMapa {ix} {ed} {hack} parte="objetos" />
+      {:else if seccion === 'regalos'}
+        <Regalos {ix} {ed} {hack} titulo={false} />
+      {:else if seccion === 'aleatorio'}
+        <Aleatorio {ix} {ed} {hack} solo />
+      {:else if seccion === 'dificultad'}
+        <div class="dif">
+          <p class="nota">Sube el nivel de todos los entrenadores y refuerza a los jefes (líderes, Alto Mando, Campeón, rival y entrenadores especiales): un Pokémon más del tipo principal de su equipo, si tienen menos de 6, y los mejores movimientos que aprenden o ya llevaban. Se aplica sobre los equipos actuales (por ejemplo, después del aleatorio); si la vuelves a aplicar sin tocar nada entre medias, no se acumula.</p>
+          <div class="dif-fila">
+            <label>Subir niveles (%)<input type="number" min="0" max="300" step="5" bind:value={difPct} aria-label="Porcentaje de subida de nivel" /></label>
+            <label class="chk"><input type="checkbox" bind:checked={difEvo} /> Evolucionar por nivel</label>
+            <label class="chk"><input type="checkbox" bind:checked={difJefes} /> Reforzar a los jefes</label>
+          </div>
+          <div class="acciones"><button class="prim" disabled={guardandoEnt} onclick={aplicarDif}>Aplicar dificultad</button></div>
+          {#if difMsg}<p class="ok">{difMsg}</p>{/if}
+        </div>
+      {:else if seccion === 'nuzlocke'}
+        <ObjetosMapa {ix} {ed} {hack} parte="nuzlocke" />
+      {:else if seccion === 'evoluciones'}
+        <EvolucionesFaciles {ix} {ed} solo />
+      {:else if seccion === 'generar'}
     {#if romGuardada || (romSesion && romSesion.crc === hack.base.manifiesto.lectura?.crc32)}
       <p class="sub">ROM base lista: {romGuardada ? `${romGuardada.archivo} (guardada en este dispositivo)` : romSesion.file.name}</p>
       <div class="acciones"><button class="prim" disabled={!!paso} onclick={() => generar()}>Generar ROM y parche</button></div>
@@ -402,20 +456,52 @@
         {#if resultado.noAplicados.length}<div class="aviso-bloque"><b>No se ha podido escribir:</b><ul>{#each resultado.noAplicados as c}<li>{c}</li>{/each}</ul></div>{/if}
       </div>
     {/if}
-    <p class="sub otro"><button class="enlace" onclick={() => elegir(hack.base.manifiesto.comparar_con ?? 'negro2-blanco2')}>Salir del hack</button> · Puedes volver a él desde aquí o desde Juegos.</p>
+      {/if}
+      {/key}
+    {/if}
   {/if}
   {#if paso}<p class="msg">{paso}{progreso > 0 && progreso < 1 ? ` ${Math.round(progreso * 100)} %` : ''}</p>{/if}
   {#if error}<p class="error">{error}</p>{/if}
 </section>
 
 <style>
+  /* Cabecera del hack: nombre, cambios pendientes y Generar siempre a mano */
+  .hack-cab { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 10px 10px 16px; box-shadow: var(--sombra); }
+  .hack-nom { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+  .hack-nom b { font: 700 18px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hack-nom small { color: var(--sub); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cambios-n { border: 1px solid var(--line2); background: var(--card2); color: var(--sub); border-radius: 999px; padding: 6px 12px; min-height: 38px; font: 600 13.5px var(--texto); cursor: pointer; white-space: nowrap; }
+  .cambios-n.hay { color: var(--warn); border-color: color-mix(in srgb, var(--ambar) 55%, var(--line2)); background: var(--warn-suave); }
+  .gen-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: var(--red); color: var(--sobre-acento); border-radius: 12px; padding: 0 16px; min-height: 44px; font: 700 15px var(--texto); cursor: pointer; box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--red) 80%, transparent); }
+  .gen-btn:hover { background: var(--red2); }
+  .n-movil { display: none; }
+  @media (max-width: 480px) { .cambios-n { display: none; } .n-movil { display: inline; } .base-txt { display: none; } }
+  .hack-cab { margin-top: 6px; }
+  /* Teselas de secciones y herramientas */
+  .hack h2.grupo { font-size: 15px; color: var(--sub); font-family: var(--texto); font-weight: 600; margin: 22px 2px 10px; letter-spacing: 0; }
+  .teselas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+  @media (max-width: 520px) { .teselas { grid-template-columns: 1fr 1fr; } }
+  .tesela { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: var(--r); padding: 14px; min-height: 112px; cursor: pointer; box-shadow: var(--sombra); transition: border-color var(--t-rapida), transform var(--t-rapida) var(--curva), background-color var(--t-rapida); }
+  .tesela:hover { border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
+  .tesela:active { transform: scale(.97); }
+  .t-ico { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--red-suave); color: var(--red2); flex: none; }
+  .herr .t-ico { background: var(--warn-suave); color: var(--warn); }
+  .t-txt { display: grid; gap: 2px; line-height: 1.25; }
+  .t-txt b { font: 700 16px var(--display); }
+  .t-txt small { color: var(--sub); font-size: 13px; }
+  .t-cambios { position: absolute; top: 12px; right: 12px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; background: var(--warn-suave); color: var(--warn); font: 700 12.5px var(--texto); border: 1px solid color-mix(in srgb, var(--ambar) 50%, transparent); }
+  .hack h2.sec-tit { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
+  .que-se { margin-top: 18px; }
+  .que-se summary { display: flex; align-items: center; gap: 10px; color: var(--sub); }
+  .que-se .nota { margin: 0 16px 14px; }
+
   .espacio { display: grid; gap: 4px; margin: 4px 0 10px; }
-  .espacio .barra { height: 8px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line); overflow: hidden; }
-  .espacio .barra span { display: block; height: 100%; background: var(--juego, var(--acento)); }
-  .espacio.lleno .barra span { background: var(--error, #c0392b); }
+  .espacio .medidor { height: 8px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line); overflow: hidden; }
+  .espacio .medidor span { display: block; height: 100%; background: linear-gradient(90deg, var(--ambar), var(--red)); }
+  .espacio.lleno .medidor span { background: var(--red); }
   .espacio small { font-size: 13px; color: var(--sub); }
-  .espacio.lleno small { color: var(--error, #c0392b); }
-  .dif { margin: 4px 0 12px; border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px; background: var(--card2); }
+  .espacio.lleno small { color: var(--red2); }
+  .dif { margin: 4px 0 12px; }
   .dif summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
   .dif-fila { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 8px 0; }
   .dif-fila label:not(.chk) { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
@@ -431,7 +517,7 @@
   .biblio li { display: flex; align-items: center; gap: 8px; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 12px; }
   .biblio .nom { display: grid; flex: 1; line-height: 1.25; }
   .biblio small { color: var(--sub); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .prim-mini { background: var(--red) !important; border-color: var(--red) !important; color: #fff !important; }
+  .prim-mini { background: var(--red) !important; border-color: var(--red) !important; color: var(--sobre-acento) !important; }
   .sel { position: relative; overflow: hidden; display: inline-block; }
   .sel input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .guardar { font-size: 14px; color: var(--sub); margin-top: 6px; }

@@ -12,7 +12,7 @@ export default defineConfig({
       manifest: {
         name: 'Fragua · Hacks y partidas de Pokémon', short_name: 'Fragua', lang: 'es',
         description: 'Crea hacks de los juegos de Pokémon y edita tus partidas',
-        theme_color: '#1d1b21', background_color: '#1d1b21', display: 'standalone',
+        theme_color: '#1b1719', background_color: '#1b1719', display: 'standalone',
         start_url: './', scope: './',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

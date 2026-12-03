@@ -2,7 +2,8 @@
   // Objetos del suelo (visibles y ocultos) y tiendas de un hack de Cristal, con las ayudas de Nuzlocke y el aleatorio
   import { azarSuelo, quitarRevivir, ballsPrimeraTienda, REVIVIR } from '../lib/objetosAzar.js';
   import { MAX_TIENDA } from '../lib/rom/objetos2.js';
-  let { ix, ed, hack } = $props();
+  let { ix, ed, hack, parte = 'todo' } = $props();
+  import Icono from './Icono.svelte';
 
   const uid = Math.random().toString(36).slice(2);
   const suelo = $derived(ix.p.objetos_mapa ?? []);
@@ -70,11 +71,12 @@
   }
 </script>
 
-<h2>Objetos y tiendas</h2>
-<p class="sub">{suelo.length} objetos en los mapas ({suelo.filter(x => x.oculto).length} ocultos) · {tiendas.length} tiendas</p>
+{#if parte === 'todo'}<h2>Objetos y tiendas</h2>{/if}
+{#if parte !== 'nuzlocke'}<p class="sub">{suelo.length} objetos en los mapas ({suelo.filter(x => x.oculto).length} ocultos) · {tiendas.length} tiendas</p>{/if}
 <datalist id="objm-{uid}">{#each objs as o}<option value={o.nombre}></option>{/each}</datalist>
 
-<details class="caja">
+{#if parte !== 'objetos'}
+<details class="caja" class:solo={parte === 'nuzlocke'} open={parte === 'nuzlocke'}>
   <summary>Ayudas para Nuzlocke y aleatorio</summary>
   <div class="ayuda">
     <p><b>Quitar Revivir y Revivir Máx.</b> <small>Hay {nRevSuelo} en el suelo y {nRevTienda} tiendas los venden. Los del suelo se cambian por otro objeto de valor parecido.</small></p>
@@ -91,10 +93,12 @@
   </div>
   {#if msg}<p class="ok">{msg}</p>{/if}
 </details>
+{/if}
 {#if error}<p class="error">{error}</p>{/if}
+{#if parte !== 'nuzlocke'}
 
 <details class="caja">
-  <summary>Objetos del suelo</summary>
+  <summary><Icono n="objetos" tam={20} />Objetos del suelo</summary>
   <div class="filtros">
     <input type="search" placeholder="Buscar lugar u objeto" bind:value={busca} aria-label="Buscar objeto del suelo" />
     <label class="chk"><input type="checkbox" bind:checked={soloCambios} /> Solo con cambios</label>
@@ -113,7 +117,7 @@
 </details>
 
 <details class="caja">
-  <summary>Tiendas</summary>
+  <summary><Icono n="tienda" tam={20} />Tiendas</summary>
   <ul class="tiendas">
     {#each tiendas as t (t.id)}
       {@const b = baseTiendas.get(t.id)}
@@ -132,10 +136,14 @@
   </ul>
   <p class="nota">Como mucho {MAX_TIENDA} objetos por tienda. Algunas tiendas cambian durante la historia (Ciudad Cerezo con y sin Pokédex, Pueblo Caoba con y sin el Team Rocket) y la 5.ª planta de Trigal según el día.</p>
 </details>
+{/if}
 
 <style>
   .caja { margin: 8px 0; border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px; background: var(--card2); }
-  summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+  summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; gap: 10px; }
+  summary :global(.icono) { color: var(--red2); }
+  .caja.solo { border: 0; background: none; padding: 0; margin: 0; }
+  .caja.solo > summary { display: none; }
   .ayuda { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .ayuda p { margin: 0; flex: 1 1 220px; font-size: 14.5px; }
   .ayuda small { display: block; color: var(--sub); }

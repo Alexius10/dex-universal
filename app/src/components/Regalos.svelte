@@ -3,7 +3,7 @@
   // el inicial que tiene ventaja sobre el tuyo: sus Pokémon de la línea antigua pasan a la línea nueva, con la
   // evolución que corresponda a su nivel.
   import { mejoresMovimientos } from '../lib/dificultad.js';
-  let { ix, ed, hack } = $props();
+  let { ix, ed, hack, titulo = true } = $props();
 
   const uid = Math.random().toString(36).slice(2);
   const regalos = $derived(ix.p.regalos ?? []);
@@ -68,7 +68,7 @@
   $effect(() => { for (const x of regalos) { const k = JSON.stringify(x); if (visto[x.id] !== k) { visto[x.id] = k; campos[x.id] = { esp: nomEsp.get(x.especie) ?? x.especie, nivel: x.nivel, obj: x.objeto ? nomObj.get(x.objeto) ?? x.objeto : '' }; } } });
 </script>
 
-<h2>Iniciales y regalos</h2>
+{#if titulo}<h2>Iniciales y regalos</h2>{/if}
 <datalist id="espr-{uid}">{#each ix.p.especies.filter(e => !e.forma_de) as e}<option value={e.nombre}></option>{/each}</datalist>
 <datalist id="objr-{uid}">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>
 <label class="chk"><input type="checkbox" bind:checked={rival} /> Al cambiar un inicial, cambiar también al rival</label>

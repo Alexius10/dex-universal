@@ -1,7 +1,7 @@
 <script>
   // Cambiar de golpe las evoluciones por intercambio (imposibles jugando solo) y, si se quiere, las de amistad,
   // por evolución a un nivel o con una piedra. Valores propuestos por Claude; el usuario los cambia antes de aplicar.
-  let { ix, ed } = $props();
+  let { ix, ed, solo = false } = $props();
 
   // Propuestas: piedra para las ramas que chocarían con otra evolución por nivel; nivel para el resto
   const PROPUESTA = {
@@ -53,7 +53,7 @@
   }
 </script>
 
-<details class="evf">
+<details class="evf" class:solo open={solo}>
   <summary>Evoluciones por intercambio y amistad</summary>
   {#if filas.length}
     <p class="nota">Cambia las marcadas por evolución a un nivel o con una piedra. Las de intercambio vienen marcadas; las de amistad se pueden hacer jugando, márcalas si quieres simplificarlas. Los valores son una propuesta: cámbialos antes de aplicar. Si un Pokémon tiene dos evoluciones, usa una piedra para una de ellas: con dos por nivel solo saldría siempre la primera.</p>
@@ -79,6 +79,8 @@
 </details>
 
 <style>
+  .evf.solo { border: 0; background: none; padding: 0; margin: 0; }
+  .evf.solo > summary { display: none; }
   .evf { margin: 10px 0 4px; border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px; background: var(--card2); }
   summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
   ul { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }

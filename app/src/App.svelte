@@ -1,4 +1,5 @@
 <script>
+  import Icono from './components/Icono.svelte';
   import { cargarSprites, borrarSprites, sprites } from './lib/sprites.svelte.js';
   import { juegoSprites } from './lib/sprites-web.js';
   import { COLOR_JUEGO } from './lib/juegos-color.js';
@@ -314,7 +315,7 @@
     if (tema === 'auto') delete r.dataset.theme; else r.dataset.theme = tema === 'oscuro' ? 'dark' : 'light';
     try { localStorage.setItem('dex-tema', tema); } catch { /* sin almacenamiento */ }
     const oscuro = tema === 'oscuro' || (tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', oscuro ? '#0e1014' : '#f2f3f6');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', oscuro ? '#1b1719' : '#f4f0ec');
   });
   const temaTexto = { auto: 'Tema automático (como el sistema)', claro: 'Tema claro', oscuro: 'Tema oscuro' };
   // ---- Cabecera con borde al desplazarse e indicador de la pestaña activa
@@ -350,7 +351,7 @@
   <span class="indicador" aria-hidden="true" style:transform="translateX({ind.x}px)" style:width="{ind.w}px" style:opacity={ind.ok ? 1 : 0}></span>
   {#each VISTAS as [k, t]}
     <button class:on={vista === k && !detalle} aria-current={vista === k ? 'page' : undefined} onclick={() => irVista(k)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONOS[k]} /></svg><span>{t}</span>
+      <Icono n={k} /><span>{t}</span>
     </button>
   {/each}
 </nav>
