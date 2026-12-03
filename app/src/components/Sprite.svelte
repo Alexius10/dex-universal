@@ -1,6 +1,7 @@
 <script>
   import { urlSprite, animSprite, sprites } from '../lib/sprites.svelte.js';
-  let { id, idBase = null, variocolor = false, tam = 48, alt = '', animado = false } = $props();
+  import { urlsWeb, recortar } from '../lib/sprites-web.js';
+  let { id, numero = null, idBase = null, variocolor = false, tam = 48, alt = '', animado = false } = $props();
   // El sprite se dibuja solo cuando está cerca de la pantalla (listas largas)
   let visible = $state(false), caja = $state(null), fot = $state(0);
   $effect(() => {
@@ -10,15 +11,31 @@
     io.observe(caja);
     return () => io.disconnect();
   });
+  // 1) Sprites de la ROM del usuario; 2) si no hay, los del juego desde internet (PokeAPI)
   const hay = $derived(!!sprites.conjunto && (id in sprites.conjunto.indice || (idBase && idBase in sprites.conjunto.indice)));
   const anim = $derived(animado && hay ? animSprite(id, idBase) : null);
   const url = $derived(visible && hay ? urlSprite(id, variocolor, idBase, fot) : null);
+  const quieto = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const web = $derived(!hay && sprites.web && numero ? urlsWeb(sprites.web, numero, { variocolor, animado: animado && !quieto, grande: tam >= 96 }) : []);
+  let intento = $state(0);
+  $effect(() => { web; intento = 0; });
+  const urlWeb = $derived(visible && web.length && intento < web.length ? web[intento] : null);
+  // Las imágenes fijas se recortan (sin margen); las animadas (GIF) se muestran tal cual
+  let recortada = $state(null);
+  $effect(() => {
+    recortada = null;
+    const u = urlWeb;
+    if (!u || u.endsWith('.gif')) return;
+    let vivo = true;
+    recortar(u).then(r => { if (vivo) recortada = r; });
+    return () => { vivo = false; };
+  });
+  const pixel = $derived(!!sprites.web?.pixel && !!web[intento] && !/other\/home|pokemon\/(shiny\/)?\d+\.png$/.test(web[intento]));
 
-  // Animación (solo en la ficha): recorre la secuencia del juego; se para con «reducir movimiento»
+  // Animación de la ROM (solo en la ficha): recorre la secuencia del juego; se para con «reducir movimiento»
   $effect(() => {
     fot = 0;
-    if (!anim || !visible) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!anim || !visible || quieto) return;
     let paso = 0, t = null, vivo = true;
     const sig = () => {
       if (!vivo) return;
@@ -31,9 +48,13 @@
   });
 </script>
 
-{#if hay}<span class="caja" bind:this={caja} style:width="{tam}px" style:height="{tam}px">{#if url}<img class="sprite" src={url} {alt} width={tam} height={tam} />{/if}</span>{/if}
+{#if hay || web.length}<span class="caja" bind:this={caja} style:width="{tam}px" style:height="{tam}px">
+  {#if url}<img class="sprite" src={url} {alt} width={tam} height={tam} />
+  {:else if urlWeb}<img class="sprite" class:suave={!pixel} src={recortada ?? urlWeb} {alt} width={tam} height={tam} crossorigin="anonymous" loading="lazy" decoding="async" onerror={() => intento++} />{/if}
+</span>{/if}
 
 <style>
   .caja { display: inline-block; flex: none; }
   .sprite { image-rendering: pixelated; object-fit: contain; display: block; }
+  .sprite.suave { image-rendering: auto; }
 </style>

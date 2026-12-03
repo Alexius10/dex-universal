@@ -3,7 +3,7 @@
 
 const DB = 'dex-universal-sprites', STORE = 'sprites', TAM = 4608 + 64;
 
-export const sprites = $state({ id: null, conjunto: null });
+export const sprites = $state({ id: null, conjunto: null, web: null });
 const cache = new Map();
 
 function abrir() {

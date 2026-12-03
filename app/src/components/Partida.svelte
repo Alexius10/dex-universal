@@ -72,7 +72,7 @@
   {@const r = resumen(pk)}
   <button class="pkcard" onclick={() => abrirPk(pk, especieDe)} style:--c1={colorTipo(r.e?.tipos[0])} style:--c2={colorTipo(r.e?.tipos[1] ?? r.e?.tipos[0])}>
     <span class="pkfranja"></span>
-    {#if r.e && !pk.huevo}<span class="pkspr"><Sprite id={r.e.id} variocolor={pk.variocolor} tam={56} /></span>{/if}
+    {#if r.e && !pk.huevo}<span class="pkspr"><Sprite id={r.e.id} numero={r.e.numero} variocolor={pk.variocolor} tam={56} /></span>{/if}
     <span class="pknom">{r.nombre}{#if pk.variocolor}<span class="estrella" title="Variocolor">★</span>{/if}</span>
     <span class="pkesp">{r.e?.nombre ?? '¿?'}{pk.huevo ? ' · huevo' : ''}</span>
     <span class="pknv">Nv. {r.nivel}</span>

@@ -1,5 +1,6 @@
 <script>
   import { cargarSprites, borrarSprites, sprites } from './lib/sprites.svelte.js';
+  import { juegoSprites } from './lib/sprites-web.js';
   import AvisoSprites from './components/AvisoSprites.svelte';
   import { onMount } from 'svelte';
   import { difEspecie, difMovimiento } from './lib/diferencias.js';
@@ -56,6 +57,10 @@
       let sid = id;
       for (let x = imp; x?.manifiesto.extiende; x = importados.find(y => y.manifiesto.id === x.manifiesto.extiende)) sid = x.manifiesto.extiende;
       await cargarSprites(importados.some(x => x.manifiesto.id === sid) ? sid : null);
+      // Sprites por defecto (internet) del juego oficial correspondiente
+      let of = id;
+      for (let k = 0, x = imp; x && k < 10; k++) { of = x.manifiesto.comparar_con ?? x.manifiesto.extiende; x = importados.find(y => y.manifiesto.id === of); }
+      sprites.web = juegoSprites(of);
       try { localStorage.setItem('dex-paquete', id); } catch {}
     } catch (e) { error = e.message; }
     cargando = false;

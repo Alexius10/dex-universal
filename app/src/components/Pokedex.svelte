@@ -35,7 +35,7 @@
 <ul class="lista">
   {#each lista as e (e.id)}
     <li><button onclick={() => abrir('especie', e.id)}>
-      {#if sprites.conjunto}<span class="ranura"><Sprite id={e.id} tam={36} /></span>{/if}
+      {#if sprites.conjunto || sprites.web}<span class="ranura"><Sprite id={e.id} numero={e.numero} tam={36} /></span>{/if}
       <span class="num">{String(e.numero).padStart(4, '0')}</span>
       <span class="nom">{e.nombre}{#if ed.activo && ed.modificado('especies', e.id)}{' '}<span class="mod">mod.</span>{/if}{#if ix.difEsp?.get(e.id)?.basicos}{' '}<span class="tag-cambio">cambios</span>{/if}</span>
       <span class="tipos">{#each e.tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span>
