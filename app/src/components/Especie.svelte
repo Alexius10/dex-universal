@@ -37,7 +37,7 @@
 
 <article class="ficha">
   <header class="hero" data-num={String(e.numero).padStart(3, '0')} style:--c1={colorTipo(e.tipos[0])} style:--c2={colorTipo(e.tipos[1] ?? e.tipos[0])}>
-    <span class="sprite-cab"><Sprite id={e.id} tam={112} alt={e.nombre} /></span>
+    <span class="sprite-cab"><Sprite id={e.id} tam={112} alt={e.nombre} animado /></span>
     <span class="num">N.º {String(e.numero).padStart(4, '0')}</span>
     <h1>{e.nombre}</h1>
     <div class="tipos">{#each e.tipos as t}<TipoBadge {ix} id={t} />{/each}</div>

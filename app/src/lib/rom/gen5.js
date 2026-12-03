@@ -3,6 +3,10 @@
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
 import { extraerSprites5 } from './sprites5.js';
+import { extraerSprites3 } from './sprites3.js';
+import { extraerSprites2 } from './sprites2.js';
+import { extraerSprites1 } from './sprites1.js';
+import { extraerSprites4 } from './sprites4.js';
 import { abrirGB, esGB, familiaGB, leerGB } from './gb.js';
 import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA } from './gba.js';
 import { leerEquipo, tamMiembro } from './equipos.js';
@@ -224,7 +228,10 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     if (!g) throw new Error('Esta ROM de Game Boy no es de un juego Pokémon admitido (Rojo/Azul/Amarillo, Oro/Plata/Cristal).');
     const fg = familiaGB(g);
     const r = leerGB(g, datos, { mapa: await mapa(g.gen), nombres, oficial: await cargarOficial(fg.oficial), id: id ?? `rom-${fg.fam}`, nombre: nombre ?? `ROM ${g.titulo}` });
-    return { ...r, sprites: null, info: { titulo: g.titulo, codigo: g.codigo, juego: fg.nombre, familia: fg.fam, idioma: 'es', nuevos: { especies: 0, movimientos: 0, habilidades: 0 } } };
+    let sprites = null;
+    if (g.gen === 1) try { sprites = extraerSprites1(datos, g, r.paquete.especies.filter(e => !e.forma_de && e.numero <= 151).map(e => ({ id: e.id, numero: e.numero, interno: g.interno(e.numero) }))); } catch { sprites = null; }
+    if (g.gen === 2) try { sprites = extraerSprites2(datos, g.o.stats, r.paquete.especies.filter(e => !e.forma_de).map(e => ({ id: e.id, indice: e.numero, forma: 0 }))); } catch { sprites = null; }
+    return { ...r, sprites, info: { titulo: g.titulo, codigo: g.codigo, juego: fg.nombre, familia: fg.fam, idioma: 'es', nuevos: { especies: 0, movimientos: 0, habilidades: 0 } } };
   }
   if (esGBA(cab)) {
     gba = abrirGBA(await leer(0, 0x2000000));
@@ -656,6 +663,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // ---- sprites (solo para este dispositivo)
   let sprites = null;
   if (F.gen === 5) try { sprites = extraerSprites5(narc(await rom.archivo('a/0/0/4')), fam, paraSprites); } catch { sprites = null; }
+  if (F.gen === 4) try { sprites = extraerSprites4(narc(await rom.archivo(fam === 'pt' ? 'poketool/pokegra/pl_pokegra.narc' : 'a/0/0/4')), paraSprites); } catch { sprites = null; }
+  if (F.gen === 3) try { sprites = extraerSprites3(gba.datos, paraSprites); } catch { sprites = null; }
 
   avisos.push('Naturalezas tomadas del juego oficial (no cambian en los hacks).');
   if (fam === 'b2w2') avisos.push('Los movimientos de los tutores de Negro 2/Blanco 2 aún no se leen de la ROM.');

@@ -1,12 +1,13 @@
 <script>
   import EditorEquipo from './EditorEquipo.svelte';
   import EditorZona from './EditorZona.svelte';
-  import { guardarSprites } from '../lib/sprites.svelte.js';
+  import { guardarSprites, sprites } from '../lib/sprites.svelte.js';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
   import { escribirGen5 } from '../lib/rom/gen5-escritura.js';
   import { crearBPSPaginas, crc32Archivo } from '../lib/rom/nds-escritura.js';
   import { contarCambios, cargarResuelto } from '../lib/datos.js';
+  import { listarRoms, guardarRom, leerRomGuardada, borrarRom } from '../lib/biblioteca.js';
   // hack: { hijo, base } si el juego activo es una copia editable de una ROM leída; si no, null
   let { ix, ed, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
 
@@ -14,6 +15,42 @@
   let resultado = $state.raw(null);
   const hex = n => n.toString(16).padStart(8, '0');
   const ROM = 'Extraído de la ROM del usuario';
+
+  // ---- Juegos base guardados en este dispositivo
+  let roms = $state([]), guardarEnDispositivo = $state(true), avisoBiblio = $state('');
+  const refrescarRoms = async () => { roms = await listarRoms(); };
+  $effect(() => { refrescarRoms(); });
+  const crcHack = $derived(hack?.base.manifiesto.lectura?.crc32 != null ? hex(hack.base.manifiesto.lectura.crc32) : null);
+  const romGuardada = $derived(crcHack ? roms.find(r => r.crc === crcHack) : null);
+  async function desdeBiblioteca(r) {
+    error = ''; avisoBiblio = '';
+    paso = 'Abriendo la ROM guardada…';
+    const f = await leerRomGuardada(r.crc);
+    paso = '';
+    if (!f) { error = 'No se encuentra esa ROM en este dispositivo (puede que el navegador la haya borrado). Quítala de la lista y vuelve a cargarla.'; return; }
+    await empezar(f, r.crc);
+  }
+  async function quitarRom(r) {
+    if (!confirm(`¿Quitar «${r.juego}» (${r.archivo}) de este dispositivo?\n\nTus hacks no se borran; para generar uno de ellos tendrás que volver a elegir la ROM.`)) return;
+    await borrarRom(r.crc); await refrescarRoms();
+  }
+
+  // Sprites de un hack creado antes de que la app supiera leerlos (o si el navegador los borró)
+  async function leerSprites(file = null) {
+    error = '';
+    try {
+      const crcBase = hack.base.manifiesto.lectura?.crc32;
+      let f = file ?? (romSesion?.crc === crcBase ? romSesion.file : null);
+      if (!f && romGuardada) f = await leerRomGuardada(romGuardada.crc);
+      if (!f) return;
+      if (await huella(f) !== crcBase) throw new Error('Esta ROM no es la misma con la que empezaste el hack.');
+      paso = 'Leyendo los sprites…';
+      const r = await leerRomGen5(lectorDeArchivo(f), mapaBase, await cargarNombres(), cargarOficial, { id: hack.base.manifiesto.id, nombre: '' });
+      if (r.sprites) await guardarSprites(hack.base.manifiesto.id, r.sprites);
+      else error = 'No se han encontrado sprites que la app sepa leer en esta ROM.';
+    } catch (e) { error = e.message; }
+    paso = '';
+  }
 
   async function huella(file) {
     if (romSesion?.file === file) return romSesion.crc;
@@ -24,10 +61,12 @@
   }
 
   // 1. Empezar un hack desde una ROM limpia
-  async function empezar(file) {
+  async function empezar(file, crcGuardado = null) {
     if (!file) return;
-    error = ''; soltarResultado();
+    error = ''; avisoBiblio = ''; soltarResultado();
     try {
+      // Una ROM de la biblioteca ya está comprobada: no hace falta recalcular su huella
+      if (crcGuardado) romSesion = { file, crc: parseInt(crcGuardado, 16) };
       const crc = await huella(file);
       const idBase = `rom-${hex(crc)}`;
       let base = importados.find(p => p.manifiesto.id === idBase);
@@ -40,6 +79,11 @@
         if (r.sprites) await guardarSprites(idBase, r.sprites);
         await guardarPaqueteRom(p, { sinElegir: true });
         base = p;
+      }
+      if (!crcGuardado && guardarEnDispositivo && !roms.some(r => r.crc === hex(crc))) {
+        paso = 'Guardando la ROM en este dispositivo…';
+        try { await guardarRom(file, { crc: hex(crc), juego: base.manifiesto.nombre.replace(/ \(ROM.*$/, '') }); await refrescarRoms(); }
+        catch (e) { avisoBiblio = `La ROM no se ha podido guardar en este dispositivo (${e.message}). El hack se crea igual; para generarlo tendrás que volver a elegirla.`; }
       }
       const n = (nombre.trim() || `Mi hack de ${base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}`);
       await crearHack(`hack-${Date.now().toString(36)}`, n, idBase);
@@ -60,7 +104,8 @@
     error = ''; soltarResultado();
     try {
       const crcBase = hack.base.manifiesto.lectura?.crc32;
-      const f = file ?? romSesion?.file;
+      let f = file ?? (romSesion?.crc === crcBase ? romSesion?.file : null);
+      if (!f && romGuardada) { paso = 'Abriendo la ROM guardada…'; f = await leerRomGuardada(romGuardada.crc); if (f) romSesion = { file: f, crc: crcBase }; }
       if (!f) throw new Error('Elige la ROM base.');
       const crc = await huella(f);
       if (crcBase != null && crc !== crcBase) { romSesion = null; throw new Error('Esta ROM no es la misma con la que empezaste el hack. Elige la ROM original (sin modificar).'); }
@@ -126,8 +171,23 @@
     <div class="archivo">
       <div class="arch-cab"><span class="paso">1</span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
       <label class="campo">Nombre del hack<input bind:value={nombre} placeholder="Mi hack" aria-label="Nombre del nuevo hack" /></label>
+      {#if roms.length}
+        <p class="eleccion">Desde un juego guardado en este dispositivo:</p>
+        <ul class="biblio">
+          {#each roms as r (r.crc)}
+            <li>
+              <span class="nom"><b>{r.juego}</b><small>{r.archivo} · {kb(r.tamano)}</small></span>
+              <button class="mini prim-mini" disabled={!!paso} onclick={() => desdeBiblioteca(r)}>Crear hack</button>
+              <button class="mini" disabled={!!paso} onclick={() => quitarRom(r)} aria-label="Quitar {r.juego} de este dispositivo">Quitar</button>
+            </li>
+          {/each}
+        </ul>
+        <p class="eleccion">O desde otra ROM:</p>
+      {/if}
       <label class="boton-archivo">Elegir ROM (.gb, .gbc, .gba o .nds)<input type="file" disabled={!!paso} onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; empezar(f); }} /></label>
+      <label class="chk guardar"><input type="checkbox" bind:checked={guardarEnDispositivo} /> Guardar la ROM en este dispositivo para no tener que elegirla otra vez</label>
     </div>
+    {#if avisoBiblio}<p class="nota aviso">{avisoBiblio}</p>{/if}
     {#if hacks.length}
       <h2>Tus hacks</h2>
       <ul class="lista">
@@ -144,6 +204,12 @@
       <div class="arch-cab"><span class="paso">✓</span><div><b>{hack.hijo.manifiesto.nombre}</b><small>Basado en {hack.base.manifiesto.nombre}</small></div></div>
     </div>
     <h2>Editar</h2>
+    {#if !sprites.conjunto}
+      <p class="nota">Este hack todavía no tiene sprites.
+        {#if romGuardada || (romSesion && romSesion.crc === hack.base.manifiesto.lectura?.crc32)}<button class="enlace" disabled={!!paso} onclick={() => leerSprites()}>Leerlos de la ROM</button>
+        {:else}<label class="enlace sel">Elige la ROM base para leerlos<input type="file" disabled={!!paso} onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; leerSprites(f); }} /></label>{/if}
+      </p>
+    {/if}
     <p class="sub">{contarCambios(hack.hijo) === 1 ? '1 cambio guardado' : `${contarCambios(hack.hijo)} cambios guardados`}. Abre un Pokémon o un movimiento y pulsa «Editar»; los entrenadores y los Pokémon salvajes se editan más abajo.</p>
     <div class="acciones">
       <button onclick={() => irVista('pokedex')}>Pokémon</button>
@@ -209,8 +275,8 @@
     {/if}
 
     <h2>Generar ROM</h2>
-    {#if romSesion && romSesion.crc === hack.base.manifiesto.lectura?.crc32}
-      <p class="sub">ROM base lista: {romSesion.file.name}</p>
+    {#if romGuardada || (romSesion && romSesion.crc === hack.base.manifiesto.lectura?.crc32)}
+      <p class="sub">ROM base lista: {romGuardada ? `${romGuardada.archivo} (guardada en este dispositivo)` : romSesion.file.name}</p>
       <div class="acciones"><button class="prim" disabled={!!paso} onclick={() => generar()}>Generar ROM y parche</button></div>
     {:else}
       <p class="sub">Elige la ROM original con la que empezaste este hack ({hack.base.manifiesto.lectura?.archivo ?? 'sin modificar'}).</p>
@@ -238,6 +304,15 @@
   .hack h2 { margin-top: 22px; }
   .campo { display: grid; gap: 4px; margin-bottom: 10px; font-size: 14px; color: var(--muted, #666); }
   .campo input { width: 100%; }
+  .eleccion { font-size: 13.5px; color: var(--sub); margin: 12px 0 6px; }
+  .biblio { list-style: none; padding: 0; margin: 0 0 4px; display: grid; gap: 6px; }
+  .biblio li { display: flex; align-items: center; gap: 8px; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 12px; }
+  .biblio .nom { display: grid; flex: 1; line-height: 1.25; }
+  .biblio small { color: var(--sub); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prim-mini { background: var(--red) !important; border-color: var(--red) !important; color: #fff !important; }
+  .sel { position: relative; overflow: hidden; display: inline-block; }
+  .sel input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .guardar { font-size: 14px; color: var(--sub); margin-top: 6px; }
   .resultado { margin-top: 14px; padding: 12px; border: 1px solid color-mix(in srgb, var(--good) 45%, var(--line)); border-radius: var(--r); background: var(--card); }
   .resultado h3 { margin: 0 0 10px; }
   .aviso-bloque { margin-top: 10px; padding: 10px; border-radius: 10px; background: color-mix(in srgb, #e0a100 14%, transparent); }
