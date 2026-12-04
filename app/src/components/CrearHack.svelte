@@ -2,6 +2,7 @@
   import EditorEquipo from './EditorEquipo.svelte';
   import Icono from './Icono.svelte';
   import Cambios from './Cambios.svelte';
+  import Division from './Division.svelte';
   import EditorZona from './EditorZona.svelte';
   import EvolucionesFaciles from './EvolucionesFaciles.svelte';
   import ObjetosMapa from './ObjetosMapa.svelte';
@@ -253,6 +254,7 @@
   ] : []);
   const herramientas = $derived(hack ? [
     ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'aleatorio', t: 'Aleatorio', d: 'Salvajes, entrenadores, iniciales' }] : []),
+    ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activada: categoría por movimiento' : 'Categoría por movimiento' }] : []),
     ...(sinCombate && espacioEnt ? [{ k: 'dificultad', t: 'Dificultad', d: 'Sube niveles y refuerza jefes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Quita las de intercambio' },
@@ -489,6 +491,8 @@
             {#if resultado.cambios.length}<details><summary>Qué se ha escrito</summary><ul>{#each resultado.cambios as c}<li>{c}</li>{/each}</ul></details>{/if}
           </div>
         {/if}
+      {:else if seccion === 'categorias'}
+        <Division {ix} {ed} {hack} {cargarOficial} />
       {:else if seccion === 'cambios'}
         <Cambios {hack} {ix} {ed} />
       {/if}

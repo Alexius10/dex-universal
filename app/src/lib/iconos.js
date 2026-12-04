@@ -15,6 +15,7 @@ export const ICONOS = {
   nuzlocke: '<path d="M12 3 20 6v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="m9 12 2 2 4-4"/>',
   evoluciones: '<path d="M7 20V9"/><path d="m3 13 4-4 4 4"/><path d="M17 15V4"/><path d="m13 8 4-4 4 4"/>',
   generar: '<path d="m14 4 6 6-3 3-6-6z"/><path d="M11 7 4 14l3 3 7-7"/><path d="M3 21h8"/>',
+  categorias: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 21 21 3"/><path d="M7 8h3"/><path d="M14 16h3"/><path d="M15.5 14.5v3"/>',
   cambios: '<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/><circle cx="18" cy="16" r="3"/>',
   efectos: '<path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="m5.6 5.6 2.1 2.1"/><path d="m16.3 16.3 2.1 2.1"/><circle cx="12" cy="12" r="3"/>',
   // Navegación principal

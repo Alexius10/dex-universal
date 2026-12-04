@@ -211,6 +211,7 @@ export function contarCambios(hijo) {
   for (const s of SECCIONES) n += (hijo[s] ?? []).length;
   for (const f of Object.values(hijo.tabla_tipos ?? {})) n += Object.keys(f).length;
   for (const l of Object.values(hijo.eliminar ?? {})) n += l.length;
+  n += Object.keys(hijo.reglas ?? {}).length;
   return n;
 }
 

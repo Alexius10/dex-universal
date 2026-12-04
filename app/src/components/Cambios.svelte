@@ -18,6 +18,7 @@
   const obj = id => (id ? nObj.get(id) ?? id : 'nada');
   const equipoTxt = eq => (eq ?? []).map(m => `${nEsp(m.especie)} ${m.nivel}`).join(' · ');
   const flecha = (a, b) => `${a ?? '—'} → ${b ?? '—'}`;
+  const CAT = { fisico: 'Físico', especial: 'Especial', estado: 'Estado' };
   const CAMPOS_MOV = { potencia: 'Potencia', precision: 'Precisión', pp: 'PP', prioridad: 'Prioridad' };
 
   // Líneas de resumen de lo que cambia en una entidad (b = juego base, c = ahora, d = diferencia guardada)
@@ -37,7 +38,7 @@
       const n = Object.keys(CAMPOS_MOV).filter(x => usar(x)).map(x => `${CAMPOS_MOV[x]} ${flecha(b[x], c[x])}`);
       if (n.length) out.push(n.join(', '));
       if (usar('efecto')) out.push(`Probabilidad del efecto: ${flecha(b.efecto?.probabilidad, c.efecto?.probabilidad)} %`);
-      if (usar('categoria')) out.push('Categoría');
+      if (usar('categoria')) out.push(`Categoría: ${CAT[b.categoria] ?? 'según el tipo'} → ${CAT[c.categoria] ?? 'según el tipo'}`);
       usar('descripcion_de'); usar('descripcion_cambio');
       if (usar('descripcion')) out.push('Descripción');
     } else if (s === 'entrenadores') {
@@ -97,7 +98,7 @@
   const mult = v => (v === 0 ? '×0' : v === 0.5 ? '×½' : v === 0.25 ? '×¼' : `×${v}`);
 </script>
 
-{#if !grupos.length && !celdas.length && !eliminados}
+{#if !grupos.length && !celdas.length && !eliminados && !hack.hijo.reglas?.categoria_dano}
   <div class="vacio">
     <Icono n="cambios" tam={32} />
     <p><b>Todavía no has cambiado nada.</b><br />Elige una sección para empezar; cada cambio aparecerá aquí.</p>
@@ -136,6 +137,15 @@
         </li>
       {/each}
     </ul>
+  </section>
+{/if}
+{#if hack.hijo.reglas?.categoria_dano}
+  <section class="grupo">
+    <header><span class="g-ico"><Icono n="categorias" tam={20} /></span><h3>Reglas</h3><span class="n">1</span></header>
+    <ul><li>
+      <div class="txt"><b>División física/especial</b><small>Cada movimiento usa su propia categoría en vez de la de su tipo</small></div>
+      <button class="volver-o" disabled={ocupado} onclick={() => ed.division(false)} aria-label="Volver al original: división física/especial" title="Volver al original (quita también las categorías cambiadas)"><Icono n="original" tam={18} /></button>
+    </li></ul>
   </section>
 {/if}
 {#if eliminados}<p class="nota">{eliminados === 1 ? 'Hay 1 elemento eliminado' : `Hay ${eliminados} elementos eliminados`}; se recuperan desde Juegos.</p>{/if}

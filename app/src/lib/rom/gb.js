@@ -7,6 +7,7 @@ import { leerSalvajes2, escribirSalvajes2, localizar2, nombresLugares } from './
 import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js';
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
+import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
 
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const BANCO = 0x4000;
@@ -197,6 +198,14 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
       efecto: efectoGB(of, gen === 2 ? d[r + 6] : null), descripcion: of?.descripcion ?? '', descripcion_de: null, descripcion_cambio: false,
     });
   }
+  // División física/especial añadida por Fragua (v0.46): la categoría sale de la tabla del parche
+  const reglas = structuredClone(oficial.reglas);
+  const divEsp = familiaGB(g).fam === 'cristal' ? leerCategorias2(d) : null;
+  if (divEsp) {
+    reglas.categoria_dano = 'por_movimiento';
+    for (const m of movimientos) if (m.categoria !== 'estado') { const k = +Object.entries(mapa.movimientos).find(([, v]) => v === m.id)?.[0]; m.categoria = divEsp.has(k) ? 'especial' : 'fisico'; }
+    avisos.push('Esta ROM ya lleva la división física/especial: la categoría de cada movimiento se lee de su tabla.');
+  }
   // ---- MT/MO (1.ª: 50 MT + 5 MO; 2.ª: 50 MT + 7 MO + 3 tutores de Cristal)
   const nMT = 50, nMO = gen === 1 ? 5 : 7, nTut = gen === 2 ? 3 : 0;
   const listaMT = [...d.subarray(o.mt, o.mt + nMT + nMO + nTut)];
@@ -301,7 +310,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   return {
     paquete: {
       manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, lectura: espacioEnt ? { espacio_entrenadores: espacioEnt, espacio_entrenadores_banco: espacioBanco } : {}, notas: avisos.join(' ') },
-      reglas: structuredClone(oficial.reglas), tipos, tabla_tipos: structuredClone(oficial.tabla_tipos ?? {}),
+      reglas, tipos, tabla_tipos: structuredClone(oficial.tabla_tipos ?? {}),
       especies, movimientos, habilidades: [], entrenadores, naturalezas: [], objetos, zonas, objetos_mapa, tiendas, regalos,
       maquinas: maquinas.filter(m => m.movimiento), tutores_gb: tutores,
       indices_juego: { especies: indicesEsp, movimientos: Object.fromEntries(movimientos.map(m => [Object.entries(mapa.movimientos).find(([, v]) => v === m.id)?.[0], m.id])), objetos: { ...mapa.objetos, ...objExtra } },
@@ -424,6 +433,8 @@ export function escribirGB(buffer, base, editado) {
     if (hechos.length) cambios.push(`${e.nombre}: ${hechos.join(', ')}`);
     if (e.nombre !== o0.nombre) noAplicados.push(`${e.nombre}: el cambio de nombre todavía no se escribe en la ROM.`);
   }
+  // División física/especial (solo Cristal): el parche y la tabla se escriben tras los movimientos
+  const division = editado.reglas?.categoria_dano === 'por_movimiento' && familiaGB(g).fam === 'cristal';
   for (const m of editado.movimientos) {
     const o0 = bMov.get(m.id);
     if (!o0) { noAplicados.push(`${m.nombre}: es un movimiento nuevo; no se pueden añadir.`); continue; }
@@ -441,11 +452,27 @@ export function escribirGB(buffer, base, editado) {
         else { if (!(Number.isInteger(pE) && pE >= 1 && pE <= 100)) throw new Error('probabilidad del efecto fuera de rango (1-100)'); poner(r + 6, [Math.floor((pE * 255) / 100)]); hechos.push('probabilidad del efecto'); }
       }
       if ((m.efecto?.codigo ?? null) !== (o0.efecto?.codigo ?? null)) noAplicados.push(`${m.nombre}: el tipo de efecto secundario no se puede cambiar.`);
-      if (m.categoria !== o0.categoria) noAplicados.push(`${m.nombre}: en la ${gen}.ª generación la categoría depende del tipo; no se puede elegir.`);
+      if (m.categoria !== o0.categoria && !division) noAplicados.push(`${m.nombre}: en la ${gen}.ª generación la categoría depende del tipo; no se puede elegir (actívalo con la herramienta Físico/Especial, solo en Cristal).`);
       if (m.prioridad !== o0.prioridad) noAplicados.push(`${m.nombre}: la prioridad va ligada al efecto en la ${gen}.ª generación; no se puede cambiar.`);
     } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
     if (hechos.length) cambios.push(`${m.nombre}: ${hechos.join(', ')}`);
   }
+  if (division) {
+    const loc = localizarCategorias2(d);
+    if (!loc) noAplicados.push('División física/especial: no se reconoce el código de combate de esta ROM (¿no es una copia limpia de Cristal?).');
+    else {
+      const catTipo = new Map(base.tipos.map(t => [t.id, t.categoria]));
+      const porK = new Map(editado.movimientos.map(m => [iMov.get(m.id), m]));
+      const especial = k => { const m = porK.get(k); if (!m) return false; return (m.categoria && m.categoria !== 'estado' ? m.categoria : catTipo.get(m.tipo)) === 'especial'; };
+      const antes = leerCategorias2(d);
+      escribirCategorias2(d, loc, especial, poner);
+      const despues = leerCategorias2(d);
+      if (!antes || [...despues].join() !== [...antes].join()) {
+        const n = editado.movimientos.filter(m => m.categoria !== 'estado' && especial(iMov.get(m.id))).length;
+        cambios.push(`División física/especial: ${n} movimientos especiales, el resto físicos (cálculo de daño, críticos, Contraataque, Manto Espejo y su IA)`);
+      }
+    }
+  } else if (editado.reglas?.categoria_dano === 'por_movimiento' && base.reglas?.categoria_dano !== 'por_movimiento') noAplicados.push('División física/especial: por ahora solo se puede añadir en Cristal.');
   // Entrenadores
   if (!igual(editado.entrenadores ?? [], base.entrenadores ?? [])) {
     if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los entrenadores de este juego todavía no se escriben en la ROM.');

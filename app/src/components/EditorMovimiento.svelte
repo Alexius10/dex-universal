@@ -1,16 +1,18 @@
 <script>
-  import { EFECTO } from '../lib/ui.js';
+  import { EFECTO, categoriaMov } from '../lib/ui.js';
   import TipoBadge from './TipoBadge.svelte';
   import Icono from './Icono.svelte';
   // v0.42: «antes» de cada campo respecto al juego base (orig) y Deshacer
   let { ix, m, guardar, cerrar, orig = null } = $props();
   let f = $state(structuredClone($state.snapshot(m)));
   const inicio = structuredClone($state.snapshot(f));
-  const tocado = $derived(JSON.stringify($state.snapshot(f)) !== JSON.stringify(inicio) || cat !== (m.categoria ?? ''));
-  function deshacer() { f = structuredClone(inicio); cat = m.categoria ?? ''; error = ''; }
+  const tocado = $derived(JSON.stringify($state.snapshot(f)) !== JSON.stringify(inicio) || cat !== catIni);
+  function deshacer() { f = structuredClone(inicio); cat = catIni; error = ''; }
   const antes = k => { if (!orig) return null; const o = orig[k], v = f[k] === '' ? null : f[k] == null ? null : Number(f[k]); return (o ?? null) !== v ? (o ?? '—') : null; };
   const porTipo = ix.reglas.categoria_dano === 'por_tipo';
-  let cat = $state(m.categoria ?? '');
+  // Con categoría por movimiento, la que no está fijada parte de la de su tipo
+  const catIni = m.categoria ?? (porTipo ? '' : categoriaMov(ix, m) ?? 'fisico');
+  let cat = $state(catIni);
   let error = $state('');
   const num = (v, min, max, nombre, nulo = true) => {
     if (v === '' || v == null) { if (nulo) return null; throw new Error(`${nombre}: obligatorio.`); }
@@ -23,14 +25,14 @@
     try {
       if (!f.nombre.trim()) throw new Error('El nombre no puede estar vacío.');
       const out = { ...$state.snapshot(f), nombre: f.nombre.trim(),
-        categoria: porTipo ? (cat === 'estado' ? 'estado' : null) : (cat || null),
+        categoria: porTipo ? (cat === 'estado' ? 'estado' : null) : (!m.categoria && cat === ix.tipos.get(f.tipo)?.categoria ? null : cat || null),
         potencia: num(f.potencia, 1, 255, 'Potencia'), precision: num(f.precision, 1, 100, 'Precisión'),
         pp: num(f.pp, 1, 64, 'PP', false), prioridad: num(f.prioridad, -7, 5, 'Prioridad', false),
         descripcion: (f.descripcion ?? '').trim() };
       if (m.efecto?.probabilidad != null) out.efecto = { ...m.efecto, probabilidad: num(f.efecto?.probabilidad, 1, 100, 'Probabilidad del efecto', false) };
       // Si se reescribe la descripción, deja de ser texto de otro juego
       if (out.descripcion !== (m.descripcion ?? '')) { out.descripcion_de = null; out.descripcion_cambio = false; }
-      if (!porTipo && !out.categoria) throw new Error('Elige una categoría.');
+      if (!porTipo && !cat) throw new Error('Elige una categoría.');
       guardar(out);
     } catch (e) { error = e.message; }
   }

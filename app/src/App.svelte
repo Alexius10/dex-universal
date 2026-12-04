@@ -149,6 +149,18 @@
     guardar: (s, ent) => aplicar(fijarEntidad(edHijo, edBase, s, ent)),
     guardarVarios: (s, lista) => { let h = edHijo; for (const ent of lista) h = fijarEntidad(h, edBase, s, ent); return aplicar(h); },
     restaurar: (s, id) => aplicar(restaurarEntidad(edHijo, s, id)),
+    // División física/especial (Cristal): activa la regla y guarda las categorías dadas; al desactivar, quita también las categorías de los movimientos
+    division: (activar, lista = []) => {
+      let h = structuredClone(edHijo);
+      if (activar) h.reglas = { ...(h.reglas ?? {}), categoria_dano: 'por_movimiento' };
+      else {
+        if (h.reglas) { delete h.reglas.categoria_dano; if (!Object.keys(h.reglas).length) delete h.reglas; }
+        h.movimientos = (h.movimientos ?? []).map(({ categoria, ...r }) => r).filter(m => Object.keys(m).length > 1);
+        if (!h.movimientos.length) delete h.movimientos;
+      }
+      for (const ent of lista) h = fijarEntidad(h, edBase, 'movimientos', ent);
+      return aplicar(h);
+    },
     restaurarSeccion: s => { const h = structuredClone(edHijo); delete h[s]; return aplicar(h); },
     original: (s, id) => edBase?.[s]?.find(e => e.id === id) ?? null,
     celda: (a, d, v) => aplicar(fijarCelda(edHijo, edBase, a, d, v)),
