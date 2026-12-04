@@ -1,10 +1,11 @@
 <script>
+  import Icono from './Icono.svelte';
   import Sprite from './Sprite.svelte';
   import { sprites } from '../lib/sprites.svelte.js';
   import TipoBadge from './TipoBadge.svelte';
   import { normalizar } from '../lib/ui.js';
   let { ix, abrir, ed, filtro = $bindable({ texto: '', tipo: '', formas: true, mod: false, cambios: false }) } = $props();
-  let nombreNuevo = $state('');
+  let nombreNuevo = $state(''), creando = $state(false);
   const lista = $derived.by(() => {
     const q = normalizar(filtro.texto.trim());
     return ix.p.especies.filter(e =>
@@ -24,9 +25,10 @@
   <label class="chk"><input type="checkbox" bind:checked={filtro.formas} /> Formas</label>
   {#if ed.activo}<label class="chk"><input type="checkbox" bind:checked={filtro.mod} /> Solo modificados</label>{/if}
   {#if ix.ref}<label class="chk"><input type="checkbox" bind:checked={filtro.cambios} /> Solo con cambios</label>{/if}
+  {#if ed.activo}<button type="button" class="nuevo-btn" aria-expanded={creando} onclick={() => (creando = !creando)}><Icono n="mas" tam={18} grosor={2.2} />Nuevo Pokémon</button>{/if}
 </div>
-{#if ed.activo}
-  <form class="nuevo" onsubmit={ev => { ev.preventDefault(); if (nombreNuevo.trim()) { ed.crearEspecie(nombreNuevo.trim()); nombreNuevo = ''; } }}>
+{#if ed.activo && creando}
+  <form class="nuevo" onsubmit={ev => { ev.preventDefault(); if (nombreNuevo.trim()) { ed.crearEspecie(nombreNuevo.trim()); nombreNuevo = ''; creando = false; } }}>
     <input placeholder="Nombre del nuevo Pokémon" aria-label="Nombre del nuevo Pokémon" bind:value={nombreNuevo} />
     <button type="submit" disabled={!nombreNuevo.trim()}>Crear Pokémon</button>
   </form>

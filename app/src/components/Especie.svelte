@@ -73,7 +73,7 @@
         {#each ix.reglas.stats as s}
           {@const o = dif?.stats?.[s]}
           <tr><th>{STAT_NOMBRE[s] ?? s}</th><td class="n" class:cambiado={o !== undefined}>{e.stats[s] ?? '—'}</td>
-            <td class="bar"><span style:width={Math.min(100, (e.stats[s] ?? 0) / 2.55) + '%'} class:alta={(e.stats[s] ?? 0) >= 100} class:baja={(e.stats[s] ?? 0) < 60}></span></td>
+            <td class="bar"><span style:width={Math.min(100, (e.stats[s] ?? 0) / 2.55) + '%'} class:alta={(e.stats[s] ?? 0) >= 120} class:media={(e.stats[s] ?? 0) >= 80 && (e.stats[s] ?? 0) < 120} class:baja={(e.stats[s] ?? 0) < 50}></span></td>
             {#if dif?.stats}<td class="ofi">{#if o !== undefined}<span class:sube={e.stats[s] > o}>{e.stats[s] > o ? '▲' : '▼'} oficial {o}</span>{/if}</td>{/if}</tr>
         {/each}
         <tr class="total"><th>Total</th><td class="n" class:cambiado={!!dif?.stats}>{total}</td><td></td>{#if dif?.stats}{@const ot = Object.entries(e.stats).reduce((a, [s, v]) => a + (dif.stats[s] ?? v), 0)}<td class="ofi">{ot !== total ? `oficial ${ot}` : ''}</td>{/if}</tr>
@@ -146,7 +146,7 @@
             {@const antes = nuevo && pestana === 'nivel' ? dif.nivelAntes.get(f.mv) : undefined}
             <tr onclick={() => abrir('movimiento', m.id)} class="click">
               <td class="et">{f.etiqueta}</td><td><button class="enlace">{m.nombre}</button>{#if nuevo}{' '}<span class="tag-cambio">{antes !== undefined ? `antes nv. ${antes}` : 'nuevo'}</span>{/if}</td><td><TipoBadge {ix} id={m.tipo} peque /></td>
-              <td class="colcat">{CATEGORIA[categoriaMov(ix, m)]?.slice(0, 3) ?? '—'}</td><td class="n">{m.potencia ?? '—'}</td><td class="n">{m.precision ?? '—'}</td>
+              <td class="colcat">{#if CATEGORIA[categoriaMov(ix, m)]}<span class="cat cat-{categoriaMov(ix, m)}">{CATEGORIA[categoriaMov(ix, m)].slice(0, 3)}</span>{:else}—{/if}</td><td class="n">{m.potencia ?? '—'}</td><td class="n">{m.precision ?? '—'}</td>
             </tr>
           {/if}
         {:else}<tr><td colspan="6" class="sub">Ninguno.</td></tr>{/each}

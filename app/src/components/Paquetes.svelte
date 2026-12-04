@@ -4,6 +4,7 @@
   // Colores claros (Amarillo, Oro…): texto oscuro encima para que se lea
   const claro = hex => { if (!hex) return false; const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150; };
   import { contarCambios } from '../lib/datos.js';
+  import Icono from './Icono.svelte';
   let { indice, importados, actual, validacion, elegir, importar, borrar, crearHack, hijoActivo, restaurarEliminado, nombreBase, mensaje } = $props();
   let input;
   let baseNuevo = $state(actual), nombreNuevo = $state(''), errNuevo = $state('');
@@ -55,8 +56,6 @@
   }
 </script>
 
-<h1>Juegos</h1>
-<p class="sub">El juego activo decide qué datos ves en Pokédex, Movimientos y Tipos, y con qué datos se valida tu partida.</p>
 
 {#if importados.length}
   <section>
@@ -64,7 +63,7 @@
     <ul class="juegos">
       {#each importados as p (p.manifiesto.id)}
         <li class:on={actual === p.manifiesto.id}>
-          <button class="juego-item" onclick={() => elegir(p.manifiesto.id)}><b>{p.manifiesto.nombre}</b><small>{origen(p)}</small></button>
+          <button class="juego-item" onclick={() => elegir(p.manifiesto.id)}><span class="j-ico" class:hack={!!p.manifiesto.extiende}><Icono n={p.manifiesto.extiende ? 'hack' : 'rom'} tam={20} /></span><span class="j-txt"><b>{p.manifiesto.nombre}</b><small>{origen(p)}</small></span>{#if actual === p.manifiesto.id}<span class="activo">Activo</span>{/if}</button>
           <button class="peq" onclick={() => quitar(p)} aria-label={`Quitar ${p.manifiesto.nombre}`}>Quitar</button>
         </li>
       {/each}
@@ -75,7 +74,7 @@
 {#if hijoActivo}
   <section class="tarjeta-sec">
     <h2>{hijoActivo.manifiesto.nombre}</h2>
-    <p class="sub">Copia editable de {todos.find(p => p.id === hijoActivo.manifiesto.extiende)?.nombre ?? hijoActivo.manifiesto.extiende} · {nCambios(hijoActivo)}. Edita desde las fichas (botón Editar) y la tabla de tipos.</p>
+    <p class="sub">Copia editable de {todos.find(p => p.id === hijoActivo.manifiesto.extiende)?.nombre ?? hijoActivo.manifiesto.extiende} · {nCambios(hijoActivo)}. Se edita desde Hack, las fichas (botón Editar) y la tabla de tipos.</p>
     <p class="nota">Solo cambia los datos que usa la app; no modifica tu ROM ni tu partida.</p>
     <div class="acciones">
       <button onclick={copiar}>Copiar JSON</button>
@@ -134,5 +133,10 @@
 <p class="version">Fragua {VERSION}</p>
 
 <style>
+  .juego-item { display: flex !important; align-items: center; gap: 12px; }
+  .j-ico { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 11px; background: var(--hundido); color: var(--sub); }
+  .j-ico.hack { background: var(--red-suave); color: var(--red2); }
+  .j-txt { display: grid; gap: 2px; min-width: 0; flex: 1; text-align: left; }
+  .activo { font: 700 12px var(--texto); color: var(--red2); background: var(--red-suave); border-radius: 99px; padding: 4px 9px; }
   .version { margin-top: 28px; font-size: 13px; color: var(--sub); text-align: center; }
 </style>

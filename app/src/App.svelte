@@ -21,6 +21,14 @@
   import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, generarPID, aplicarIdentidad, plantillaNueva } from './lib/sav/pk5.js';
 
   const VISTAS = [['hack', 'Hack'], ['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['juegos', 'Juegos']];
+  // Cabecera de cada pantalla principal (v0.44); {j} = juego activo
+  const CABECERAS = {
+    pokedex: ['Pokédex', 'Pokémon de {j}. Toca uno para ver o editar su ficha.'],
+    movimientos: ['Movimientos', 'Movimientos de {j}. Toca uno para ver o editar su ficha.'],
+    tipos: ['Tipos', 'Tabla de tipos de {j} y calculadora de debilidades.'],
+    partida: ['Partida', 'Abre tu archivo de guardado (.sav) para ver y editar tu equipo y tus cajas.'],
+    juegos: ['Juegos', 'El juego activo decide qué datos ves en Pokédex, Movimientos y Tipos, y con qué datos se valida tu partida.'],
+  };
   const ICONOS = {
     hack: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
     partida: 'M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7',
@@ -362,6 +370,12 @@
   {#if error}<p class="error">{error}</p>{/if}
   {#if baseSprites && !cargando}<AvisoSprites base={baseSprites} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} />{/if}
   {#if cargando}<p class="sub">Cargando {nombreActual}…</p>{/if}
+  {#if !detalle && CABECERAS[vista] && !(vista === 'partida' && sav)}
+    <header class="pag-cab">
+      <span class="t-ico"><Icono n={vista} tam={24} /></span>
+      <div><h1>{CABECERAS[vista][0]}</h1><small>{CABECERAS[vista][1].replace('{j}', nombreActual.replace(/^Pokémon:? /, ''))}</small></div>
+    </header>
+  {/if}
   {#if ix}
     {#if detalle}
       {#key pila.length}<div class="entra-lado">

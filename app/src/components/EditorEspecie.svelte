@@ -21,6 +21,7 @@
   const conOculta = Number(String(ix.reglas.motor ?? 'gen9').replace(/\D/g, '')) >= 5;
   const inicioH = [...h], inicioHo = ho;
   function deshacer() { f = structuredClone(inicio.f); t1 = inicio.t1; t2 = inicio.t2; h = [...inicioH]; ho = inicioHo; error = ''; }
+  // Mismos cortes que la ficha: < 50 rojo, 50-79 ámbar, 80-119 verde claro, ≥ 120 verde
   const color = v => (v >= 120 ? 'alta' : v >= 80 ? 'media' : v >= 50 ? 'baja' : 'muybaja');
   function enviar(ev) {
     ev.preventDefault(); error = '';
