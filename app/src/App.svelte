@@ -141,6 +141,7 @@
     guardar: (s, ent) => aplicar(fijarEntidad(edHijo, edBase, s, ent)),
     guardarVarios: (s, lista) => { let h = edHijo; for (const ent of lista) h = fijarEntidad(h, edBase, s, ent); return aplicar(h); },
     restaurar: (s, id) => aplicar(restaurarEntidad(edHijo, s, id)),
+    original: (s, id) => edBase?.[s]?.find(e => e.id === id) ?? null,
     celda: (a, d, v) => aplicar(fijarCelda(edHijo, edBase, a, d, v)),
     celdaModificada: (a, d) => edHijo?.tabla_tipos?.[a]?.[d] !== undefined,
     eliminar: async (s, id) => { await aplicar(eliminarEntidad(edHijo, edBase, s, id)); pila = pila.filter(x => x.id !== id); },

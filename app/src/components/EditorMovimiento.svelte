@@ -1,7 +1,14 @@
 <script>
   import { EFECTO } from '../lib/ui.js';
-  let { ix, m, guardar, cerrar } = $props();
+  import TipoBadge from './TipoBadge.svelte';
+  import Icono from './Icono.svelte';
+  // v0.42: «antes» de cada campo respecto al juego base (orig) y Deshacer
+  let { ix, m, guardar, cerrar, orig = null } = $props();
   let f = $state(structuredClone($state.snapshot(m)));
+  const inicio = structuredClone($state.snapshot(f));
+  const tocado = $derived(JSON.stringify($state.snapshot(f)) !== JSON.stringify(inicio) || cat !== (m.categoria ?? ''));
+  function deshacer() { f = structuredClone(inicio); cat = m.categoria ?? ''; error = ''; }
+  const antes = k => { if (!orig) return null; const o = orig[k], v = f[k] === '' ? null : f[k] == null ? null : Number(f[k]); return (o ?? null) !== v ? (o ?? '—') : null; };
   const porTipo = ix.reglas.categoria_dano === 'por_tipo';
   let cat = $state(m.categoria ?? '');
   let error = $state('');
@@ -39,11 +46,12 @@
       </select>
     </label>
   </div>
+  <p class="tipos-vista"><TipoBadge {ix} id={f.tipo} />{#if orig && orig.tipo !== f.tipo}<small class="antes">antes: {ix.tipos.get(orig.tipo)?.nombre ?? orig.tipo}</small>{/if}</p>
   <div class="stats-ed">
-    <label>Potencia <input type="number" inputmode="numeric" bind:value={f.potencia} placeholder="—" /></label>
-    <label>Precisión <input type="number" inputmode="numeric" bind:value={f.precision} placeholder="—" /></label>
-    <label>PP <input type="number" inputmode="numeric" bind:value={f.pp} /></label>
-    <label>Prioridad <input type="number" inputmode="numeric" bind:value={f.prioridad} /></label>
+    <label>Potencia <input type="number" inputmode="numeric" bind:value={f.potencia} placeholder="—" />{#if antes('potencia') != null}<small class="antes">antes {antes('potencia')}</small>{/if}</label>
+    <label>Precisión <input type="number" inputmode="numeric" bind:value={f.precision} placeholder="—" />{#if antes('precision') != null}<small class="antes">antes {antes('precision')}</small>{/if}</label>
+    <label>PP <input type="number" inputmode="numeric" bind:value={f.pp} />{#if antes('pp') != null}<small class="antes">antes {antes('pp')}</small>{/if}</label>
+    <label>Prioridad <input type="number" inputmode="numeric" bind:value={f.prioridad} />{#if antes('prioridad') != null}<small class="antes">antes {antes('prioridad')}</small>{/if}</label>
   </div>
   <p class="sub">Potencia o precisión vacías = sin valor (por ejemplo, movimientos que no fallan).</p>
   {#if m.efecto?.probabilidad != null}
@@ -51,5 +59,11 @@
   {/if}
   <label>Descripción <textarea rows="3" bind:value={f.descripcion}></textarea></label>
   {#if error}<p class="error">{error}</p>{/if}
-  <div class="acciones"><button type="submit" class="prim">Guardar</button><button type="button" onclick={cerrar}>Cancelar</button></div>
+  <div class="acciones"><button type="submit" class="prim">Guardar</button>{#if tocado}<button type="button" class="con-ico" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}<button type="button" onclick={cerrar}>Cancelar</button></div>
 </form>
+
+<style>
+  .tipos-vista { display: flex; gap: 8px; align-items: center; margin: -4px 0 0; }
+  .antes { font-size: 12.5px; font-weight: 600; color: var(--warn); }
+  .con-ico { display: inline-flex; align-items: center; gap: 6px; }
+</style>

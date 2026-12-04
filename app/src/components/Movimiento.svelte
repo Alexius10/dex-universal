@@ -36,7 +36,7 @@
           <div class="acciones"><button class="prim peligro" onclick={() => { confirmar = false; ed.eliminar('movimientos', m.id); }}>Eliminar</button><button onclick={() => (confirmar = false)}>Cancelar</button></div>
         </div>
       {/if}
-      {#if editando}{#key m.id}<EditorMovimiento {ix} {m} guardar={x => { ed.guardar('movimientos', x); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
+      {#if editando}{#key m.id}<EditorMovimiento {ix} {m} orig={ed.original?.('movimientos', m.id)} guardar={x => { ed.guardar('movimientos', x); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
     {/if}
     {#if !m.categoria && cat && cat !== 'estado'}<p class="sub">Categoría deducida del tipo (regla de esta generación).</p>{/if}
   </header>
