@@ -1,6 +1,10 @@
 <script>
-  // Editor del equipo de un entrenador (Crear hack)
-  let { t, ix, guardar, cerrar } = $props();
+  // Editor del equipo de un entrenador (Crear hack). v0.41: tarjetas con sprite, tipos, nivel −/+ y «antes».
+  import ElegirPokemon from './ElegirPokemon.svelte';
+  import Paso from './Paso.svelte';
+  import Icono from './Icono.svelte';
+  import TipoBadge from './TipoBadge.svelte';
+  let { t, ix, guardar, cerrar, orig = null, restaurar = null } = $props();
 
   const copia = $state.snapshot(t);
   let conMov = $state(!!copia.con_movimientos), conObj = $state(!!copia.con_objetos);
@@ -36,6 +40,21 @@
     equipo.push({ especie: ult?.especie ?? elegibles[0].id, nivel: ult?.nivel ?? 5, objeto: null, movimientos: [], iv: ult?.iv ?? 0 });
     txt.push({ esp: txt[txt.length - 1]?.esp ?? elegibles[0].nombre, obj: '', movs: ['', '', '', ''] });
   }
+  // Deshacer: vuelve a como estaba al abrir el editor
+  const inicioTxt = $state.snapshot(txt), inicioEq = $state.snapshot(equipo);
+  function deshacer() { equipo = structuredClone(inicioEq); txt = structuredClone(inicioTxt); conMov = !!copia.con_movimientos; conObj = !!copia.con_objetos; error = ''; }
+  const tocado = $derived(JSON.stringify($state.snapshot(equipo)) !== JSON.stringify(inicioEq) || JSON.stringify($state.snapshot(txt)) !== JSON.stringify(inicioTxt) || conMov !== !!copia.con_movimientos || conObj !== !!copia.con_objetos);
+  const distintoDelOriginal = $derived(!!orig && JSON.stringify(orig.equipo) !== JSON.stringify(t.equipo));
+  // «antes»: lo que había en el juego original en ese hueco del equipo
+  function antes(k) {
+    const o = orig?.equipo?.[k];
+    if (!orig) return null;
+    if (!o) return 'nuevo';
+    const e = idEsp.get((txt[k]?.esp ?? '').trim().toLowerCase());
+    if (e === o.especie && Number(equipo[k]?.nivel) === o.nivel) return null;
+    return `antes: ${nomEsp.get(o.especie) ?? o.especie} nv. ${o.nivel}`;
+  }
+  const tiposDe = k => ix.especies.get(idEsp.get((txt[k]?.esp ?? '').trim().toLowerCase()))?.tipos ?? [];
   function quitar(k) { if (equipo.length > 1) { equipo.splice(k, 1); txt.splice(k, 1); } }
 
   async function enviar(ev) {
@@ -64,47 +83,69 @@
 </script>
 
 <form class="eq" onsubmit={enviar}>
-  <datalist id="esp-{uid}">{#each elegibles as e}<option value={e.nombre}></option>{/each}</datalist>
   <datalist id="mov-{uid}">{#each ix.p.movimientos as m}<option value={m.nombre}></option>{/each}</datalist>
   {#if conObj}<datalist id="obj-{uid}">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>{/if}
   <div class="opc">
-    <label><input type="checkbox" checked={conMov} onchange={e => activarMov(e.currentTarget.checked)} /> Movimientos propios</label>
-    <label><input type="checkbox" bind:checked={conObj} /> Objetos</label>
+    <label class="interruptor"><input type="checkbox" checked={conMov} onchange={e => activarMov(e.currentTarget.checked)} /><span></span> Movimientos propios</label>
+    <label class="interruptor"><input type="checkbox" bind:checked={conObj} /><span></span> Objetos</label>
   </div>
   {#if !conMov}<p class="nota">Sin movimientos propios, cada Pokémon usa los 4 últimos que aprende por nivel.</p>{/if}
+  <div class="tarjetas">
   {#each equipo as m, k}
-    <fieldset>
-      <legend>Pokémon {k + 1}</legend>
+    {@const a = antes(k)}
+    <div class="poke" role="group" aria-label="Pokémon {k + 1}">
+      <ElegirPokemon {ix} bind:texto={txt[k].esp} etiqueta="Pokémon {k + 1}" lista={elegibles} />
       <div class="fila">
-        <label class="esp">Pokémon<input list="esp-{uid}" bind:value={txt[k].esp} aria-label="Pokémon {k + 1}" /></label>
-        <label class="nv">Nivel<input type="number" min="1" max="100" bind:value={m.nivel} aria-label="Nivel del Pokémon {k + 1}" /></label>
-        {#if equipo.length > 1}<button type="button" class="quitar" onclick={() => quitar(k)} aria-label="Quitar Pokémon {k + 1}">Quitar</button>{/if}
+        <span class="nv-et">Nivel</span>
+        <Paso bind:valor={m.nivel} etiqueta="Nivel del Pokémon {k + 1}" />
+        <span class="tipos-m">{#each tiposDe(k) as ti}<TipoBadge {ix} id={ti} peque />{/each}</span>
+        {#if equipo.length > 1}<button type="button" class="quitar" onclick={() => quitar(k)} aria-label="Quitar Pokémon {k + 1}" title="Quitar"><Icono n="cerrar" tam={18} /></button>{/if}
       </div>
-      {#if conObj}<label>Objeto<input list="obj-{uid}" bind:value={txt[k].obj} placeholder="Ninguno" aria-label="Objeto del Pokémon {k + 1}" /></label>{/if}
+      {#if a}<p class="antes" class:nuevo={a === 'nuevo'}>{a === 'nuevo' ? 'Nuevo en el equipo' : a}</p>{/if}
+      {#if conObj}<label class="campo"><Icono n="objetos" tam={18} /><input list="obj-{uid}" bind:value={txt[k].obj} placeholder="Sin objeto" aria-label="Objeto del Pokémon {k + 1}" /></label>{/if}
       {#if conMov}
-        <div class="movs">{#each [0, 1, 2, 3] as j}<input list="mov-{uid}" bind:value={txt[k].movs[j]} placeholder="—" aria-label="Movimiento {j + 1} del Pokémon {k + 1}" />{/each}</div>
+        <div class="movs">{#each [0, 1, 2, 3] as j}<input list="mov-{uid}" bind:value={txt[k].movs[j]} placeholder="Movimiento {j + 1}" aria-label="Movimiento {j + 1} del Pokémon {k + 1}" />{/each}</div>
       {/if}
-    </fieldset>
+    </div>
   {/each}
+  {#if equipo.length < 6}<button type="button" class="anadir" onclick={anadir}><Icono n="mas" tam={20} />Añadir Pokémon</button>{/if}
+  </div>
   {#if error}<p class="error">{error}</p>{/if}
   <div class="acciones">
-    {#if equipo.length < 6}<button type="button" onclick={anadir}>Añadir Pokémon</button>{/if}
+    {#if tocado}<button type="button" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}
+    {#if distintoDelOriginal && restaurar}<button type="button" onclick={() => { restaurar(); cerrar(); }}><Icono n="original" tam={18} />Volver al original</button>{/if}
     <button type="button" onclick={cerrar}>Cancelar</button>
     <button class="prim" disabled={guardando}>Guardar equipo</button>
   </div>
 </form>
 
 <style>
-  .eq { padding: 10px 0 4px; display: grid; gap: 10px; }
-  .opc { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
-  .opc label { display: flex; gap: 6px; align-items: center; }
-  fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 10px; margin: 0; display: grid; gap: 8px; }
-  legend { font-size: 13px; color: var(--muted, #777); padding: 0 4px; }
-  label { display: grid; gap: 3px; font-size: 13px; color: var(--muted, #666); }
-  input:not([type=checkbox]) { padding: 8px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 42px; min-width: 0; }
-  .fila { display: flex; gap: 8px; align-items: end; }
-  .esp { flex: 1; }
-  .nv { width: 76px; }
-  .quitar { padding: 8px 12px; min-height: 42px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink); cursor: pointer; }
+  .eq { padding: 12px 0 4px; display: grid; gap: 12px; }
+  .opc { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14.5px; }
+  .tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+  .poke { display: grid; gap: 8px; align-content: start; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+  .poke :global(.elegir) { background: var(--card); }
+  .fila { display: flex; gap: 8px; align-items: center; }
+  .nv-et { font-size: 13px; color: var(--sub); }
+  .tipos-m { flex: 1; display: none; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .quitar { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line2); border-radius: 10px; background: none; color: var(--sub); cursor: pointer; flex: none; }
+  .quitar:hover { color: var(--red2); border-color: var(--red); }
+  @media (max-width: 420px) { .tipos-m { display: flex; } }
+  .fila > .quitar { margin-left: auto; }
+  .antes { margin: 0; font-size: 13px; color: var(--warn); }
+  .antes.nuevo { color: var(--good); }
+  .campo { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--card); padding: 0 10px; color: var(--sub); }
+  .campo input, .campo input:focus { border: 0; box-shadow: none; padding: 0; background: none; flex: 1; min-height: 42px; font: inherit; color: var(--ink); outline: none; min-width: 0; }
   .movs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .movs input { padding: 8px 10px; border: 1px solid var(--line2); border-radius: 10px; font: 14px var(--texto); color: var(--ink); background: var(--card); min-height: 40px; min-width: 0; }
+  .anadir { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; border: 1.5px dashed var(--line2); border-radius: 14px; background: none; color: var(--sub); font: 600 15px var(--texto); cursor: pointer; }
+  .anadir:hover { color: var(--red2); border-color: var(--red); }
+  .acciones button { display: inline-flex; align-items: center; gap: 6px; }
+  .interruptor { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  .interruptor input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+  .interruptor span { width: 38px; height: 22px; border-radius: 999px; background: var(--line2); position: relative; transition: background var(--t-rapida); flex: none; }
+  .interruptor span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--card); transition: transform var(--t-rapida) var(--curva); }
+  .interruptor input:checked + span { background: var(--red); }
+  .interruptor input:checked + span::after { transform: translateX(16px); }
+  .interruptor input:focus-visible + span { outline: 2px solid var(--red); outline-offset: 2px; }
 </style>

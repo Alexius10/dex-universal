@@ -1,6 +1,9 @@
 <script>
   // Editor de los Pokémon salvajes de una zona (Crear hack)
-  let { z, ix, guardar, cerrar } = $props();
+  import ElegirPokemon from './ElegirPokemon.svelte';
+  import Paso from './Paso.svelte';
+  import Icono from './Icono.svelte';
+  let { z, ix, guardar, cerrar, orig = null, restaurar = null } = $props();
 
   const copia = $state.snapshot(z);
   const elegibles = ix.p.especies.filter(e => e.indice_juego != null || !e.forma_de || e.indice_forma);
@@ -26,6 +29,19 @@
     filas[met].forEach(f => (f.esp = s));
   }
 
+  const inicio = $state.snapshot(filas);
+  const tocado = $derived(JSON.stringify($state.snapshot(filas)) !== JSON.stringify(inicio));
+  function deshacer() { filas = structuredClone(inicio); error = ''; }
+  // Si la zona comparte ranuras de pesca con otra, restaurar solo una las dejaría distintas: no se ofrece
+  const distinto = $derived(!!orig && !z.metodos.some(x => x.nombre.includes('compartido')) && JSON.stringify(orig.metodos) !== JSON.stringify(z.metodos));
+  // «antes» de cada ranura respecto al juego original
+  function antes(j) {
+    const r = orig?.metodos?.find(x => x.clave === m.clave)?.ranuras?.[j];
+    if (!r) return null;
+    const f = filas[met][j];
+    const mismo = (f.esp ?? '').trim().toLowerCase() === (nomEsp.get(r.especie) ?? '').toLowerCase() && Number(f.min) === r.nivel_min && Number(f.max) === r.nivel_max;
+    return mismo ? null : `antes: ${nomEsp.get(r.especie) ?? '—'} ${m.sin_nivel ? '' : r.nivel_min === r.nivel_max || m.nivel_unico ? `nv. ${r.nivel_min}` : `nv. ${r.nivel_min}-${r.nivel_max}`}`.trim();
+  }
   async function enviar(ev) {
     ev.preventDefault(); error = '';
     const metodos = [];
@@ -61,27 +77,27 @@
   {#if m.sin_nivel}<p class="nota">Estos Pokémon sustituyen a las ranuras 3 y 4 de «Hierba» en esa franja del día y usan sus niveles; los niveles se cambian allí.</p>{/if}
   {#if m.hueco_hora != null}<p class="nota">Este Pokémon sale solo {m.clave.includes('_noche_') ? 'de noche' : 'de día'}; la otra franja se edita en su propia forma de encuentro.{#if m.nombre.includes('compartido')}{' '}Esta ranura la usa también otra zona de pesca: el cambio afecta a las dos.{/if}</p>{/if}
   {#if comunes}<p class="nota">En este juego los niveles de la hierba son los mismos por la mañana, de día y de noche: al cambiar uno cambia en las tres.</p>{/if}
-  <table>
-    <thead><tr><th>%</th><th>Pokémon</th>{#if m.sin_nivel}{:else if m.nivel_unico}<th>Nivel</th>{:else}<th>Mín.</th><th>Máx.</th>{/if}</tr></thead>
-    <tbody>
-      {#each m.ranuras as r, j (met + '-' + j)}
-        <tr>
-          <td class="p">{r.prob}</td>
-          <td><input list="espz-{uid}" bind:value={filas[met][j].esp} aria-label="Pokémon de la ranura {j + 1}" /></td>
-          {#if m.sin_nivel}
-          {:else if m.nivel_unico}
-            <td><input type="number" min="1" max="100" value={filas[met][j].min} oninput={e => nivel(j, e.currentTarget.value)} aria-label="Nivel de la ranura {j + 1}" /></td>
-          {:else}
-            <td><input type="number" min="1" max="100" bind:value={filas[met][j].min} aria-label="Nivel mínimo de la ranura {j + 1}" /></td>
-            <td><input type="number" min="1" max="100" bind:value={filas[met][j].max} aria-label="Nivel máximo de la ranura {j + 1}" /></td>
-          {/if}
-        </tr>
-      {/each}
-    </tbody>
-  </table>
+  <div class="ranuras">
+    {#each m.ranuras as r, j (met + '-' + j)}
+      {@const a = antes(j)}
+      <div class="ranura">
+        <span class="p" title="Probabilidad">{r.prob} %</span>
+        <div class="esp"><ElegirPokemon {ix} bind:texto={filas[met][j].esp} etiqueta="Pokémon de la ranura {j + 1}" lista={elegibles} /></div>
+        {#if m.sin_nivel}
+        {:else if m.nivel_unico}
+          <span class="nv"><span class="et">Nivel</span><Paso valor={filas[met][j].min} cambio={v => nivel(j, v)} etiqueta="Nivel de la ranura {j + 1}" /></span>
+        {:else}
+          <span class="nv"><span class="et">Nivel</span><Paso bind:valor={filas[met][j].min} etiqueta="Nivel mínimo de la ranura {j + 1}" /><span class="et">a</span><Paso bind:valor={filas[met][j].max} etiqueta="Nivel máximo de la ranura {j + 1}" /></span>
+        {/if}
+        {#if a}<small class="antes">{a}</small>{/if}
+      </div>
+    {/each}
+  </div>
   {#if error}<p class="error">{error}</p>{/if}
   <div class="acciones">
     <button type="button" onclick={rellenar}>Poner el primero en todas</button>
+    {#if tocado}<button type="button" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}
+    {#if distinto && restaurar}<button type="button" onclick={() => { restaurar(); cerrar(); }}><Icono n="original" tam={18} />Volver al original</button>{/if}
     <button type="button" onclick={cerrar}>Cancelar</button>
     <button class="prim" disabled={guardando}>Guardar zona</button>
   </div>
@@ -90,11 +106,15 @@
 <style>
   .zona { padding: 10px 0 4px; display: grid; gap: 10px; }
   .met { display: grid; gap: 3px; font-size: 13px; color: var(--muted, #666); }
-  select, input { padding: 7px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 42px; min-width: 0; width: 100%; box-sizing: border-box; }
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  th { font-size: 12px; font-weight: 600; color: var(--muted, #777); text-align: left; padding: 0 4px 4px; }
-  th:first-child { width: 34px; }
-  th:nth-child(n + 3) { width: 64px; }
-  td { padding: 2px 4px; }
-  .p { font-size: 13px; color: var(--muted, #777); text-align: right; }
+  select { padding: 7px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 42px; min-width: 0; width: 100%; box-sizing: border-box; }
+  .ranuras { display: grid; gap: 8px; }
+  .ranura { display: grid; grid-template-columns: 52px 1fr auto; gap: 6px 10px; align-items: center; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; }
+  .ranura :global(.elegir) { background: var(--card); }
+  .p { font: 700 14px var(--texto); color: var(--sub); text-align: right; }
+  .esp { min-width: 0; }
+  .nv { display: inline-flex; align-items: center; gap: 6px; }
+  .et { font-size: 13px; color: var(--sub); }
+  .antes { grid-column: 2 / -1; color: var(--warn); font-size: 13px; }
+  .acciones button { display: inline-flex; align-items: center; gap: 6px; }
+  @media (max-width: 640px) { .ranura { grid-template-columns: 44px 1fr; } .nv { grid-column: 2; } }
 </style>

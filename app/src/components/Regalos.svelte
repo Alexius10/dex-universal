@@ -1,4 +1,7 @@
 <script>
+  import ElegirPokemon from './ElegirPokemon.svelte';
+  import Paso from './Paso.svelte';
+  import Icono from './Icono.svelte';
   // Pokémon iniciales y regalos (Cristal). Al cambiar un inicial se puede ajustar también al rival, que lleva
   // el inicial que tiene ventaja sobre el tuyo: sus Pokémon de la línea antigua pasan a la línea nueva, con la
   // evolución que corresponda a su nivel.
@@ -80,10 +83,10 @@
       <li>
         <b>{x.nombre}</b>{#if b && (b.especie !== x.especie || b.nivel !== x.nivel || b.objeto !== x.objeto)} <small class="cambiado">antes {nomEsp.get(b.especie)} nv. {b.nivel}</small>{/if}
         <form class="fila" onsubmit={e => { e.preventDefault(); guardar(x, f); }}>
-          <label class="esp">Pokémon<input list="espr-{uid}" bind:value={f.esp} aria-label="Pokémon de {x.nombre}" /></label>
-          <label class="nv">Nivel<input type="number" min="1" max="100" bind:value={f.nivel} aria-label="Nivel de {x.nombre}" /></label>
-          {#if !x.huevo}<label class="ob">Objeto<input list="objr-{uid}" bind:value={f.obj} placeholder="Ninguno" aria-label="Objeto de {x.nombre}" /></label>{/if}
-          <button>Guardar</button>
+          <div class="esp"><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon de {x.nombre}" lista={ix.p.especies.filter(e => !e.forma_de)} /></div>
+          <span class="nv"><span class="et">Nivel</span><Paso bind:valor={f.nivel} etiqueta="Nivel de {x.nombre}" /></span>
+          {#if !x.huevo}<label class="ob"><Icono n="objetos" tam={18} /><input list="objr-{uid}" bind:value={f.obj} placeholder="Sin objeto" aria-label="Objeto de {x.nombre}" /></label>{/if}
+          <button class="guardar">Guardar</button>
         </form>
       </li>
     {/if}
@@ -96,14 +99,18 @@
 <style>
   .reg { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
   .reg li { padding: 8px 0; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
-  .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .nv { display: inline-flex; align-items: center; gap: 8px; }
+  .et { font-size: 13px; color: var(--sub); }
+  .ob { display: flex !important; align-items: center; gap: 8px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--card2); padding: 0 10px; min-height: 46px; }
+  .ob input, .ob input:focus { border: 0 !important; box-shadow: none !important; padding: 0 !important; background: none !important; flex: 1; outline: none; }
+  .guardar { min-height: 46px !important; }
   label { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
   .chk { display: flex; gap: 6px; align-items: center; font-size: 14px; min-height: 38px; }
-  .esp { flex: 1 1 140px; }
-  .nv input { width: 70px; }
-  .ob { flex: 1 1 120px; }
+  .esp { flex: 1 1 220px; min-width: 0; }
+  .ob { flex: 1 1 160px; }
   input { padding: 7px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 40px; min-width: 0; }
   button { padding: 8px 12px; min-height: 40px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
   .ok { font-size: 14px; color: var(--sub); }
-  .cambiado { color: var(--juego, var(--acento)); }
+  .cambiado { color: var(--warn); }
 </style>

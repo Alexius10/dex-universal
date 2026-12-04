@@ -384,7 +384,7 @@
               {/if}
               {#if t.equipo}<button class="mini" onclick={() => (editando = editando === t.id ? null : t.id)} aria-expanded={editando === t.id}>{editando === t.id ? 'Cerrar' : 'Equipo'}</button>{/if}
             </div>
-            {#if editando === t.id}<EditorEquipo {t} {ix} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/if}
+            {#if editando === t.id}<EditorEquipo {t} {ix} orig={o} restaurar={() => ed.restaurar('entrenadores', t.id)} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/if}
           </li>
         {:else}<li class="sub">Ningún entrenador.</li>{/each}
       </ul>
@@ -407,7 +407,7 @@
                 <small class="resumen">{z.metodos.map(m => m.nombre.replace(/ \(.*$/, '')).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: {resumenZona(z)}</small></span>
               <button class="mini" onclick={() => (editandoZ = editandoZ === z.id ? null : z.id)} aria-expanded={editandoZ === z.id}>{editandoZ === z.id ? 'Cerrar' : 'Editar'}</button>
             </div>
-            {#if editandoZ === z.id}<EditorZona {z} {ix} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/if}
+            {#if editandoZ === z.id}<EditorZona {z} {ix} orig={baseZona.get(z.id)} restaurar={() => ed.restaurar('zonas', z.id)} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/if}
           </li>
         {:else}<li class="sub">Ninguna zona.</li>{/each}
       </ul>
