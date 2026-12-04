@@ -60,7 +60,7 @@
 </div>
 
 <style>
-  .elegir { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--card2); padding: 0 8px 0 6px; min-height: 46px; transition: border-color var(--t-rapida); }
+  .elegir { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; border: 1px solid var(--borde-ctl); border-radius: var(--r-ctl); background: var(--card2); padding: 0 8px 0 6px; min-height: 46px; transition: border-color var(--t-rapida); }
   .elegir:focus-within { border-color: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 22%, transparent); }
   .elegir.invalido { border-color: var(--warn); }
   .foto { width: 36px; height: 36px; display: grid; place-items: center; flex: none; }

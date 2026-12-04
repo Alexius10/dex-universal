@@ -106,7 +106,7 @@
 <style>
   .zona { padding: 10px 0 4px; display: grid; gap: 10px; }
   .met { display: grid; gap: 3px; font-size: 13px; color: var(--muted, #666); }
-  select { padding: 7px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 42px; min-width: 0; width: 100%; box-sizing: border-box; }
+  select { padding: 7px; border: 1px solid var(--borde-ctl); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 42px; min-width: 0; width: 100%; box-sizing: border-box; }
   .ranuras { display: grid; gap: 8px; }
   .ranura { display: grid; grid-template-columns: 52px 1fr auto; gap: 6px 10px; align-items: center; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; }
   .ranura :global(.elegir) { background: var(--card); }

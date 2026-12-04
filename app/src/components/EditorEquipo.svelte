@@ -134,10 +134,10 @@
   .fila > .quitar { margin-left: auto; }
   .antes { margin: 0; font-size: 13px; color: var(--warn); }
   .antes.nuevo { color: var(--good); }
-  .campo { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--card); padding: 0 10px; color: var(--sub); }
+  .campo { display: flex; align-items: center; gap: 8px; border: 1px solid var(--borde-ctl); border-radius: var(--r-ctl); background: var(--card); padding: 0 10px; color: var(--sub); }
   .campo input, .campo input:focus { border: 0; box-shadow: none; padding: 0; background: none; flex: 1; min-height: 42px; font: inherit; color: var(--ink); outline: none; min-width: 0; }
   .movs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .movs input { padding: 8px 10px; border: 1px solid var(--line2); border-radius: 10px; font: 14px var(--texto); color: var(--ink); background: var(--card); min-height: 40px; min-width: 0; }
+  .movs input { padding: 8px 10px; border: 1px solid var(--borde-ctl); border-radius: 10px; font: 14px var(--texto); color: var(--ink); background: var(--card); min-height: 40px; min-width: 0; }
   .anadir { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; border: 1.5px dashed var(--line2); border-radius: 14px; background: none; color: var(--sub); font: 600 15px var(--texto); cursor: pointer; }
   .anadir:hover { color: var(--red2); border-color: var(--red); }
   .acciones button { display: inline-flex; align-items: center; gap: 6px; }

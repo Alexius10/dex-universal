@@ -7,6 +7,9 @@ const COLORES = {
   dark: '#5c4a40', steel: '#8c94a6', fairy: '#e08ac2', unknown: '#6b8f86',
 };
 export const colorTipo = id => COLORES[id] ?? '#7d7d7d';
+// Texto legible sobre el color del tipo (v0.45): blanco solo donde llega a contraste 4,5:1; si no, casi negro
+const CLAROS = new Set(['fighting', 'poison', 'ghost', 'dragon', 'dark']);
+export const textoTipo = id => (CLAROS.has(id) || !(id in COLORES) ? '#fff' : '#1b1316');
 
 export const STAT_NOMBRE = {
   ps: 'PS', ataque: 'Ataque', defensa: 'Defensa', at_esp: 'At. Esp.', def_esp: 'Def. Esp.',

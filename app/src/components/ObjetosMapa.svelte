@@ -156,7 +156,7 @@
   button:disabled { opacity: .55; cursor: default; }
   .chk { display: flex; gap: 6px; align-items: center; font-size: 14px; }
   .filtros { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0; }
-  input { padding: 7px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card); min-height: 40px; min-width: 0; }
+  input { padding: 7px; border: 1px solid var(--borde-ctl); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card); min-height: 40px; min-width: 0; }
   .filtros input[type=search] { flex: 1 1 200px; }
   .filas, .tiendas { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
   .filas li { display: grid; grid-template-columns: 1fr minmax(130px, 45%); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
@@ -174,7 +174,7 @@
   .pestanas button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; background: none; color: var(--sub); border-radius: 10px; min-height: 42px; font-weight: 600; }
   .pestanas button.activa { background: var(--card); color: var(--ink); box-shadow: var(--sombra); }
   .pestanas button.activa :global(.icono) { color: var(--red2); }
-  .campo-obj { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); padding: 0 8px; color: var(--sub); min-width: 0; }
+  .campo-obj { display: flex; align-items: center; gap: 6px; border: 1px solid var(--borde-ctl); border-radius: 10px; background: var(--card); padding: 0 8px; color: var(--sub); min-width: 0; }
   .campo-obj input, .campo-obj input:focus { border: 0; box-shadow: none; padding: 0; background: none; flex: 1; min-height: 40px; }
   .tiendas li { background: var(--card2); border: 1px solid var(--line) !important; border-radius: 14px; padding: 10px 12px !important; }
   .filas li .lug { line-height: 1.3; }

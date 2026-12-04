@@ -102,14 +102,14 @@
   .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .nv { display: inline-flex; align-items: center; gap: 8px; }
   .et { font-size: 13px; color: var(--sub); }
-  .ob { display: flex !important; align-items: center; gap: 8px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--card2); padding: 0 10px; min-height: 46px; }
+  .ob { display: flex !important; align-items: center; gap: 8px; border: 1px solid var(--borde-ctl); border-radius: var(--r-ctl); background: var(--card2); padding: 0 10px; min-height: 46px; }
   .ob input, .ob input:focus { border: 0 !important; box-shadow: none !important; padding: 0 !important; background: none !important; flex: 1; outline: none; }
   .guardar { min-height: 46px !important; }
   label { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
   .chk { display: flex; gap: 6px; align-items: center; font-size: 14px; min-height: 38px; }
   .esp { flex: 1 1 220px; min-width: 0; }
   .ob { flex: 1 1 160px; }
-  input { padding: 7px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 40px; min-width: 0; }
+  input { padding: 7px; border: 1px solid var(--borde-ctl); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 40px; min-width: 0; }
   button { padding: 8px 12px; min-height: 40px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
   .ok { font-size: 14px; color: var(--sub); }
   .cambiado { color: var(--warn); }

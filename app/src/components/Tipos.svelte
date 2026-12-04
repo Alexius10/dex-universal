@@ -1,6 +1,6 @@
 <script>
   import TipoBadge from './TipoBadge.svelte';
-  import { colorTipo, perfilDefensivo, fmtMult, multiplicador } from '../lib/ui.js';
+  import { colorTipo, textoTipo, perfilDefensivo, fmtMult, multiplicador } from '../lib/ui.js';
   let { ix, ed, sel = $bindable(['', '']) } = $props();
   const CICLO = [1, 2, 0.5, 0];
   const siguiente = m => CICLO[(CICLO.indexOf(m) + 1) % CICLO.length] ?? 1;
@@ -22,13 +22,13 @@
 </section>
 <section>
   <h2>Tabla de tipos</h2>
-  <p class="sub">Filas: tipo atacante. Columnas: tipo defensor.{#if ed.activo} Toca una celda para cambiarla (1 → 2 → ½ → 0). Las celdas con borde están modificadas.{/if}</p>
+  <p class="sub">Filas: tipo atacante. Columnas: tipo defensor.{#if ed.activo}{" "}Toca una celda para cambiarla (1 → 2 → ½ → 0). Las celdas con borde están modificadas.{/if}</p>
   <div class="scroll">
     <table class="matriz">
-      <thead><tr><th class="esq">Atq. \ Def.</th>{#each tipos as d}<th class="vert" style:background={colorTipo(d.id)} title={d.nombre}><span>{d.nombre.slice(0, 3)}</span></th>{/each}</tr></thead>
+      <thead><tr><th class="esq">Atq. \ Def.</th>{#each tipos as d}<th class="vert" style:background={colorTipo(d.id)} style:color={textoTipo(d.id)} title={d.nombre}><span>{d.nombre.slice(0, 3)}</span></th>{/each}</tr></thead>
       <tbody>
         {#each tipos as a}
-          <tr><th class="fila" style:background={colorTipo(a.id)}>{a.nombre}</th>
+          <tr><th class="fila" style:background={colorTipo(a.id)} style:color={textoTipo(a.id)}>{a.nombre}</th>
             {#each tipos as d}{@const m = multiplicador(ix.tabla, a.id, [d.id])}<td class={clase(m)} class:modc={ed.activo && ed.celdaModificada(a.id, d.id)} class:editable={ed.activo} onclick={() => ed.activo && ed.celda(a.id, d.id, siguiente(m))} title={ed.activo ? `${a.nombre} → ${d.nombre}` : undefined}>{m === 1 ? '' : fmtMult(m).slice(1)}</td>{/each}</tr>
         {/each}
       </tbody>

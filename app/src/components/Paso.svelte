@@ -17,7 +17,7 @@
 </span>
 
 <style>
-  .paso { display: inline-flex; align-items: stretch; width: 122px; min-width: 122px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--card2); overflow: hidden; height: 46px; flex: none; }
+  .paso { display: inline-flex; align-items: stretch; width: 122px; min-width: 122px; border: 1px solid var(--borde-ctl); border-radius: var(--r-ctl); background: var(--card2); overflow: hidden; height: 46px; flex: none; }
   .paso:focus-within { border-color: var(--red); }
   .paso button { flex: none; width: 38px; padding: 0; min-height: 0; border: 0; background: none; color: var(--red2); display: grid; place-items: center; cursor: pointer; }
   .paso button:hover:not(:disabled) { background: var(--red-suave); }

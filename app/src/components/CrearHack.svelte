@@ -261,11 +261,18 @@
 </script>
 
 <section class="hack">
-  {#if !hack}<h1>Crear hack</h1>{/if}
   {#if !hack}
-    <p class="sub">Carga la ROM de un juego, cambia sus Pokémon, movimientos, entrenadores y Pokémon salvajes, y descarga la ROM modificada junto con un parche para compartir. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</p>
+    <header class="pag-cab">
+      <span class="t-ico"><Icono n="hack" tam={24} /></span>
+      <div><h1>Crear hack</h1><small>Cambia un juego a tu gusto y descarga la ROM modificada. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</small></div>
+    </header>
+    <ol class="como" aria-label="Cómo funciona">
+      <li><span class="c-ico"><Icono n="rom" tam={22} /></span><b>Elige tu ROM</b><small>La original, sin modificar</small></li>
+      <li><span class="c-ico"><Icono n="editar" tam={22} /></span><b>Cambia lo que quieras</b><small>Pokémon, entrenadores, salvajes…</small></li>
+      <li><span class="c-ico"><Icono n="descargar" tam={22} /></span><b>Genera y juega</b><small>ROM nueva y parche .bps</small></li>
+    </ol>
     <div class="archivo">
-      <div class="arch-cab"><span class="paso">1</span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
+      <div class="arch-cab"><span class="paso"><Icono n="mas" tam={18} grosor={2.2} /></span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
       <label class="campo">Nombre del hack<input bind:value={nombre} placeholder="Mi hack" aria-label="Nombre del nuevo hack" /></label>
       {#if roms.length}
         <p class="eleccion">Desde un juego guardado en este dispositivo:</p>
@@ -347,6 +354,7 @@
     {:else}
       {@const info = [...secciones, ...herramientas, { k: 'generar', t: 'Generar ROM', d: '' }, { k: 'cambios', t: 'Cambios', d: '' }].find(x => x.k === seccion)}
       <button class="volver" onclick={() => (seccion = null)}><Icono n="volver" tam={18} grosor={2.2} />Secciones</button>
+      {#key seccion}<div class="entra">
       <h2 class="sec-tit"><span class="t-ico"><Icono n={seccion} tam={24} /></span>{info?.t ?? ''}</h2>
       {#key hack.hijo.manifiesto.id}
       {#if seccion === 'entrenadores'}
@@ -485,6 +493,7 @@
         <Cambios {hack} {ix} {ed} />
       {/if}
       {/key}
+      </div>{/key}
     {/if}
   {/if}
   {#if paso}<p class="msg">{paso}{progreso > 0 && progreso < 1 ? ` ${Math.round(progreso * 100)} %` : ''}</p>{/if}
@@ -519,6 +528,13 @@
   .t-cambios { position: absolute; top: 12px; right: 12px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; background: var(--warn-suave); color: var(--warn); font: 700 12.5px var(--texto); border: 1px solid color-mix(in srgb, var(--ambar) 50%, transparent); }
   .hack h2.sec-tit { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
   .que-se { margin-top: 18px; }
+  .como { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .como li { display: grid; gap: 4px; justify-items: start; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); position: relative; }
+  .como li:not(:last-child)::after { content: ''; position: absolute; right: -7px; top: 50%; width: 6px; height: 6px; border-top: 2px solid var(--line2); border-right: 2px solid var(--line2); transform: translateY(-50%) rotate(45deg); }
+  .c-ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--red-suave); color: var(--red2); margin-bottom: 4px; }
+  .como b { font: 700 14.5px var(--display); line-height: 1.2; }
+  .como small { color: var(--sub); font-size: 12.5px; line-height: 1.3; }
+  @media (max-width: 520px) { .como li { padding: 10px; } .como small { display: none; } }
   .n-movil { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .pasos { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 0; }
   .pasos li { display: flex; gap: 14px; position: relative; padding: 0 0 18px; }
