@@ -1,6 +1,7 @@
 <script>
   import EditorEquipo from './EditorEquipo.svelte';
   import Icono from './Icono.svelte';
+  import Cambios from './Cambios.svelte';
   import EditorZona from './EditorZona.svelte';
   import EvolucionesFaciles from './EvolucionesFaciles.svelte';
   import ObjetosMapa from './ObjetosMapa.svelte';
@@ -296,8 +297,8 @@
     <p class="sub">También sirven los hacks hechos sobre estos juegos.</p>
   {:else}
     <div class="hack-cab">
-      <div class="hack-nom"><b>{hack.hijo.manifiesto.nombre}</b><small><span class="base-txt">Basado en {hack.base.manifiesto.nombre}</span><span class="n-movil">{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</span></small></div>
-      <button class="cambios-n" class:hay={nCambios > 0} onclick={() => abrir('generar')}>{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</button>
+      <div class="hack-nom"><b>{hack.hijo.manifiesto.nombre}</b><small><span class="base-txt">Basado en {hack.base.manifiesto.nombre}</span><span class="n-movil" role="button" tabindex="0" onclick={() => abrir('cambios')} onkeydown={e => e.key === 'Enter' && abrir('cambios')}>{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</span></small></div>
+      <button class="cambios-n" class:hay={nCambios > 0} onclick={() => abrir('cambios')}>{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</button>
       <button class="gen-btn" onclick={() => abrir('generar')}><Icono n="generar" tam={20} />Generar</button>
     </div>
     {#if desactualizado}
@@ -344,7 +345,7 @@
       </details>
       <p class="sub otro"><button class="enlace" onclick={() => elegir(hack.base.manifiesto.comparar_con ?? 'negro2-blanco2')}>Salir del hack</button> · Puedes volver a él desde aquí o desde Juegos.</p>
     {:else}
-      {@const info = [...secciones, ...herramientas, { k: 'generar', t: 'Generar ROM', d: '' }].find(x => x.k === seccion)}
+      {@const info = [...secciones, ...herramientas, { k: 'generar', t: 'Generar ROM', d: '' }, { k: 'cambios', t: 'Cambios', d: '' }].find(x => x.k === seccion)}
       <button class="volver" onclick={() => (seccion = null)}><Icono n="volver" tam={18} grosor={2.2} />Secciones</button>
       <h2 class="sec-tit"><span class="t-ico"><Icono n={seccion} tam={24} /></span>{info?.t ?? ''}</h2>
       {#key hack.hijo.manifiesto.id}
@@ -437,25 +438,51 @@
       {:else if seccion === 'evoluciones'}
         <EvolucionesFaciles {ix} {ed} solo />
       {:else if seccion === 'generar'}
-    {#if romGuardada || (romSesion && romSesion.crc === hack.base.manifiesto.lectura?.crc32)}
-      <p class="sub">ROM base lista: {romGuardada ? `${romGuardada.archivo} (guardada en este dispositivo)` : romSesion.file.name}</p>
-      <div class="acciones"><button class="prim" disabled={!!paso} onclick={() => generar()}>Generar ROM y parche</button></div>
-    {:else}
-      <p class="sub">Elige la ROM original con la que empezaste este hack ({hack.base.manifiesto.lectura?.archivo ?? 'sin modificar'}).</p>
-      <label class="boton-archivo">Elegir ROM base y generar<input type="file" disabled={!!paso} onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; generar(f); }} /></label>
-    {/if}
-    {#if resultado}
-      <div class="resultado">
-        <h3>Listo: {resultado.cambios.length} {resultado.cambios.length === 1 ? 'elemento cambiado' : 'elementos cambiados'}</h3>
-        <div class="acciones">
-          <a class="boton" href={resultado.rom} download={resultado.nombreRom}>Descargar ROM (.{resultado.nombreRom.split(".").pop()})</a>
-          <a class="boton" href={resultado.parche} download={resultado.nombreParche}>Descargar parche (.bps, {kb(resultado.tamParche)})</a>
-        </div>
-        <p class="nota">El parche .bps sirve para compartir el hack sin compartir el juego: se aplica a la misma ROM original con Floating IPS u otro parcheador. Prueba la ROM en un emulador antes de jugar en serio.</p>
-        {#if resultado.cambios.length}<details><summary>Qué se ha escrito</summary><ul>{#each resultado.cambios as c}<li>{c}</li>{/each}</ul></details>{/if}
-        {#if resultado.noAplicados.length}<div class="aviso-bloque"><b>No se ha podido escribir:</b><ul>{#each resultado.noAplicados as c}<li>{c}</li>{/each}</ul></div>{/if}
-      </div>
-    {/if}
+        {@const romLista = !!(romGuardada || (romSesion && romSesion.crc === hack.base.manifiesto.lectura?.crc32))}
+        <ol class="pasos">
+          <li class:hecho={nCambios > 0}>
+            <span class="num">{#if nCambios > 0}<Icono n="hecho" tam={16} grosor={2.6} />{:else}1{/if}</span>
+            <div class="p-txt">
+              <b>Revisa los cambios</b>
+              <small>{nCambios === 0 ? 'Todavía no hay cambios: la ROM saldría igual que la original.' : nCambios === 1 ? '1 cambio respecto al juego base.' : `${nCambios} cambios respecto al juego base.`}</small>
+              <button class="enlace" onclick={() => abrir('cambios')}>Ver la lista de cambios</button>
+            </div>
+          </li>
+          <li class:hecho={romLista}>
+            <span class="num">{#if romLista}<Icono n="hecho" tam={16} grosor={2.6} />{:else}2{/if}</span>
+            <div class="p-txt">
+              <b>ROM base</b>
+              {#if romLista}
+                <small>ROM base lista: {romGuardada ? `${romGuardada.archivo} (guardada en este dispositivo)` : romSesion.file.name}</small>
+              {:else}
+                <small>Elige la ROM original con la que empezaste este hack ({hack.base.manifiesto.lectura?.archivo ?? 'sin modificar'}). Se comprueba que sea la misma.</small>
+                <label class="boton-archivo">Elegir ROM base y generar<input type="file" disabled={!!paso} onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; generar(f); }} /></label>
+              {/if}
+            </div>
+          </li>
+          <li class:hecho={!!resultado}>
+            <span class="num">{#if resultado}<Icono n="hecho" tam={16} grosor={2.6} />{:else}3{/if}</span>
+            <div class="p-txt">
+              <b>Generar y descargar</b>
+              <small>Se crea una ROM nueva y un parche .bps; la ROM original no se toca.</small>
+              {#if romLista}<div class="acciones"><button class="gen-grande" class:prim={!resultado} disabled={!!paso} onclick={() => generar()}><Icono n="generar" tam={20} />{resultado ? 'Generar otra vez' : 'Generar ROM y parche'}</button></div>{/if}
+            </div>
+          </li>
+        </ol>
+        {#if resultado}
+          <div class="resultado">
+            <h3>Listo: {resultado.cambios.length} {resultado.cambios.length === 1 ? 'elemento cambiado' : 'elementos cambiados'}</h3>
+            {#if resultado.noAplicados.length}<div class="aviso-bloque"><b>No se ha podido escribir (revísalo antes de jugar):</b><ul>{#each resultado.noAplicados as c}<li>{c}</li>{/each}</ul></div>{/if}
+            <div class="acciones">
+              <a class="boton prim con-ico" href={resultado.rom} download={resultado.nombreRom}><Icono n="descargar" tam={18} />Descargar ROM (.{resultado.nombreRom.split(".").pop()})</a>
+              <a class="boton con-ico" href={resultado.parche} download={resultado.nombreParche}><Icono n="descargar" tam={18} />Descargar parche (.bps, {kb(resultado.tamParche)})</a>
+            </div>
+            <p class="nota">El parche .bps sirve para compartir el hack sin compartir el juego: se aplica a la misma ROM original con Floating IPS u otro parcheador. Prueba la ROM en un emulador antes de jugar en serio.</p>
+            {#if resultado.cambios.length}<details><summary>Qué se ha escrito</summary><ul>{#each resultado.cambios as c}<li>{c}</li>{/each}</ul></details>{/if}
+          </div>
+        {/if}
+      {:else if seccion === 'cambios'}
+        <Cambios {hack} {ix} {ed} />
       {/if}
       {/key}
     {/if}
@@ -492,6 +519,18 @@
   .t-cambios { position: absolute; top: 12px; right: 12px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; background: var(--warn-suave); color: var(--warn); font: 700 12.5px var(--texto); border: 1px solid color-mix(in srgb, var(--ambar) 50%, transparent); }
   .hack h2.sec-tit { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
   .que-se { margin-top: 18px; }
+  .n-movil { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .pasos { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 0; }
+  .pasos li { display: flex; gap: 14px; position: relative; padding: 0 0 18px; }
+  .pasos li:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: var(--line2); }
+  .pasos li.hecho:not(:last-child)::before { background: var(--red); }
+  .num { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; font: 700 15px var(--texto); background: var(--card2); border: 2px solid var(--line2); color: var(--sub); }
+  .hecho .num { background: var(--red); border-color: var(--red); color: var(--sobre-acento); }
+  .p-txt { display: grid; gap: 4px; justify-items: start; padding-top: 4px; min-width: 0; }
+  .p-txt b { font: 700 16px var(--display); }
+  .p-txt small { color: var(--sub); font-size: 14px; line-height: 1.4; }
+  .p-txt .acciones { margin-top: 6px; }
+  .gen-grande, .con-ico { display: inline-flex !important; align-items: center; gap: 8px; }
   .que-se summary { display: flex; align-items: center; gap: 10px; color: var(--sub); }
   .que-se .nota { margin: 0 16px 14px; }
 

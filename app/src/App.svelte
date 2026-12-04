@@ -141,6 +141,7 @@
     guardar: (s, ent) => aplicar(fijarEntidad(edHijo, edBase, s, ent)),
     guardarVarios: (s, lista) => { let h = edHijo; for (const ent of lista) h = fijarEntidad(h, edBase, s, ent); return aplicar(h); },
     restaurar: (s, id) => aplicar(restaurarEntidad(edHijo, s, id)),
+    restaurarSeccion: s => { const h = structuredClone(edHijo); delete h[s]; return aplicar(h); },
     original: (s, id) => edBase?.[s]?.find(e => e.id === id) ?? null,
     celda: (a, d, v) => aplicar(fijarCelda(edHijo, edBase, a, d, v)),
     celdaModificada: (a, d) => edHijo?.tabla_tipos?.[a]?.[d] !== undefined,
