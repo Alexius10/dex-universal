@@ -1,4 +1,5 @@
 <script>
+  import { especiesJuego, movimientosJuego } from '../lib/ui.js';
   // Editor del equipo de un entrenador (Crear hack). v0.41: tarjetas con sprite, tipos, nivel −/+ y «antes».
   import ElegirPokemon from './ElegirPokemon.svelte';
   import Paso from './Paso.svelte';
@@ -12,7 +13,7 @@
   let error = $state(''), guardando = $state(false);
 
   // Nombres visibles <-> ids
-  const elegibles = ix.p.especies.filter(e => e.indice_juego != null || !e.forma_de || e.indice_forma);
+  const elegibles = especiesJuego(ix);
   const nomEsp = new Map(ix.p.especies.map(e => [e.id, e.nombre]));
   const idEsp = new Map(elegibles.map(e => [e.nombre.toLowerCase(), e.id]));
   const nomMov = new Map(ix.p.movimientos.map(m => [m.id, m.nombre]));
@@ -83,7 +84,7 @@
 </script>
 
 <form class="eq" onsubmit={enviar}>
-  <datalist id="mov-{uid}">{#each ix.p.movimientos as m}<option value={m.nombre}></option>{/each}</datalist>
+  <datalist id="mov-{uid}">{#each movimientosJuego(ix) as m}<option value={m.nombre}></option>{/each}</datalist>
   {#if conObj}<datalist id="obj-{uid}">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>{/if}
   <div class="opc">
     <label class="interruptor"><input type="checkbox" checked={conMov} onchange={e => activarMov(e.currentTarget.checked)} /><span></span> Movimientos propios</label>

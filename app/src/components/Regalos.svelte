@@ -1,4 +1,5 @@
 <script>
+  import { especiesJuego } from '../lib/ui.js';
   import ElegirPokemon from './ElegirPokemon.svelte';
   import Paso from './Paso.svelte';
   import Icono from './Icono.svelte';
@@ -12,7 +13,7 @@
   const regalos = $derived(ix.p.regalos ?? []);
   const base = $derived(new Map((hack.base.regalos ?? []).map(x => [x.id, x])));
   const nomEsp = $derived(new Map(ix.p.especies.map(e => [e.id, e.nombre])));
-  const idEsp = $derived(new Map(ix.p.especies.filter(e => !e.forma_de).map(e => [e.nombre.toLowerCase(), e.id])));
+  const idEsp = $derived(new Map(especiesJuego(ix).filter(e => !e.forma_de).map(e => [e.nombre.toLowerCase(), e.id])));
   const nomObj = $derived(new Map((ix.p.objetos ?? []).map(o => [o.id, o.nombre])));
   const idObj = $derived(new Map((ix.p.objetos ?? []).map(o => [o.nombre.toLowerCase(), o.id])));
   let rival = $state(true), error = $state(''), msg = $state('');
@@ -72,7 +73,7 @@
 </script>
 
 {#if titulo}<h2>Iniciales y regalos</h2>{/if}
-<datalist id="espr-{uid}">{#each ix.p.especies.filter(e => !e.forma_de) as e}<option value={e.nombre}></option>{/each}</datalist>
+<datalist id="espr-{uid}">{#each especiesJuego(ix).filter(e => !e.forma_de) as e}<option value={e.nombre}></option>{/each}</datalist>
 <datalist id="objr-{uid}">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>
 <label class="chk"><input type="checkbox" bind:checked={rival} /> Al cambiar un inicial, cambiar también al rival</label>
 <ul class="reg">
@@ -83,7 +84,7 @@
       <li>
         <b>{x.nombre}</b>{#if b && (b.especie !== x.especie || b.nivel !== x.nivel || b.objeto !== x.objeto)} <small class="cambiado">antes {nomEsp.get(b.especie)} nv. {b.nivel}</small>{/if}
         <form class="fila" onsubmit={e => { e.preventDefault(); guardar(x, f); }}>
-          <div class="esp"><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon de {x.nombre}" lista={ix.p.especies.filter(e => !e.forma_de)} /></div>
+          <div class="esp"><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon de {x.nombre}" lista={especiesJuego(ix).filter(e => !e.forma_de)} /></div>
           <span class="nv"><span class="et">Nivel</span><Paso bind:valor={f.nivel} etiqueta="Nivel de {x.nombre}" /></span>
           {#if !x.huevo}<label class="ob"><Icono n="objetos" tam={18} /><input list="objr-{uid}" bind:value={f.obj} placeholder="Sin objeto" aria-label="Objeto de {x.nombre}" /></label>{/if}
           <button class="guardar">Guardar</button>

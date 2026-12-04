@@ -23,7 +23,7 @@
     <option value="">Todas las categorías</option>
     {#each Object.entries(CATEGORIA) as [k, v]}<option value={k}>{v}</option>{/each}
   </select>
-  {#if ed.activo}<button type="button" class="nuevo-btn" aria-expanded={creando} onclick={() => (creando = !creando)}><Icono n="mas" tam={18} grosor={2.2} />Nuevo movimiento</button>{/if}
+  {#if ed.activo && !ed.deRom}<button type="button" class="nuevo-btn" aria-expanded={creando} onclick={() => (creando = !creando)}><Icono n="mas" tam={18} grosor={2.2} />Nuevo movimiento</button>{/if}
 </div>
 {#if ed.activo && creando}
   <form class="nuevo" onsubmit={ev => { ev.preventDefault(); if (nombreNuevo.trim()) { ed.crearMovimiento(nombreNuevo.trim()); nombreNuevo = ''; creando = false; } }}>

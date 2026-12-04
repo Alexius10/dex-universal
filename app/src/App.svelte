@@ -144,6 +144,8 @@
   }
   const ed = $derived({
     activo: !!edHijo,
+    // Hack sobre una ROM leída: no se pueden añadir Pokémon ni movimientos (solo sustituir los que hay)
+    deRom: !!edHijo && edBase?.manifiesto?.lectura != null,
     modificado: (s, id) => !!edHijo?.[s]?.some(e => e.id === id),
     nuevo: (s, id) => !!edHijo && !edBase?.[s]?.some(e => e.id === id) && !!edHijo[s]?.some(e => e.id === id),
     guardar: (s, ent) => aplicar(fijarEntidad(edHijo, edBase, s, ent)),
@@ -185,7 +187,7 @@
     const usados = new Set([...ix.p[s].map(x => x.id), ...edBase[s].map(x => x.id)]);
     const id = idLibre(ent.nombre.replace(/ \(copia\)$/, '-copia'), usados);
     const nueva = { ...ent, id };
-    delete nueva.forma_de; delete nueva.tipo_forma; delete nueva.requiere_objeto;
+    delete nueva.forma_de; delete nueva.tipo_forma; delete nueva.requiere_objeto; delete nueva.indice_juego; delete nueva.indice_personal; delete nueva.indice_forma;
     await aplicar(fijarEntidad(edHijo, edBase, s, nueva));
     abrir(s === 'especies' ? 'especie' : 'movimiento', id);
   }
@@ -399,7 +401,7 @@
       {:else}<p class="sub">No existe en el juego activo.</p>{/if}
       </div>{/key}
     {:else}{#key vista}<div class="entra">
-    {#if vista === 'hack'}<CrearHack {ix} {ed} {hack} {hacks} {importados} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
+    {#if vista === 'hack'}<CrearHack abrirFicha={(t, id) => { irVista(t === 'especie' ? 'pokedex' : 'movimientos'); abrir(t, id); }} {ix} {ed} {hack} {hacks} {importados} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
     {:else if vista === 'partida'}
       {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={cargarMapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => apilar({ tipo: 'mochila' })} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />

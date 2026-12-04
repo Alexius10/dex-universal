@@ -25,7 +25,7 @@
   <label class="chk"><input type="checkbox" bind:checked={filtro.formas} /> Formas</label>
   {#if ed.activo}<label class="chk"><input type="checkbox" bind:checked={filtro.mod} /> Solo modificados</label>{/if}
   {#if ix.ref}<label class="chk"><input type="checkbox" bind:checked={filtro.cambios} /> Solo con cambios</label>{/if}
-  {#if ed.activo}<button type="button" class="nuevo-btn" aria-expanded={creando} onclick={() => (creando = !creando)}><Icono n="mas" tam={18} grosor={2.2} />Nuevo Pokémon</button>{/if}
+  {#if ed.activo && !ed.deRom}<button type="button" class="nuevo-btn" aria-expanded={creando} onclick={() => (creando = !creando)}><Icono n="mas" tam={18} grosor={2.2} />Nuevo Pokémon</button>{/if}
 </div>
 {#if ed.activo && creando}
   <form class="nuevo" onsubmit={ev => { ev.preventDefault(); if (nombreNuevo.trim()) { ed.crearEspecie(nombreNuevo.trim()); nombreNuevo = ''; creando = false; } }}>

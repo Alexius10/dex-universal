@@ -26,7 +26,7 @@
         {#if ed.modificado('movimientos', m.id) && !ed.nuevo('movimientos', m.id)}<span class="mod">Modificado</span>{/if}
         <button class="peq" onclick={() => (editando = !editando)}>{editando ? 'Cerrar editor' : 'Editar'}</button>
         {#if ed.modificado('movimientos', m.id) && !ed.nuevo('movimientos', m.id)}<button class="peq" onclick={() => { ed.restaurar('movimientos', m.id); editando = false; }}>Restaurar original</button>{/if}
-        <button class="peq peligro" onclick={() => (confirmar = true)}>Eliminar</button>
+        {#if !ed.deRom || ed.nuevo('movimientos', m.id)}<button class="peq peligro" onclick={() => (confirmar = true)}>Eliminar</button>{/if}
       </div>
       {#if confirmar}
         {@const n = new Set((ix.aprendices.get(m.id) ?? []).map(a => a.especie)).size}

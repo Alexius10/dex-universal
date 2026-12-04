@@ -98,3 +98,16 @@ export function etiquetaNat(nombre, i) {
   const e = efectoNat(i);
   return e ? `${nombre} (+${STAT_CORTO[e.sube]} −${STAT_CORTO[e.baja]})` : `${nombre} (neutra)`;
 }
+
+// Pokémon y movimientos que existen en el juego (v0.47): en un hack sobre una ROM, los creados en la app no se pueden
+// escribir en ella, así que no se ofrecen en equipos, zonas ni regalos
+export function especiesJuego(ix) {
+  const rom = ix.p.especies.some(e => e.indice_juego != null);
+  return ix.p.especies.filter(e => (rom ? e.indice_juego != null || e.indice_forma : !e.forma_de || e.indice_forma));
+}
+export function movimientosJuego(ix) {
+  const v = ix.p.indices_juego?.movimientos;
+  if (!v) return ix.p.movimientos;
+  const ok = new Set(Object.values(v));
+  return ix.p.movimientos.filter(m => ok.has(m.id));
+}

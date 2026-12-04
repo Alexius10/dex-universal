@@ -25,6 +25,17 @@ function tablaCar(gen) {
 }
 const texto = (d, o, car, max = 30) => { let s = ''; for (let i = o; i < o + max && d[i] !== 0x50; i++) { if (d[i] === 0x54) s += 'POKé'; else s += car.get(d[i]) ?? ''; } return s; };
 const codificar = (s, car) => { const inv = new Map([...car].map(([k, v]) => [v, k])); return [...s].map(c => inv.get(c) ?? 0x7f); };
+// Nombre para la ROM (v0.47): en mayúsculas, como los originales; error si lleva letras que el juego no tiene o es muy largo
+function nombreROM(nombre, car, max) {
+  const inv = new Map([...car].map(([k, v]) => [v, k]));
+  const s = nombre.trim().toUpperCase();
+  if (!s) throw new Error('el nombre está vacío');
+  const out = [], malas = new Set();
+  for (const c of s) { const b = inv.get(c); if (b == null) malas.add(c); else out.push(b); }
+  if (malas.size) throw new Error(`el juego no tiene estas letras: ${[...malas].join(' ')}`);
+  if (out.length > max) throw new Error(`el nombre tiene ${out.length} letras y el juego admite ${max}`);
+  return out;
+}
 
 // Tabla de movimientos: registros que empiezan por su propio número (1, 2, 3…)
 function tablaMovs(d, paso) {
@@ -43,6 +54,21 @@ function buscar(d, patron, desde = 0) {
     let ok = true;
     for (let j = 0; j < n; j++) if (patron[j] !== null && d[i + j] !== patron[j]) { ok = false; break; }
     if (ok) return i;
+  }
+  return -1;
+}
+// Inicio de una lista de nombres a partir de varias «anclas» (v0.47): si el usuario renombra una, sirven las demás.
+// anclas: [posición desde 1, nombre]; ancho = 10 para tablas de ancho fijo, null para cadenas seguidas con 0x50
+function buscarLista(d, car, anclas, ancho = null) {
+  for (const [k, n] of anclas) {
+    const pat = [...codificar(n, car), 0x50];
+    if (ancho) { const p = buscar(d, pat); if (p >= 0 && p - (k - 1) * ancho >= 0) return p - (k - 1) * ancho; continue; }
+    let p = buscar(d, k > 1 ? [0x50, ...pat] : pat);
+    if (p < 0) continue;
+    if (k > 1) p++;
+    let q = p;
+    for (let j = 1; j < k; j++) { let e = q - 2; while (e >= 0 && d[e] !== 0x50) e--; q = e + 1; }
+    return q;
   }
   return -1;
 }
@@ -88,11 +114,11 @@ export function abrirGB(d) {
     o.orden = buscar(d, [112, 115, 32, 35, 21, 100, 34, 80, 2]);
     // Mew: en Rojo/Azul va aparte de la tabla
     o.mew = d[o.stats + 150 * 28] === 151 ? o.stats + 150 * 28 : buscar(d, [151, 100, 100, 100, 100, 100, 24, 24, 45]);
-    o.nombresEsp = buscar(d, [...codificar('RHYDON', car), 0x50]);
+    o.nombresEsp = buscarLista(d, car, [[1, 'RHYDON'], [3, 'NIDORAN♂'], [4, 'CLEFAIRY'], [5, 'SPEAROW'], [6, 'VOLTORB'], [7, 'NIDOKING'], [8, 'SLOWBRO']], 10);
     o.movs = tablaMovs(d, 6);
     o.mt = buscar(d, [5, 13, 14, 18, 25, 92, 32, 34]);
   } else {
-    o.nombresEsp = buscar(d, [...codificar('BULBASAUR', car), 0x50]);
+    o.nombresEsp = buscarLista(d, car, [[1, 'BULBASAUR'], [2, 'IVYSAUR'], [3, 'VENUSAUR'], [7, 'SQUIRTLE'], [8, 'WARTORTLE'], [9, 'BLASTOISE'], [10, 'CATERPIE']], 10);
     o.movs = tablaMovs(d, 7);
     o.mt = buscar(d, [223, 29, 174, 205, 46]);
     // Movimientos huevo de Bulbasaur (Pantalla de Luz, Cabezazo, Velo Sagrado, Viento Cortante, Danza Pétalo)
@@ -101,8 +127,8 @@ export function abrirGB(d) {
     if (h >= 0) { const p = (h % BANCO) + 0x4000, b = Math.floor(h / BANCO); const k = buscar(d.subarray(b * BANCO, (b + 1) * BANCO), [p & 255, p >> 8]); if (k >= 0) o.huevo = b * BANCO + k; }
   }
   // Nombres de movimiento (lista variable) y de objeto
-  o.nombresMov = buscar(d, [...codificar('DESTRUCTOR', car), 0x50]);
-  if (o.nombresMov < 0) o.nombresMov = buscar(d, [...codificar('POUND', car), 0x50]);
+  o.nombresMov = buscarLista(d, car, [[1, 'DESTRUCTOR'], [2, 'GOLPE KARATE'], [3, 'DOBLEBOFETÓN'], [4, 'PUÑO COMETA'], [5, 'MEGA PUÑO'], [6, 'DÍA DE PAGO'], [7, 'PUÑO FUEGO'], [8, 'PUÑO HIELO'],
+    [1, 'POUND'], [2, 'KARATE CHOP'], [3, 'DOUBLESLAP'], [4, 'COMET PUNCH'], [5, 'MEGA PUNCH'], [6, 'PAY DAY'], [7, 'FIRE PUNCH'], [8, 'ICE PUNCH']]);
   o.nombresObj = buscar(d, [...codificar('MASTER BALL', car), 0x50]);
   // Tabla de punteros de evolución + movimientos: se localiza por el bloque de Bulbasaur (evoluciona a nivel 16)
   const interno = n => (gen === 1 ? 1 + [...d.subarray(o.orden, o.orden + 190)].indexOf(n) : n);
@@ -344,6 +370,7 @@ export function escribirGB(buffer, base, editado) {
   const g = abrirGB(d);
   if (!g || g.falta.length) throw new Error('No se reconocen las tablas de esta ROM.');
   const { gen, o } = g;
+  const car = tablaCar(gen);
   const cambios = [], noAplicados = [];
   const paginas = new Map();
   const marcar = (off, len) => { for (let p = off >> 12; p <= (off + len - 1) >> 12; p++) if (!paginas.has(p)) paginas.set(p, d.slice(p * 4096, (p + 1) * 4096)); };
@@ -430,8 +457,14 @@ export function escribirGB(buffer, base, editado) {
       if (gen === 2 && !igual(e.aprendizaje?.huevo ?? [], o0.aprendizaje?.huevo ?? [])) noAplicados.push(`${e.nombre}: los movimientos huevo todavía no se escriben en este juego.`);
     } catch (err) { noAplicados.push(`${e.nombre}: ${err.message}.`); continue; }
     if (!igual(st, d.subarray(s, s + st.length))) poner(s, st);
+    if (e.nombre !== o0.nombre) {
+      // Nombre: 10 bytes fijos por especie, rellenos con 0x50
+      try {
+        const b = nombreROM(e.nombre, car, 10), q = o.nombresEsp + (i - 1) * 10;
+        poner(q, [...b, ...Array(10 - b.length).fill(0x50)]); hechos.push(`nombre (antes ${o0.nombre})`);
+      } catch (err) { noAplicados.push(`${e.nombre}: ${err.message}.`); }
+    }
     if (hechos.length) cambios.push(`${e.nombre}: ${hechos.join(', ')}`);
-    if (e.nombre !== o0.nombre) noAplicados.push(`${e.nombre}: el cambio de nombre todavía no se escribe en la ROM.`);
   }
   // División física/especial (solo Cristal): el parche y la tabla se escriben tras los movimientos
   const division = editado.reglas?.categoria_dano === 'por_movimiento' && familiaGB(g).fam === 'cristal';
@@ -456,6 +489,40 @@ export function escribirGB(buffer, base, editado) {
       if (m.prioridad !== o0.prioridad) noAplicados.push(`${m.nombre}: la prioridad va ligada al efecto en la ${gen}.ª generación; no se puede cambiar.`);
     } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
     if (hechos.length) cambios.push(`${m.nombre}: ${hechos.join(', ')}`);
+  }
+  {
+    const nMov = Math.max(...iMov.values());
+    const ent = [];
+    let q = o.nombresMov;
+    for (let k = 0; k < nMov; k++) { let e = q; while (d[e] !== 0x50) e++; ent.push(Array.from(d.subarray(q, e))); q = e + 1; }
+    const total = q - o.nombresMov, maxLen = Math.max(...ent.map(x => x.length));
+    let cambia = false;
+    const hechosN = [];
+    for (const m of editado.movimientos) {
+      const o0 = bMov.get(m.id);
+      if (!o0 || m.nombre === o0.nombre) continue;
+      try { ent[iMov.get(m.id) - 1] = nombreROM(m.nombre, car, maxLen); cambia = true; hechosN.push(`${o0.nombre} → ${m.nombre}`); }
+      catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); }
+    }
+    if (cambia) {
+      const todo = ent.flatMap(x => [...x, 0x50]);
+      if (todo.length <= total) { poner(o.nombresMov, [...todo, ...Array(total - todo.length).fill(0x50)]); cambios.push(`Nombres de movimientos: ${hechosN.join(', ')}`); }
+      else {
+        // No caben en su sitio: la lista entera se copia al hueco libre de su banco y se cambia su puntero
+        // en la tabla de nombres del banco 0 (banco, dirección), que debe aparecer una sola vez
+        const banco = Math.floor(o.nombresMov / BANCO), dir = (o.nombresMov % BANCO) + 0x4000;
+        const refs = []; for (let i = 0; i + 2 < BANCO; i++) if (d[i] === banco && d[i + 1] === (dir & 255) && d[i + 2] === dir >> 8) refs.push(i);
+        try {
+          if (refs.length !== 1) throw new Error('no se encuentra su puntero');
+          // Un 0x50 delante marca dónde empieza la lista (al releer, las anclas retroceden hasta él)
+          const q0 = reservar(banco, todo.length + 1), q = q0 + 1, nd = (q % BANCO) + 0x4000;
+          poner(q0, [0x50]);
+          // La lista vieja queda sin uso: se borra para que al releer la ROM solo se encuentre la nueva
+          poner(q, todo); poner(refs[0] + 1, [nd & 255, nd >> 8]); poner(o.nombresMov, Array(total).fill(0));
+          cambios.push(`Nombres de movimientos: ${hechosN.join(', ')} (lista trasladada a un hueco libre)`);
+        } catch (err) { noAplicados.push(`Nombres de movimientos: no caben en su sitio y no se pudieron trasladar (${err.message}); acorta alguno de los nombres nuevos.`); }
+      }
+    }
   }
   if (division) {
     const loc = localizarCategorias2(d);

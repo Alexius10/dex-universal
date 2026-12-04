@@ -1,4 +1,5 @@
 <script>
+  import { especiesJuego, movimientosJuego } from '../lib/ui.js';
   // Editor de los Pokémon salvajes de una zona (Crear hack)
   import ElegirPokemon from './ElegirPokemon.svelte';
   import Paso from './Paso.svelte';
@@ -6,7 +7,7 @@
   let { z, ix, guardar, cerrar, orig = null, restaurar = null } = $props();
 
   const copia = $state.snapshot(z);
-  const elegibles = ix.p.especies.filter(e => e.indice_juego != null || !e.forma_de || e.indice_forma);
+  const elegibles = especiesJuego(ix);
   const nomEsp = new Map(ix.p.especies.map(e => [e.id, e.nombre]));
   const idEsp = new Map(elegibles.map(e => [e.nombre.toLowerCase(), e.id]));
   const uid = Math.random().toString(36).slice(2);

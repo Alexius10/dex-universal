@@ -47,8 +47,8 @@
         {#if ed.nuevo('especies', e.id)}<span class="mod">Nuevo</span>{/if}
         <button class="peq" onclick={() => (editando = !editando)}>{editando ? 'Cerrar editor' : 'Editar'}</button>
         {#if ed.modificado('especies', e.id) && !ed.nuevo('especies', e.id)}<button class="peq" onclick={() => { ed.restaurar('especies', e.id); editando = false; }}>Restaurar original</button>{/if}
-        <button class="peq" onclick={() => ed.duplicar('especies', e)}>Duplicar</button>
-        <button class="peq peligro" onclick={() => (confirmar = true)}>Eliminar</button>
+        {#if !ed.deRom}<button class="peq" onclick={() => ed.duplicar('especies', e)}>Duplicar</button>{/if}
+        {#if !ed.deRom || ed.nuevo('especies', e.id)}<button class="peq peligro" onclick={() => (confirmar = true)}>Eliminar</button>{/if}
       </div>
       {#if confirmar}
         {@const evoA = ix.p.especies.filter(x => (x.evoluciones ?? []).some(v => v.a === e.id))}
