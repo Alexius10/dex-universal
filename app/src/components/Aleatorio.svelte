@@ -18,6 +18,7 @@
     if (tocados.length && !confirm(`Ya hay cambios en: ${tocados.map(s => nombres[s]).join(', ')}. El aleatorio parte del juego original y los sustituye. ¿Seguir?`)) return;
     ocupado = true;
     try {
+      await ed.copia('Antes del aleatorio');
       const rnd = generador(sem), b = hack.base;
       const p = ix.p;
       let iniciales = null;

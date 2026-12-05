@@ -95,9 +95,32 @@
     ocupado = true; confirmar = null;
     try { await ed.restaurarSeccion(s); } finally { ocupado = false; }
   }
+  // ---- Deshacer, empezar de nuevo, copias y duplicar (v0.48)
+  let confirmaTodo = $state(false), copias = $state.raw([]), confirmaCopia = $state(null), msg = $state(''), nombreDup = $state('');
+  $effect(() => { hack.hijo; let vivo = true; ed.copias().then(c => { if (vivo) copias = c; }); return () => { vivo = false; }; });
+  const total = $derived(grupos.reduce((n, g) => n + g.lista.length, 0) + celdas.length + eliminados + (hack.hijo.reglas?.categoria_dano ? 1 : 0));
+  async function empezar() {
+    if (!confirmaTodo) { confirmaTodo = true; return; }
+    confirmaTodo = false; ocupado = true;
+    try { await ed.empezarDeNuevo(); msg = 'Hack vacío otra vez. Lo que tenías está en Copias de seguridad.'; } finally { ocupado = false; }
+  }
+  async function restaurar(c) {
+    if (confirmaCopia !== c.clave) { confirmaCopia = c.clave; return; }
+    confirmaCopia = null; ocupado = true;
+    try { await ed.restaurarCopia(c); msg = `Restaurada la copia del ${fecha(c.fecha)}. Lo que había antes también se ha guardado como copia.`; } finally { ocupado = false; }
+  }
+  async function copiaAhora() { ocupado = true; try { const c = await ed.copia('Copia hecha a mano'); msg = c ? 'Copia guardada.' : 'No se pudo guardar la copia en este navegador; usa Exportar.'; copias = await ed.copias(); } finally { ocupado = false; } }
+  async function duplicar() { const n = nombreDup.trim(); if (!n) return; ocupado = true; try { await ed.duplicarHack(n); } finally { ocupado = false; } }
+  const fecha = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const mult = v => (v === 0 ? '×0' : v === 0.5 ? '×½' : v === 0.25 ? '×¼' : `×${v}`);
 </script>
 
+<div class="barra-c">
+  <button class="con-ico" disabled={!ed.nDeshacer || ocupado} onclick={() => ed.deshacer()}><Icono n="deshacer" tam={18} />Deshacer</button>
+  <button class="con-ico" disabled={!ed.nRehacer || ocupado} onclick={() => ed.rehacer()}><Icono n="rehacer" tam={18} />Rehacer</button>
+  {#if total}<button class="con-ico peligro-b" class:confirma={confirmaTodo} disabled={ocupado} onclick={empezar}><Icono n="original" tam={18} />{confirmaTodo ? 'Pulsa otra vez: se borran todos los cambios' : 'Empezar de nuevo'}</button>{/if}
+</div>
+{#if msg}<p class="ok-msg">{msg}</p>{/if}
 {#if !grupos.length && !celdas.length && !eliminados && !hack.hijo.reglas?.categoria_dano}
   <div class="vacio">
     <Icono n="cambios" tam={32} />
@@ -148,9 +171,46 @@
     </li></ul>
   </section>
 {/if}
-{#if eliminados}<p class="nota">{eliminados === 1 ? 'Hay 1 elemento eliminado' : `Hay ${eliminados} elementos eliminados`}; se recuperan desde Juegos.</p>{/if}
+{#if eliminados}<p class="nota" style="margin-bottom:12px">{eliminados === 1 ? 'Hay 1 elemento eliminado' : `Hay ${eliminados} elementos eliminados`}; se recuperan desde Juegos.</p>{/if}
+
+<section class="grupo copias">
+  <header><span class="g-ico"><Icono n="copia" tam={20} /></span><h3>Copias de seguridad</h3></header>
+  <p class="nota">Se guardan solas antes de generar la ROM, del aleatorio, de la dificultad y de volver al original o empezar de nuevo (las 15 últimas, en este dispositivo).</p>
+  <ul>
+    {#each copias as c (c.clave)}
+      <li>
+        <div class="txt"><b>{fecha(c.fecha)}</b><small>{c.motivo} · {c.cambios === 1 ? '1 cambio' : `${c.cambios} cambios`}</small></div>
+        <button class="todo" class:confirma={confirmaCopia === c.clave} disabled={ocupado} onclick={() => restaurar(c)}>{confirmaCopia === c.clave ? 'Pulsa otra vez' : 'Restaurar'}</button>
+      </li>
+    {:else}<li class="vacio-l">Todavía no hay copias.</li>{/each}
+  </ul>
+  <div class="acc-c">
+    <button class="con-ico" disabled={ocupado} onclick={copiaAhora}><Icono n="copia" tam={18} />Hacer copia ahora</button>
+    <button class="con-ico" onclick={() => ed.exportar()}><Icono n="descargar" tam={18} />Exportar el hack (.json)</button>
+  </div>
+  <p class="nota">El archivo exportado se puede importar en Juegos, en este u otro dispositivo.</p>
+</section>
+<section class="grupo">
+  <header><span class="g-ico"><Icono n="duplicar" tam={20} /></span><h3>Duplicar este hack</h3></header>
+  <p class="nota">Crea otro hack con los mismos cambios, por ejemplo para tener una versión Nuzlocke y otra normal.</p>
+  <form class="dup" onsubmit={e => { e.preventDefault(); duplicar(); }}>
+    <input bind:value={nombreDup} placeholder="Nombre del nuevo hack" aria-label="Nombre del nuevo hack" />
+    <button class="prim" disabled={ocupado || !nombreDup.trim()}>Duplicar</button>
+  </form>
+</section>
 
 <style>
+  .barra-c { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+  .barra-c button, .acc-c button { min-height: 40px; }
+  .con-ico { display: inline-flex; align-items: center; gap: 6px; }
+  .peligro-b { margin-left: auto; }
+  .peligro-b.confirma { color: var(--sobre-acento) !important; background: var(--red) !important; border-color: var(--red) !important; }
+  .ok-msg { color: var(--good); font-weight: 600; font-size: 14px; margin: -4px 0 12px; }
+  .acc-c { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .vacio-l { color: var(--sub); font-size: 14px; }
+  .dup { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
+  .dup input { flex: 1 1 200px; }
+  .copias .nota, .grupo .nota { margin: 0 0 6px; }
   .vacio { display: flex; gap: 14px; align-items: center; padding: 18px; border: 1.5px dashed var(--line2); border-radius: var(--r); color: var(--sub); }
   .vacio p { margin: 0; line-height: 1.45; }
   .vacio b { color: var(--ink); }

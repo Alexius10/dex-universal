@@ -123,6 +123,8 @@
   async function generar(file) {
     error = ''; soltarResultado();
     try {
+      // Copia de lo que va en esta ROM, para poder volver a ella
+      await ed.copia(`ROM generada (${new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })})`);
       const crcBase = hack.base.manifiesto.lectura?.crc32;
       let f = file ?? (romSesion?.crc === crcBase ? romSesion?.file : null);
       if (!f && romGuardada) { paso = 'Abriendo la ROM guardada…'; f = await leerRomGuardada(romGuardada.crc); if (f) romSesion = { file: f, crc: crcBase }; }
@@ -181,22 +183,27 @@
     difMsg = ''; error = '';
     const pct = Number(difPct);
     if (!Number.isFinite(pct) || pct < 0 || pct > 300) { error = 'El porcentaje debe estar entre 0 y 300.'; return; }
+    // Desde v0.48 la memoria va dentro del hack (así viaja con deshacer, copias, duplicados y exportación);
+    // si no la hay, se aprovecha la que guardaban las versiones anteriores en este dispositivo
     const clave = `fragua-dificultad-${hack.hijo.manifiesto.id}`;
-    let guardado = {};
-    try { guardado = JSON.parse(localStorage.getItem(clave) ?? '{}') ?? {}; } catch { guardado = {}; }
+    let guardado = hack.hijo.fragua?.dificultad ?? null;
+    if (!guardado) { try { guardado = JSON.parse(localStorage.getItem(clave) ?? '{}') ?? {}; } catch { guardado = {}; } }
     if (Array.isArray(guardado) || typeof guardado !== 'object' || guardado.res != null) guardado = {}; // formato de v0.36
     const actuales = $state.snapshot(ents);
-    // Retocados a mano después de la última dificultad: no se tocan
-    const retocado = actuales.map(t => { const g = guardado[t.id]; return !!g && g.h !== hashTexto(JSON.stringify(t)); });
-    const origen = actuales.map(t => { const g = guardado[t.id]; return g && g.h === hashTexto(JSON.stringify(t)) ? g.o : t; });
+    // Retocados a mano después de la última dificultad: no se tocan. Uno que vuelve a estar como en el juego
+    // original (por «Volver al original» o deshacer) no cuenta como retocado: se parte de él.
+    const comoBase = t => JSON.stringify(t) === JSON.stringify(baseEntMap.get(t.id));
+    const retocado = actuales.map(t => { const g = guardado[t.id]; return !!g && !comoBase(t) && g.h !== hashTexto(JSON.stringify(t)); });
+    const origen = actuales.map(t => { const g = guardado[t.id]; return g && !comoBase(t) && g.h === hashTexto(JSON.stringify(t)) ? g.o : t; });
     guardandoEnt = true;
     try {
       const calc = aplicarDificultad(ix.p, origen, { porcentaje: pct, evolucionar: difEvo, jefes: difJefes });
       const r = calc.map((t, i) => (retocado[i] ? actuales[i] : t));
-      await ed.guardarVarios('entrenadores', r);
       const nuevo = {};
       r.forEach((t, i) => { nuevo[t.id] = retocado[i] ? guardado[t.id] : { h: hashTexto(JSON.stringify(t)), o: origen[i] }; });
-      try { localStorage.setItem(clave, JSON.stringify(nuevo)); } catch { /* lleno o no disponible */ }
+      await ed.copia('Antes de aplicar la dificultad');
+      await ed.guardarVarios('entrenadores', r, { dificultad: nuevo });
+      try { localStorage.removeItem(clave); } catch { /* no disponible */ }
       const n = r.filter((t, i) => !retocado[i] && JSON.stringify(t) !== JSON.stringify(baseEntMap.get(t.id))).length;
       const nr = retocado.filter(Boolean).length;
       difMsg = `Aplicado a ${n} entrenadores (${r.filter((t, i) => !retocado[i] && esJefe(t)).length} jefes).${nr ? ` ${nr === 1 ? 'Un entrenador retocado a mano se ha dejado' : `${nr} entrenadores retocados a mano se han dejado`} como estaba${nr === 1 ? '' : 'n'}.` : ''} Revisa los equipos y retoca lo que quieras.`;
@@ -240,6 +247,16 @@
   const resumenZona = z => [...new Set(z.metodos.flatMap(m => m.ranuras.map(r => r.especie)).filter(Boolean))].slice(0, 6).map(nombreEsp).join(' · ');
   // ---- Secciones del editor (v0.40): una pantalla de inicio con teselas y cada sección en su propia vista
   let seccion = $state(null);
+  // Qué secciones del hack corresponden a cada pantalla (para «Volver al original» de la pantalla entera)
+  const SEC_HIJO = { entrenadores: ['entrenadores'], salvajes: ['zonas'], objetos: ['objetos_mapa', 'tiendas'], regalos: ['regalos'] };
+  let confirmaSec = $state(null);
+  const secHijo = $derived((SEC_HIJO[seccion] ?? []).filter(x => (hack?.hijo[x] ?? []).length));
+  $effect(() => { seccion; confirmaSec = null; });
+  async function resetSeccion(ss) {
+    if (confirmaSec !== seccion) { confirmaSec = seccion; return; }
+    confirmaSec = null; editando = null; editandoZ = null;
+    try { await ed.restaurarSecciones(ss); } catch (e) { error = e.message; }
+  }
   const abrir = k => { seccion = k; editando = null; editandoZ = null; window.scrollTo?.({ top: 0 }); };
   const hackId = $derived(hack?.hijo.manifiesto.id ?? null);
   $effect(() => { hackId; seccion = null; });
@@ -310,6 +327,10 @@
     <div class="hack-cab">
       <div class="hack-nom"><b>{hack.hijo.manifiesto.nombre}</b><small><span class="base-txt">Basado en {hack.base.manifiesto.nombre}</span><span class="n-movil" role="button" tabindex="0" onclick={() => abrir('cambios')} onkeydown={e => e.key === 'Enter' && abrir('cambios')}>{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</span></small></div>
       <button class="cambios-n" class:hay={nCambios > 0} onclick={() => abrir('cambios')}>{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</button>
+      <span class="hist">
+        <button class="ico-btn" disabled={!ed.nDeshacer} onclick={() => ed.deshacer()} aria-label="Deshacer el último cambio" title="Deshacer"><Icono n="deshacer" tam={20} /></button>
+        <button class="ico-btn" disabled={!ed.nRehacer} onclick={() => ed.rehacer()} aria-label="Rehacer" title="Rehacer"><Icono n="rehacer" tam={20} /></button>
+      </span>
       <button class="gen-btn" onclick={() => abrir('generar')}><Icono n="generar" tam={20} />Generar</button>
     </div>
     {#if desactualizado}
@@ -354,12 +375,15 @@
         <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Cristal, Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo de los entrenadores (en Cristal y de la 3.ª a la 5.ª generación) y su tipo de combate; los objetos del suelo, las tiendas, los iniciales y los regalos (en Cristal); estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos, y en Cristal la probabilidad de su efecto secundario. Aún no: nombres y descripciones, el tipo de efecto de los movimientos y Pokémon o movimientos nuevos.</p>
 
       </details>
-      <p class="sub otro"><button class="enlace" onclick={() => elegir(hack.base.manifiesto.comparar_con ?? 'negro2-blanco2')}>Salir del hack</button> · Puedes volver a él desde aquí o desde Juegos.</p>
+      <p class="sub otro"><button class="enlace" onclick={() => elegir(hack.base.manifiesto.comparar_con ?? 'negro2-blanco2')}>Salir del hack</button> · <button class="enlace" onclick={() => abrir('cambios')}>Copias, duplicar y empezar de nuevo</button></p>
     {:else}
       {@const info = [...secciones, ...herramientas, { k: 'generar', t: 'Generar ROM', d: '' }, { k: 'cambios', t: 'Cambios', d: '' }].find(x => x.k === seccion)}
       <button class="volver" onclick={() => (seccion = null)}><Icono n="volver" tam={18} grosor={2.2} />Secciones</button>
       {#key seccion}<div class="entra">
-      <h2 class="sec-tit"><span class="t-ico"><Icono n={seccion} tam={24} /></span>{info?.t ?? ''}</h2>
+      <div class="sec-cab">
+        <h2 class="sec-tit"><span class="t-ico"><Icono n={seccion} tam={24} /></span>{info?.t ?? ''}</h2>
+        {#if secHijo.length}<button class="reset-sec" class:confirma={confirmaSec === seccion} onclick={() => resetSeccion(secHijo)}><Icono n="original" tam={16} grosor={2} />{confirmaSec === seccion ? 'Pulsa otra vez para confirmar' : 'Volver al original'}</button>{/if}
+      </div>
       {#key hack.hijo.manifiesto.id}
       {#if seccion === 'entrenadores'}
     {#if ents.length}
@@ -536,6 +560,15 @@
   .t-cambios { position: absolute; top: 12px; right: 12px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; background: var(--warn-suave); color: var(--warn); font: 700 12.5px var(--texto); border: 1px solid color-mix(in srgb, var(--ambar) 50%, transparent); }
   .hack h2.sec-tit { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
   .que-se { margin-top: 18px; }
+  .hist { display: inline-flex; gap: 4px; }
+  .ico-btn { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--line2); border-radius: 12px; background: var(--card2); color: var(--ink); cursor: pointer; }
+  .ico-btn:disabled { color: var(--line2); cursor: default; }
+  .ico-btn:not(:disabled):hover { border-color: var(--red); color: var(--red2); }
+  @media (max-width: 400px) { .ico-btn { width: 38px; } .gen-btn { padding: 0 12px; } }
+  .sec-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+  .reset-sec { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line2); background: none; color: var(--sub); border-radius: 10px; min-height: 36px; padding: 0 10px; font: 600 13px var(--texto); cursor: pointer; }
+  .reset-sec:hover { color: var(--red2); border-color: var(--red); }
+  .reset-sec.confirma { color: var(--sobre-acento); background: var(--red); border-color: var(--red); }
   .como { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .como li { display: grid; gap: 4px; justify-items: start; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); position: relative; }
   .como li:not(:last-child)::after { content: ''; position: absolute; right: -7px; top: 50%; width: 6px; height: 6px; border-top: 2px solid var(--line2); border-right: 2px solid var(--line2); transform: translateY(-50%) rotate(45deg); }

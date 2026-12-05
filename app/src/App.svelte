@@ -6,7 +6,7 @@
   import AvisoSprites from './components/AvisoSprites.svelte';
   import { onMount } from 'svelte';
   import { difEspecie, difMovimiento } from './lib/diferencias.js';
-  import { cargarResuelto, validar, indexar, listarImportados, guardarImportado, borrarImportado, olvidarCrudo, resolver, fijarEntidad, restaurarEntidad, fijarCelda, nuevoHijo, eliminarEntidad, restaurarEliminado, idLibre, aprendizajeDe } from './lib/datos.js';
+  import { cargarResuelto, validar, indexar, listarImportados, guardarImportado, borrarImportado, olvidarCrudo, resolver, fijarEntidad, restaurarEntidad, fijarCelda, nuevoHijo, eliminarEntidad, restaurarEliminado, idLibre, aprendizajeDe, listarCopias, guardarCopia, borrarCopias } from './lib/datos.js';
   import Pokedex from './components/Pokedex.svelte';
   import Especie from './components/Especie.svelte';
   import Movimientos from './components/Movimientos.svelte';
@@ -60,6 +60,7 @@
       validacion = validar(p);
       if (validacion.errores.length) { error = `El paquete tiene ${validacion.errores.length} errores; revisa Paquetes.`; }
       ix = await conReferencia(conJuegos(indexar(p))); actual = id; pila = [];
+      pasado = []; futuro = [];
       const imp = importados.find(x => x.manifiesto.id === id);
       if (imp?.manifiesto.extiende) { edHijo = imp; edBase = await cargarResuelto(imp.manifiesto.extiende, importados); }
       else { edHijo = null; edBase = null; }
@@ -134,8 +135,11 @@
     return x;
   }
   // ---- edición
-  async function aplicar(nuevo) {
+  // Historial para deshacer y rehacer (v0.48): estados anteriores del hack activo, solo en esta sesión
+  let pasado = $state.raw([]), futuro = $state.raw([]);
+  async function aplicar(nuevo, { historial = true } = {}) {
     const id = nuevo.manifiesto.id;
+    if (historial && edHijo && edHijo.manifiesto.id === id) { pasado = [...pasado.slice(-39), edHijo]; futuro = []; }
     importados = importados.map(p => (p.manifiesto.id === id ? nuevo : p));
     olvidarCrudo(id); edHijo = nuevo;
     const p = resolver(edBase, nuevo);
@@ -149,7 +153,7 @@
     modificado: (s, id) => !!edHijo?.[s]?.some(e => e.id === id),
     nuevo: (s, id) => !!edHijo && !edBase?.[s]?.some(e => e.id === id) && !!edHijo[s]?.some(e => e.id === id),
     guardar: (s, ent) => aplicar(fijarEntidad(edHijo, edBase, s, ent)),
-    guardarVarios: (s, lista) => { let h = edHijo; for (const ent of lista) h = fijarEntidad(h, edBase, s, ent); return aplicar(h); },
+    guardarVarios: (s, lista, fragua = null) => { let h = edHijo; for (const ent of lista) h = fijarEntidad(h, edBase, s, ent); if (fragua) h = { ...h, fragua: { ...(h.fragua ?? {}), ...fragua } }; return aplicar(h); },
     restaurar: (s, id) => aplicar(restaurarEntidad(edHijo, s, id)),
     // División física/especial (Cristal): activa la regla y guarda las categorías dadas; al desactivar, quita también las categorías de los movimientos
     division: (activar, lista = []) => {
@@ -163,7 +167,27 @@
       for (const ent of lista) h = fijarEntidad(h, edBase, 'movimientos', ent);
       return aplicar(h);
     },
-    restaurarSeccion: s => { const h = structuredClone(edHijo); delete h[s]; return aplicar(h); },
+    restaurarSeccion: s => ed.restaurarSecciones([s]),
+    // Vuelve al original varias secciones (con copia de seguridad antes)
+    restaurarSecciones: async (ss, motivo = 'Antes de volver una sección al original') => {
+      await copiaSegura(motivo);
+      const h = structuredClone(edHijo);
+      for (const s of ss) { delete h[s]; if (h.eliminar) delete h.eliminar[s]; }
+      // Si se vuelven al original los entrenadores, se olvida también la memoria de la dificultad
+      if (ss.includes('entrenadores') && h.fragua) { delete h.fragua.dificultad; if (!Object.keys(h.fragua).length) delete h.fragua; }
+      if (h.eliminar && !Object.keys(h.eliminar).length) delete h.eliminar;
+      return aplicar(h);
+    },
+    // Empezar de nuevo: el hack vuelve a ser igual que el juego base (mismo nombre); antes se guarda una copia
+    empezarDeNuevo: async () => { await copiaSegura('Antes de empezar de nuevo'); return aplicar({ manifiesto: structuredClone(edHijo.manifiesto) }); },
+    deshacer: () => { if (!pasado.length) return; const prev = pasado.at(-1); pasado = pasado.slice(0, -1); futuro = [...futuro, edHijo]; return aplicar(prev, { historial: false }); },
+    rehacer: () => { if (!futuro.length) return; const sig = futuro.at(-1); futuro = futuro.slice(0, -1); pasado = [...pasado, edHijo]; return aplicar(sig, { historial: false }); },
+    nDeshacer: pasado.length, nRehacer: futuro.length,
+    copia: motivo => copiaSegura(motivo),
+    copias: () => listarCopias(edHijo.manifiesto.id),
+    restaurarCopia: async c => { await copiaSegura('Antes de restaurar una copia'); return aplicar({ ...structuredClone(c.hijo), manifiesto: structuredClone(edHijo.manifiesto) }); },
+    duplicarHack: nombre => duplicarHack(nombre),
+    exportar: () => descargarJSON(edHijo),
     original: (s, id) => edBase?.[s]?.find(e => e.id === id) ?? null,
     celda: (a, d, v) => aplicar(fijarCelda(edHijo, edBase, a, d, v)),
     celdaModificada: (a, d) => edHijo?.tabla_tipos?.[a]?.[d] !== undefined,
@@ -190,6 +214,23 @@
     delete nueva.forma_de; delete nueva.tipo_forma; delete nueva.requiere_objeto; delete nueva.indice_juego; delete nueva.indice_personal; delete nueva.indice_forma;
     await aplicar(fijarEntidad(edHijo, edBase, s, nueva));
     abrir(s === 'especies' ? 'especie' : 'movimiento', id);
+  }
+  // Copia de seguridad del hack activo; si el navegador no deja guardarla, se sigue sin ella
+  async function copiaSegura(motivo) { if (!edHijo) return null; try { return await guardarCopia($state.snapshot(edHijo), motivo); } catch { return null; } }
+  function descargarJSON(p) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }));
+    a.download = `${p.manifiesto.id}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  // Duplicar el hack activo con otro nombre (v0.48): mismos cambios, id nuevo
+  async function duplicarHack(nombre) {
+    const usados = new Set([...indice.map(x => x.id), ...importados.map(x => x.manifiesto.id)]);
+    const id = idLibre(nombre, usados);
+    const h = { ...structuredClone($state.snapshot(edHijo)), manifiesto: { ...structuredClone(edHijo.manifiesto), id, nombre } };
+    importados = [...importados, h];
+    try { await guardarImportado(h); } catch { mensaje = 'Duplicado solo para esta sesión (el navegador no permite guardarlo).'; }
+    await elegir(id);
   }
   const nombreBase = (s, id) => edBase?.[s]?.find(x => x.id === id)?.nombre ?? id;
   async function crearHack(id, nombre, baseId) {
@@ -311,7 +352,7 @@
 
   async function borrar(ids) {
     const lista = Array.isArray(ids) ? ids : [ids];
-    for (const id of lista) { await borrarImportado(id); olvidarCrudo(id); borrarSprites(id); }
+    for (const id of lista) { await borrarImportado(id); olvidarCrudo(id); borrarSprites(id); await borrarCopias(id); }
     importados = importados.filter(p => !lista.includes(p.manifiesto.id));
     if (lista.includes(actual)) await elegir(indice[0].id);
   }

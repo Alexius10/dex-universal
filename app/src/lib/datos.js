@@ -1,14 +1,19 @@
 // Carga, herencia y validación de paquetes (formato v0.4)
 
 export const SECCIONES = ['tipos', 'especies', 'movimientos', 'habilidades', 'naturalezas', 'objetos', 'maquinas', 'entrenadores', 'zonas', 'objetos_mapa', 'tiendas', 'regalos'];
-const DB = 'dex-universal', STORE = 'paquetes';
+const DB = 'dex-universal', STORE = 'paquetes', COPIAS = 'copias';
 
 // ---------- almacenamiento de paquetes importados (IndexedDB, opcional)
 function abrirDB() {
   return new Promise((ok, ko) => {
     try {
-      const r = indexedDB.open(DB, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'manifiesto.id' });
+      // v2 (v0.48): almacén de copias de seguridad de los hacks
+      const r = indexedDB.open(DB, 2);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'manifiesto.id' });
+        if (!db.objectStoreNames.contains(COPIAS)) db.createObjectStore(COPIAS, { keyPath: 'clave' });
+      };
       r.onsuccess = () => ok(r.result);
       r.onerror = () => ko(r.error);
     } catch (e) { ko(e); }
@@ -37,6 +42,38 @@ export async function borrarImportado(id) {
       const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(id);
       t.oncomplete = ok; t.onerror = () => ko(t.error);
     });
+  } catch { /* sin almacenamiento */ }
+}
+
+// ---------- copias de seguridad de un hack (v0.48): las 15 más recientes de cada hack
+const MAX_COPIAS = 15;
+export async function listarCopias(hackId) {
+  try {
+    const db = await abrirDB();
+    const todas = await new Promise((ok, ko) => { const r = db.transaction(COPIAS).objectStore(COPIAS).getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+    return todas.filter(c => c.hack === hackId).sort((a, b) => b.fecha - a.fecha);
+  } catch { return []; }
+}
+export async function guardarCopia(hijo, motivo) {
+  const hackId = hijo.manifiesto.id;
+  const previas = await listarCopias(hackId);
+  // Si la última copia ya es igual, no se repite
+  if (previas[0] && JSON.stringify(previas[0].hijo) === JSON.stringify(hijo)) return previas[0];
+  const fecha = Date.now();
+  const c = { clave: `${hackId}|${fecha}`, hack: hackId, fecha, motivo, cambios: contarCambios(hijo), hijo: structuredClone(hijo) };
+  const db = await abrirDB();
+  await new Promise((ok, ko) => {
+    const t = db.transaction(COPIAS, 'readwrite'), st = t.objectStore(COPIAS);
+    st.put(c);
+    for (const v of previas.slice(MAX_COPIAS - 1)) st.delete(v.clave);
+    t.oncomplete = ok; t.onerror = () => ko(t.error);
+  });
+  return c;
+}
+export async function borrarCopias(hackId) {
+  try {
+    const db = await abrirDB(), previas = await listarCopias(hackId);
+    await new Promise((ok, ko) => { const t = db.transaction(COPIAS, 'readwrite'); for (const v of previas) t.objectStore(COPIAS).delete(v.clave); t.oncomplete = ok; t.onerror = () => ko(t.error); });
   } catch { /* sin almacenamiento */ }
 }
 
