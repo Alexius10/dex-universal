@@ -7,13 +7,16 @@
 export const REVIVIR = new Set(['revive', 'max-revive']);
 const NO_ELEGIR = id => /mail$/.test(id) || /^objeto-cristal-/.test(id);
 
+// Con el Repelente infinito (v0.52) el Repelente es un objeto clave: no se reparte ni se cambia al azar
+const repelenteClave = p => (p.reglas?.parches_cristal?.repelente ? p.indices_juego?.objetos?.[0x14] ?? null : null);
 function candidatos(p, excluir) {
-  return (p.objetos ?? []).filter(o => (o.bolsillo === 'objetos' || o.bolsillo === 'balls') && o.precio > 0 && !excluir.has(o.id) && !NO_ELEGIR(o.id));
+  const rep = repelenteClave(p);
+  return (p.objetos ?? []).filter(o => (o.bolsillo === 'objetos' || o.bolsillo === 'balls') && o.precio > 0 && !excluir.has(o.id) && !NO_ELEGIR(o.id) && o.id !== rep);
 }
 /** ¿Se puede cambiar este objeto del suelo? (no MT, no objetos clave, con precio) */
 export function cambiable(p, id) {
   const o = (p.objetos ?? []).find(x => x.id === id);
-  return !!o && (o.bolsillo === 'objetos' || o.bolsillo === 'balls') && o.precio > 0;
+  return !!o && (o.bolsillo === 'objetos' || o.bolsillo === 'balls') && o.precio > 0 && id !== repelenteClave(p);
 }
 function parecido(p, id, pool, rnd) {
   const precio = (p.objetos ?? []).find(x => x.id === id)?.precio ?? 0;
@@ -23,9 +26,17 @@ function parecido(p, id, pool, rnd) {
 }
 
 /** Objetos del suelo al azar, de valor parecido. Devuelve la lista nueva (copias). */
-export function azarSuelo(p, suelo, { sinRevivir = false, rnd = Math.random } = {}) {
+// `actual`: objetos del suelo como están ahora; con el Repelente infinito, donde ahora está el Repelente se deja, y los
+// demás Repelentes del original pasan a Superrepelente (como al activarlo).
+export function azarSuelo(p, suelo, { sinRevivir = false, rnd = Math.random, actual = [] } = {}) {
   const pool = candidatos(p, sinRevivir ? REVIVIR : new Set());
-  return suelo.map(x => (cambiable(p, x.objeto) ? { ...x, objeto: parecido(p, x.objeto, pool, rnd) } : { ...x }));
+  const rep = repelenteClave(p), sup = p.indices_juego?.objetos?.[0x2a];
+  const fijos = new Set(rep ? actual.filter(x => x.objeto === rep).map(x => x.id) : []);
+  return suelo.map(x => {
+    if (fijos.has(x.id)) return { ...x, objeto: rep };
+    if (rep && x.objeto === rep) return { ...x, objeto: sup ?? x.objeto };
+    return cambiable(p, x.objeto) ? { ...x, objeto: parecido(p, x.objeto, pool, rnd) } : { ...x };
+  });
 }
 
 /** Quita Revivir y Revivir Máx.: del suelo (cambiados por otro de valor parecido) y de las tiendas. */

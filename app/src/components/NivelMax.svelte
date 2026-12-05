@@ -11,7 +11,7 @@
 
   async function poner(cambio, datos = {}, restaurar = []) {
     msg = ''; error = '';
-    const nuevo = { limite: false, caramelo: false, topes: {}, ...$state.snapshot(cfg), ...cambio };
+    const nuevo = { limite: false, caramelo: false, topes: {}, ...(ed.regla('parches_cristal') ?? {}), ...cambio };
     for (const [k, v] of Object.entries(nuevo.topes)) if (!Number.isInteger(v)) delete nuevo.topes[k];
     if (!Number.isInteger(nuevo.final)) delete nuevo.final;
     if (!nuevo.repelente) delete nuevo.repelente;
@@ -54,7 +54,7 @@
       if (await poner({ repelente: false }, {}, volver)) msg = volver.length ? 'Repelente infinito quitado; los objetos y tiendas vuelven a como estaban.' : 'Repelente infinito quitado.';
     }
   }
-  const tope = (id, v) => poner({ topes: { ...(cfg.topes ?? {}), [id]: v === '' || v == null ? undefined : Math.max(1, Math.min(100, Math.round(Number(v)))) } });
+  const tope = (id, v) => poner({ topes: { ...(ed.regla('parches_cristal')?.topes ?? {}), [id]: v === '' || v == null ? undefined : Math.max(1, Math.min(100, Math.round(Number(v)))) } });
   const COND = { 0: 'al jugar ese combate', 1: 'medallas de Johto', 2: 'medallas de Kanto' };
 </script>
 
@@ -80,7 +80,7 @@
     {#each r.hitos as h, k (h.id)}
       <li>
         <span class="n">{k + 1}</span>
-        <div class="t"><b>{h.nombre}</b><small>{h.quien}{h.tipo !== 0 ? '' : ''}</small></div>
+        <div class="t"><b>{h.nombre}</b><small>{h.quien}</small>{#if h.baja}<small class="baja">Más bajo que el tope anterior: al llegar aquí el límite bajaría.</small>{/if}</div>
         <label class="v" class:manual={h.manual}>
           <span class="sr">Tope de {h.nombre}</span>
           <input type="number" min="1" max="100" inputmode="numeric" value={h.manual ? h.tope : ''} placeholder={String(h.auto)} aria-label="Tope: {h.nombre}" onchange={e => tope(h.id, e.currentTarget.value)} />
@@ -99,6 +99,7 @@
 {#if error}<p class="error">{error}</p>{/if}
 
 <style>
+  .t small.baja { color: var(--warn); font-weight: 600; }
   .opciones { display: grid; gap: 8px; margin: 8px 0; }
   .op { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); cursor: pointer; }
   .op input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--red); flex: none; }

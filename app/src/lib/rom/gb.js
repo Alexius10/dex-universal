@@ -347,6 +347,17 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
     try { const r = leerEntrenadores2(d, { texto: (dd, q, m) => texto(dd, q, car, m), especie: idEsp, movimiento: idMov, objeto: idObjX, propio }); entrenadores = r.entrenadores; espacioEnt = r.espacio; espacioBanco = r.espacioBanco; avisos.push(...r.avisos); }
     catch (e) { avisos.push(`No se pudieron leer los entrenadores: ${e.message}`); }
   }
+  // Topes leídos del límite de nivel: los que coinciden con el automático (calculado con los equipos de esta ROM)
+  // se dejan como automáticos, para que sigan los cambios de equipos o de dificultad del hack nuevo
+  const pcl = reglas.parches_cristal;
+  if (pcl?.limite && entrenadores.length) {
+    for (let cambia = true; cambia;) {
+      cambia = false;
+      const r = calcularHitos({ entrenadores }, pcl);
+      for (const h of r.hitos) if (h.manual && h.tope === h.auto) { delete pcl.topes[h.id]; cambia = true; break; }
+    }
+    if (pcl.final === calcularHitos({ entrenadores }, pcl).final.auto) delete pcl.final;
+  }
   return {
     paquete: {
       manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, lectura: espacioEnt ? { espacio_entrenadores: espacioEnt, espacio_entrenadores_banco: espacioBanco } : {}, notas: avisos.join(' ') },

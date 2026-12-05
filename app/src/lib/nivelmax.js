@@ -51,8 +51,9 @@ export function calcularHitos(p, cfg = {}) {
     const auto = Math.max(previo, nv || previo);
     const manual = cfg.topes?.[h.id];
     const tope = Number.isInteger(manual) ? manual : auto;
+    const baja = tope < previo;
     previo = Math.max(previo, tope);
-    return { ...h, quien: h.grupo ? `${nombreDe(ids)}${h.grupo === 'johto567' ? ' (en orden de nivel)' : ''}` : nombreDe(ids), nivelEquipo: nv, auto, tope, manual: Number.isInteger(manual) };
+    return { ...h, baja, quien: h.grupo ? `${nombreDe(ids)}${h.grupo === 'johto567' ? ' (en orden de nivel)' : ''}` : nombreDe(ids), nivelEquipo: nv, auto, tope, manual: Number.isInteger(manual) };
   });
   const nvFinal = Math.max(...FINAL.map(id => maxNv(E.get(id))), 0);
   const autoF = Math.max(previo, nvFinal || 100);

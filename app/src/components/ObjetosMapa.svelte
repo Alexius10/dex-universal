@@ -46,7 +46,7 @@
   const azar = () => hacer(async () => {
     const tocados = suelo.filter(x => baseSuelo.get(x.id)?.objeto !== x.objeto).length;
     if (tocados && !confirm(`Hay ${tocados} objetos del suelo cambiados. El aleatorio parte de los originales y los sustituye. ¿Seguir?`)) return '';
-    const n = await guardar('objetos_mapa', azarSuelo(ix.p, [...baseSuelo.values()], { sinRevivir: sinRev }), suelo);
+    const n = await guardar('objetos_mapa', azarSuelo(ix.p, [...baseSuelo.values()], { sinRevivir: sinRev, actual: $state.snapshot(suelo) }), suelo);
     return `Cambiados ${n} objetos del suelo. Las MT, MO y objetos clave no se tocan.`;
   });
 
