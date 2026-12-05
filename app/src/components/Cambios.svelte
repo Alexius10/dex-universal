@@ -175,8 +175,8 @@
         <button class="volver-o" disabled={ocupado} onclick={() => ed.division(false)} aria-label="Volver al original: división física/especial" title="Volver al original (quita también las categorías cambiadas)"><Icono n="original" tam={18} /></button>
       </li>{/if}
       {#if pc}<li>
-        <div class="txt"><b>Límite de nivel y Caramelo Raro</b><small>{[pc.limite && 'Límite de nivel activado', pc.caramelo && 'Caramelo Raro infinito', Object.keys(pc.topes ?? {}).length && (Object.keys(pc.topes).length === 1 ? "1 tope fijado a mano" : `${Object.keys(pc.topes).length} topes fijados a mano`)].filter(Boolean).join(' · ') || 'Sin activar'}</small></div>
-        <button class="volver-o" disabled={ocupado} onclick={() => ed.fijarRegla('parches_cristal', null)} aria-label="Volver al original: límite de nivel y Caramelo Raro" title="Volver al original"><Icono n="original" tam={18} /></button>
+        <div class="txt"><b>Mejoras del juego</b><small>{[pc.limite && 'Límite de nivel activado', pc.caramelo && 'Caramelo Raro infinito', pc.repelente && 'Repelente infinito', Object.keys(pc.topes ?? {}).length && (Object.keys(pc.topes).length === 1 ? "1 tope fijado a mano" : `${Object.keys(pc.topes).length} topes fijados a mano`)].filter(Boolean).join(' · ') || 'Sin activar'}</small></div>
+        <button class="volver-o" disabled={ocupado} onclick={() => ed.fijarRegla('parches_cristal', null)} aria-label="Volver al original: mejoras del juego" title="Volver al original (los objetos y tiendas cambiados se restauran en su grupo)"><Icono n="original" tam={18} /></button>
       </li>{/if}
     </ul>
   </section>

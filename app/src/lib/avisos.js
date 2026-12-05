@@ -42,5 +42,15 @@ export function avisosHack(p, base) {
     if (mx(z) - mx(bz) > 20) saltos.push(z.nombre);
   }
   if (saltos.length) out.push({ texto: `Zonas con salvajes más de 20 niveles por encima del original: ${lista(saltos)}.`, seccion: 'salvajes' });
+  // 6) Repelente infinito (objeto clave): no conviene venderlo ni repartirlo varias veces
+  if (p.reglas?.parches_cristal?.repelente) {
+    const rep = p.indices_juego?.objetos?.[0x14];
+    const nombre = p.objetos?.find(o => o.id === rep)?.nombre ?? 'Repelente';
+    const tiendas = (p.tiendas ?? []).filter(t => t.objetos.includes(rep)).map(t => t.nombre);
+    const suelo = (p.objetos_mapa ?? []).filter(o => o.objeto === rep);
+    if (tiendas.length) out.push({ texto: `Repelente infinito: ${nombre} sigue a la venta (${lista(tiendas, 3)}); al ser objeto clave no conviene venderlo (comprar varios no tiene sentido).`, seccion: 'objetos' });
+    if (!suelo.length && !tiendas.length) out.push({ texto: `Repelente infinito: ${nombre} no está en ningún objeto del suelo ni tienda; colócalo en Objetos para poder conseguirlo.`, seccion: 'objetos' });
+    else if (suelo.length > 1) out.push({ texto: `Repelente infinito: ${nombre} está en ${suelo.length} objetos del suelo; basta con uno.`, seccion: 'objetos' });
+  }
   return out;
 }

@@ -8,6 +8,7 @@ import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
+import { localizarRepelente2, leerRepelente2, escribirRepelente2 } from './repelente2.js';
 import { localizarNivelMax2, leerNivelMax2, escribirNivelMax2, carameloInfinito2 } from './nivelmax2.js';
 import { calcularHitos, HITOS_CRISTAL } from '../nivelmax.js';
 
@@ -231,12 +232,12 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   const divEsp = familiaGB(g).fam === 'cristal' ? leerCategorias2(d) : null;
   // Límite de nivel y Caramelo Raro infinito ya puestos por Fragua (v0.51): se leen como topes fijados a mano
   if (familiaGB(g).fam === 'cristal') {
-    const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN);
-    if (nm || car) {
+    const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d);
+    if (nm || car || rep) {
       const topes = {};
       for (const h of nm?.hitos ?? []) { const x = HITOS_CRISTAL.find(y => y.tipo === h.tipo && y.numero === h.numero); if (x) topes[x.id] = h.tope; }
-      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}) };
-      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito'].filter(Boolean).join(' y ')}.`);
+      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}) };
+      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
     }
   }
   if (divEsp) {
@@ -560,7 +561,13 @@ export function escribirGB(buffer, base, editado) {
   // Límite de nivel y Caramelo Raro infinito (v0.51, solo Cristal)
   {
     const pc = editado.reglas?.parches_cristal, pb = base.reglas?.parches_cristal;
-    if (pc && (pc.limite || pc.caramelo || pb)) {
+    if (pc?.repelente && !pb?.repelente) {
+      const lr = familiaGB(g).fam === 'cristal' ? localizarRepelente2(d) : null;
+      if (familiaGB(g).fam !== 'cristal') noAplicados.push('Repelente infinito: por ahora solo en Cristal.');
+      else if (!lr) noAplicados.push('Repelente infinito: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
+      else if (!lr.parcheado) { escribirRepelente2(d, lr, poner, reservar); cambios.push('Repelente infinito: el Repelente pasa a objeto clave sin gasto; se activa y desactiva (también con SELECT si lo registras)'); }
+    } else if (pb?.repelente && pc && !pc.repelente) noAplicados.push('Repelente infinito: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
+    if (pc && (pc.limite || pc.caramelo || (pb && (pb.limite || pb.caramelo)))) {
       if (familiaGB(g).fam !== 'cristal') noAplicados.push('Límite de nivel y Caramelo Raro infinito: por ahora solo en Cristal.');
       else {
         if (pb?.limite && !pc.limite) noAplicados.push('Límite de nivel: la ROM base ya lo lleva y no se puede quitar; se mantiene.');

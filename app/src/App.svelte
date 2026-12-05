@@ -165,6 +165,15 @@
       else h.reglas = { ...(h.reglas ?? {}), [clave]: valor };
       return aplicar(h);
     },
+    // Regla + cambios de datos en un solo paso de deshacer (v0.52: Repelente infinito coloca y retira objetos)
+    reglaYDatos: (clave, valor, porSeccion = {}, restaurar = []) => {
+      let h = structuredClone(edHijo);
+      if (valor == null) { if (h.reglas) { delete h.reglas[clave]; if (!Object.keys(h.reglas).length) delete h.reglas; } }
+      else h.reglas = { ...(h.reglas ?? {}), [clave]: valor };
+      for (const [s, lista] of Object.entries(porSeccion)) for (const ent of lista) h = fijarEntidad(h, edBase, s, ent);
+      for (const [s, id] of restaurar) h = restaurarEntidad(h, s, id);
+      return aplicar(h);
+    },
     division: (activar, lista = []) => {
       let h = structuredClone(edHijo);
       if (activar) h.reglas = { ...(h.reglas ?? {}), categoria_dano: 'por_movimiento' };
