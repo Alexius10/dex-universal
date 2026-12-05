@@ -33,6 +33,8 @@
       if (usar('evoluciones')) out.push('Evoluciones');
       if (usar('aprendizaje')) out.push('Movimientos que aprende');
       if (usar('habilidades')) out.push('Habilidades');
+      if (usar('ratio_captura')) out.push(`Captura: ${flecha(b.ratio_captura, c.ratio_captura)}`);
+      if (usar('ciclos_huevo')) out.push(`Huevo: ${flecha(b.ciclos_huevo, c.ciclos_huevo)} ciclos`);
     } else if (s === 'movimientos') {
       if (usar('tipo')) out.push(`Tipo: ${flecha(nTipo(b.tipo), nTipo(c.tipo))}`);
       const n = Object.keys(CAMPOS_MOV).filter(x => usar(x)).map(x => `${CAMPOS_MOV[x]} ${flecha(b[x], c[x])}`);

@@ -17,6 +17,8 @@ export const ICONOS = {
   generar: '<path d="m14 4 6 6-3 3-6-6z"/><path d="M11 7 4 14l3 3 7-7"/><path d="M3 21h8"/>',
   categorias: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 21 21 3"/><path d="M7 8h3"/><path d="M14 16h3"/><path d="M15.5 14.5v3"/>',
   sustituir: '<path d="M4 8h13"/><path d="m14 4 4 4-4 4"/><path d="M20 16H7"/><path d="m10 12-4 4 4 4"/>',
+  plantillas: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="m8 16 1.5 1.5L12 15"/>',
+  bloque: '<path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h4"/><path d="M12 12h8"/><circle cx="10" cy="12" r="2"/><path d="M4 18h12"/><circle cx="18" cy="18" r="2"/>',
   cambios: '<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/><circle cx="18" cy="16" r="3"/>',
   efectos: '<path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="m5.6 5.6 2.1 2.1"/><path d="m16.3 16.3 2.1 2.1"/><circle cx="12" cy="12" r="3"/>',
   // Navegación principal

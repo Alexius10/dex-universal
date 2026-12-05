@@ -3,12 +3,7 @@
   // por evolución a un nivel o con una piedra. Valores propuestos por Claude; el usuario los cambia antes de aplicar.
   let { ix, ed, solo = false } = $props();
 
-  // Propuestas: piedra para las ramas que chocarían con otra evolución por nivel; nivel para el resto
-  const PROPUESTA = {
-    alakazam: 37, machamp: 37, golem: 37, gengar: 37, steelix: 30, scizor: 30, kingdra: 40, porygon2: 30,
-    slowking: 'water-stone', politoed: 'sun-stone', espeon: 'sun-stone', umbreon: 'moon-stone',
-    crobat: 30, blissey: 40, pikachu: 10, clefairy: 10, jigglypuff: 10, togetic: 15,
-  };
+  import { PROPUESTA } from '../lib/evoluciones.js';
   const piedras = (ix.p.objetos ?? []).filter(o => /-stone$/.test(o.id) && !['everstone', 'hard-stone'].includes(o.id));
   const nombre = id => ix.especies.get(id)?.nombre ?? id;
   const esAmistad = v => v.condiciones?.amistad_minima != null;

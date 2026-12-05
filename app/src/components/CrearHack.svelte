@@ -4,6 +4,8 @@
   import Cambios from './Cambios.svelte';
   import Division from './Division.svelte';
   import Sustituir from './Sustituir.svelte';
+  import Plantillas from './Plantillas.svelte';
+  import EnBloque from './EnBloque.svelte';
   import EditorZona from './EditorZona.svelte';
   import EvolucionesFaciles from './EvolucionesFaciles.svelte';
   import ObjetosMapa from './ObjetosMapa.svelte';
@@ -47,7 +49,7 @@
 
   // Versión del lector de ROMs: un juego leído con una versión anterior se puede volver a leer para tener
   // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30, objetos y tiendas desde v0.33, probabilidad de efectos desde v0.34, regalos desde v0.35, más espacio para entrenadores desde v0.37). Los cambios del hack no se tocan.
-  const LECTOR = 7;
+  const LECTOR = 8; // 8: ciclos de huevo (v0.49)
   const desactualizado = $derived(!!hack && hack.base.manifiesto.juego_base === 'cristal' && (hack.base.manifiesto.lectura?.lector ?? 1) < LECTOR);
   let intentadoAct = null;
   async function actualizarBase(file, crcConocido = null) {
@@ -271,6 +273,8 @@
     ...((ix.p.regalos ?? []).length ? [{ k: 'regalos', t: 'Iniciales y regalos', d: `${(ix.p.regalos ?? []).length} Pokémon`, c: nSec('regalos') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
+    { k: 'plantillas', t: 'Plantillas', d: 'Nuzlocke en un toque' },
+    { k: 'bloque', t: 'En bloque', d: 'Captura, huevos y niveles para todo' },
     ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'aleatorio', t: 'Aleatorio', d: 'Salvajes, entrenadores, iniciales' }] : []),
     ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activada: categoría por movimiento' : 'Categoría por movimiento' }] : []),
     ...(sinCombate && espacioEnt ? [{ k: 'dificultad', t: 'Dificultad', d: 'Sube niveles y refuerza jefes' }] : []),
@@ -521,6 +525,10 @@
         <Division {ix} {ed} {hack} {cargarOficial} />
       {:else if seccion === 'sustituir'}
         <Sustituir {ix} {abrirFicha} />
+      {:else if seccion === 'plantillas'}
+        <Plantillas {ix} {ed} />
+      {:else if seccion === 'bloque'}
+        <EnBloque {ix} {ed} {hack} />
       {:else if seccion === 'cambios'}
         <Cambios {hack} {ix} {ed} />
       {/if}

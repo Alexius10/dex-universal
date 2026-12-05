@@ -155,6 +155,8 @@
     guardar: (s, ent) => aplicar(fijarEntidad(edHijo, edBase, s, ent)),
     guardarVarios: (s, lista, fragua = null) => { let h = edHijo; for (const ent of lista) h = fijarEntidad(h, edBase, s, ent); if (fragua) h = { ...h, fragua: { ...(h.fragua ?? {}), ...fragua } }; return aplicar(h); },
     restaurar: (s, id) => aplicar(restaurarEntidad(edHijo, s, id)),
+    // Guarda listas de varias secciones de una vez: { especies: [...], tiendas: [...] }
+    guardarMuchos: porSeccion => { let h = edHijo; for (const [s, lista] of Object.entries(porSeccion)) for (const ent of lista) h = fijarEntidad(h, edBase, s, ent); return aplicar(h); },
     // División física/especial (Cristal): activa la regla y guarda las categorías dadas; al desactivar, quita también las categorías de los movimientos
     division: (activar, lista = []) => {
       let h = structuredClone(edHijo);

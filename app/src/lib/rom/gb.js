@@ -281,7 +281,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
       stats: gen === 1
         ? { ps: d[s + 1], ataque: d[s + 2], defensa: d[s + 3], especial: d[s + 5], velocidad: d[s + 4] }
         : { ps: d[s + 1], ataque: d[s + 2], defensa: d[s + 3], at_esp: d[s + 5], def_esp: d[s + 6], velocidad: d[s + 4] },
-      habilidades: [], crecimiento: CRECIMIENTO[d[s + (gen === 1 ? 19 : 22)]] ?? 'medio', ratio_captura: d[s + (gen === 1 ? 8 : 9)],
+      habilidades: [], crecimiento: CRECIMIENTO[d[s + (gen === 1 ? 19 : 22)]] ?? 'medio', ratio_captura: d[s + (gen === 1 ? 8 : 9)], ...(gen === 2 ? { ciclos_huevo: d[s + 15] } : {}),
       ...(gen === 2 ? { ratio_hembra: d[s + 13] in GENERO2 ? GENERO2[d[s + 13]] : Math.round((d[s + 13] / 254) * 1000) / 1000 } : {}),
       evoluciones,
       aprendizaje: {
@@ -408,6 +408,11 @@ export function escribirGB(buffer, base, editado) {
         st[gen === 1 ? 6 : 7] = t[0]; st[gen === 1 ? 7 : 8] = t[1] ?? t[0]; hechos.push('tipos');
       }
       if (e.ratio_captura !== o0.ratio_captura) { st[gen === 1 ? 8 : 9] = e.ratio_captura; hechos.push('ratio de captura'); }
+      // Ciclos para que eclosione el huevo (2.ª gen, v0.49): cada ciclo son 256 pasos
+      if (gen === 2 && e.ciclos_huevo != null && e.ciclos_huevo !== o0.ciclos_huevo) {
+        const v = e.ciclos_huevo; if (!(Number.isInteger(v) && v >= 1 && v <= 255)) throw new Error('ciclos de huevo fuera de rango (1-255)');
+        st[15] = v; hechos.push(`ciclos de huevo (${o0.ciclos_huevo ?? '?'} → ${v})`);
+      }
       if (e.crecimiento !== o0.crecimiento) { const k = CRECIMIENTO.indexOf(e.crecimiento); if (k < 0) throw new Error('crecimiento desconocido'); st[gen === 1 ? 19 : 22] = k; hechos.push('crecimiento'); }
       if (gen === 2 && e.ratio_hembra !== o0.ratio_hembra) {
         const r = e.ratio_hembra;
