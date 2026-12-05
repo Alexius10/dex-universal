@@ -1,0 +1,46 @@
+// Avisos antes de generar (v0.50): cosas que probablemente no quieres en el hack. No impiden generar.
+import { obtenibles, viaPrincipal } from './obtenibles.js';
+import { LEGENDARIOS, esJefe } from './dificultad.js';
+
+const maxNv = t => Math.max(0, ...(t.equipo ?? []).map(m => m.nivel));
+
+/** @returns {{ texto: string, seccion: string|null }[]} */
+export function avisosHack(p, base) {
+  const out = [];
+  const nEsp = id => p.especies.find(e => e.id === id)?.nombre ?? id;
+  const lista = (l, n = 6) => l.slice(0, n).join(', ') + (l.length > n ? ` y ${l.length - n} más` : '');
+
+  // 1) Pokémon que se podían conseguir en el juego original y en el hack ya no
+  if ((p.zonas ?? []).length) {
+    const a = obtenibles(base), b = obtenibles(p), perdidos = [];
+    const mal = x => ['sin_datos', 'intercambio'].includes(viaPrincipal(x));
+    for (const [id, x] of a) if (!mal(x) && b.has(id) && mal(b.get(id))) perdidos.push(nEsp(id));
+    if (perdidos.length) out.push({ texto: `Ya no se pueden conseguir (en el juego original sí): ${lista(perdidos)}.`, seccion: 'dex' });
+  }
+  // 2) Legendarios como salvajes normales (LEGENDARIOS va por número de Pokédex)
+  const num = new Map(p.especies.map(e => [e.id, e.numero]));
+  const esLeg = id => LEGENDARIOS.has(num.get(id));
+  const legZ = new Map();
+  for (const z of p.zonas ?? []) for (const m of z.metodos ?? []) for (const r of m.ranuras ?? []) if (esLeg(r.especie)) { if (!legZ.has(r.especie)) legZ.set(r.especie, new Set()); legZ.get(r.especie).add(z.nombre); }
+  const legBase = new Set(); for (const z of base.zonas ?? []) for (const m of z.metodos ?? []) for (const r of m.ranuras ?? []) if (esLeg(r.especie)) legBase.add(r.especie);
+  const nuevosLeg = [...legZ].filter(([id]) => !legBase.has(id));
+  if (nuevosLeg.length) out.push({ texto: `Legendarios como salvajes: ${nuevosLeg.map(([id, zs]) => `${nEsp(id)} (${lista([...zs], 3)})`).join('; ')}.`, seccion: 'salvajes' });
+  // 3) Jefes con el equipo más flojo que en el juego original
+  const bEnt = new Map((base.entrenadores ?? []).map(t => [t.id, t]));
+  const flojos = (p.entrenadores ?? []).filter(t => esJefe(t) && bEnt.has(t.id) && (maxNv(t) < maxNv(bEnt.get(t.id)) || t.equipo.length < bEnt.get(t.id).equipo.length));
+  if (flojos.length) out.push({ texto: `Jefes más flojos que en el original (menos nivel o menos Pokémon): ${lista(flojos.map(t => t.nombre))}.`, seccion: 'entrenadores' });
+  // 4) Iniciales repetidos
+  const ini = (p.regalos ?? []).filter(r => /inicial/i.test(r.nombre)).map(r => r.especie);
+  const rep = ini.filter((x, i) => ini.indexOf(x) !== i);
+  if (rep.length) out.push({ texto: `Iniciales repetidos: ${[...new Set(rep)].map(nEsp).join(', ')}.`, seccion: 'regalos' });
+  // 5) Salvajes con nivel por encima de 100 o muy por encima del original (más de 20 niveles)
+  const bZ = new Map((base.zonas ?? []).map(z => [z.id, z]));
+  const saltos = [];
+  for (const z of p.zonas ?? []) {
+    const bz = bZ.get(z.id); if (!bz) continue;
+    const mx = zz => Math.max(0, ...zz.metodos.flatMap(m => m.ranuras.map(r => r.nivel_max ?? 0)));
+    if (mx(z) - mx(bz) > 20) saltos.push(z.nombre);
+  }
+  if (saltos.length) out.push({ texto: `Zonas con salvajes más de 20 niveles por encima del original: ${lista(saltos)}.`, seccion: 'salvajes' });
+  return out;
+}

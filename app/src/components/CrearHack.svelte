@@ -6,6 +6,10 @@
   import Sustituir from './Sustituir.svelte';
   import Plantillas from './Plantillas.svelte';
   import EnBloque from './EnBloque.svelte';
+  import Guia from './Guia.svelte';
+  import Obtenibles from './Obtenibles.svelte';
+  import { avisosHack } from '../lib/avisos.js';
+  import Buscador from './Buscador.svelte';
   import EditorZona from './EditorZona.svelte';
   import EvolucionesFaciles from './EvolucionesFaciles.svelte';
   import ObjetosMapa from './ObjetosMapa.svelte';
@@ -172,7 +176,7 @@
   const baseEnt = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
   const listaEnt = $derived.by(() => {
     const q = buscaEnt.trim().toLowerCase();
-    return ents.filter(t => (q ? t.nombre.toLowerCase().includes(q) || String(t.indice) === q : !soloEsp || t.combate !== 'individual' || baseEnt.get(t.id)?.combate !== 'individual' || JSON.stringify(baseEnt.get(t.id)?.equipo) !== JSON.stringify(t.equipo)));
+    return ents.filter(t => (q ? t.nombre.toLowerCase().includes(q) || String(t.indice) === q || t.equipo.some(m => nombreEsp(m.especie).toLowerCase() === q) : !soloEsp || t.combate !== 'individual' || baseEnt.get(t.id)?.combate !== 'individual' || JSON.stringify(baseEnt.get(t.id)?.equipo) !== JSON.stringify(t.equipo)));
   });
   // ---- Dificultad automática (de momento, Cristal): se calcula desde el juego original
   let difPct = $state(20), difEvo = $state(true), difJefes = $state(true), difMsg = $state('');
@@ -262,6 +266,8 @@
   const abrir = k => { seccion = k; editando = null; editandoZ = null; window.scrollTo?.({ top: 0 }); };
   const hackId = $derived(hack?.hijo.manifiesto.id ?? null);
   $effect(() => { hackId; seccion = null; });
+  // Avisos antes de generar (v0.50): solo se calculan en la pantalla Generar
+  const avisos = $derived(hack && seccion === 'generar' ? avisosHack(ix.p, hack.base) : []);
   const nCambios = $derived(hack ? contarCambios(hack.hijo) : 0);
   const nSec = (...ss) => ss.reduce((n, x) => n + (hack?.hijo[x] ?? []).length, 0);
   const secciones = $derived(hack ? [
@@ -273,6 +279,8 @@
     ...((ix.p.regalos ?? []).length ? [{ k: 'regalos', t: 'Iniciales y regalos', d: `${(ix.p.regalos ?? []).length} Pokémon`, c: nSec('regalos') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
+    ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Rutas, jefes, objetos y tiendas' }] : []),
+    ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué se puede conseguir y cómo' }] : []),
     { k: 'plantillas', t: 'Plantillas', d: 'Nuzlocke en un toque' },
     { k: 'bloque', t: 'En bloque', d: 'Captura, huevos y niveles para todo' },
     ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'aleatorio', t: 'Aleatorio', d: 'Salvajes, entrenadores, iniciales' }] : []),
@@ -347,6 +355,7 @@
       </div>
     {/if}
     {#if !seccion}
+      <Buscador {ix} {abrirFicha} irA={(k, q = '') => { abrir(k); if (k === 'entrenadores') buscaEnt = q; if (k === 'salvajes') buscaZona = q; }} />
       <h2 class="grupo">Qué quieres cambiar</h2>
       <div class="teselas">
         {#each secciones as x (x.k)}
@@ -406,7 +415,7 @@
         </div>
       {/if}
       <div class="filtros-ent">
-        <input type="search" placeholder="Buscar entrenador por nombre o número" bind:value={buscaEnt} aria-label="Buscar entrenador" />
+        <input type="search" placeholder="Buscar entrenador, número o Pokémon" bind:value={buscaEnt} aria-label="Buscar entrenador" />
         <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> {sinCombate ? 'Solo con cambios' : 'Solo combates no individuales o con cambios'}</label>
       </div>
       <ul class="ents">
@@ -486,6 +495,12 @@
               <b>Revisa los cambios</b>
               <small>{nCambios === 0 ? 'Todavía no hay cambios: la ROM saldría igual que la original.' : nCambios === 1 ? '1 cambio respecto al juego base.' : `${nCambios} cambios respecto al juego base.`}</small>
               <button class="enlace" onclick={() => abrir('cambios')}>Ver la lista de cambios</button>
+              {#if avisos.length}
+                <div class="avisos-gen">
+                  <b><Icono n="aviso" tam={16} grosor={2.2} />{avisos.length === 1 ? '1 cosa que revisar' : `${avisos.length} cosas que revisar`} (no impiden generar)</b>
+                  <ul>{#each avisos as a}<li>{a.texto}{#if a.seccion} <button class="enlace" onclick={() => abrir(a.seccion)}>Ir</button>{/if}</li>{/each}</ul>
+                </div>
+              {/if}
             </div>
           </li>
           <li class:hecho={romLista}>
@@ -525,6 +540,10 @@
         <Division {ix} {ed} {hack} {cargarOficial} />
       {:else if seccion === 'sustituir'}
         <Sustituir {ix} {abrirFicha} />
+      {:else if seccion === 'guia'}
+        <Guia {ix} />
+      {:else if seccion === 'dex'}
+        <Obtenibles {ix} ir={abrir} />
       {:else if seccion === 'plantillas'}
         <Plantillas {ix} {ed} />
       {:else if seccion === 'bloque'}
@@ -568,6 +587,9 @@
   .t-cambios { position: absolute; top: 12px; right: 12px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; background: var(--warn-suave); color: var(--warn); font: 700 12.5px var(--texto); border: 1px solid color-mix(in srgb, var(--ambar) 50%, transparent); }
   .hack h2.sec-tit { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
   .que-se { margin-top: 18px; }
+  .avisos-gen { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--warn-suave); border: 1px solid color-mix(in srgb, var(--ambar) 45%, var(--line)); font-size: 14px; }
+  .avisos-gen b { display: flex; align-items: center; gap: 6px; color: var(--warn); }
+  .avisos-gen ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; }
   .hist { display: inline-flex; gap: 4px; }
   .ico-btn { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--line2); border-radius: 12px; background: var(--card2); color: var(--ink); cursor: pointer; }
   .ico-btn:disabled { color: var(--line2); cursor: default; }

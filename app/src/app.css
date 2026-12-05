@@ -388,3 +388,5 @@ input[type=file]{font:15px var(--texto);max-width:100%}
 .nuevo-btn[aria-expanded=true]{border-style:solid;border-color:var(--red);background:var(--red-suave)}
 /* v0.45: quien pide menos movimiento no ve animaciones ni transiciones */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+/* v0.50: al imprimir (guía de partida) solo el contenido */
+@media print{.barra,.tabs,nav,.hack-cab,button.volver,.reset-sec,.aviso-sprites{display:none!important}body{background:#fff!important}}
