@@ -100,7 +100,8 @@
   // ---- Deshacer, empezar de nuevo, copias y duplicar (v0.48)
   let confirmaTodo = $state(false), copias = $state.raw([]), confirmaCopia = $state(null), msg = $state(''), nombreDup = $state('');
   $effect(() => { hack.hijo; let vivo = true; ed.copias().then(c => { if (vivo) copias = c; }); return () => { vivo = false; }; });
-  const total = $derived(grupos.reduce((n, g) => n + g.lista.length, 0) + celdas.length + eliminados + (hack.hijo.reglas?.categoria_dano ? 1 : 0));
+  const nReglas = $derived(Object.keys(hack.hijo.reglas ?? {}).length);
+  const total = $derived(grupos.reduce((n, g) => n + g.lista.length, 0) + celdas.length + eliminados + nReglas);
   async function empezar() {
     if (!confirmaTodo) { confirmaTodo = true; return; }
     confirmaTodo = false; ocupado = true;
@@ -123,7 +124,7 @@
   {#if total}<button class="con-ico peligro-b" class:confirma={confirmaTodo} disabled={ocupado} onclick={empezar}><Icono n="original" tam={18} />{confirmaTodo ? 'Pulsa otra vez: se borran todos los cambios' : 'Empezar de nuevo'}</button>{/if}
 </div>
 {#if msg}<p class="ok-msg">{msg}</p>{/if}
-{#if !grupos.length && !celdas.length && !eliminados && !hack.hijo.reglas?.categoria_dano}
+{#if !grupos.length && !celdas.length && !eliminados && !nReglas}
   <div class="vacio">
     <Icono n="cambios" tam={32} />
     <p><b>Todavía no has cambiado nada.</b><br />Elige una sección para empezar; cada cambio aparecerá aquí.</p>
@@ -164,13 +165,20 @@
     </ul>
   </section>
 {/if}
-{#if hack.hijo.reglas?.categoria_dano}
+{#if nReglas}
+  {@const pc = hack.hijo.reglas?.parches_cristal}
   <section class="grupo">
-    <header><span class="g-ico"><Icono n="categorias" tam={20} /></span><h3>Reglas</h3><span class="n">1</span></header>
-    <ul><li>
-      <div class="txt"><b>División física/especial</b><small>Cada movimiento usa su propia categoría en vez de la de su tipo</small></div>
-      <button class="volver-o" disabled={ocupado} onclick={() => ed.division(false)} aria-label="Volver al original: división física/especial" title="Volver al original (quita también las categorías cambiadas)"><Icono n="original" tam={18} /></button>
-    </li></ul>
+    <header><span class="g-ico"><Icono n="categorias" tam={20} /></span><h3>Reglas</h3><span class="n">{nReglas}</span></header>
+    <ul>
+      {#if hack.hijo.reglas?.categoria_dano}<li>
+        <div class="txt"><b>División física/especial</b><small>Cada movimiento usa su propia categoría en vez de la de su tipo</small></div>
+        <button class="volver-o" disabled={ocupado} onclick={() => ed.division(false)} aria-label="Volver al original: división física/especial" title="Volver al original (quita también las categorías cambiadas)"><Icono n="original" tam={18} /></button>
+      </li>{/if}
+      {#if pc}<li>
+        <div class="txt"><b>Límite de nivel y Caramelo Raro</b><small>{[pc.limite && 'Límite de nivel activado', pc.caramelo && 'Caramelo Raro infinito', Object.keys(pc.topes ?? {}).length && (Object.keys(pc.topes).length === 1 ? "1 tope fijado a mano" : `${Object.keys(pc.topes).length} topes fijados a mano`)].filter(Boolean).join(' · ') || 'Sin activar'}</small></div>
+        <button class="volver-o" disabled={ocupado} onclick={() => ed.fijarRegla('parches_cristal', null)} aria-label="Volver al original: límite de nivel y Caramelo Raro" title="Volver al original"><Icono n="original" tam={18} /></button>
+      </li>{/if}
+    </ul>
   </section>
 {/if}
 {#if eliminados}<p class="nota" style="margin-bottom:12px">{eliminados === 1 ? 'Hay 1 elemento eliminado' : `Hay ${eliminados} elementos eliminados`}; se recuperan desde Juegos.</p>{/if}

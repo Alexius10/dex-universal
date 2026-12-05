@@ -8,6 +8,8 @@ import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
+import { localizarNivelMax2, leerNivelMax2, escribirNivelMax2, carameloInfinito2 } from './nivelmax2.js';
+import { calcularHitos, HITOS_CRISTAL } from '../nivelmax.js';
 
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const BANCO = 0x4000;
@@ -227,6 +229,16 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   // División física/especial añadida por Fragua (v0.46): la categoría sale de la tabla del parche
   const reglas = structuredClone(oficial.reglas);
   const divEsp = familiaGB(g).fam === 'cristal' ? leerCategorias2(d) : null;
+  // Límite de nivel y Caramelo Raro infinito ya puestos por Fragua (v0.51): se leen como topes fijados a mano
+  if (familiaGB(g).fam === 'cristal') {
+    const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN);
+    if (nm || car) {
+      const topes = {};
+      for (const h of nm?.hitos ?? []) { const x = HITOS_CRISTAL.find(y => y.tipo === h.tipo && y.numero === h.numero); if (x) topes[x.id] = h.tope; }
+      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}) };
+      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito'].filter(Boolean).join(' y ')}.`);
+    }
+  }
   if (divEsp) {
     reglas.categoria_dano = 'por_movimiento';
     for (const m of movimientos) if (m.categoria !== 'estado') { const k = +Object.entries(mapa.movimientos).find(([, v]) => v === m.id)?.[0]; m.categoria = divEsp.has(k) ? 'especial' : 'fisico'; }
@@ -545,6 +557,28 @@ export function escribirGB(buffer, base, editado) {
       }
     }
   } else if (editado.reglas?.categoria_dano === 'por_movimiento' && base.reglas?.categoria_dano !== 'por_movimiento') noAplicados.push('División física/especial: por ahora solo se puede añadir en Cristal.');
+  // Límite de nivel y Caramelo Raro infinito (v0.51, solo Cristal)
+  {
+    const pc = editado.reglas?.parches_cristal, pb = base.reglas?.parches_cristal;
+    if (pc && (pc.limite || pc.caramelo || pb)) {
+      if (familiaGB(g).fam !== 'cristal') noAplicados.push('Límite de nivel y Caramelo Raro infinito: por ahora solo en Cristal.');
+      else {
+        if (pb?.limite && !pc.limite) noAplicados.push('Límite de nivel: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
+        if (pb?.caramelo && !pc.caramelo) noAplicados.push('Caramelo Raro infinito: la ROM base ya lo lleva y no se puede quitar.');
+        const loc = localizarNivelMax2(d);
+        if (!loc) noAplicados.push('Límite de nivel y Caramelo Raro infinito: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
+        else {
+          const limite = pc.limite || !!pb?.limite;
+          const r = calcularHitos(editado, pc);
+          escribirNivelMax2(d, loc, { conLimite: limite, hitos: r.hitos.map(h => ({ tipo: h.tipo, numero: h.numero, tope: h.tope })), final: r.final.tope, infinito: pc.caramelo }, poner);
+          if (JSON.stringify(pc) !== JSON.stringify(pb ?? null) || limite) {
+            if (limite) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);
+            if (pc.caramelo && !pb?.caramelo) cambios.push('Caramelo Raro infinito: no se gasta al usarlo');
+          }
+        }
+      }
+    }
+  }
   // Entrenadores
   if (!igual(editado.entrenadores ?? [], base.entrenadores ?? [])) {
     if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los entrenadores de este juego todavía no se escriben en la ROM.');

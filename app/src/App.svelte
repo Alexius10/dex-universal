@@ -158,6 +158,13 @@
     // Guarda listas de varias secciones de una vez: { especies: [...], tiendas: [...] }
     guardarMuchos: porSeccion => { let h = edHijo; for (const [s, lista] of Object.entries(porSeccion)) for (const ent of lista) h = fijarEntidad(h, edBase, s, ent); return aplicar(h); },
     // División física/especial (Cristal): activa la regla y guarda las categorías dadas; al desactivar, quita también las categorías de los movimientos
+    // Reglas propias del hack (v0.51: parches_cristal); valor null la quita
+    fijarRegla: (clave, valor) => {
+      const h = structuredClone(edHijo);
+      if (valor == null) { if (h.reglas) { delete h.reglas[clave]; if (!Object.keys(h.reglas).length) delete h.reglas; } }
+      else h.reglas = { ...(h.reglas ?? {}), [clave]: valor };
+      return aplicar(h);
+    },
     division: (activar, lista = []) => {
       let h = structuredClone(edHijo);
       if (activar) h.reglas = { ...(h.reglas ?? {}), categoria_dano: 'por_movimiento' };

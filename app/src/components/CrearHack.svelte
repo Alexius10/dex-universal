@@ -10,6 +10,7 @@
   import Obtenibles from './Obtenibles.svelte';
   import { avisosHack } from '../lib/avisos.js';
   import Buscador from './Buscador.svelte';
+  import NivelMax from './NivelMax.svelte';
   import EditorZona from './EditorZona.svelte';
   import EvolucionesFaciles from './EvolucionesFaciles.svelte';
   import ObjetosMapa from './ObjetosMapa.svelte';
@@ -288,6 +289,7 @@
     ...(sinCombate && espacioEnt ? [{ k: 'dificultad', t: 'Dificultad', d: 'Sube niveles y refuerza jefes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Quita las de intercambio' },
+    ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'nivel', t: 'Límite de nivel', d: ix.reglas.parches_cristal?.limite ? 'Activado' : 'Topes por combate y Caramelo Raro infinito' }] : []),
     ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'sustituir', t: 'Sustituir', d: 'Convierte un Pokémon o movimiento en otro' }] : []),
   ] : []);
   const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
@@ -540,6 +542,8 @@
         <Division {ix} {ed} {hack} {cargarOficial} />
       {:else if seccion === 'sustituir'}
         <Sustituir {ix} {abrirFicha} />
+      {:else if seccion === 'nivel'}
+        <NivelMax {ix} {ed} {hack} />
       {:else if seccion === 'guia'}
         <Guia {ix} />
       {:else if seccion === 'dex'}
