@@ -55,7 +55,24 @@
       if (await poner({ repelente: false }, {}, volver)) msg = volver.length ? 'Repelente infinito quitado; los objetos y tiendas vuelven a como estaban.' : 'Repelente infinito quitado.';
     }
   }
-  const tope = (id, v) => poner({ topes: { ...(ed.regla('parches_cristal')?.topes ?? {}), [id]: v === '' || v == null ? undefined : Math.max(1, Math.min(100, Math.round(Number(v)))) } });
+  // Dos modos (v0.56): automático (topes = nivel más alto del equipo de cada combate, no se editan) o personalizado
+  // (se guardan todos los topes y ya no cambian solos)
+  const personal = $derived(Object.keys(cfg.topes ?? {}).length > 0 || cfg.final != null);
+  const limpiar = v => Math.max(1, Math.min(100, Math.round(Number(v))));
+  const todos = () => Object.fromEntries(r.hitos.map(h => [h.id, h.tope]));
+  async function modo(p) {
+    if (p === personal) return;
+    if (p) await poner({ topes: todos(), final: r.final.tope });
+    else if (confirm('¿Volver a los topes automáticos? Se pierden los topes que has escrito.')) await poner({ topes: {}, final: undefined });
+  }
+  function tope(id, v, input) {
+    if (v === '' || !Number.isFinite(Number(v))) { input.value = r.hitos.find(h => h.id === id)?.tope ?? ''; return; }
+    poner({ topes: { ...todos(), [id]: limpiar(v) }, final: r.final.tope });
+  }
+  function tFinal(v, input) {
+    if (v === '' || !Number.isFinite(Number(v))) { input.value = r.final.tope; return; }
+    poner({ topes: todos(), final: limpiar(v) });
+  }
   const COND = { 0: 'al jugar ese combate', 1: 'medallas de Johto', 2: 'medallas de Kanto' };
 </script>
 
@@ -77,26 +94,36 @@
 
 {#if cfg.limite}
   <h3>Topes del límite de nivel</h3>
-  <p class="nota">Con el límite, tus Pokémon no pueden pasar del nivel del siguiente combate importante: en los combates dejan de ganar experiencia útil, el Caramelo Raro no hace efecto y la Guardería tampoco los sube más. Al superar ese combate, el límite pasa al siguiente.</p>
-  <p class="nota">Por defecto, cada tope es el nivel más alto del equipo de ese combate (se actualiza si cambias su equipo o la dificultad) y nunca baja respecto al anterior. Escribe un número para fijarlo a mano; bórralo para volver al automático. Si te saltas un combate y ganas uno posterior, cuenta el más avanzado.</p>
+  <p class="nota">Tus Pokémon no pueden pasar del tope del siguiente combate importante: dejan de ganar experiencia útil, el Caramelo Raro no hace efecto y la Guardería no los sube. Al ganar ese combate, el tope pasa al siguiente. Si te saltas uno y ganas otro posterior, cuenta el más avanzado.</p>
+  <div class="modos" role="radiogroup" aria-label="Cómo se fijan los topes">
+    <button role="radio" aria-checked={!personal} class:on={!personal} onclick={() => modo(false)}><b>Automático</b><small>Cada tope es el nivel más alto del equipo de ese combate. Se actualizan solos si cambias equipos o dificultad.</small></button>
+    <button role="radio" aria-checked={personal} class:on={personal} onclick={() => modo(true)}><b>Personalizado</b><small>Escribes tú cada tope. Empiezan con los automáticos y ya no cambian solos.</small></button>
+  </div>
+  {#if !personal}<p class="nota">Si un combate tiene un equipo más débil que el anterior, se mantiene el tope anterior.</p>{/if}
   <ol class="hitos">
     {#each r.hitos as h, k (h.id)}
       <li>
         <span class="n">{k + 1}</span>
-        <div class="t"><b>{h.nombre}</b><small>{h.quien}</small>{#if h.baja}<small class="baja">Más bajo que el tope anterior: al llegar aquí el límite bajaría.</small>{/if}</div>
-        <label class="v" class:manual={h.manual}>
-          <span class="sr">Tope de {h.nombre}</span>
-          <input type="number" min="1" max="100" inputmode="numeric" value={h.manual ? h.tope : ''} placeholder={String(h.auto)} aria-label="Tope: {h.nombre}" onchange={e => tope(h.id, e.currentTarget.value)} />
-        </label>
+        <div class="t"><b>{h.nombre}</b><small>{h.quien}{personal && h.nivelEquipo ? ` · su equipo llega a nivel ${h.nivelEquipo}` : ''}</small>{#if personal && h.baja}<small class="baja">Más bajo que el tope anterior: al llegar aquí el límite bajaría.</small>{/if}</div>
+        {#if personal}
+          <label class="v"><span class="sr">Tope de {h.nombre}</span>
+            <input type="number" min="1" max="100" inputmode="numeric" value={h.tope} aria-label="Tope: {h.nombre}" onchange={e => tope(h.id, e.currentTarget.value, e.currentTarget)} /></label>
+        {:else}
+          <span class="fijo" aria-label="Tope: {h.nombre}">{h.tope}</span>
+        {/if}
       </li>
     {/each}
     <li class="final">
       <span class="n"><Icono n="hecho" tam={14} grosor={2.6} /></span>
       <div class="t"><b>Después de todo</b><small>Hasta el combate final ({r.final.quien || 'Rojo'})</small></div>
-      <label class="v" class:manual={r.final.manual}><input type="number" min="1" max="100" inputmode="numeric" value={r.final.manual ? r.final.tope : ''} placeholder={String(r.final.auto)} aria-label="Tope final" onchange={e => poner({ final: e.currentTarget.value === '' ? undefined : Math.max(1, Math.min(100, Math.round(Number(e.currentTarget.value)))) })} /></label>
+      {#if personal}
+        <label class="v"><input type="number" min="1" max="100" inputmode="numeric" value={r.final.tope} aria-label="Tope final" onchange={e => tFinal(e.currentTarget.value, e.currentTarget)} /></label>
+      {:else}
+        <span class="fijo" aria-label="Tope final">{r.final.tope}</span>
+      {/if}
     </li>
   </ol>
-  <p class="nota">Antes del primer hito el tope es el de la 1.ª medalla. Los números en gris son automáticos.</p>
+  <p class="nota">Antes del primer hito, el tope es el de la 1.ª medalla.</p>
 {/if}
 {#if msg}<p class="ok">{msg}</p>{/if}
 {#if error}<p class="error">{error}</p>{/if}
@@ -119,6 +146,10 @@
   .t small { color: var(--sub); font-size: 12.5px; }
   .v input { width: 70px; text-align: center; font-weight: 700; padding: 8px 6px; }
   .v input::placeholder { color: var(--sub); font-weight: 600; }
-  .v.manual input { border-color: var(--ambar); background: var(--warn-suave); }
+  .fijo { width: 70px; text-align: center; font: 700 16px var(--texto); color: var(--ink); }
+  .modos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .modos button { display: grid; gap: 4px; text-align: left; padding: 12px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--line); color: var(--ink); cursor: pointer; font: inherit; }
+  .modos button small { color: var(--sub); font-size: 12.5px; line-height: 1.35; font-weight: 400; }
+  .modos button.on { border-color: var(--red); background: var(--hundido); box-shadow: inset 0 0 0 1px var(--red); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

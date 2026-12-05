@@ -347,16 +347,14 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
     try { const r = leerEntrenadores2(d, { texto: (dd, q, m) => texto(dd, q, car, m), especie: idEsp, movimiento: idMov, objeto: idObjX, propio }); entrenadores = r.entrenadores; espacioEnt = r.espacio; espacioBanco = r.espacioBanco; avisos.push(...r.avisos); }
     catch (e) { avisos.push(`No se pudieron leer los entrenadores: ${e.message}`); }
   }
-  // Topes leídos del límite de nivel: los que coinciden con el automático (calculado con los equipos de esta ROM)
-  // se dejan como automáticos, para que sigan los cambios de equipos o de dificultad del hack nuevo
+  // Topes leídos del límite de nivel (v0.56): si todos coinciden con los automáticos (calculados con los equipos de esta
+  // ROM) se lee como modo automático; si no, como personalizado con todos los topes
   const pcl = reglas.parches_cristal;
   if (pcl?.limite && entrenadores.length) {
-    for (let cambia = true; cambia;) {
-      cambia = false;
-      const r = calcularHitos({ entrenadores }, pcl);
-      for (const h of r.hitos) if (h.manual && h.tope === h.auto) { delete pcl.topes[h.id]; cambia = true; break; }
-    }
-    if (pcl.final === calcularHitos({ entrenadores }, pcl).final.auto) delete pcl.final;
+    const auto = calcularHitos({ entrenadores }, {});
+    const leido = calcularHitos({ entrenadores }, pcl);
+    if (leido.hitos.every((h, k) => h.tope === auto.hitos[k].tope) && leido.final.tope === auto.final.tope) { pcl.topes = {}; delete pcl.final; }
+    else { pcl.topes = Object.fromEntries(leido.hitos.map(h => [h.id, h.tope])); pcl.final = leido.final.tope; }
   }
   return {
     paquete: {
