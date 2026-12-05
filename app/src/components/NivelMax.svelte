@@ -16,7 +16,8 @@
     if (!Number.isInteger(nuevo.final)) delete nuevo.final;
     if (!nuevo.repelente) delete nuevo.repelente;
     if (!nuevo.correr) delete nuevo.correr;
-    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !Object.keys(nuevo.topes).length && nuevo.final == null;
+    if (!nuevo.mt) delete nuevo.mt;
+    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !Object.keys(nuevo.topes).length && nuevo.final == null;
     try { await ed.reglaYDatos('parches_cristal', vacio ? null : nuevo, datos, restaurar); return true; } catch (e) { error = e.message; return false; }
   }
 
@@ -69,6 +70,8 @@
     <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : 'El Repelente pasa a objeto clave: se usa una vez para activarlo y otra para quitarlo (se puede registrar en SELECT). Dejan de salir los salvajes de menos nivel que tu primer Pokémon, salvo Raikou y Entei.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.correr} disabled={!!enBase.correr} onchange={e => poner({ correr: e.currentTarget.checked })} />
     <span><b>Correr con B</b><small>{enBase.correr ? 'La ROM base ya lo lleva.' : 'Manteniendo B pulsado se anda a la velocidad de la bici. No cambia la bici, el surf ni el hielo.'}</small></span></label>
+  <label class="op"><input type="checkbox" checked={!!cfg.mt} disabled={!!enBase.mt} onchange={e => poner({ mt: e.currentTarget.checked })} />
+    <span><b>MT reutilizables</b><small>{enBase.mt ? 'La ROM base ya lo lleva.' : 'Enseñar una MT ya no la gasta: con una sola puedes enseñarla a todos los Pokémon compatibles.'}</small></span></label>
 </div>
 {#if cfg.caramelo && !cfg.limite}<p class="aviso-c"><Icono n="aviso" tam={16} grosor={2.2} />Sin el límite, el Caramelo Raro infinito permite subir a nivel 100 desde el principio.</p>{/if}
 

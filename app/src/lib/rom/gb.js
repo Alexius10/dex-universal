@@ -8,7 +8,7 @@ import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
-import { localizarCorrer2, leerCorrer2, escribirCorrer2 } from './mejoras2.js';
+import { localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2 } from './mejoras2.js';
 import { localizarRepelente2, leerRepelente2, escribirRepelente2 } from './repelente2.js';
 import { localizarNivelMax2, leerNivelMax2, escribirNivelMax2, carameloInfinito2 } from './nivelmax2.js';
 import { calcularHitos, HITOS_CRISTAL } from '../nivelmax.js';
@@ -233,12 +233,12 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   const divEsp = familiaGB(g).fam === 'cristal' ? leerCategorias2(d) : null;
   // Límite de nivel y Caramelo Raro infinito ya puestos por Fragua (v0.51): se leen como topes fijados a mano
   if (familiaGB(g).fam === 'cristal') {
-    const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d), cor = leerCorrer2(d);
-    if (nm || car || rep || cor) {
+    const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d), cor = leerCorrer2(d), mt = leerMT2(d);
+    if (nm || car || rep || cor || mt) {
       const topes = {};
       for (const h of nm?.hitos ?? []) { const x = HITOS_CRISTAL.find(y => y.tipo === h.tipo && y.numero === h.numero); if (x) topes[x.id] = h.tope; }
-      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}) };
-      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
+      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}) };
+      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
     }
   }
   if (divEsp) {
@@ -582,6 +582,7 @@ export function escribirGB(buffer, base, editado) {
     // Mejoras sencillas (v0.53): se activan y no se pueden quitar de una ROM que ya las lleva
     for (const [clave, nombre, loc, leer, escribir, texto] of [
       ['correr', 'Correr con B', localizarCorrer2, leerCorrer2, escribirCorrer2, 'Correr con B: con B pulsado se anda a la velocidad de la bici'],
+      ['mt', 'MT reutilizables', localizarMT2, leerMT2, escribirMT2, 'MT reutilizables: enseñar una MT ya no la gasta'],
     ]) {
       if (pc?.[clave] && !pb?.[clave]) {
         const l = familiaGB(g).fam === 'cristal' ? loc(d) : null;

@@ -40,3 +40,21 @@ export function escribirCorrer2(d, loc, poner, reservar) {
   poner(p, stub);
   poner(loc.andar, [0xcd, a & 255, a >> 8, 0x37, 0xc9, 0x00, 0x00]);
 }
+
+// MT reutilizables (v0.55): en TeachTM, tras aprender el movimiento con una MT (las MO ya salían antes con «ret c»),
+// la llamada a ConsumeTM se cambia por 3 nop. La cantidad de la MT no baja.
+const MT_ORIG = [0xfa, 0x06, 0xd1, 0xcd, _, _, 0xd8, 0x0e, 0x05, 0x21, _, _, 0x3e, _, 0xcf, 0xcd, _, _, 0x18];
+const MT_PARCH = [0xfa, 0x06, 0xd1, 0xcd, _, _, 0xd8, 0x0e, 0x05, 0x21, _, _, 0x3e, _, 0xcf, 0x00, 0x00, 0x00, 0x18];
+export function localizarMT2(d) {
+  const o = todos(d, MT_ORIG), p = todos(d, MT_PARCH);
+  if (o.length + p.length !== 1) return null;
+  const x = o[0] ?? p[0];
+  if (o.length) {
+    // ConsumeTM: call ConvertCurItemIntoCurTMHM / ld a,[wTempTMHM] / dec a / ld hl,wTMsHMs
+    const t = (x >> 14) * BANCO + (d[x + 16] | (d[x + 17] << 8)) - 0x4000;
+    if (!(d[t] === 0xcd && d[t + 3] === 0xfa && d[t + 6] === 0x3d && d[t + 7] === 0x21)) return null;
+  }
+  return { sitio: x + 15, parcheado: !!p.length };
+}
+export const leerMT2 = d => !!localizarMT2(d)?.parcheado;
+export function escribirMT2(d, loc, poner) { if (!loc.parcheado) poner(loc.sitio, [0, 0, 0]); }
