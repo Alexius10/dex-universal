@@ -25,7 +25,7 @@
   import { contarCambios, cargarResuelto } from '../lib/datos.js';
   import { listarRoms, guardarRom, leerRomGuardada, borrarRom } from '../lib/biblioteca.js';
   import { tamEntrenador2 } from '../lib/rom/entrenadores2.js';
-  import { aplicarDificultad, esJefe } from '../lib/dificultad.js';
+  import { aplicarDificultad, esJefe, PERFILES, TRAMOS, tramoCristal } from '../lib/dificultad.js';
   // hack: { hijo, base } si el juego activo es una copia editable de una ROM leída; si no, null
   let { abrirFicha, ix, ed, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
 
@@ -182,6 +182,25 @@
   });
   // ---- Dificultad automática (de momento, Cristal): se calcula desde el juego original
   let difPct = $state(20), difEvo = $state(true), difJefes = $state(true), difMsg = $state('');
+  // v0.59: perfiles y jefes por tramos. La configuración se guarda en el hack (fragua.difCfg)
+  const TRAMOS_DEF = PERFILES.dificil.jefes.tramos;
+  let difModo = $state('tramos'), difPerfil = $state('personal'), difSemilla = $state(Math.floor(Math.random() * 1e6));
+  let difJ = $state({ movimientos: 'logicos', mt: true, tramos: structuredClone(TRAMOS_DEF) });
+  let difCargado = null;
+  $effect(() => {
+    const id = hack?.hijo.manifiesto.id;
+    if (!id || difCargado === id) return;
+    difCargado = id;
+    const c = hack.hijo.fragua?.difCfg;
+    if (c) { difPct = c.porcentaje; difEvo = c.evolucionar; difModo = c.modo; difPerfil = c.perfil ?? 'personal'; difSemilla = c.semilla; if (c.jefes) difJ = structuredClone(c.jefes); }
+  });
+  function perfil(k) {
+    difPerfil = k;
+    const p = PERFILES[k];
+    difPct = p.porcentaje;
+    if (p.jefes) { difModo = 'tramos'; difJ = structuredClone(p.jefes); } else difModo = 'no';
+  }
+  const tocarDif = () => { difPerfil = 'personal'; };
   // La dificultad se aplica sobre los equipos actuales (así respeta el aleatorio y los cambios a mano). Para que
   // aplicarla otra vez no acumule, se guarda en este dispositivo, por entrenador, de qué equipo partió y qué
   // resultado dio: si un entrenador sigue igual que aquel resultado, se vuelve a partir de su equipo de origen;
@@ -205,16 +224,19 @@
     const origen = actuales.map(t => { const g = guardado[t.id]; return g && !comoBase(t) && g.h === hashTexto(JSON.stringify(t)) ? g.o : t; });
     guardandoEnt = true;
     try {
-      const calc = aplicarDificultad(ix.p, origen, { porcentaje: pct, evolucionar: difEvo, jefes: difJefes });
+      const jefesCfg = difModo === 'tramos' ? $state.snapshot(difJ) : difModo === 'sencillo';
+      if (difModo === 'tramos') for (const tr of jefesCfg.tramos) { tr.potMin = Math.max(0, Number(tr.potMin) || 0); tr.potMax = Math.max(0, Number(tr.potMax) || 0); tr.pokemon = Number(tr.pokemon) || 0; }
+      const semilla = Math.max(0, Math.floor(Number(difSemilla) || 0));
+      const calc = aplicarDificultad(ix.p, origen, { porcentaje: pct, evolucionar: difEvo, jefes: jefesCfg, semilla });
       const r = calc.map((t, i) => (retocado[i] ? actuales[i] : t));
       const nuevo = {};
       r.forEach((t, i) => { nuevo[t.id] = retocado[i] ? guardado[t.id] : { h: hashTexto(JSON.stringify(t)), o: origen[i] }; });
       await ed.copia('Antes de aplicar la dificultad');
-      await ed.guardarVarios('entrenadores', r, { dificultad: nuevo });
+      await ed.guardarVarios('entrenadores', r, { dificultad: nuevo, difCfg: { porcentaje: pct, evolucionar: difEvo, modo: difModo, perfil: difPerfil, semilla, jefes: difModo === 'tramos' ? jefesCfg : null } });
       try { localStorage.removeItem(clave); } catch { /* no disponible */ }
       const n = r.filter((t, i) => !retocado[i] && JSON.stringify(t) !== JSON.stringify(baseEntMap.get(t.id))).length;
       const nr = retocado.filter(Boolean).length;
-      difMsg = `Aplicado a ${n} entrenadores (${r.filter((t, i) => !retocado[i] && esJefe(t)).length} jefes).${nr ? ` ${nr === 1 ? 'Un entrenador retocado a mano se ha dejado' : `${nr} entrenadores retocados a mano se han dejado`} como estaba${nr === 1 ? '' : 'n'}.` : ''} Revisa los equipos y retoca lo que quieras.`;
+      difMsg = `Aplicado a ${n} entrenadores (${r.filter((t, i) => !retocado[i] && (difModo === 'tramos' ? tramoCristal(t) != null : esJefe(t))).length} jefes).${nr ? ` ${nr === 1 ? 'Un entrenador retocado a mano se ha dejado' : `${nr} entrenadores retocados a mano se han dejado`} como estaba${nr === 1 ? '' : 'n'}.` : ''} Revisa los equipos y retoca lo que quieras.`;
     } catch (e) { error = e.message; }
     guardandoEnt = false;
   }
@@ -477,12 +499,61 @@
         <Aleatorio {ix} {ed} {hack} solo />
       {:else if seccion === 'dificultad'}
         <div class="dif">
-          <p class="nota">Sube el nivel de todos los entrenadores y refuerza a los jefes (líderes, Alto Mando, Campeón, rival y entrenadores especiales): un Pokémon más del tipo principal de su equipo, si tienen menos de 6, y los mejores movimientos que aprenden o ya llevaban. Se aplica sobre los equipos actuales (por ejemplo, después del aleatorio); si la vuelves a aplicar sin tocar nada entre medias, no se acumula.</p>
-          <div class="dif-fila">
-            <label>Subir niveles (%)<input type="number" min="0" max="300" step="5" bind:value={difPct} aria-label="Porcentaje de subida de nivel" /></label>
-            <label class="chk"><input type="checkbox" bind:checked={difEvo} /> Evolucionar por nivel</label>
-            <label class="chk"><input type="checkbox" bind:checked={difJefes} /> Reforzar a los jefes</label>
+          <div class="perfiles" role="radiogroup" aria-label="Perfil de dificultad">
+            {#each Object.entries(PERFILES) as [k, pf] (k)}
+              <button role="radio" aria-checked={difPerfil === k} class:on={difPerfil === k} onclick={() => perfil(k)}>{pf.nombre}</button>
+            {/each}
+            <button role="radio" aria-checked={difPerfil === 'personal'} class:on={difPerfil === 'personal'} onclick={() => (difPerfil = 'personal')}>Personalizado</button>
           </div>
+          <p class="nota">Un perfil rellena todas las opciones de abajo; después puedes cambiar lo que quieras. Se aplica sobre los equipos actuales (por ejemplo, después del aleatorio); si la vuelves a aplicar sin tocar nada entre medias, no se acumula.</p>
+          <div class="dif-fila">
+            <label>Subir niveles (%)<input type="number" min="0" max="300" step="5" bind:value={difPct} oninput={tocarDif} aria-label="Porcentaje de subida de nivel" /></label>
+            <label class="chk"><input type="checkbox" bind:checked={difEvo} onchange={tocarDif} /> Evolucionar por nivel</label>
+          </div>
+          <h4>Jefes</h4>
+          <p class="nota">Líderes, rival, Alto Mando, Lance, Rojo y ejecutivos Rocket.</p>
+          <div class="dif-fila">
+            <label>Qué hacer<select bind:value={difModo} onchange={tocarDif} aria-label="Refuerzo de los jefes">
+              <option value="tramos">Reforzar por tramos de la partida</option>
+              <option value="sencillo">Refuerzo sencillo (un Pokémon más y mejores movimientos)</option>
+              <option value="no">Solo subir niveles</option>
+            </select></label>
+          </div>
+          {#if difModo === 'tramos'}
+            <div class="dif-fila">
+              <label>Movimientos<select bind:value={difJ.movimientos} onchange={tocarDif} aria-label="Movimientos de los jefes">
+                <option value="logicos">Los mejores que pueden aprender</option>
+                <option value="aleatorios">Aleatorios entre los que pueden aprender</option>
+                <option value="originales">Los originales</option>
+              </select></label>
+              <label class="chk"><input type="checkbox" bind:checked={difJ.mt} onchange={tocarDif} /> Incluir MT y tutores</label>
+            </div>
+            <div class="tramos">
+              {#each difJ.tramos as tr, k (k)}
+                <fieldset class="tramo">
+                  <legend>{TRAMOS[k]}</legend>
+                  <label>Pokémon<select bind:value={tr.pokemon} onchange={tocarDif} aria-label="Pokémon por jefe: {TRAMOS[k]}">
+                    <option value={0}>Los originales</option>
+                    {#each [2, 3, 4, 5, 6] as n (n)}<option value={n}>{n}</option>{/each}
+                  </select></label>
+                  <label>Objetos<select bind:value={tr.objetos} onchange={tocarDif} aria-label="Objetos: {TRAMOS[k]}">
+                    <option value="original">Los originales</option>
+                    <option value="ninguno">Ninguno</option>
+                    <option value="bayas">Bayas</option>
+                    <option value="competitivos">Competitivos</option>
+                  </select></label>
+                  <label>Potencia mínima<input type="number" min="0" max="250" step="5" bind:value={tr.potMin} oninput={tocarDif} aria-label="Potencia mínima: {TRAMOS[k]}" /></label>
+                  <label>Potencia máxima<input type="number" min="0" max="250" step="5" bind:value={tr.potMax} oninput={tocarDif} aria-label="Potencia máxima: {TRAMOS[k]}" placeholder="Sin límite" /></label>
+                </fieldset>
+              {/each}
+            </div>
+            <p class="nota">Potencia: se aplica a sus ataques de daño (los de estado no cuentan); 0 en la máxima es sin límite. Si no hay ataques en ese margen, se usan los más cercanos. Pokémon nuevos: de su tipo para líderes y Alto Mando; variados para el rival, los ejecutivos y Rojo; sin legendarios. Objetos competitivos: Restos para el as y, para el resto, potenciadores de tipo, Garra Rápida, Periscopio, Polvo Brillo, Cinta Focus…</p>
+            <div class="dif-fila">
+              <label>Semilla<input type="number" min="0" step="1" bind:value={difSemilla} aria-label="Semilla de la dificultad" /></label>
+              <button class="sec" onclick={() => { difSemilla = Math.floor(Math.random() * 1e6); }}>Otra semilla</button>
+            </div>
+            <p class="nota">Con la misma semilla y las mismas opciones sale siempre lo mismo.</p>
+          {/if}
           <div class="acciones"><button class="prim" disabled={guardandoEnt} onclick={aplicarDif}>Aplicar dificultad</button></div>
           {#if difMsg}<p class="ok">{difMsg}</p>{/if}
         </div>
@@ -641,6 +712,18 @@
   .dif-fila label:not(.chk) { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
   .dif-fila input[type=number] { width: 110px; padding: 8px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card); min-height: 42px; }
   .dif .ok { font-size: 14px; color: var(--sub); }
+  .dif h4 { font: 700 16px var(--display); margin: 14px 0 0; }
+  .dif-fila select { padding: 8px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card); min-height: 42px; max-width: 100%; }
+  .perfiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
+  .perfiles button { padding: 10px 4px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font-weight: 700; font-size: 13.5px; cursor: pointer; }
+  @media (max-width: 440px) { .perfiles { grid-template-columns: repeat(2, 1fr); } }
+  .perfiles button.on { border-color: var(--red); background: var(--hundido); box-shadow: inset 0 0 0 1px var(--red); }
+  .tramos { display: grid; gap: 8px; margin: 8px 0; }
+  .tramo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px 12px; background: var(--card); margin: 0; }
+  .tramo legend { font-weight: 700; padding: 0 4px; }
+  .tramo label { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
+  .tramo select, .tramo input { padding: 8px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card); min-height: 42px; width: 100%; box-sizing: border-box; }
+  .dif .sec { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line2); background: var(--card); font-weight: 600; cursor: pointer; min-height: 42px; }
   .aviso-act { margin: 6px 0 14px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--card2); }
   .aviso-act p { margin: 0 0 8px; font-size: 14.5px; }
   .hack h2 { margin-top: 22px; }

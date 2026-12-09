@@ -71,7 +71,7 @@ export function mejoresMovimientos(e, nivel, movs, propios = []) {
  * `p`: paquete del juego (especies, movimientos); `base`: entrenadores del juego original.
  * Devuelve la lista completa de entrenadores (copias), con los mismos ids.
  */
-export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true }) {
+export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true, semilla = 1 }) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
   const movs = new Map(p.movimientos.map(m => [m.id, m]));
   const evos = evosNivel(p.especies);
@@ -87,8 +87,9 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
   };
   // Candidatos para el Pokémon extra: especies del juego no legendarias, por tipo
   const candidatos = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && e.aprendizaje?.nivel?.length);
-  const total = e => Object.values(e.stats ?? {}).reduce((s, x) => s + x, 0);
+  const total = e => Object.values(e?.stats ?? {}).reduce((s, x) => s + x, 0);
 
+  const aux = { esp, movs, evolucionada, minNivel, candidatos, total, ids: new Set((p.objetos ?? []).map(o => o.id)) };
   return base.map(t0 => {
     const t = structuredClone(t0);
     if (!t.equipo?.length) return t;
@@ -96,6 +97,8 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
       m.nivel = subir(m.nivel);
       if (evolucionar) m.especie = evolucionada(m.especie, m.nivel);
     }
+    // v0.59: configuración por tramos (objeto); `true` es el refuerzo sencillo de antes
+    if (jefes && typeof jefes === 'object') return reforzarJefe(p, t, jefes, semilla, aux);
     if (!jefes || !esJefe(t)) return t;
     // Pokémon extra del tipo principal
     if (t.equipo.length < 6) {
@@ -118,4 +121,181 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     t.n_pokemon = t.equipo.length;
     return t;
   });
+}
+
+// ---------- Jefes ampliados (v0.59, decisiones del usuario del 09-12-2026)
+// Jefes: líderes, rival, Alto Mando, Lance, Rojo y ejecutivos Rocket. Por tramos de la partida (en Cristal):
+//  1: hasta la 3.ª medalla (Pegaso, Antón, Blanca y el rival en Ciudad Cerezo y Pueblo Azalea)
+//  2: de la 4.ª a la 8.ª medalla (Morti, Aníbal, Yasmina, Fredo, Débora, rival en la Torre Quemada, el subterráneo y Calle
+//     Victoria, ejecutivos Rocket)
+//  3: Alto Mando, Lance, Kanto, Rojo y el rival en Kanto
+// En cada tramo: número de Pokémon (2-6, o el original), potencia mínima y máxima de sus ataques y objetos.
+// Los Pokémon nuevos: líderes y Alto Mando, de su tipo; rival, Rojo y ejecutivos, de tipos variados. Evolucionados según el
+// nivel y sin legendarios. Todo se calcula con semilla: con la misma semilla sale lo mismo.
+export const TRAMOS = ['Hasta la 3.ª medalla', 'De la 4.ª a la 8.ª medalla', 'Alto Mando, Kanto y Rojo'];
+export function tramoCristal(t) {
+  const c = t.crudo?.clase, n = t.crudo?.n;
+  if (c == null) return null;
+  if ([1, 2, 3].includes(c) || (c === 9 && n <= 6)) return 0;
+  if ([4, 5, 6, 7, 8, 51, 55].includes(c) || c === 9) return 1;
+  if ([11, 13, 14, 15, 16, 17, 18, 19, 21, 26, 35, 42, 46, 63, 64].includes(c)) return 2;
+  return null;
+}
+const VARIADOS = new Set([9, 42, 51, 55, 63]); // rival, ejecutivos y Rojo: Pokémon nuevos de tipos variados
+
+export const OBJ_TIPO = { normal: 'silk-scarf', fire: 'charcoal', water: 'mystic-water', electric: 'magnet', grass: 'miracle-seed', ice: 'never-melt-ice', fighting: 'black-belt', poison: 'poison-barb', ground: 'soft-sand', flying: 'sharp-beak', psychic: 'twisted-spoon', bug: 'silver-powder', rock: 'hard-stone', ghost: 'spell-tag', dragon: 'dragon-fang', dark: 'black-glasses', steel: 'metal-coat' };
+const BAYAS = ['sitrus-berry', 'lum-berry'];
+const APOYO = ['scope-lens', 'bright-powder', 'focus-band', 'kings-rock', 'sitrus-berry', 'lum-berry'];
+// Movimientos de estado útiles, por preferencia: dormir y paralizar primero; luego mejoras según sea físico o especial
+const DORMIR = ['spore', 'sleep-powder', 'hypnosis', 'lovely-kiss', 'sing'];
+const ESTADO_FIS = [...DORMIR, 'glare', 'thunder-wave', 'stun-spore', 'swords-dance', 'belly-drum', 'curse', 'agility', 'meditate', 'sharpen', 'toxic', 'confuse-ray', 'reflect', 'leech-seed', 'double-team'];
+const ESTADO_ESP = [...DORMIR, 'glare', 'thunder-wave', 'stun-spore', 'amnesia', 'growth', 'recover', 'soft-boiled', 'milk-drink', 'moonlight', 'morning-sun', 'synthesis', 'toxic', 'confuse-ray', 'light-screen', 'leech-seed', 'double-team'];
+// Ataques con turno de carga o de recarga, o que dependen de repetirse: valen menos al elegir
+const PESO = { 'hyper-beam': 0.6, 'solar-beam': 0.55, 'sky-attack': 0.5, 'skull-bash': 0.5, 'razor-wind': 0.5, dig: 0.85, fly: 0.85, thrash: 0.9, outrage: 0.9, 'petal-dance': 0.9, rollout: 0.4, 'fury-cutter': 0.4, 'ice-ball': 0.4, 'hyper-fang': 1, present: 0, magnitude: 0.7 };
+
+export const PERFILES = {
+  normal: { nombre: 'Normal', porcentaje: 0, jefes: null },
+  dificil: { nombre: 'Difícil', porcentaje: 15, jefes: { movimientos: 'logicos', mt: true, tramos: [{ pokemon: 4, potMin: 0, potMax: 80, objetos: 'bayas' }, { pokemon: 5, potMin: 50, potMax: 0, objetos: 'competitivos' }, { pokemon: 6, potMin: 60, potMax: 0, objetos: 'competitivos' }] } },
+  muy_dificil: { nombre: 'Muy difícil', porcentaje: 30, jefes: { movimientos: 'logicos', mt: true, tramos: [{ pokemon: 6, potMin: 0, potMax: 80, objetos: 'competitivos' }, { pokemon: 6, potMin: 60, potMax: 0, objetos: 'competitivos' }, { pokemon: 6, potMin: 70, potMax: 0, objetos: 'competitivos' }] } },
+};
+
+function azar(semilla) {
+  let a = semilla >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const barajar = (a, rnd) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/** Movimientos que puede llevar: por nivel hasta `nivel` y, si `mt`, los de MT, MO y tutor */
+function aprendibles(e, nivel, movs, mt, propios = []) {
+  const a = e?.aprendizaje ?? {};
+  const l = [...(a.nivel ?? []).filter(([n]) => n <= nivel).map(([, m]) => m), ...(mt ? [...(a.maquinas ?? []), ...(a.tutor ?? [])] : []), ...propios];
+  return [...new Set(l)].filter(m => movs.has(m) && !EVITAR.has(m));
+}
+
+/** 4 movimientos para un Pokémon de jefe según el tramo */
+export function movimientosJefe(e, nivel, movs, { modo = 'logicos', mt = true, potMin = 0, potMax = 0 } = {}, rnd = Math.random, propios = []) {
+  const pool = aprendibles(e, nivel, movs, mt, propios);
+  const pot = id => movs.get(id).potencia ?? 0;
+  const danoTodos = pool.filter(id => pot(id) > 1);
+  let dano = danoTodos.filter(id => pot(id) >= potMin && (!potMax || pot(id) <= potMax));
+  if (!dano.length) dano = danoTodos.filter(id => !potMax || pot(id) <= potMax);
+  if (!dano.length) dano = danoTodos;
+  const estado = pool.filter(id => pot(id) <= 1 && movs.get(id).categoria !== 'fisico' && movs.get(id).categoria !== 'especial');
+  const stab = id => e.tipos.includes(movs.get(id).tipo);
+  const valor = id => pot(id) * ((movs.get(id).precision ?? 100) / 100) * (stab(id) ? 1.5 : 1) * (PESO[id] ?? 1);
+  const fisico = (e?.stats?.ataque ?? 0) >= (e?.stats?.at_esp ?? 0);
+  // Maldición solo para los que no son de tipo Fantasma (en ellos resta PS)
+  const ESTADO_BUENO = (fisico ? ESTADO_FIS : ESTADO_ESP).filter(id => id !== 'curse' || !e.tipos.includes('ghost'));
+  const elegidos = [], tipos = new Set();
+  if (modo === 'aleatorios') {
+    const d = barajar(dano, rnd), s = barajar(estado, rnd);
+    const st = d.find(stab);
+    if (st) { elegidos.push(st); tipos.add(movs.get(st).tipo); }
+    for (const id of d) if (elegidos.length < 3 && !elegidos.includes(id)) elegidos.push(id);
+    if (s.length && (elegidos.length < 3 || rnd() < 0.5)) elegidos.push(s[0]);
+    for (const id of [...d, ...s]) if (elegidos.length < 4 && !elegidos.includes(id)) elegidos.push(id);
+  } else {
+    const d = [...dano].sort((a, b) => valor(b) - valor(a));
+    for (const id of d) if (elegidos.length < 3 && !tipos.has(movs.get(id).tipo)) { elegidos.push(id); tipos.add(movs.get(id).tipo); }
+    for (const id of d) if (elegidos.length < 3 && !elegidos.includes(id)) elegidos.push(id);
+    const s = ESTADO_BUENO.find(id => estado.includes(id)) ?? estado[estado.length - 1];
+    if (s) elegidos.push(s);
+    for (const id of [...d, ...estado]) if (elegidos.length < 4 && !elegidos.includes(id)) elegidos.push(id);
+  }
+  return elegidos.length ? elegidos.slice(0, 4) : pool.slice(0, 1);
+}
+
+/** Objetos para el equipo de un jefe */
+export function objetosJefe(equipo, esp, movs, modo, ids) {
+  if (modo === 'ninguno') return equipo.map(() => null);
+  const hay = id => ids.has(id);
+  const as = Math.max(...equipo.map(m => m.nivel));
+  const iAs = equipo.findIndex(m => m.nivel === as);
+  if (modo === 'bayas') return equipo.map((m, i) => (i === iAs ? (hay('lum-berry') ? 'lum-berry' : null) : hay('sitrus-berry') ? 'sitrus-berry' : null));
+  const usados = new Set();
+  return equipo.map((m, i) => {
+    const e = esp.get(m.especie);
+    let o = null;
+    if (i === iAs && hay('leftovers')) o = 'leftovers';
+    else if ((e?.stats?.velocidad ?? 100) < 50 && hay('quick-claw') && !usados.has('quick-claw')) o = 'quick-claw';
+    else {
+      // potenciador del tipo de su mejor ataque del propio tipo
+      const st = (m.movimientos ?? []).map(id => movs.get(id)).filter(x => x && (x.potencia ?? 0) > 1 && e?.tipos.includes(x.tipo)).sort((a, b) => b.potencia - a.potencia)[0];
+      const t = st && OBJ_TIPO[st.tipo];
+      if (t && hay(t) && !usados.has(t)) o = t;
+      else o = APOYO.find(x => hay(x) && !usados.has(x)) ?? BAYAS.find(hay) ?? null;
+    }
+    if (o) usados.add(o);
+    return o;
+  });
+}
+
+/**
+ * Refuerza un jefe (Cristal). `cfg` = { movimientos, mt, tramos: [{ pokemon, potMin, potMax, objetos }] }.
+ * Devuelve una copia del entrenador o el mismo si no es jefe.
+ */
+export function reforzarJefe(p, t0, cfg, semilla, aux) {
+  const k = tramoCristal(t0);
+  if (k == null || !t0.equipo?.length) return t0;
+  const tr = cfg.tramos[k];
+  const { esp, movs, evolucionada, minNivel, candidatos, total, ids } = aux;
+  const rnd = azar(semilla ^ (t0.crudo.clase * 7919 + t0.crudo.n * 104729));
+  const t = structuredClone(t0);
+  const propios = t0.con_movimientos ? t0.equipo.map(m => m.movimientos ?? []) : [];
+  // Número de Pokémon
+  const n = tr.pokemon ? Math.max(2, Math.min(6, tr.pokemon)) : t.equipo.length;
+  while (t.equipo.length > n) {
+    const min = Math.min(...t.equipo.map(m => m.nivel));
+    t.equipo.splice(t.equipo.findIndex(m => m.nivel === min), 1);
+  }
+  if (t.equipo.length < n) {
+    const cuenta = new Map();
+    for (const m of t.equipo) for (const ty of esp.get(m.especie)?.tipos ?? []) cuenta.set(ty, (cuenta.get(ty) ?? 0) + 1);
+    const tipo = [...cuenta].sort((a, b) => b[1] - a[1] || (a[0] === 'normal') - (b[0] === 'normal'))[0]?.[0];
+    const variado = VARIADOS.has(t0.crudo.clase);
+    const tope = Math.max(...t.equipo.map(m => total(esp.get(m.especie)))) * 1.15;
+    const nivelMax = Math.max(...t.equipo.map(m => m.nivel));
+    const nivel = Math.max(2, nivelMax - 2);
+    const usados = new Set(t.equipo.map(m => m.especie));
+    const tiposUsados = new Set(t.equipo.flatMap(m => esp.get(m.especie)?.tipos ?? []));
+    const nuevos = [];
+    while (t.equipo.length + nuevos.length < n) {
+      const ok = candidatos.filter(e => !usados.has(e.id) && total(e) <= tope && minNivel(e.id) <= nivel && evolucionada(e.id, nivel) === e.id && (variado ? true : e.tipos.includes(tipo)));
+      if (!ok.length) {
+        // No quedan especies nuevas posibles (pocos de su tipo): se repite una de su equipo, sin contar el as
+        const rep = t.equipo.filter(m => m.nivel < nivelMax);
+        if (!rep.length) break;
+        nuevos.push({ especie: rep[Math.floor(rnd() * rep.length)].especie, nivel, objeto: null, movimientos: null });
+        continue;
+      }
+      let lista = ok;
+      if (variado) { const otros = ok.filter(e => !e.tipos.some(x => tiposUsados.has(x))); if (otros.length) lista = otros; }
+      // entre los más fuertes de los posibles, al azar
+      const fuertes = [...lista].sort((a, b) => total(b) - total(a)).slice(0, 6);
+      const e = fuertes[Math.floor(rnd() * fuertes.length)];
+      usados.add(e.id); for (const x of e.tipos) tiposUsados.add(x);
+      nuevos.push({ especie: e.id, nivel, objeto: null, movimientos: null });
+    }
+    // los nuevos van antes del as (el de más nivel, último)
+    const iAs = t.equipo.findIndex(m => m.nivel === nivelMax);
+    t.equipo.splice(iAs, 0, ...nuevos);
+  }
+  // Movimientos
+  const original = cfg.movimientos === 'originales';
+  if (!original || t0.con_movimientos || t.equipo.some(m => !t0.equipo.some(o => o.especie === m.especie))) {
+    t.con_movimientos = true;
+    t.equipo.forEach(m => {
+      const j = t0.equipo.findIndex(o => o.especie === m.especie);
+      const tenia = j >= 0 && t0.con_movimientos ? t0.equipo[j].movimientos ?? [] : [];
+      m.movimientos = original && tenia.length ? tenia : movimientosJefe(esp.get(m.especie), m.nivel, movs, { modo: original ? 'logicos' : cfg.movimientos, mt: cfg.mt, potMin: tr.potMin, potMax: tr.potMax }, rnd, j >= 0 ? propios[j] ?? [] : []);
+    });
+  }
+  // Objetos
+  if (tr.objetos && tr.objetos !== 'original') {
+    const ob = objetosJefe(t.equipo, esp, movs, tr.objetos, ids);
+    if (ob.some(Boolean)) { t.con_objetos = true; t.equipo.forEach((m, i) => { m.objeto = ob[i]; }); }
+    else if (tr.objetos === 'ninguno') { t.equipo.forEach(m => { m.objeto = null; }); }
+  }
+  t.n_pokemon = t.equipo.length;
+  return t;
 }
