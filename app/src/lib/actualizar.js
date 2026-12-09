@@ -74,3 +74,98 @@ export function aplicarMovimiento(m, cambios, campos) {
   }
   return n;
 }
+
+// ---------- Pokémon (v0.58)
+// Estadísticas base y tipos: del juego más reciente que tiene la especie. Los tipos que el juego no tiene (Hada en 2.ª-5.ª gen)
+// se quitan; si no queda ninguno, se dejan los originales.
+// Movimientos por nivel («moderna + rellenar», decisión del usuario): la lista moderna con sus niveles, sin los movimientos
+// que el juego no tiene; si queda más corta que la original, se añaden los de la original que falten (con su nivel) hasta
+// igualarla. Los de evolución (nivel 0) pasan al nivel en que evoluciona, o a 1. Si la moderna lo tiene todo a nivel 1, se
+// conservan también los de nivel mayor de la original.
+// MT, MO y tutores: compatible si lo aprende (por nivel, MT o tutor) en el juego más reciente que tiene la especie y en el que
+// ese movimiento se enseña con MT o tutor; si ninguno lo enseña, se deja como estaba. Las MO solo se añaden (nunca se quitan, para no bloquear la partida).
+// No se tocan: experiencia que da (la fórmula moderna es otra), crecimiento, captura, huevos ni evoluciones.
+export const CAMPOS_ESP = { stats: 'Estadísticas', tipos: 'Tipos', nivel: 'Movimientos por nivel', maquinas: 'MT, MO y tutores' };
+const STATS = { ps: 'PS', ataque: 'Ataque', defensa: 'Defensa', at_esp: 'At. Esp.', def_esp: 'Def. Esp.', velocidad: 'Velocidad' };
+export const nombreStat = k => STATS[k] ?? k;
+
+function indiceFuentes(fuentes) {
+  return fuentes.map(f => {
+    const esp = new Map((f.especies ?? []).map(e => [e.id, e]));
+    // movimientos que en ese juego se enseñan con MT o tutor a alguna especie
+    const ensenable = new Set();
+    for (const e of esp.values()) for (const id of [...(e.aprendizaje?.maquinas ?? []), ...(e.aprendizaje?.tutor ?? [])]) ensenable.add(id);
+    return { f, esp, mov: new Set((f.movimientos ?? []).map(m => m.id)), ensenable };
+  });
+}
+const conjunto = a => new Set([...(a?.nivel ?? []).map(x => x[1]), ...(a?.maquinas ?? []), ...(a?.tutor ?? [])]);
+
+export function proponerEspecies(p, fuentes) {
+  const idx = indiceFuentes(fuentes);
+  const tipos = new Set((p.tipos ?? []).map(t => t.id));
+  const movs = new Set((p.movimientos ?? []).map(m => m.id));
+  const mts = (p.maquinas ?? []).filter(m => m.movimiento);
+  const esMO = new Map(mts.map(m => [m.movimiento, /^hm/.test(m.id)]));
+  const tutores = (p.tutores_gb ?? []).map(t => t.movimiento ?? t).filter(Boolean);
+  // nivel de evolución de cada especie (para los movimientos de nivel 0)
+  const nivelEvo = new Map();
+  for (const e of p.especies ?? []) for (const ev of e.evoluciones ?? []) if (ev.condiciones?.nivel_minimo) nivelEvo.set(ev.a, ev.condiciones.nivel_minimo);
+  const out = [];
+  for (const e of p.especies ?? []) {
+    const f = idx.find(x => x.esp.has(e.id));
+    if (!f) continue;
+    const m = f.esp.get(e.id), cambios = {};
+    // estadísticas
+    const st = {};
+    for (const k of Object.keys(e.stats ?? {})) if (Number.isFinite(m.stats?.[k]) && m.stats[k] !== e.stats[k]) st[k] = [e.stats[k], m.stats[k]];
+    if (Object.keys(st).length) cambios.stats = st;
+    // tipos
+    let t = (m.tipos ?? []).filter(x => tipos.has(x));
+    if (!t.length) t = e.tipos;
+    if (t.join() !== (e.tipos ?? []).join()) cambios.tipos = [e.tipos, t];
+    // movimientos por nivel
+    const orig = e.aprendizaje?.nivel ?? [];
+    let nuevo = (m.aprendizaje?.nivel ?? []).filter(([, id]) => movs.has(id)).map(([l, id]) => [l > 0 ? l : nivelEvo.get(e.id) ?? 1, id]);
+    nuevo = nuevo.filter((x, k) => nuevo.findIndex(y => y[1] === x[1]) === k);
+    // Si la lista moderna lo pone todo a nivel 1 (pasa con los que evolucionan por piedra, como Nidoking), se conservan además
+    // los movimientos de la original que se aprenden subiendo de nivel; si no, dejaría de aprender nada al subir
+    if (nuevo.length && nuevo.every(x => x[0] <= 1) && orig.some(x => x[0] > 1))
+      for (const x of orig) if (x[0] > 1 && !nuevo.some(y => y[1] === x[1])) nuevo.push([...x]);
+    if (nuevo.length) {
+      for (const x of orig) { if (nuevo.length >= orig.length) break; if (!nuevo.some(y => y[1] === x[1])) nuevo.push([...x]); }
+      nuevo.sort((a, b) => a[0] - b[0]);
+      if (JSON.stringify(nuevo) !== JSON.stringify(orig)) {
+        const a = new Set(orig.map(x => x[1])), b = new Set(nuevo.map(x => x[1]));
+        cambios.nivel = { lista: nuevo, mas: [...b].filter(x => !a.has(x)), menos: [...a].filter(x => !b.has(x)) };
+      }
+    }
+    // MT, MO y tutores
+    if (mts.length || tutores.length) {
+      // Fuente: el juego más reciente que tiene la especie y en el que ese movimiento se enseña con MT o tutor (así un
+      // movimiento que el último juego ya no enseña no desaparece). Si ningún juego reciente lo enseña (Golpe Cabeza,
+      // Puño Dinámico…), se deja como estaba.
+      const aprende = id => {
+        const s = idx.find(x => x.esp.has(e.id) && x.ensenable.has(id));
+        return s ? conjunto(s.esp.get(e.id).aprendizaje).has(id) : null;
+      };
+      const maq0 = new Set(e.aprendizaje?.maquinas ?? []), tut0 = new Set(e.aprendizaje?.tutor ?? []);
+      const maq = new Set(), tut = new Set();
+      for (const { movimiento: id } of mts) { const r = aprende(id); if (r === null ? maq0.has(id) : r || (esMO.get(id) && maq0.has(id))) maq.add(id); }
+      for (const id of tutores) { const r = aprende(id); if (r === null ? tut0.has(id) : r) tut.add(id); }
+      for (const id of maq0) if (!esMO.has(id)) maq.add(id); // lo que no es una MT de este juego se deja
+      const mas = [...maq, ...tut].filter(x => !maq0.has(x) && !tut0.has(x)), menos = [...maq0, ...tut0].filter(x => !maq.has(x) && !tut.has(x));
+      if (mas.length || menos.length) cambios.maquinas = { maquinas: [...maq].sort(), tutor: [...tut].sort(), mas, menos };
+    }
+    if (Object.keys(cambios).length) out.push({ id: e.id, nombre: e.nombre, de: f.f.manifiesto?.nombre ?? f.f.manifiesto?.id, cambios });
+  }
+  return out;
+}
+
+export function aplicarEspecie(e, cambios, campos) {
+  const n = structuredClone(e);
+  if (campos.has('stats') && cambios.stats) for (const [k, [, v]] of Object.entries(cambios.stats)) n.stats[k] = v;
+  if (campos.has('tipos') && cambios.tipos) n.tipos = [...cambios.tipos[1]];
+  if (campos.has('nivel') && cambios.nivel) n.aprendizaje = { ...n.aprendizaje, nivel: cambios.nivel.lista.map(x => [...x]) };
+  if (campos.has('maquinas') && cambios.maquinas) n.aprendizaje = { ...n.aprendizaje, maquinas: [...cambios.maquinas.maquinas], tutor: [...cambios.maquinas.tutor] };
+  return n;
+}

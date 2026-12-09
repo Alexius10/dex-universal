@@ -1,8 +1,8 @@
 <script>
-  // Actualizar a la regulación actual (v0.57: movimientos). Compara cada movimiento con el juego más reciente en que existe
+  // Actualizar a la regulación actual (v0.57: movimientos; v0.58: Pokémon). Compara cada movimiento con el juego más reciente en que existe
   // y aplica de una vez los campos elegidos. Después se puede retocar uno a uno en Movimientos.
   import { cargarResuelto } from '../lib/datos.js';
-  import { cargarFuentes, proponerMovimientos, aplicarMovimiento, CAMPOS_MOV } from '../lib/actualizar.js';
+  import { cargarFuentes, proponerMovimientos, aplicarMovimiento, CAMPOS_MOV, proponerEspecies, aplicarEspecie, CAMPOS_ESP, nombreStat } from '../lib/actualizar.js';
   let { ix, ed, hack, importados } = $props();
 
   const porMovimiento = $derived(ix.reglas.categoria_dano !== 'por_tipo');
@@ -26,6 +26,32 @@
     return String(v);
   }
 
+  // Pokémon
+  let camposE = $state(Object.fromEntries(Object.keys(CAMPOS_ESP).map(k => [k, true])));
+  let soloAnadir = $state(false), verListaE = $state(false);
+  const propE = $derived(fuentes ? proponerEspecies(ix.p, fuentes) : []);
+  const elegE = $derived(new Set(Object.keys(camposE).filter(k => camposE[k])));
+  const ajustar = x => {
+    if (!soloAnadir || !x.cambios.maquinas) return x;
+    const e = ix.p.especies.find(y => y.id === x.id);
+    const m = x.cambios.maquinas;
+    return { ...x, cambios: { ...x.cambios, maquinas: m.mas.length ? { maquinas: [...new Set([...m.maquinas, ...(e.aprendizaje?.maquinas ?? [])])].sort(), tutor: [...new Set([...m.tutor, ...(e.aprendizaje?.tutor ?? [])])].sort(), mas: m.mas, menos: [] } : undefined } };
+  };
+  const utilesE = $derived(propE.map(ajustar).map(x => ({ ...x, cambios: Object.fromEntries(Object.entries(x.cambios).filter(([k, v]) => v && elegE.has(k))) })).filter(x => Object.keys(x.cambios).length));
+  const porCampoE = $derived(Object.fromEntries(Object.keys(CAMPOS_ESP).map(k => [k, propE.map(ajustar).filter(x => x.cambios[k]).length])));
+  const nomMov = id => ix.p.movimientos.find(m => m.id === id)?.nombre ?? id;
+  const lista3 = a => a.length <= 3 ? a.map(nomMov).join(', ') : `${a.slice(0, 3).map(nomMov).join(', ')} y ${a.length - 3} más`;
+  async function aplicarE() {
+    error = ''; msg = '';
+    try {
+      const mapa = new Map(ix.p.especies.map(e => [e.id, e]));
+      const lista = utilesE.map(x => aplicarEspecie($state.snapshot(mapa.get(x.id)), x.cambios, elegE));
+      await ed.copia('Antes de actualizar los Pokémon');
+      await ed.guardarVarios('especies', lista);
+      msg = `${lista.length} Pokémon actualizado${lista.length === 1 ? '' : 's'}. Puedes retocarlos uno a uno en Pokémon o deshacerlo todo con Deshacer.`;
+    } catch (e) { error = e.message; }
+  }
+
   async function comparar() {
     error = ''; msg = ''; cargando = true;
     try { fuentes = await cargarFuentes(id => cargarResuelto(id, importados)); }
@@ -44,7 +70,7 @@
   }
 </script>
 
-<p class="sub">Pone los datos de cada movimiento como en el juego más reciente en el que existe. Después puedes retocar cualquiera a mano.</p>
+<p class="sub">Pone los movimientos y los Pokémon como en el juego más reciente en el que existen. Después puedes retocar cualquiera a mano.</p>
 
 <section class="bloque">
   <h3>Movimientos</h3>
@@ -77,7 +103,36 @@
 
 <section class="bloque">
   <h3>Pokémon</h3>
-  <p class="nota">Estadísticas, tipos y movimientos que aprenden: en la próxima versión.</p>
+  {#if !fuentes}
+    <p class="nota">Pulsa «Comparar con la regulación actual» arriba.</p>
+  {:else}
+    <fieldset class="campos">
+      <legend>Qué actualizar</legend>
+      {#each Object.entries(CAMPOS_ESP) as [k, t] (k)}
+        <label><input type="checkbox" bind:checked={camposE[k]} /> {t} <small>{porCampoE[k]} cambian</small></label>
+      {/each}
+      <label class="sub-op"><input type="checkbox" bind:checked={soloAnadir} disabled={!camposE.maquinas} /> MT: solo añadir, no quitar <small>las MT actuales son más restrictivas (por ejemplo, Tóxico solo para los de tipo Veneno)</small></label>
+    </fieldset>
+    <p class="resumen"><b>{utilesE.length}</b> Pokémon cambia{utilesE.length === 1 ? '' : 'n'} con lo elegido.</p>
+    {#if utilesE.length}
+      <button class="enlace" onclick={() => (verListaE = !verListaE)} aria-expanded={verListaE}>{verListaE ? 'Ocultar la lista' : 'Ver qué cambia'}</button>
+      {#if verListaE}
+        <ul class="lista">
+          {#each utilesE as x (x.id)}
+            {@const c = x.cambios}
+            <li><b>{x.nombre}</b> <small>({x.de})</small>
+              {#if c.stats}<span>{Object.entries(c.stats).map(([k, [a, b]]) => `${nombreStat(k)} ${a} → ${b}`).join(' · ')}</span>{/if}
+              {#if c.tipos}<span>Tipo: {c.tipos[0].map(nombreTipo).join('/')} → {c.tipos[1].map(nombreTipo).join('/')}</span>{/if}
+              {#if c.nivel}<span>Por nivel: {c.nivel.mas.length ? `aprende ${lista3(c.nivel.mas)}` : 'cambian los niveles'}{c.nivel.menos.length ? `; deja ${lista3(c.nivel.menos)}` : ''}</span>{/if}
+              {#if c.maquinas}<span>MT/MO: {c.maquinas.mas.length ? `+ ${lista3(c.maquinas.mas)}` : ''}{c.maquinas.mas.length && c.maquinas.menos.length ? '; ' : ''}{c.maquinas.menos.length ? `− ${lista3(c.maquinas.menos)}` : ''}</span>{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <div class="acciones"><button class="prim" onclick={aplicarE}>Actualizar {utilesE.length} Pokémon</button></div>
+    {/if}
+    <p class="nota">Movimientos por nivel: la lista actual sin los ataques que este juego no tiene; si queda más corta que la original, se completa con los originales. Las MO nunca se quitan. No se cambian la experiencia que dan, el crecimiento, la captura, los huevos ni las evoluciones{esCristal ? '; en Cristal no hay habilidades ni tipo Hada' : ''}.</p>
+  {/if}
 </section>
 
 {#if msg}<p class="ok">{msg}</p>{/if}
@@ -92,6 +147,8 @@
   .campos input { width: 18px; height: 18px; accent-color: var(--red); }
   .campos small { color: var(--sub); font-size: 12.5px; margin-left: auto; text-align: right; }
   .campos label.off { color: var(--sub); }
+  .campos .sub-op { padding-left: 26px; flex-wrap: wrap; }
+  .campos .sub-op small { margin-left: 0; text-align: left; flex-basis: 100%; }
   .resumen { margin: 0; }
   .lista { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; display: grid; gap: 4px; }
   .lista li { display: grid; font-size: 13.5px; padding: 6px 8px; border-radius: 10px; background: var(--hundido); }

@@ -413,6 +413,10 @@ export function escribirGB(buffer, base, editado) {
     return p;
   };
 
+  // Evoluciones y movimientos por nivel de Cristal: si algún bloque no cabe en su sitio, se reescriben todos seguidos desde el
+  // principio de la zona (así se aprovecha el hueco que dejan los que encogen y el espacio libre del final del banco)
+  const reempaquetar = gen === 2 && familiaGB(g).fam === 'cristal';
+  const bloquesEvo = [], hechosEsp = new Map();
   for (const e of editado.especies) {
     const o0 = bEsp.get(e.id);
     if (!o0) { noAplicados.push(`${e.nombre}: es un Pokémon nuevo; no se pueden añadir especies en este juego.`); continue; }
@@ -471,8 +475,10 @@ export function escribirGB(buffer, base, editado) {
         const bloque = Uint8Array.from([...evBytes, 0, ...resto.flatMap(([nv, m]) => [nv, ix(iMov, m, 'El movimiento')]), 0]);
         const bl = leerBloque(d, gen, o.evos, i - 1);
         const banco = Math.floor(o.evos / BANCO);
-        const compartido = Object.keys(base.indices_juego.especies).some(k => +k !== i && u16(d, o.evos + (+k - 1) * 2) === u16(d, o.evos + (i - 1) * 2));
-        if (!compartido && bloque.length <= bl.fin - bl.ini) poner(bl.ini, bloque);
+        // Cristal (v0.58): se colocan todos juntos al final, por si hay que recolocar el bloque entero
+        const compartido = !reempaquetar && Object.keys(base.indices_juego.especies).some(k => +k !== i && u16(d, o.evos + (+k - 1) * 2) === u16(d, o.evos + (i - 1) * 2));
+        if (reempaquetar) bloquesEvo.push({ i, bloque, nombre: e.nombre });
+        else if (!compartido && bloque.length <= bl.fin - bl.ini) poner(bl.ini, bloque);
         else {
           const q = reservar(banco, bloque.length);
           poner(q, bloque);
@@ -492,7 +498,37 @@ export function escribirGB(buffer, base, editado) {
         poner(q, [...b, ...Array(10 - b.length).fill(0x50)]); hechos.push(`nombre (antes ${o0.nombre})`);
       } catch (err) { noAplicados.push(`${e.nombre}: ${err.message}.`); }
     }
-    if (hechos.length) cambios.push(`${e.nombre}: ${hechos.join(', ')}`);
+    if (hechos.length) { if (bloquesEvo.at(-1)?.i === i) hechosEsp.set(i, hechos); else cambios.push(`${e.nombre}: ${hechos.join(', ')}`); }
+  }
+  if (bloquesEvo.length) {
+    const banco = Math.floor(o.evos / BANCO), n = Object.keys(base.indices_juego.especies).length;
+    const ptr = k => u16(d, o.evos + (k - 1) * 2);
+    const pend = new Map(bloquesEvo.map(b => [b.i, b]));
+    const compartido = k => Array.from({ length: n }, (_, j) => j + 1).some(j => j !== k && ptr(j) === ptr(k));
+    const cabe = bloquesEvo.every(b => { const bl = leerBloque(d, gen, o.evos, b.i - 1); return !compartido(b.i) && b.bloque.length <= bl.fin - bl.ini; });
+    const ok = new Set();
+    if (cabe) for (const b of bloquesEvo) { poner(leerBloque(d, gen, o.evos, b.i - 1).ini, b.bloque); ok.add(b.i); }
+    else {
+      const todos = [];
+      let ini = Infinity;
+      for (let k = 1; k <= n; k++) { const bl = leerBloque(d, gen, o.evos, k - 1); ini = Math.min(ini, bl.ini); todos.push(pend.get(k)?.bloque ?? d.slice(bl.ini, bl.fin)); }
+      const total = todos.reduce((t, b) => t + b.length, 0), fin = (banco + 1) * BANCO;
+      if (ini < banco * BANCO || ini + total > fin) {
+        for (const b of bloquesEvo) noAplicados.push(`${b.nombre}: movimientos por nivel y evoluciones no caben (faltan ${ini + total - fin} bytes en total; acorta algunas listas).`);
+      } else {
+        const nuevo = new Uint8Array(fin - ini);
+        let q = 0;
+        todos.forEach((b, j) => { nuevo.set(b, q); const a = ((ini + q) % BANCO) + 0x4000; poner(o.evos + j * 2, Uint8Array.of(a & 255, a >> 8)); q += b.length; });
+        poner(ini, nuevo);
+        libre.delete(banco); libreIni.delete(banco);
+        for (const b of bloquesEvo) ok.add(b.i);
+        cambios.push(`Movimientos por nivel y evoluciones recolocados juntos (${total} de ${fin - ini} bytes)`);
+      }
+    }
+    for (const b of bloquesEvo) {
+      const h = (hechosEsp.get(b.i) ?? []).filter(x => ok.has(b.i) || (x !== 'movimientos por nivel' && x !== 'evoluciones'));
+      if (h.length) cambios.push(`${b.nombre}: ${h.join(', ')}`);
+    }
   }
   // División física/especial (solo Cristal): el parche y la tabla se escriben tras los movimientos
   const division = editado.reglas?.categoria_dano === 'por_movimiento' && familiaGB(g).fam === 'cristal';
