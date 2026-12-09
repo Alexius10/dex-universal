@@ -3,6 +3,7 @@
   // con un resumen «antes → ahora» y la opción de devolver cada cosa (o una sección entera) al original.
   import Icono from './Icono.svelte';
   import { STAT_NOMBRE } from '../lib/ui.js';
+  import { VERSION } from '../lib/version.js';
   let { hack, ix, ed } = $props();
 
   const SECC = [
@@ -112,6 +113,49 @@
     confirmaCopia = null; ocupado = true;
     try { await ed.restaurarCopia(c); msg = `Restaurada la copia del ${fecha(c.fecha)}. Lo que había antes también se ha guardado como copia.`; } finally { ocupado = false; }
   }
+  // Resumen para compartir (v0.62): texto legible con todo lo que cambia el hack
+  let verResumen = $state(false), copiado = $state(false);
+  const PERF = { normal: 'Normal', dificil: 'Difícil', muy_dificil: 'Muy difícil', personal: 'Personalizado' };
+  const TR = ['hasta la 3.ª medalla', 'de la 4.ª a la 8.ª', 'Alto Mando, Kanto y Rojo'];
+  const OBJS = { original: 'los originales', ninguno: 'ninguno', bayas: 'bayas', competitivos: 'competitivos' };
+  const textoResumen = $derived.by(() => {
+    if (!verResumen) return '';
+    const L = [`# ${hack.hijo.manifiesto.nombre}`, '', `Hecho con Fragua ${VERSION} sobre ${hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}. Se aplica como parche a la ROM original.`, ''];
+    const pc = ix.reglas.parches_cristal, jc = ix.reglas.jefes_cristal, dc = hack.hijo.fragua?.difCfg;
+    const mej = pc ? [pc.limite && `Límite de nivel (topes ${Object.keys(pc.topes ?? {}).length ? 'personalizados' : 'automáticos: el nivel más alto del equipo de cada combate importante'})`, pc.caramelo && 'Caramelo Raro infinito', pc.repelente && 'Repelente infinito (objeto clave en la Ruta 29; se activa y desactiva)', pc.correr && 'Correr con B', pc.mt && 'MT reutilizables'].filter(Boolean) : [];
+    if (ix.reglas.categoria_dano === 'por_movimiento' && hack.base.manifiesto.juego_base === 'cristal') mej.push('División física/especial por movimiento');
+    if (mej.length) L.push('## Mejoras del juego', ...mej.map(x => `- ${x}`), '');
+    if (dc || jc) {
+      L.push('## Dificultad');
+      if (dc) {
+        L.push(`- Perfil: ${PERF[dc.perfil] ?? 'Personalizado'}; niveles +${dc.porcentaje} %${dc.evolucionar ? ', evolucionados según el nivel' : ''}`);
+        if (dc.jefes) dc.jefes.tramos.forEach((t, k) => L.push(`- Jefes ${TR[k]}: ${t.pokemon ? `${t.pokemon} Pokémon` : 'Pokémon originales'}, objetos ${OBJS[t.objetos] ?? t.objetos}${t.potMin ? `, ataques de ${t.potMin} de potencia o más` : ''}${t.potMax ? `, ataques de ${t.potMax} de potencia como mucho` : ''}`));
+      }
+      if (jc) L.push(`- Jefes: ${[jc.ia && 'IA más lista', jc.curas && 'más curas en combate'].filter(Boolean).join(' y ')}`);
+      L.push('');
+    }
+    for (const g of grupos) {
+      L.push(`## ${g.t} (${g.lista.length})`);
+      for (const x of g.lista) {
+        L.push(`- ${x.nombre}: ${x.lineas.join('; ')}`);
+        // en el resumen, la lista nueva de movimientos por nivel
+        if (g.s === 'especies' && x.lineas.includes('Movimientos que aprende')) {
+          const e = ix.p.especies.find(y => y.id === x.id);
+          if (e?.aprendizaje?.nivel?.length) L.push(`  Por nivel: ${e.aprendizaje.nivel.map(([l, m]) => `${l} ${nMov(m)}`).join(', ')}`);
+        }
+      }
+      L.push('');
+    }
+    if (celdas.length) { L.push('## Tabla de tipos'); for (const c of celdas) L.push(`- ${nTipo(c.a)} contra ${nTipo(c.d)}: ${mult(c.b)} → ${mult(c.v)}`); L.push(''); }
+    return L.join('\n');
+  });
+  async function copiarResumen() { try { await navigator.clipboard.writeText(textoResumen); copiado = true; setTimeout(() => (copiado = false), 2000); } catch { copiado = false; } }
+  function descargarResumen() {
+    const url = URL.createObjectURL(new Blob([textoResumen], { type: 'text/plain;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `${hack.hijo.manifiesto.nombre.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'hack'} - cambios.txt` });
+    a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
   async function copiaAhora() { ocupado = true; try { const c = await ed.copia('Copia hecha a mano'); msg = c ? 'Copia guardada.' : 'No se pudo guardar la copia en este navegador; usa Exportar.'; copias = await ed.copias(); } finally { ocupado = false; } }
   async function duplicar() { const n = nombreDup.trim(); if (!n) return; ocupado = true; try { await ed.duplicarHack(n); } finally { ocupado = false; } }
   const fecha = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -121,9 +165,17 @@
 <div class="barra-c">
   <button class="con-ico" disabled={!ed.nDeshacer || ocupado} onclick={() => ed.deshacer()}><Icono n="deshacer" tam={18} />Deshacer</button>
   <button class="con-ico" disabled={!ed.nRehacer || ocupado} onclick={() => ed.rehacer()}><Icono n="rehacer" tam={18} />Rehacer</button>
+  {#if total || nReglas}<button class="con-ico" onclick={() => (verResumen = !verResumen)} aria-expanded={verResumen}><Icono n="copia" tam={18} />Resumen para compartir</button>{/if}
   {#if total}<button class="con-ico peligro-b" class:confirma={confirmaTodo} disabled={ocupado} onclick={empezar}><Icono n="original" tam={18} />{confirmaTodo ? 'Pulsa otra vez: se borran todos los cambios' : 'Empezar de nuevo'}</button>{/if}
 </div>
 {#if msg}<p class="ok-msg">{msg}</p>{/if}
+{#if verResumen}
+  <section class="resumen-c">
+    <p class="nota">Texto con todos los cambios, para acompañar al parche si compartes el hack.</p>
+    <textarea readonly rows="12" aria-label="Resumen de los cambios">{textoResumen}</textarea>
+    <div class="acciones"><button class="prim" onclick={copiarResumen}>{copiado ? 'Copiado' : 'Copiar'}</button><button onclick={descargarResumen}>Descargar .txt</button></div>
+  </section>
+{/if}
 {#if !grupos.length && !celdas.length && !eliminados && !nReglas}
   <div class="vacio">
     <Icono n="cambios" tam={32} />
@@ -214,6 +266,9 @@
 </section>
 
 <style>
+  .resumen-c { display: grid; gap: 8px; margin: 8px 0 14px; }
+  .resumen-c textarea { width: 100%; box-sizing: border-box; font: 13px/1.45 var(--texto); padding: 10px; border: 1px solid var(--line2); border-radius: 12px; background: var(--card); color: var(--ink); resize: vertical; }
+  .resumen-c .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
   .barra-c { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
   .barra-c button, .acc-c button { min-height: 40px; }
   .con-ico { display: inline-flex; align-items: center; gap: 6px; }

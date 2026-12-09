@@ -1,4 +1,5 @@
 <script>
+  import { datosRepelente, esRuta29 } from '../lib/mejoras.js';
   // Herramienta Mejoras del juego (Cristal): límite de nivel y Caramelo Raro infinito (v0.51), Repelente infinito (v0.52).
   import Icono from './Icono.svelte';
   import { calcularHitos } from '../lib/nivelmax.js';
@@ -25,17 +26,13 @@
   // los Repelentes de las tiendas se quitan y los del suelo pasan a Superrepelente (como objeto clave, comprarlo o
   // recogerlo varias veces no tiene sentido).
   const OBJ = $derived(ix.p.indices_juego?.objetos ?? {});
-  const esRuta29 = o => /^Ruta 29\b/.test(o.lugar ?? '') && !o.oculto;
   async function repelente(activar) {
     const rep = OBJ[0x14], sup = OBJ[0x2a], poc = OBJ[0x12];
     if (!rep || !sup || !poc) { error = 'No se reconocen los objetos de este juego.'; return; }
     const suelo = ix.p.objetos_mapa ?? [], tiendas = ix.p.tiendas ?? [];
     if (activar) {
-      const sitio = suelo.find(o => esRuta29(o) && o.objeto === poc && ed.original('objetos_mapa', o.id)?.objeto === poc);
-      const obj = [], tie = [];
-      if (sitio) obj.push({ ...$state.snapshot(sitio), objeto: rep });
-      for (const o of suelo) if (o.objeto === rep && o !== sitio) obj.push({ ...$state.snapshot(o), objeto: sup });
-      for (const t of tiendas) if (t.objetos.includes(rep)) tie.push({ ...$state.snapshot(t), objetos: t.objetos.filter(x => x !== rep) });
+      const dr = datosRepelente($state.snapshot(ix.p), (s, id) => ed.original(s, id));
+      const sitio = dr.sitio, obj = dr.objetos_mapa, tie = dr.tiendas;
       if (await poner({ repelente: true }, { objetos_mapa: obj, tiendas: tie })) {
         const partes = [sitio ? `está en ${sitio.lugar} (en lugar de la Poción)` : 'no he encontrado la Poción del suelo de la Ruta 29: colócalo tú en Objetos'];
         if (obj.length - (sitio ? 1 : 0)) { const n = obj.length - (sitio ? 1 : 0); partes.push(n === 1 ? 'el otro Repelente del suelo pasa a Superrepelente' : `${n} Repelentes del suelo pasan a Superrepelente`); }

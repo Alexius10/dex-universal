@@ -1,0 +1,95 @@
+// Hack rápido (v0.62): todo en una pantalla, para quien quiere jugar ya. Parte del juego original en las secciones que
+// toca y lo calcula todo junto (un solo paso de deshacer):
+//  1 Regulación actual (movimientos y/o Pokémon)
+//  2 Aleatorio (salvajes, entrenadores, iniciales y regalos, movimientos que aprenden)
+//  3 Dificultad (perfil), sobre los equipos del paso 2 o los del original
+//  4 Mejoras del juego (Cristal) y su colocación del Repelente
+import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
+import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales } from './aleatorio.js';
+import { azarAprendizaje } from './aleatorioMovs.js';
+import { aplicarDificultad, PERFILES } from './dificultad.js';
+import { datosRepelente } from './mejoras.js';
+
+/**
+ * p: paquete actual del hack (resuelto); base: juego base; fuentes: datos recientes (o null si no se actualiza);
+ * o: { regMov, regEsp, salv, ent, reg, movs, perfil, semilla, mejoras: { limite, caramelo, repelente, correr, mt } }
+ * Devuelve { porSeccion, reglas, fragua, resumen }
+ */
+export function calcularHackRapido(p0, base, fuentes, o) {
+  const p = structuredClone(p0);
+  const resumen = [];
+  const original = (s, id) => (base[s] ?? []).find(x => x.id === id);
+  const toca = new Set();
+  // 1 Regulación actual: desde el original
+  if (fuentes && (o.regMov || o.regEsp)) {
+    if (o.regMov) {
+      p.movimientos = structuredClone(base.movimientos);
+      const porMovimiento = (p.reglas?.categoria_dano ?? 'por_tipo') !== 'por_tipo';
+      const prop = new Map(proponerMovimientos(p, fuentes, { porMovimiento }).map(x => [x.id, x]));
+      const todos = new Set(Object.keys(CAMPOS_MOV));
+      p.movimientos = p.movimientos.map(m => (prop.has(m.id) ? aplicarMovimiento(m, prop.get(m.id).cambios, todos) : m));
+      resumen.push(`Regulación actual: ${prop.size} movimientos actualizados`);
+      toca.add('movimientos');
+    }
+    if (o.regEsp) {
+      p.especies = structuredClone(base.especies);
+      const prop = new Map(proponerEspecies(p, fuentes).map(x => [x.id, x]));
+      const todos = new Set(Object.keys(CAMPOS_ESP));
+      p.especies = p.especies.map(e => (prop.has(e.id) ? aplicarEspecie(e, prop.get(e.id).cambios, todos) : e));
+      resumen.push(`Regulación actual: ${prop.size} Pokémon actualizados`);
+      toca.add('especies');
+    }
+  }
+  // 2 Aleatorio (misma semilla y mismo orden que la herramienta Aleatorio)
+  const rnd = generador(o.semilla);
+  let entrenadores = structuredClone(base.entrenadores ?? []);
+  if (o.reg && (base.regalos ?? []).length) {
+    const r = azarRegalos(p, base.regalos, rnd);
+    const iniciales = new Map(base.regalos.map((x, i) => [x, r[i]]).filter(([x]) => x.inicial).map(([x, n]) => [x.especie, n.especie]));
+    p.regalos = r; toca.add('regalos');
+    if (!o.ent) { entrenadores = entrenadores.map(t => rivalConIniciales(p, [t], iniciales)[0] ?? t); }
+    o._iniciales = iniciales;
+    resumen.push('Aleatorio: iniciales y regalos');
+  }
+  if (o.salv && (base.zonas ?? []).length) { p.zonas = azarSalvajes(p, base.zonas, rnd); toca.add('zonas'); resumen.push('Aleatorio: Pokémon salvajes'); }
+  if (o.ent && entrenadores.length) { entrenadores = azarEntrenadores(p, base.entrenadores, rnd, { iniciales: o._iniciales ?? null }); resumen.push('Aleatorio: entrenadores'); }
+  if (o.movs) {
+    const r = azarAprendizaje(p, { modo: 'estadisticas' }, generador(o.semilla ^ 0x5eed));
+    const m = new Map(r.map(e => [e.id, e]));
+    p.especies = p.especies.map(e => m.get(e.id) ?? e);
+    toca.add('especies');
+    resumen.push('Aleatorio: movimientos que aprenden (según sus estadísticas)');
+  }
+  // 3 Dificultad
+  const pf = PERFILES[o.perfil];
+  let reglaJefes;
+  if (pf && (pf.porcentaje || pf.jefes) && entrenadores.length) {
+    entrenadores = aplicarDificultad(p, entrenadores, { porcentaje: pf.porcentaje, evolucionar: true, jefes: pf.jefes, semilla: o.semilla });
+    reglaJefes = pf.jefes && (pf.jefes.ia || pf.jefes.curas) ? { ia: !!pf.jefes.ia, curas: !!pf.jefes.curas } : null;
+    resumen.push(`Dificultad: ${pf.nombre}`);
+  }
+  if (o.ent || o.reg || (pf && (pf.porcentaje || pf.jefes))) { p.entrenadores = entrenadores; toca.add('entrenadores'); }
+  // 4 Mejoras del juego
+  const reglas = {};
+  if (reglaJefes !== undefined) reglas.jefes_cristal = reglaJefes;
+  const mj = o.mejoras ?? {};
+  if (Object.values(mj).some(Boolean)) {
+    const pc = { limite: !!mj.limite, caramelo: !!mj.caramelo, topes: {} };
+    if (mj.repelente) {
+      p.objetos_mapa = structuredClone(base.objetos_mapa ?? []); p.tiendas = structuredClone(base.tiendas ?? []);
+      const dr = datosRepelente(p, original);
+      if (dr) {
+        pc.repelente = true;
+        const om = new Map(dr.objetos_mapa.map(x => [x.id, x])), tm = new Map(dr.tiendas.map(x => [x.id, x]));
+        p.objetos_mapa = p.objetos_mapa.map(x => om.get(x.id) ?? x); p.tiendas = p.tiendas.map(x => tm.get(x.id) ?? x);
+        toca.add('objetos_mapa'); toca.add('tiendas');
+      }
+    }
+    if (mj.correr) pc.correr = true;
+    if (mj.mt) pc.mt = true;
+    reglas.parches_cristal = pc;
+    resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr con B', mj.mt && 'MT reutilizables'].filter(Boolean).join(', ')}`);
+  }
+  const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));
+  return { porSeccion, reglas, fragua: { difCfg: pf?.jefes ? { porcentaje: pf.porcentaje, evolucionar: true, modo: 'tramos', perfil: o.perfil, semilla: o.semilla, jefes: pf.jefes } : undefined }, resumen };
+}
