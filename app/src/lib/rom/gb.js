@@ -8,7 +8,7 @@ import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
-import { localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2 } from './mejoras2.js';
+import { localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2, localizarAtributos2, leerJefes2, escribirJefes2 } from './mejoras2.js';
 import { localizarRepelente2, leerRepelente2, escribirRepelente2 } from './repelente2.js';
 import { localizarNivelMax2, leerNivelMax2, escribirNivelMax2, carameloInfinito2 } from './nivelmax2.js';
 import { calcularHitos, HITOS_CRISTAL } from '../nivelmax.js';
@@ -233,6 +233,8 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   const divEsp = familiaGB(g).fam === 'cristal' ? leerCategorias2(d) : null;
   // Límite de nivel y Caramelo Raro infinito ya puestos por Fragua (v0.51): se leen como topes fijados a mano
   if (familiaGB(g).fam === 'cristal') {
+    const jf = leerJefes2(d);
+    if (jf) { reglas.jefes_cristal = jf; avisos.push(`Esta ROM ya lleva ${[jf.ia && 'la IA mejorada de los jefes', jf.curas && 'más curas para los jefes'].filter(Boolean).join(' y ')}.`); }
     const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d), cor = leerCorrer2(d), mt = leerMT2(d);
     if (nm || car || rep || cor || mt) {
       const topes = {};
@@ -613,6 +615,21 @@ export function escribirGB(buffer, base, editado) {
       else if (!lr) noAplicados.push('Repelente infinito: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
       else if (!lr.parcheado) { escribirRepelente2(d, lr, poner, reservar); cambios.push('Repelente infinito: el Repelente pasa a objeto clave sin gasto; se activa y desactiva (también con SELECT si lo registras)'); }
     } else if (pb?.repelente && pc && !pc.repelente) noAplicados.push('Repelente infinito: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
+    // IA y curas de los jefes (v0.60)
+    {
+      const jc = editado.reglas?.jefes_cristal ?? {}, jb = base.reglas?.jefes_cristal ?? {};
+      const poner2 = { ia: jc.ia && !jb.ia, curas: jc.curas && !jb.curas };
+      if (poner2.ia || poner2.curas) {
+        const l = familiaGB(g).fam === 'cristal' ? localizarAtributos2(d) : null;
+        if (!l) noAplicados.push('IA y curas de los jefes: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
+        else {
+          escribirJefes2(d, l, poner2, poner);
+          if (poner2.ia) cambios.push('Jefes: IA más lista (tiene en cuenta los tipos y no usa movimientos de estado con pocos PS)');
+          if (poner2.curas) cambios.push('Jefes: más curas en combate (Superpoción; Hiperpoción y Cura Total; Restaurar Todo y Máxima Poción, según el tramo)');
+        }
+      }
+      if ((jb.ia && !jc.ia) || (jb.curas && !jc.curas)) noAplicados.push('IA y curas de los jefes: la ROM base ya las lleva y no se pueden quitar; se mantienen.');
+    }
     // Mejoras sencillas (v0.53): se activan y no se pueden quitar de una ROM que ya las lleva
     for (const [clave, nombre, loc, leer, escribir, texto] of [
       ['correr', 'Correr con B', localizarCorrer2, leerCorrer2, escribirCorrer2, 'Correr con B: con B pulsado se anda a la velocidad de la bici'],

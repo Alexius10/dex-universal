@@ -155,8 +155,8 @@ const PESO = { 'hyper-beam': 0.6, 'solar-beam': 0.55, 'sky-attack': 0.5, 'skull-
 
 export const PERFILES = {
   normal: { nombre: 'Normal', porcentaje: 0, jefes: null },
-  dificil: { nombre: 'Difícil', porcentaje: 15, jefes: { movimientos: 'logicos', mt: true, tramos: [{ pokemon: 4, potMin: 0, potMax: 80, objetos: 'bayas' }, { pokemon: 5, potMin: 50, potMax: 0, objetos: 'competitivos' }, { pokemon: 6, potMin: 60, potMax: 0, objetos: 'competitivos' }] } },
-  muy_dificil: { nombre: 'Muy difícil', porcentaje: 30, jefes: { movimientos: 'logicos', mt: true, tramos: [{ pokemon: 6, potMin: 0, potMax: 80, objetos: 'competitivos' }, { pokemon: 6, potMin: 60, potMax: 0, objetos: 'competitivos' }, { pokemon: 6, potMin: 70, potMax: 0, objetos: 'competitivos' }] } },
+  dificil: { nombre: 'Difícil', porcentaje: 15, jefes: { movimientos: 'logicos', mt: true, ia: true, curas: true, tramos: [{ pokemon: 4, potMin: 0, potMax: 80, objetos: 'bayas' }, { pokemon: 5, potMin: 50, potMax: 0, objetos: 'competitivos' }, { pokemon: 6, potMin: 60, potMax: 0, objetos: 'competitivos' }] } },
+  muy_dificil: { nombre: 'Muy difícil', porcentaje: 30, jefes: { movimientos: 'logicos', mt: true, ia: true, curas: true, tramos: [{ pokemon: 6, potMin: 0, potMax: 80, objetos: 'competitivos' }, { pokemon: 6, potMin: 60, potMax: 0, objetos: 'competitivos' }, { pokemon: 6, potMin: 70, potMax: 0, objetos: 'competitivos' }] } },
 };
 
 function azar(semilla) {

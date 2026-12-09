@@ -178,6 +178,10 @@
         <div class="txt"><b>Mejoras del juego</b><small>{[pc.limite && 'Límite de nivel activado', pc.caramelo && 'Caramelo Raro infinito', pc.repelente && 'Repelente infinito', pc.correr && 'Correr con B', pc.mt && 'MT reutilizables', (Object.keys(pc.topes ?? {}).length || pc.final != null) && 'topes personalizados'].filter(Boolean).join(' · ') || 'Sin activar'}</small></div>
         <button class="volver-o" disabled={ocupado} onclick={() => ed.fijarRegla('parches_cristal', null)} aria-label="Volver al original: mejoras del juego" title="Volver al original (los objetos y tiendas cambiados se restauran en su grupo)"><Icono n="original" tam={18} /></button>
       </li>{/if}
+      {#if hack.hijo.reglas?.jefes_cristal}{@const jc = hack.hijo.reglas.jefes_cristal}<li>
+        <div class="txt"><b>Jefes</b><small>{[jc.ia && 'IA más lista', jc.curas && 'más curas en combate'].filter(Boolean).join(' · ')}</small></div>
+        <button class="volver-o" disabled={ocupado} onclick={() => ed.fijarRegla('jefes_cristal', null)} aria-label="Volver al original: IA y curas de los jefes" title="Volver al original"><Icono n="original" tam={18} /></button>
+      </li>{/if}
     </ul>
   </section>
 {/if}

@@ -232,7 +232,8 @@
       const nuevo = {};
       r.forEach((t, i) => { nuevo[t.id] = retocado[i] ? guardado[t.id] : { h: hashTexto(JSON.stringify(t)), o: origen[i] }; });
       await ed.copia('Antes de aplicar la dificultad');
-      await ed.guardarVarios('entrenadores', r, { dificultad: nuevo, difCfg: { porcentaje: pct, evolucionar: difEvo, modo: difModo, perfil: difPerfil, semilla, jefes: difModo === 'tramos' ? jefesCfg : null } });
+      const jc = difModo === 'tramos' && (jefesCfg.ia || jefesCfg.curas) ? { ia: !!jefesCfg.ia, curas: !!jefesCfg.curas } : null;
+      await ed.reglaYDatos('jefes_cristal', jc, { entrenadores: r }, [], { dificultad: nuevo, difCfg: { porcentaje: pct, evolucionar: difEvo, modo: difModo, perfil: difPerfil, semilla, jefes: difModo === 'tramos' ? jefesCfg : null } });
       try { localStorage.removeItem(clave); } catch { /* no disponible */ }
       const n = r.filter((t, i) => !retocado[i] && JSON.stringify(t) !== JSON.stringify(baseEntMap.get(t.id))).length;
       const nr = retocado.filter(Boolean).length;
@@ -528,6 +529,10 @@
               </select></label>
               <label class="chk"><input type="checkbox" bind:checked={difJ.mt} onchange={tocarDif} /> Incluir MT y tutores</label>
             </div>
+            <div class="dif-fila col">
+              <label class="chk"><input type="checkbox" bind:checked={difJ.ia} onchange={tocarDif} /> IA más lista: tiene en cuenta los tipos y no usa movimientos de estado con pocos PS</label>
+              <label class="chk"><input type="checkbox" bind:checked={difJ.curas} onchange={tocarDif} /> Más curas en combate: Superpoción; Hiperpoción y Cura Total; Restaurar Todo y Máxima Poción (según el tramo)</label>
+            </div>
             <div class="tramos">
               {#each difJ.tramos as tr, k (k)}
                 <fieldset class="tramo">
@@ -713,6 +718,9 @@
   .dif-fila input[type=number] { width: 110px; padding: 8px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card); min-height: 42px; }
   .dif .ok { font-size: 14px; color: var(--sub); }
   .dif h4 { font: 700 16px var(--display); margin: 14px 0 0; }
+  .dif-fila.col { flex-direction: column; align-items: stretch; gap: 4px; }
+  .dif-fila.col .chk { align-items: flex-start; line-height: 1.35; }
+  .dif-fila.col .chk input { margin-top: 3px; flex: none; }
   .dif-fila select { padding: 8px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card); min-height: 42px; max-width: 100%; }
   .perfiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
   .perfiles button { padding: 10px 4px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font-weight: 700; font-size: 13.5px; cursor: pointer; }

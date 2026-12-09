@@ -58,3 +58,37 @@ export function localizarMT2(d) {
 }
 export const leerMT2 = d => !!localizarMT2(d)?.parcheado;
 export function escribirMT2(d, loc, poner) { if (!loc.parcheado) poner(loc.sitio, [0, 0, 0]); }
+
+// IA y curas de los jefes (v0.60). TrainerClassAttributes: 7 bytes por clase (objeto 1, objeto 2, dinero, IA de
+// movimientos (2 bytes), uso de objetos y cambios (2 bytes)).
+//  - IA más lista: a los jefes se les añaden AI_TYPES (evita ataques poco eficaces y busca los súper eficaces; los líderes y el
+//    Alto Mando del juego original no la tienen) y AI_OPPORTUNIST (con pocos PS deja de usar movimientos de estado).
+//  - Curas: los dos objetos que usa en combate, por tramo: hasta la 3.ª medalla Superpoción; de la 4.ª a la 8.ª Hiperpoción y
+//    Cura Total; Alto Mando, Kanto y Rojo Restaurar Todo y Máxima Poción.
+const JEFES_CLASES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17, 18, 19, 21, 26, 35, 42, 46, 51, 55, 63, 64];
+const tramoClase = c => ([1, 2, 3, 9].includes(c) ? 0 : [4, 5, 6, 7, 8, 51, 55].includes(c) ? 1 : 2);
+const CURAS = [[0x11, 0x00], [0x10, 0x26], [0x0e, 0x0f]];
+const AI_TYPES = 0x04, AI_OPPORTUNIST = 0x20;
+
+export function localizarAtributos2(d) {
+  const r = todos(d, [_, _, 0x19, _, 0x03, 0x44, 0x00, _, _, 0x19, _, 0x03, 0x44, 0x00, _, _, 0x19, _, 0x03, 0x44, 0x00, _, _, 0x19, _, 0x03, 0x44, 0x00]);
+  // Hay varias series de clases seguidas con dinero 25 (líderes de Johto, Alto Mando, líderes de Kanto): la tabla empieza en la
+  // que cumple que la clase 9 (rival) da 15 y las 51 y 55 (ejecutivos) dan 18
+  const ini = r.find(o => d[o + 8 * 7 + 2] === 0x0f && d[o + 50 * 7 + 2] === 0x12 && d[o + 54 * 7 + 2] === 0x12 && d[o + 62 * 7 + 2] === 0x19);
+  if (ini == null) return null;
+  return { ini, clase: c => ini + (c - 1) * 7 };
+}
+export function leerJefes2(d) {
+  const l = localizarAtributos2(d);
+  if (!l) return null;
+  const f = l.clase(1);
+  const ia = !!(d[f + 3] & AI_TYPES), curas = d[f] !== 0;
+  return ia || curas ? { ia, curas } : null;
+}
+export function escribirJefes2(d, loc, { ia, curas }, poner) {
+  for (const c of JEFES_CLASES) {
+    const o = loc.clase(c);
+    if (ia) poner(o + 3, [d[o + 3] | AI_TYPES | AI_OPPORTUNIST]);
+    if (curas) poner(o, CURAS[tramoClase(c)]);
+  }
+}

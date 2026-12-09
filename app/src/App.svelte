@@ -168,12 +168,13 @@
     // Valor actual de una regla (del hack o, si no la cambia, del juego base), leído en el momento: no espera a que se recalcule ix
     regla: clave => structuredClone($state.snapshot(edHijo?.reglas?.[clave] ?? edBase?.reglas?.[clave] ?? null)),
     // Regla + cambios de datos en un solo paso de deshacer (v0.52: Repelente infinito coloca y retira objetos)
-    reglaYDatos: (clave, valor, porSeccion = {}, restaurar = []) => {
+    reglaYDatos: (clave, valor, porSeccion = {}, restaurar = [], fragua = null) => {
       let h = structuredClone(edHijo);
       if (valor == null) { if (h.reglas) { delete h.reglas[clave]; if (!Object.keys(h.reglas).length) delete h.reglas; } }
       else h.reglas = { ...(h.reglas ?? {}), [clave]: valor };
       for (const [s, lista] of Object.entries(porSeccion)) for (const ent of lista) h = fijarEntidad(h, edBase, s, ent);
       for (const [s, id] of restaurar) h = restaurarEntidad(h, s, id);
+      if (fragua) h = { ...h, fragua: { ...(h.fragua ?? {}), ...fragua } };
       return aplicar(h);
     },
     division: (activar, lista = []) => {
