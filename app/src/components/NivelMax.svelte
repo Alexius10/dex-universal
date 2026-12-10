@@ -21,7 +21,8 @@
     if (!nuevo.texto) delete nuevo.texto;
     if (!nuevo.obediencia) delete nuevo.obediencia;
     if (!nuevo.botiquin) delete nuevo.botiquin;
-    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !nuevo.obediencia && !nuevo.botiquin && !Object.keys(nuevo.topes).length && nuevo.final == null;
+    if (!nuevo.mo) delete nuevo.mo;
+    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !nuevo.obediencia && !nuevo.botiquin && !nuevo.mo && !Object.keys(nuevo.topes).length && nuevo.final == null;
     try { await ed.reglaYDatos('parches_cristal', vacio ? null : nuevo, datos, restaurar); return true; } catch (e) { error = e.message; return false; }
   }
 
@@ -109,6 +110,8 @@
     <span><b>Obediencia total</b><small>{enBase.obediencia ? 'La ROM base ya lo lleva.' : 'Los Pokémon intercambiados (o de otro entrenador) te obedecen siempre, aunque te falten medallas.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.botiquin} disabled={!!enBase.botiquin} onchange={e => botiquin(e.currentTarget.checked)} />
     <span><b>Centro Pokémon portátil</b><small>{enBase.botiquin ? 'La ROM base ya lo lleva.' : 'Un objeto clave nuevo, el Botiquín: al usarlo fuera de combate cura a todo el equipo, sin gastarse (se puede registrar en SELECT). Se coloca en la Ruta 30, en lugar del Antídoto.'}</small></span></label>
+  <label class="op"><input type="checkbox" checked={!!cfg.mo} disabled={!!enBase.mo} onchange={e => poner({ mo: e.currentTarget.checked })} />
+    <span><b>MO sin enseñarlas</b><small>{enBase.mo ? 'La ROM base ya lo lleva.' : 'Corte, Surf, Fuerza, Remolino, Cascada, Golpe Roca y Golpe Cabeza se usan en el mapa si algún Pokémon del equipo puede aprenderlos, aunque no los sepa (con su medalla, como siempre). Vuelo y Destello hay que enseñarlos.'}</small></span></label>
 </div>
 {#if cfg.caramelo && !cfg.limite}<p class="aviso-c"><Icono n="aviso" tam={16} grosor={2.2} />Sin el límite, el Caramelo Raro infinito permite subir a nivel 100 desde el principio.</p>{/if}
 

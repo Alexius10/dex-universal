@@ -160,3 +160,49 @@ export function escribirBotiquin2(d, loc, poner, reservar, texto) {
   poner(loc.entrada, [a & 255, a >> 8]);
   poner(loc.attr, ATTR_BOT);
 }
+
+// MO sin enseñarlas (v0.68, J11): CheckPartyMove (comprueba si algún Pokémon del equipo sabe el movimiento d; lo usan Corte,
+// Surf, Fuerza, Remolino, Cascada, Golpe Roca y Golpe Cabeza en el mapa) salta a una versión nueva en el espacio libre del
+// mismo banco: primero busca, como antes, uno que lo sepa; si no hay, uno que pueda aprenderlo (CanLearnTMHMMove, la misma
+// comprobación de compatibilidad de MT/MO del juego). La medalla se sigue pidiendo como siempre. Vuelo y Destello no cambian
+// (se usan desde el menú del Pokémon). wCurPartySpecies se guarda y se repone.
+const CPM = [0x4b, 0x06, 0x00, 0x21, 0xd8, 0xdc, 0x09, 0x7e, 0xa7, 0x28, _, 0xfe, 0xff, 0x28, _, 0xfe, 0xfd, 0x28, _, 0x01, 0x30, 0x00, 0x21, 0xe1, 0xdc, 0x7b, 0xcd, _, _, 0x06, 0x04, 0x2a, 0xba, 0x28, _, 0x05, 0x20, _, 0x1c, 0x18, _, 0x7b, 0xea, 0x09, 0xd1, 0xaf, 0xc9, 0x37, 0xc9];
+export function localizarMO2(d) {
+  const o = todos(d, [0x1e, 0x00, 0xaf, 0xea, 0x09, 0xd1, ...CPM]), p = todos(d, [0xc3, _, _, 0x00, 0x00, 0x00, ...CPM]);
+  if (o.length + p.length !== 1) return null;
+  const sitio = o[0] ?? p[0];
+  const addN = d[sitio + 33] | (d[sitio + 34] << 8);
+  const cl = todos(d, [0xfa, 0x08, 0xd1, 0xea, _, _, 0xcd, 0x40, 0x38, 0x21, _, _, 0xe5, 0xfa, 0x62, 0xd2, 0x47, 0x0e, 0x00, 0x21]);
+  if (cl.length !== 1) return null;
+  return { sitio, addN, puede: { banco: cl[0] >> 14, dir: dir(cl[0]) }, parcheado: !!p.length };
+}
+export const leerMO2 = d => !!localizarMO2(d)?.parcheado;
+export function escribirMO2(d, loc, poner, reservar) {
+  if (loc.parcheado) return;
+  // Ensamblador mínimo con etiquetas para los saltos relativos
+  const c = [], et = {}, saltos = [];
+  const jr = (op, e) => { c.push(op, 0); saltos.push([c.length - 1, e]); };
+  const L = n => { et[n] = c.length; };
+  const w = (...b) => c.push(...b);
+  w(0xfa, 0x08, 0xd1, 0xf5);                       // ld a,[wCurPartySpecies] / push af
+  w(0x1e, 0x00, 0xaf, 0xea, 0x09, 0xd1);           // ld e,0 / xor a / ld [wCurPartyMon],a
+  L('l1'); w(0x4b, 0x06, 0x00, 0x21, 0xd8, 0xdc, 0x09, 0x7e); // ld c,e / ld b,0 / ld hl,wPartySpecies / add hl,bc / ld a,[hl]
+  w(0xa7); jr(0x28, 'p2'); w(0xfe, 0xff); jr(0x28, 'p2'); w(0xfe, 0xfd); jr(0x28, 'n1');
+  w(0x01, 0x30, 0x00, 0x21, 0xe1, 0xdc, 0x7b, 0xcd, loc.addN & 255, loc.addN >> 8, 0x06, 0x04); // hl = movimientos del Pokémon e
+  L('c1'); w(0x2a, 0xba); jr(0x28, 'si'); w(0x05); jr(0x20, 'c1');
+  L('n1'); w(0x1c); jr(0x18, 'l1');
+  // segunda pasada: uno que pueda aprenderlo
+  L('p2'); w(0x1e, 0x00);
+  L('l2'); w(0x4b, 0x06, 0x00, 0x21, 0xd8, 0xdc, 0x09, 0x7e);
+  w(0xa7); jr(0x28, 'no'); w(0xfe, 0xff); jr(0x28, 'no'); w(0xfe, 0xfd); jr(0x28, 'n2');
+  w(0xea, 0x08, 0xd1, 0x7a, 0xea, 0x62, 0xd2);    // ld [wCurPartySpecies],a / ld a,d / ld [wPutativeTMHMMove],a
+  w(0xd5, 0x21, loc.puede.dir & 255, loc.puede.dir >> 8, 0x3e, loc.puede.banco, 0xcf, 0xd1); // push de / farcall CanLearnTMHMMove / pop de
+  w(0x79, 0xa7); jr(0x20, 'si');                   // ld a,c / and a / jr nz,.si
+  L('n2'); w(0x1c); jr(0x18, 'l2');
+  L('si'); w(0xf1, 0xea, 0x08, 0xd1, 0x7b, 0xea, 0x09, 0xd1, 0xaf, 0xc9); // pop af / ld [wCurPartySpecies],a / ld a,e / ld [wCurPartyMon],a / xor a / ret
+  L('no'); w(0xf1, 0xea, 0x08, 0xd1, 0x37, 0xc9); // pop af / ld [wCurPartySpecies],a / scf / ret
+  for (const [i, e] of saltos) { const r = et[e] - (i + 1); if (r < -128 || r > 127) throw new Error('MO: salto fuera de alcance'); c[i] = r & 255; }
+  const p = reservar(loc.sitio >> 14, c.length), a = dir(p);
+  poner(p, c);
+  poner(loc.sitio, [0xc3, a & 255, a >> 8, 0x00, 0x00, 0x00]);
+}

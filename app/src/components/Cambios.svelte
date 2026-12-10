@@ -122,7 +122,7 @@
     if (!verResumen) return '';
     const L = [`# ${hack.hijo.manifiesto.nombre}`, '', `Hecho con Fragua ${VERSION} sobre ${hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}. Se aplica como parche a la ROM original.`, ''];
     const pc = ix.reglas.parches_cristal, jc = ix.reglas.jefes_cristal, dc = hack.hijo.fragua?.difCfg;
-    const mej = pc ? [pc.limite && `Límite de nivel (topes ${Object.keys(pc.topes ?? {}).length ? 'personalizados' : 'automáticos: el nivel más alto del equipo de cada combate importante'})`, pc.caramelo && 'Caramelo Raro infinito', pc.repelente && 'Repelente infinito (objeto clave en la Ruta 29; se activa y desactiva)', pc.correr && 'Correr con B', pc.mt && 'MT reutilizables', pc.texto && 'Texto rápido por defecto', pc.obediencia && 'Obediencia total', pc.botiquin && 'Centro Pokémon portátil (Botiquín en la Ruta 30)'].filter(Boolean) : [];
+    const mej = pc ? [pc.limite && `Límite de nivel (topes ${Object.keys(pc.topes ?? {}).length ? 'personalizados' : 'automáticos: el nivel más alto del equipo de cada combate importante'})`, pc.caramelo && 'Caramelo Raro infinito', pc.repelente && 'Repelente infinito (objeto clave en la Ruta 29; se activa y desactiva)', pc.correr && 'Correr con B', pc.mt && 'MT reutilizables', pc.texto && 'Texto rápido por defecto', pc.obediencia && 'Obediencia total', pc.botiquin && 'Centro Pokémon portátil (Botiquín en la Ruta 30)', pc.mo && 'MO sin enseñarlas (salvo Vuelo y Destello)'].filter(Boolean) : [];
     if (ix.reglas.categoria_dano === 'por_movimiento' && hack.base.manifiesto.juego_base === 'cristal') mej.push('División física/especial por movimiento');
     if (mej.length) L.push('## Mejoras del juego', ...mej.map(x => `- ${x}`), '');
     if (dc || jc) {
@@ -227,7 +227,7 @@
         <button class="volver-o" disabled={ocupado} onclick={() => ed.division(false)} aria-label="Volver al original: división física/especial" title="Volver al original (quita también las categorías cambiadas)"><Icono n="original" tam={18} /></button>
       </li>{/if}
       {#if pc}<li>
-        <div class="txt"><b>Mejoras del juego</b><small>{[pc.limite && 'Límite de nivel activado', pc.caramelo && 'Caramelo Raro infinito', pc.repelente && 'Repelente infinito', pc.correr && 'Correr con B', pc.mt && 'MT reutilizables', pc.texto && 'Texto rápido por defecto', pc.obediencia && 'Obediencia total', pc.botiquin && 'Centro Pokémon portátil', (Object.keys(pc.topes ?? {}).length || pc.final != null) && 'topes personalizados'].filter(Boolean).join(' · ') || 'Sin activar'}</small></div>
+        <div class="txt"><b>Mejoras del juego</b><small>{[pc.limite && 'Límite de nivel activado', pc.caramelo && 'Caramelo Raro infinito', pc.repelente && 'Repelente infinito', pc.correr && 'Correr con B', pc.mt && 'MT reutilizables', pc.texto && 'Texto rápido por defecto', pc.obediencia && 'Obediencia total', pc.botiquin && 'Centro Pokémon portátil', pc.mo && 'MO sin enseñarlas', (Object.keys(pc.topes ?? {}).length || pc.final != null) && 'topes personalizados'].filter(Boolean).join(' · ') || 'Sin activar'}</small></div>
         <button class="volver-o" disabled={ocupado} onclick={() => ed.fijarRegla('parches_cristal', null)} aria-label="Volver al original: mejoras del juego" title="Volver al original (los objetos y tiendas cambiados se restauran en su grupo)"><Icono n="original" tam={18} /></button>
       </li>{/if}
       {#if hack.hijo.reglas?.jefes_cristal}{@const jc = hack.hijo.reglas.jefes_cristal}<li>
