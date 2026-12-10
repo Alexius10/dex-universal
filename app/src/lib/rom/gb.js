@@ -8,7 +8,7 @@ import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
-import { localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2, localizarAtributos2, leerJefes2, escribirJefes2, localizarTexto2, leerTexto2, escribirTexto2, localizarObediencia2, leerObediencia2, escribirObediencia2 } from './mejoras2.js';
+import { localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2, localizarAtributos2, leerJefes2, escribirJefes2, localizarTexto2, leerTexto2, escribirTexto2, localizarObediencia2, leerObediencia2, escribirObediencia2, localizarBotiquin2, leerBotiquin2, escribirBotiquin2 } from './mejoras2.js';
 import { localizarRepelente2, leerRepelente2, escribirRepelente2 } from './repelente2.js';
 import { localizarNivelMax2, leerNivelMax2, escribirNivelMax2, carameloInfinito2 } from './nivelmax2.js';
 import { calcularHitos, HITOS_CRISTAL } from '../nivelmax.js';
@@ -28,6 +28,7 @@ function tablaCar(gen) {
   return t;
 }
 const texto = (d, o, car, max = 30) => { let s = ''; for (let i = o; i < o + max && d[i] !== 0x50; i++) { if (d[i] === 0x54) s += 'POKé'; else s += car.get(d[i]) ?? ''; } return s; };
+const BOTIQUIN_IDX = 0x19;
 const codificar = (s, car) => { const inv = new Map([...car].map(([k, v]) => [v, k])); return [...s].map(c => inv.get(c) ?? 0x7f); };
 // Nombre para la ROM (v0.47): en mayúsculas, como los originales; error si lleva letras que el juego no tiene o es muy largo
 function nombreROM(nombre, car, max) {
@@ -203,7 +204,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   const nombresObj = o.nombresObj >= 0 ? listaCadenas(d, o.nombresObj, 255, car) : [];
   const ofMov = new Map(oficial.movimientos.map(m => [m.id, m]));
   const MINUS = new Set(['de', 'del', 'la', 'el', 'y', 'en', 'al', 'a', 'los', 'las']);
-  const propio = s => s.toLowerCase().replace(/(^|[\s.-])(\p{L}+)/gu, (m, a, w) => a + (a === ' ' && MINUS.has(w) ? w : w[0].toUpperCase() + w.slice(1)));
+  const propio = s => s.trim().toLowerCase().replace(/(^|[\s.-])(\p{L}+)/gu, (m, a, w) => a + (a === ' ' && MINUS.has(w) ? w : w[0].toUpperCase() + w.slice(1)));
   const idMov = k => mapa.movimientos[k] ?? null;
   const idObj = k => mapa.objetos[k] ?? null;
 
@@ -235,12 +236,12 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   if (familiaGB(g).fam === 'cristal') {
     const jf = leerJefes2(d);
     if (jf) { reglas.jefes_cristal = jf; avisos.push(`Esta ROM ya lleva ${[jf.ia && 'la IA mejorada de los jefes', jf.curas && 'más curas para los jefes'].filter(Boolean).join(' y ')}.`); }
-    const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d), cor = leerCorrer2(d), mt = leerMT2(d), tx = leerTexto2(d), ob = leerObediencia2(d);
-    if (nm || car || rep || cor || mt || tx || ob) {
+    const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d), cor = leerCorrer2(d), mt = leerMT2(d), tx = leerTexto2(d), ob = leerObediencia2(d), bt = leerBotiquin2(d);
+    if (nm || car || rep || cor || mt || tx || ob || bt) {
       const topes = {};
       for (const h of nm?.hitos ?? []) { const x = HITOS_CRISTAL.find(y => y.tipo === h.tipo && y.numero === h.numero); if (x) topes[x.id] = h.tope; }
-      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}), ...(tx ? { texto: true } : {}), ...(ob ? { obediencia: true } : {}) };
-      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables', tx && 'el texto rápido por defecto', ob && 'la obediencia total'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
+      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}), ...(tx ? { texto: true } : {}), ...(ob ? { obediencia: true } : {}), ...(bt ? { botiquin: true } : {}) };
+      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables', tx && 'el texto rápido por defecto', ob && 'la obediencia total', bt && 'el Botiquín (Centro Pokémon portátil)'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
     }
   }
   if (divEsp) {
@@ -615,6 +616,26 @@ export function escribirGB(buffer, base, editado) {
       else if (!lr) noAplicados.push('Repelente infinito: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
       else if (!lr.parcheado) { escribirRepelente2(d, lr, poner, reservar); cambios.push('Repelente infinito: el Repelente pasa a objeto clave sin gasto; se activa y desactiva (también con SELECT si lo registras)'); }
     } else if (pb?.repelente && pc && !pc.repelente) noAplicados.push('Repelente infinito: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
+    // Centro Pokémon portátil (v0.67): objeto 0x19 → «BOTIQUÍN»
+    if (pc?.botiquin && !pb?.botiquin) {
+      const lb = familiaGB(g).fam === 'cristal' ? localizarBotiquin2(d) : null;
+      if (!lb) noAplicados.push('Botiquín (Centro Pokémon portátil): no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
+      else if (!lb.parcheado) {
+        // Nombre del objeto en la lista de nombres (cadenas con 0x50): se escribe en el sitio de TERU-SAMA, rellenado con
+        // espacios hasta su largo, para no mover el resto de la lista
+        let ok = o.nombresObj >= 0;
+        if (ok) {
+          let q = o.nombresObj;
+          for (let k = 0; k < BOTIQUIN_IDX - 1; k++) { while (d[q] !== 0x50) q++; q++; }
+          let e = q; while (d[e] !== 0x50) e++;
+          const nuevo = codificar('BOTIQUÍN', car);
+          if (nuevo.length <= e - q) poner(q, [...nuevo, ...Array(e - q - nuevo.length).fill(0x7f)]); else ok = false;
+        }
+        const txt = [0x00, ...codificar('Tu equipo se ha', car), 0x4f, ...codificar('recuperado!', car), 0x57];
+        escribirBotiquin2(d, lb, poner, reservar, txt);
+        cambios.push(`Botiquín (Centro Pokémon portátil): objeto clave que cura a todo el equipo fuera de combate, sin gastarse${ok ? '' : ' (no se pudo cambiar su nombre en la ROM)'}`);
+      }
+    } else if (pb?.botiquin && pc && !pc.botiquin) noAplicados.push('Botiquín: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
     // IA y curas de los jefes (v0.60)
     {
       const jc = editado.reglas?.jefes_cristal ?? {}, jb = base.reglas?.jefes_cristal ?? {};

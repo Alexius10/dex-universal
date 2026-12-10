@@ -8,11 +8,11 @@ import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspeci
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales } from './aleatorio.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
 import { aplicarDificultad, PERFILES, hashTexto } from './dificultad.js';
-import { datosRepelente } from './mejoras.js';
+import { datosRepelente, datosBotiquin } from './mejoras.js';
 
 /**
  * p: paquete actual del hack (resuelto); base: juego base; fuentes: datos recientes (o null si no se actualiza);
- * o: { regMov, regEsp, salv, ent, reg, movs, perfil, semilla, mejoras: { limite, caramelo, repelente, correr, mt } }
+ * o: { regMov, regEsp, salv, ent, reg, movs, perfil, semilla, mejoras: { limite, caramelo, repelente, correr, mt, texto, obediencia, botiquin } }
  * Devuelve { porSeccion, reglas, fragua, resumen }
  */
 export function calcularHackRapido(p0, base, fuentes, o) {
@@ -87,6 +87,16 @@ export function calcularHackRapido(p0, base, fuentes, o) {
       for (const s of ['objetos_mapa', 'tiendas']) { const i = ids(s); p[s] = (p[s] ?? []).map(x => (i.has(x.id) ? structuredClone(original(s, x.id)) : x)); toca.add(s); }
     }
   }
+  if (!mj.botiquin && p0.reglas?.parches_cristal?.botiquin && !base.reglas?.parches_cristal?.botiquin) {
+    const db = datosBotiquin(structuredClone(base), original);
+    if (db) {
+      const ids = new Set(db.objetos_mapa.map(x => x.id));
+      if (!toca.has('objetos_mapa')) p.objetos_mapa = structuredClone(p0.objetos_mapa ?? []);
+      p.objetos_mapa = p.objetos_mapa.map(x => (ids.has(x.id) ? structuredClone(original('objetos_mapa', x.id)) : x));
+      p.objetos = (p.objetos ?? []).map(x => (x.id === db.bot ? structuredClone(original('objetos', x.id)) ?? x : x));
+      toca.add('objetos_mapa'); toca.add('objetos');
+    }
+  }
   const quitarMejoras = !Object.values(mj).some(Boolean) && !!p0.reglas?.parches_cristal && !base.reglas?.parches_cristal;
   if (Object.values(mj).some(Boolean)) {
     const pc = { limite: !!mj.limite, caramelo: !!mj.caramelo, topes: {} };
@@ -104,8 +114,20 @@ export function calcularHackRapido(p0, base, fuentes, o) {
     if (mj.mt) pc.mt = true;
     if (mj.texto) pc.texto = true;
     if (mj.obediencia) pc.obediencia = true;
+    if (mj.botiquin) {
+      p.objetos_mapa = p.objetos_mapa ?? structuredClone(base.objetos_mapa ?? []);
+      if (!toca.has('objetos_mapa')) p.objetos_mapa = structuredClone(base.objetos_mapa ?? []);
+      const db = datosBotiquin(p, original);
+      if (db) {
+        pc.botiquin = true;
+        const om = new Map(db.objetos_mapa.map(x => [x.id, x]));
+        p.objetos_mapa = p.objetos_mapa.map(x => om.get(x.id) ?? x);
+        p.objetos = (p.objetos ?? []).map(x => db.objetos.find(y => y.id === x.id) ?? x);
+        toca.add('objetos_mapa'); toca.add('objetos');
+      }
+    }
     reglas.parches_cristal = pc;
-    resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr con B', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total'].filter(Boolean).join(', ')}`);
+    resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr con B', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Centro Pokémon portátil'].filter(Boolean).join(', ')}`);
   }
   if (quitarMejoras) reglas.parches_cristal = null;
   const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));

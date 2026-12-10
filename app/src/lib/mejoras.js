@@ -16,3 +16,20 @@ export function datosRepelente(p, original) {
   for (const t of tiendas) if (t.objetos.includes(rep)) tie.push({ ...structuredClone(t), objetos: t.objetos.filter(x => x !== rep) });
   return { objetos_mapa: obj, tiendas: tie, sitio };
 }
+
+// Centro Pokémon portátil (v0.67): el objeto clave «Botiquín» (hueco sin usar 0x19) sustituye al Antídoto del suelo de la
+// Ruta 30; también se renombra en la lista de objetos del hack para que se vea bien en la app.
+export const esRuta30 = o => /^Ruta 30\b/.test(o.lugar ?? '') && !o.oculto;
+export function datosBotiquin(p, original) {
+  const OBJ = p.indices_juego?.objetos ?? {};
+  const bot = OBJ[0x19], ant = OBJ[0x09];
+  if (!bot || !ant) return null;
+  const suelo = p.objetos_mapa ?? [];
+  const sitio = suelo.find(o => esRuta30(o) && o.objeto === ant && original('objetos_mapa', o.id)?.objeto === ant) ?? null;
+  const obj = (p.objetos ?? []).find(o => o.id === bot);
+  return {
+    objetos_mapa: sitio ? [{ ...structuredClone(sitio), objeto: bot }] : [],
+    objetos: obj ? [{ ...structuredClone(obj), nombre: 'Botiquín', bolsillo: 'clave', precio: 0, descripcion: 'Cura a todo el equipo fuera de combate. No se gasta.' }] : [],
+    sitio, bot, ant,
+  };
+}

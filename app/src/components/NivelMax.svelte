@@ -1,5 +1,5 @@
 <script>
-  import { datosRepelente, esRuta29 } from '../lib/mejoras.js';
+  import { datosRepelente, esRuta29, datosBotiquin } from '../lib/mejoras.js';
   // Herramienta Mejoras del juego (Cristal): límite de nivel y Caramelo Raro infinito (v0.51), Repelente infinito (v0.52).
   import Icono from './Icono.svelte';
   import { calcularHitos } from '../lib/nivelmax.js';
@@ -20,7 +20,8 @@
     if (!nuevo.mt) delete nuevo.mt;
     if (!nuevo.texto) delete nuevo.texto;
     if (!nuevo.obediencia) delete nuevo.obediencia;
-    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !nuevo.obediencia && !Object.keys(nuevo.topes).length && nuevo.final == null;
+    if (!nuevo.botiquin) delete nuevo.botiquin;
+    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !nuevo.obediencia && !nuevo.botiquin && !Object.keys(nuevo.topes).length && nuevo.final == null;
     try { await ed.reglaYDatos('parches_cristal', vacio ? null : nuevo, datos, restaurar); return true; } catch (e) { error = e.message; return false; }
   }
 
@@ -54,6 +55,20 @@
       if (await poner({ repelente: false }, {}, volver)) msg = volver.length ? 'Repelente infinito quitado; los objetos y tiendas vuelven a como estaban.' : 'Repelente infinito quitado.';
     }
   }
+  // Centro Pokémon portátil (v0.67)
+  async function botiquin(activar) {
+    const db = datosBotiquin($state.snapshot(ix.p), (s, id) => ed.original(s, id));
+    if (!db) { error = 'No se reconocen los objetos de este juego.'; return; }
+    if (activar) {
+      if (await poner({ botiquin: true }, { objetos_mapa: db.objetos_mapa, objetos: db.objetos }))
+        msg = db.sitio ? `Botiquín: está en ${db.sitio.lugar} (en lugar del Antídoto).` : 'Botiquín: no he encontrado el Antídoto del suelo de la Ruta 30; colócalo tú en Objetos.';
+    } else {
+      const volver = [['objetos', db.bot]];
+      for (const o of ix.p.objetos_mapa ?? []) { const or = ed.original('objetos_mapa', o.id); if (or && o.objeto === db.bot && or.objeto === db.ant) volver.push(['objetos_mapa', o.id]); }
+      if (await poner({ botiquin: false }, {}, volver)) msg = 'Botiquín quitado; el Antídoto vuelve a la Ruta 30.';
+    }
+  }
+
   // Dos modos (v0.56): automático (topes = nivel más alto del equipo de cada combate, no se editan) o personalizado
   // (se guardan todos los topes y ya no cambian solos)
   const personal = $derived(Object.keys(cfg.topes ?? {}).length > 0 || cfg.final != null);
@@ -92,6 +107,8 @@
     <span><b>Texto rápido por defecto</b><small>{enBase.texto ? 'La ROM base ya lo lleva.' : 'Las partidas nuevas empiezan con la velocidad de texto en Rápido (si ya hay una partida guardada, se mantienen sus opciones). Las animaciones de combate no cambian.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.obediencia} disabled={!!enBase.obediencia} onchange={e => poner({ obediencia: e.currentTarget.checked })} />
     <span><b>Obediencia total</b><small>{enBase.obediencia ? 'La ROM base ya lo lleva.' : 'Los Pokémon intercambiados (o de otro entrenador) te obedecen siempre, aunque te falten medallas.'}</small></span></label>
+  <label class="op"><input type="checkbox" checked={!!cfg.botiquin} disabled={!!enBase.botiquin} onchange={e => botiquin(e.currentTarget.checked)} />
+    <span><b>Centro Pokémon portátil</b><small>{enBase.botiquin ? 'La ROM base ya lo lleva.' : 'Un objeto clave nuevo, el Botiquín: al usarlo fuera de combate cura a todo el equipo, sin gastarse (se puede registrar en SELECT). Se coloca en la Ruta 30, en lugar del Antídoto.'}</small></span></label>
 </div>
 {#if cfg.caramelo && !cfg.limite}<p class="aviso-c"><Icono n="aviso" tam={16} grosor={2.2} />Sin el límite, el Caramelo Raro infinito permite subir a nivel 100 desde el principio.</p>{/if}
 

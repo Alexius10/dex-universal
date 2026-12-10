@@ -118,3 +118,45 @@ export function localizarObediencia2(d) {
 }
 export const leerObediencia2 = d => !!localizarObediencia2(d)?.parcheado;
 export function escribirObediencia2(d, loc, poner) { if (!loc.parcheado) poner(loc.sitio, [0xc9]); }
+
+// Centro Pokémon portátil (v0.67, J6): el objeto sin usar 0x19 (TERU-SAMA) pasa a ser el objeto clave «BOTIQUÍN»: al
+// usarlo fuera de combate cura a todo el equipo (HealParty, la misma rutina que el Centro Pokémon) y no se gasta. Se puede
+// registrar en SELECT. ItemEffects[0x19] apunta a una rutina nueva en el espacio libre del banco 3.
+const BOTIQUIN = 0x19;
+const ATTR_BOT_ORIG = [0x99, 0x99, 0x00, 0x00, 0x00, 0x01, 0x00];
+const ATTR_BOT = [0x00, 0x00, 0x00, 0x00, 0x80, 0x02, 0x40]; // como el Repelente infinito: objeto clave, menú CURRENT
+export function localizarBotiquin2(d) {
+  const at = todos(d, [0, 0, 0, 0, 0x40, 0x03, 0x06, 0xb0, 0x04, 0, 0, 0x40, 0x03, 0x06]);
+  if (at.length !== 1) return null;
+  const attr = at[0] + (BOTIQUIN - 1) * 7;
+  const ef = todos(d, [0x06, 0xc8, 0x18, _, 0x06, 0xfa, 0x18, _, 0x06, 0x64, 0xfa, 0xa1, 0xdc, 0xa7, 0x21]);
+  if (ef.length !== 1) return null;
+  const sup = ef[0], b3 = sup >> 14;
+  const s16 = dir(sup), m16 = dir(sup + 4);
+  const tb = todos(d, [s16 & 255, s16 >> 8, m16 & 255, m16 >> 8], b3 * BANCO, (b3 + 1) * BANCO);
+  if (tb.length !== 1) return null;
+  const tabla = tb[0] - (0x2a - 1) * 2, entrada = tabla + (BOTIQUIN - 1) * 2;
+  const ui = sup + 8 + 2 + 14;
+  if (d[ui] !== 0xc3) return null;
+  const uit = b3 * BANCO + (d[ui + 1] | (d[ui + 2] << 8)) - 0x4000;
+  if (todos(d, [0x21, _, _, 0xcd, _, _, 0xcd, _, _, 0xcd, _, _], uit, uit + 12).length !== 1) return null;
+  const hp = todos(d, [0xaf, 0xea, 0x09, 0xd1, 0x21, 0xd8, 0xdc, 0x2a, 0xfe, 0xff, 0x28, _, 0xfe, 0xfd, 0x28], b3 * BANCO, (b3 + 1) * BANCO);
+  if (hp.length !== 1) return null;
+  const a = [...d.slice(attr, attr + 7)];
+  const parcheado = a.every((x, i) => x === ATTR_BOT[i]);
+  if (!parcheado && !a.every((x, i) => x === ATTR_BOT_ORIG[i])) return null;
+  return { attr, entrada, healParty: dir(hp[0]), llamadas: [...d.slice(uit + 3, uit + 12)], parcheado };
+}
+export const leerBotiquin2 = d => !!localizarBotiquin2(d)?.parcheado;
+/** texto: bytes del mensaje ya codificado (con su orden de fin) */
+export function escribirBotiquin2(d, loc, poner, reservar, texto) {
+  if (loc.parcheado) return;
+  const r = [0xcd, loc.healParty & 255, loc.healParty >> 8, 0x21, 0, 0, ...loc.llamadas.slice(0, 3), ...loc.llamadas.slice(3, 6), 0xc3, loc.llamadas[7], loc.llamadas[8]];
+  const ptx = r.length;
+  r.push(...texto);
+  const p = reservar(loc.entrada >> 14, r.length), a = dir(p);
+  r[4] = (a + ptx) & 255; r[5] = (a + ptx) >> 8;
+  poner(p, r);
+  poner(loc.entrada, [a & 255, a >> 8]);
+  poner(loc.attr, ATTR_BOT);
+}
