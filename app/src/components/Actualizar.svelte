@@ -88,7 +88,7 @@
     {#if utiles.length}
       <button class="enlace" onclick={() => (verLista = !verLista)} aria-expanded={verLista}>{verLista ? 'Ocultar la lista' : 'Ver qué cambia'}</button>
       {#if verLista}
-        <ul class="lista">
+        <ul class="act-lista">
           {#each utiles as x (x.id)}
             <li><b>{x.nombre}</b> <small>({x.de})</small>
               <span>{#each x.cambios as c, i (c.campo)}{i ? ' · ' : ''}{CAMPOS_MOV[c.campo]} {valor(c.campo, c.antes)} → <b>{valor(c.campo, c.despues)}</b>{/each}</span></li>
@@ -117,7 +117,7 @@
     {#if utilesE.length}
       <button class="enlace" onclick={() => (verListaE = !verListaE)} aria-expanded={verListaE}>{verListaE ? 'Ocultar la lista' : 'Ver qué cambia'}</button>
       {#if verListaE}
-        <ul class="lista">
+        <ul class="act-lista">
           {#each utilesE as x (x.id)}
             {@const c = x.cambios}
             <li><b>{x.nombre}</b> <small>({x.de})</small>
@@ -150,9 +150,9 @@
   .campos .sub-op { padding-left: 26px; flex-wrap: wrap; }
   .campos .sub-op small { margin-left: 0; text-align: left; flex-basis: 100%; }
   .resumen { margin: 0; }
-  .lista { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; display: grid; gap: 4px; }
-  .lista li { display: grid; font-size: 13.5px; padding: 6px 8px; border-radius: 10px; background: var(--hundido); }
-  .lista small { color: var(--sub); }
+  .act-lista { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; display: grid; gap: 4px; }
+  .act-lista li { display: grid; font-size: 13.5px; padding: 6px 8px; border-radius: 10px; background: var(--hundido); }
+  .act-lista small { color: var(--sub); }
   .enlace { justify-self: start; background: none; border: 0; padding: 0; color: var(--red); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
   .nota { color: var(--sub); font-size: 13px; margin: 0; }
 </style>

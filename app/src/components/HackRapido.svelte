@@ -31,13 +31,13 @@
 
 <p class="sub">Elige y aplica todo de una vez. Después puedes retocar cualquier cosa en su sección o deshacerlo con un solo Deshacer.</p>
 
-<fieldset class="paso">
+<fieldset class="hr-paso">
   <legend>1. Regulación actual</legend>
   <label class="chk"><input type="checkbox" bind:checked={o.regMov} /> Movimientos como en los juegos recientes</label>
   <label class="chk"><input type="checkbox" bind:checked={o.regEsp} /> Pokémon como en los juegos recientes (estadísticas, tipos, movimientos y MT)</label>
 </fieldset>
 
-<fieldset class="paso">
+<fieldset class="hr-paso">
   <legend>2. Aleatorio</legend>
   {#if hay('zonas')}<label class="chk"><input type="checkbox" bind:checked={o.salv} /> Pokémon salvajes</label>{/if}
   {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={o.ent} /> Entrenadores</label>{/if}
@@ -45,7 +45,7 @@
   <label class="chk"><input type="checkbox" bind:checked={o.movs} /> Movimientos que aprenden (según sus estadísticas)</label>
 </fieldset>
 
-<fieldset class="paso">
+<fieldset class="hr-paso">
   <legend>3. Dificultad</legend>
   <div class="perfiles" role="radiogroup" aria-label="Perfil de dificultad">
     {#each Object.entries(PERFILES) as [k, pf] (k)}
@@ -56,7 +56,7 @@
 </fieldset>
 
 {#if hack.base.manifiesto.juego_base === 'cristal'}
-  <fieldset class="paso">
+  <fieldset class="hr-paso">
     <legend>4. Mejoras del juego</legend>
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.limite} /> Límite de nivel (topes automáticos)</label>
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.caramelo} /> Caramelo Raro infinito</label>
@@ -81,8 +81,8 @@
 {/if}
 
 <style>
-  .paso { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px 12px; margin: 10px 0; display: grid; gap: 4px; background: var(--card); }
-  .paso legend { font-weight: 700; padding: 0 4px; }
+  .hr-paso { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px 12px; margin: 10px 0; display: grid; gap: 4px; background: var(--card); }
+  .hr-paso legend { font-weight: 700; padding: 0 4px; }
   .chk { align-items: flex-start; line-height: 1.35; min-height: 36px; }
   .chk input { margin-top: 3px; flex: none; accent-color: var(--red); width: 18px; height: 18px; }
   .perfiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0; }
