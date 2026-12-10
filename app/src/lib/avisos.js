@@ -52,5 +52,12 @@ export function avisosHack(p, base) {
     if (!suelo.length && !tiendas.length) out.push({ texto: `Repelente infinito: ${nombre} no está en ningún objeto del suelo ni tienda; colócalo en Objetos para poder conseguirlo.`, seccion: 'objetos' });
     else if (suelo.length > 1) out.push({ texto: `Repelente infinito: ${nombre} está en ${suelo.length} objetos del suelo; basta con uno.`, seccion: 'objetos' });
   }
+  // 7) Centro Pokémon portátil y Nuzlocke: el Botiquín revive a los debilitados (como un Centro Pokémon)
+  if (p.reglas?.parches_cristal?.botiquin) {
+    const revivir = new Set(['revive', 'max-revive']);
+    const habia = [...(base.objetos_mapa ?? []), ...(base.tiendas ?? []).flatMap(t => t.objetos.map(objeto => ({ objeto })))].some(x => revivir.has(x.objeto));
+    const hay = [...(p.objetos_mapa ?? []), ...(p.tiendas ?? []).flatMap(t => t.objetos.map(objeto => ({ objeto })))].some(x => revivir.has(x.objeto));
+    if (habia && !hay) out.push({ texto: 'Parece un Nuzlocke (sin Revivir) y el Botiquín, como un Centro Pokémon, también revive a los debilitados: si juegas con esa regla, no lo uses con ellos.', seccion: 'nivel' });
+  }
   return out;
 }

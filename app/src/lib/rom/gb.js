@@ -700,7 +700,7 @@ export function escribirGB(buffer, base, editado) {
   // Iniciales y regalos
   if (!igual(editado.regalos ?? [], base.regalos ?? [])) {
     if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los regalos de este juego todavía no se escriben en la ROM.');
-    else { const r = escribirRegalos2(d, poner, base.regalos, editado.regalos, { ixEsp: id => bEsp.get(id)?.numero, ixObj: id => iObj.get(id) }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
+    else { const r = escribirRegalos2(d, poner, base.regalos, editado.regalos, { ixEsp: id => bEsp.get(id)?.numero, ixObj: id => iObj.get(id), reservar }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
   }
   // Objetos del suelo y tiendas
   if (!igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) || !igual(editado.tiendas ?? [], base.tiendas ?? [])) {
