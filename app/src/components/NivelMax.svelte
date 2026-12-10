@@ -19,7 +19,8 @@
     if (!nuevo.correr) delete nuevo.correr;
     if (!nuevo.mt) delete nuevo.mt;
     if (!nuevo.texto) delete nuevo.texto;
-    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !Object.keys(nuevo.topes).length && nuevo.final == null;
+    if (!nuevo.obediencia) delete nuevo.obediencia;
+    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !nuevo.obediencia && !Object.keys(nuevo.topes).length && nuevo.final == null;
     try { await ed.reglaYDatos('parches_cristal', vacio ? null : nuevo, datos, restaurar); return true; } catch (e) { error = e.message; return false; }
   }
 
@@ -89,6 +90,8 @@
     <span><b>MT reutilizables</b><small>{enBase.mt ? 'La ROM base ya lo lleva.' : 'Enseñar una MT ya no la gasta: con una sola puedes enseñarla a todos los Pokémon compatibles.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.texto} disabled={!!enBase.texto} onchange={e => poner({ texto: e.currentTarget.checked })} />
     <span><b>Texto rápido por defecto</b><small>{enBase.texto ? 'La ROM base ya lo lleva.' : 'Las partidas nuevas empiezan con la velocidad de texto en Rápido (si ya hay una partida guardada, se mantienen sus opciones). Las animaciones de combate no cambian.'}</small></span></label>
+  <label class="op"><input type="checkbox" checked={!!cfg.obediencia} disabled={!!enBase.obediencia} onchange={e => poner({ obediencia: e.currentTarget.checked })} />
+    <span><b>Obediencia total</b><small>{enBase.obediencia ? 'La ROM base ya lo lleva.' : 'Los Pokémon intercambiados (o de otro entrenador) te obedecen siempre, aunque te falten medallas.'}</small></span></label>
 </div>
 {#if cfg.caramelo && !cfg.limite}<p class="aviso-c"><Icono n="aviso" tam={16} grosor={2.2} />Sin el límite, el Caramelo Raro infinito permite subir a nivel 100 desde el principio.</p>{/if}
 

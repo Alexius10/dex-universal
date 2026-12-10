@@ -8,7 +8,7 @@ import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
-import { localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2, localizarAtributos2, leerJefes2, escribirJefes2, localizarTexto2, leerTexto2, escribirTexto2 } from './mejoras2.js';
+import { localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2, localizarAtributos2, leerJefes2, escribirJefes2, localizarTexto2, leerTexto2, escribirTexto2, localizarObediencia2, leerObediencia2, escribirObediencia2 } from './mejoras2.js';
 import { localizarRepelente2, leerRepelente2, escribirRepelente2 } from './repelente2.js';
 import { localizarNivelMax2, leerNivelMax2, escribirNivelMax2, carameloInfinito2 } from './nivelmax2.js';
 import { calcularHitos, HITOS_CRISTAL } from '../nivelmax.js';
@@ -235,12 +235,12 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   if (familiaGB(g).fam === 'cristal') {
     const jf = leerJefes2(d);
     if (jf) { reglas.jefes_cristal = jf; avisos.push(`Esta ROM ya lleva ${[jf.ia && 'la IA mejorada de los jefes', jf.curas && 'más curas para los jefes'].filter(Boolean).join(' y ')}.`); }
-    const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d), cor = leerCorrer2(d), mt = leerMT2(d), tx = leerTexto2(d);
-    if (nm || car || rep || cor || mt || tx) {
+    const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d), cor = leerCorrer2(d), mt = leerMT2(d), tx = leerTexto2(d), ob = leerObediencia2(d);
+    if (nm || car || rep || cor || mt || tx || ob) {
       const topes = {};
       for (const h of nm?.hitos ?? []) { const x = HITOS_CRISTAL.find(y => y.tipo === h.tipo && y.numero === h.numero); if (x) topes[x.id] = h.tope; }
-      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}), ...(tx ? { texto: true } : {}) };
-      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables', tx && 'el texto rápido por defecto'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
+      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}), ...(tx ? { texto: true } : {}), ...(ob ? { obediencia: true } : {}) };
+      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables', tx && 'el texto rápido por defecto', ob && 'la obediencia total'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
     }
   }
   if (divEsp) {
@@ -635,6 +635,7 @@ export function escribirGB(buffer, base, editado) {
       ['correr', 'Correr con B', localizarCorrer2, leerCorrer2, escribirCorrer2, 'Correr con B: con B pulsado se anda a la velocidad de la bici'],
       ['mt', 'MT reutilizables', localizarMT2, leerMT2, escribirMT2, 'MT reutilizables: enseñar una MT ya no la gasta'],
       ['texto', 'Texto rápido por defecto', localizarTexto2, leerTexto2, escribirTexto2, 'Texto rápido por defecto: las partidas nuevas empiezan con la velocidad de texto en Rápido'],
+      ['obediencia', 'Obediencia total', localizarObediencia2, leerObediencia2, escribirObediencia2, 'Obediencia total: los Pokémon intercambiados obedecen siempre'],
     ]) {
       if (pc?.[clave] && !pb?.[clave]) {
         const l = familiaGB(g).fam === 'cristal' ? loc(d) : null;

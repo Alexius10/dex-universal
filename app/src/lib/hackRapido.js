@@ -103,8 +103,9 @@ export function calcularHackRapido(p0, base, fuentes, o) {
     if (mj.correr) pc.correr = true;
     if (mj.mt) pc.mt = true;
     if (mj.texto) pc.texto = true;
+    if (mj.obediencia) pc.obediencia = true;
     reglas.parches_cristal = pc;
-    resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr con B', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido'].filter(Boolean).join(', ')}`);
+    resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr con B', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total'].filter(Boolean).join(', ')}`);
   }
   if (quitarMejoras) reglas.parches_cristal = null;
   const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));

@@ -107,3 +107,14 @@ export function localizarTexto2(d) {
 }
 export const leerTexto2 = d => !!localizarTexto2(d)?.parcheado;
 export function escribirTexto2(d, loc, poner) { if (!loc.parcheado) poner(loc.sitio, [(d[loc.sitio] & ~0x07) | 0x01]); }
+
+// Obediencia total (v0.66, J4): BattleCommand_CheckObedience sale nada más empezar (ret). Los Pokémon de otro entrenador
+// (intercambiados o de regalo con otro número de ID) obedecen siempre, tengas las medallas que tengas.
+const OB = [0xa7, 0xc0, 0xcd, _, _, 0xc0, 0xfa, 0xf4, 0xc6, 0xa7, 0xc0, 0xaf, 0xea, 0xf4, 0xc6, 0xfa, 0xdc, 0xc2, 0xa7, 0xc0];
+export function localizarObediencia2(d) {
+  const o = todos(d, [0xf0, 0xe4, ...OB]), p = todos(d, [0xc9, 0xe4, ...OB]);
+  if (o.length + p.length !== 1) return null;
+  return { sitio: o[0] ?? p[0], parcheado: !!p.length };
+}
+export const leerObediencia2 = d => !!localizarObediencia2(d)?.parcheado;
+export function escribirObediencia2(d, loc, poner) { if (!loc.parcheado) poner(loc.sitio, [0xc9]); }
