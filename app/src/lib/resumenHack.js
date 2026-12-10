@@ -1,0 +1,20 @@
+// Resumen corto del hack para el inicio y la pantalla Generar (v0.72)
+const MEJ = [['limite', 'Límite de nivel'], ['caramelo', 'Caramelo Raro infinito'], ['repelente', 'Repelente infinito'], ['correr', 'Correr con B'], ['mt', 'MT reutilizables'], ['texto', 'Texto rápido'], ['obediencia', 'Obediencia total'], ['botiquin', 'Botiquín'], ['mo', 'MO sin enseñarlas']];
+const PERF = { normal: 'Normal', dificil: 'Difícil', muy_dificil: 'Muy difícil', personal: 'Personalizada' };
+
+export function resumenHack(hack, reglas) {
+  const pc = reglas.parches_cristal ?? {}, jc = reglas.jefes_cristal ?? {};
+  const mejoras = MEJ.filter(([k]) => pc[k]).map(([, t]) => t);
+  const nMejoras = mejoras.length; // las de «Mejoras del juego» (la IA y las curas van en Dificultad)
+  if (jc.ia) mejoras.push('IA de los jefes');
+  if (jc.curas) mejoras.push('Más curas de los jefes');
+  if (reglas.categoria_dano === 'por_movimiento' && hack.base.manifiesto.juego_base === 'cristal') mejoras.push('Físico/especial por movimiento');
+  const dc = hack.hijo.fragua?.difCfg;
+  const dificultad = dc ? (PERF[dc.perfil] ?? 'Personalizada') : 'Original';
+  const topes = pc.limite ? (Object.keys(pc.topes ?? {}).length ? 'Personalizados' : 'Automáticos') : null;
+  return { mejoras, nMejoras, dificultad, jefesTramos: !!dc?.jefes, topes };
+}
+
+// ROM base verificada: CRC32 de las copias limpias que se han comprobado contra No-Intro (españolas)
+const LIMPIAS = { 0x964B7A10: 'Amarillo', 0xFF0A6F8A: 'Cristal', 0x9F08064E: 'Rojo Fuego', 0x8C4D3108: 'Esmeralda' };
+export const esLimpia = crc => crc != null && LIMPIAS[crc >>> 0] != null;

@@ -13,6 +13,7 @@
   import Guia from './Guia.svelte';
   import Obtenibles from './Obtenibles.svelte';
   import { avisosHack } from '../lib/avisos.js';
+  import { resumenHack, esLimpia } from '../lib/resumenHack.js';
   import Buscador from './Buscador.svelte';
   import NivelMax from './NivelMax.svelte';
   import EditorZona from './EditorZona.svelte';
@@ -119,6 +120,8 @@
       const n = (nombre.trim() || `Mi hack de ${base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}`);
       await crearHack(`hack-${Date.now().toString(36)}`, n, idBase);
       nombre = '';
+      // v0.72: primeros pasos tras crear un hack de Cristal (Jugar ya / Crear con detalle)
+      bienvenida = base.manifiesto.juego_base === 'cristal';
     } catch (e) { error = e.message; }
     paso = '';
   }
@@ -292,11 +295,20 @@
     editando = null; editandoZ = null;
     try { await ed.restaurarSecciones(ss); avisar(`${titulo}: vuelta al original`, { deshacer: () => ed.deshacer() }); } catch (e) { error = e.message; }
   }
-  const abrir = k => { seccion = k; editando = null; editandoZ = null; window.scrollTo?.({ top: 0 }); };
+  // v0.72: se recuerda la última sección abierta de cada hack («Seguir con…» en el inicio)
+  let ultima = $state(null);
+  const claveUltima = () => `fragua-ultima-${hack?.hijo.manifiesto.id}`;
+  const abrir = k => {
+    seccion = k; editando = null; editandoZ = null; bienvenida = false; window.scrollTo?.({ top: 0 });
+    if (k && !['generar', 'cambios'].includes(k)) { ultima = k; try { localStorage.setItem(claveUltima(), k); } catch {} }
+  };
   const hackId = $derived(hack?.hijo.manifiesto.id ?? null);
-  $effect(() => { hackId; seccion = null; });
-  // Avisos antes de generar (v0.50): solo se calculan en la pantalla Generar
-  const avisos = $derived(hack && seccion === 'generar' ? avisosHack(ix.p, hack.base) : []);
+  let bienvenida = $state(false);
+  $effect(() => { const id = hackId; seccion = null; let u = null; try { u = id ? localStorage.getItem(`fragua-ultima-${id}`) : null; } catch {} ultima = u; });
+  // Avisos antes de generar (v0.50): en Generar y, desde v0.72, en el inicio del hack
+  const avisos = $derived(hack && (seccion === 'generar' || !seccion) ? avisosHack(ix.p, hack.base) : []);
+  const resumen = $derived(hack ? resumenHack(hack, ix.reglas) : null);
+  const limpia = $derived(esLimpia(hack?.base.manifiesto.lectura?.crc32));
   const nCambios = $derived(hack ? contarCambios(hack.hijo) : 0);
   const nSec = (...ss) => ss.reduce((n, x) => n + (hack?.hijo[x] ?? []).length, 0);
   const secciones = $derived(hack ? [
@@ -378,6 +390,7 @@
     <ul class="compat">{#each ['Amarillo', 'Cristal', 'Rojo Fuego / Verde Hoja', 'Esmeralda', 'Platino', 'HeartGold / SoulSilver', 'Negro / Blanco', 'Negro 2 / Blanco 2'] as j}<li>{j}</li>{/each}</ul>
     <p class="sub">También sirven los hacks hechos sobre estos juegos.</p>
   {:else}
+    {#if seccion}
     <div class="hack-cab">
       <div class="hack-nom"><b>{hack.hijo.manifiesto.nombre}</b><small><span class="base-txt">Basado en {hack.base.manifiesto.nombre}</span><span class="n-movil" role="button" tabindex="0" onclick={() => abrir('cambios')} onkeydown={e => e.key === 'Enter' && abrir('cambios')}>{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</span></small></div>
       <button class="cambios-n" class:hay={nCambios > 0} onclick={() => abrir('cambios')}>{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</button>
@@ -387,6 +400,7 @@
       </span>
       <button class="gen-btn" onclick={() => abrir('generar')}><Icono n="generar" tam={20} />Generar</button>
     </div>
+    {/if}
     {#if desactualizado}
       <div class="aviso-act">
         {#if paso}<p>{paso}</p>
@@ -396,7 +410,59 @@
         {/if}
       </div>
     {/if}
-    {#if !seccion}
+    {#if !seccion && bienvenida && herramientas.some(x => x.k === 'rapido')}
+      <div class="bienv entra">
+        <p class="b-ok"><span class="b-ico"><Icono n="hecho" tam={18} grosor={2.6} /></span><span><b>{hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')} reconocido</b><small>{limpia ? 'Copia limpia verificada. ' : ''}Todo se hace en tu dispositivo.</small></span></p>
+        <h2>¿Cómo quieres empezar?</h2>
+        <p class="sub">Puedes cambiar de idea en cualquier momento.</p>
+        <button class="b-op oscura" onclick={() => abrir('rapido')}>
+          <span class="b-op-ico"><Icono n="rapido" tam={22} /></span>
+          <b>Jugar ya</b>
+          <small>Eliges dificultad y mejoras en una pantalla y generas el parche en un par de minutos.</small>
+        </button>
+        <button class="b-op" onclick={() => (bienvenida = false)}>
+          <span class="b-op-ico"><Icono n="editar" tam={22} /></span>
+          <b>Crear con detalle</b>
+          <small>Editas Pokémon, entrenadores, movimientos y reglas uno a uno.</small>
+        </button>
+      </div>
+    {:else if !seccion}
+      {@const ultimaInfo = [...secciones, ...herramientas].find(x => x.k === ultima && !x.ir)}
+      <div class="inicio">
+        <div class="ini-cab">
+          <div class="ini-fila">
+            <h2>{hack.hijo.manifiesto.nombre}</h2>
+            <span class="hist">
+              <button class="ico-btn" disabled={!ed.nDeshacer} onclick={() => ed.deshacer()} aria-label="Deshacer el último cambio" title="Deshacer"><Icono n="deshacer" tam={20} /></button>
+              <button class="ico-btn" disabled={!ed.nRehacer} onclick={() => ed.rehacer()} aria-label="Rehacer" title="Rehacer"><Icono n="rehacer" tam={20} /></button>
+            </span>
+          </div>
+          <p><span>Basado en {hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}</span>
+            {#if limpia}<span class="sello ok" title="La ROM base coincide con una copia original comprobada"><Icono n="hecho" tam={13} grosor={3} />Copia limpia verificada</span>
+            {:else}<span class="sello" title="No está en la lista de copias comprobadas. Puede ser un hack de otra persona o una versión distinta: prueba el resultado antes de jugar en serio.">ROM sin verificar</span>{/if}
+          </p>
+        </div>
+        <div class="cifras">
+          <button onclick={() => abrir('cambios')}><b>{nCambios}</b><small>{nCambios === 1 ? 'cambio' : 'cambios'}</small></button>
+          {#if herramientas.some(x => x.k === 'nivel')}<button onclick={() => abrir('nivel')}><b>{resumen.nMejoras}</b><small>{resumen.nMejoras === 1 ? 'mejora' : 'mejoras'}</small></button>{/if}
+          {#if herramientas.some(x => x.k === 'dificultad')}<button onclick={() => abrir('dificultad')}><b class="txt">{resumen.dificultad}</b><small>dificultad</small></button>{/if}
+        </div>
+        <button class="gen-inicio" onclick={() => abrir('generar')}><Icono n="generar" tam={20} />Generar ROM y parche</button>
+      </div>
+      {#if avisos.length}
+        <button class="avisos-ini" onclick={() => abrir('generar')}>
+          <Icono n="aviso" tam={18} grosor={2.2} />
+          <span><b>{avisos.length === 1 ? '1 aviso antes de generar' : `${avisos.length} avisos antes de generar`}</b><small>{avisos[0].texto}</small></span>
+          <span class="ir">Revisar</span>
+        </button>
+      {/if}
+      {#if ultimaInfo || herramientas.some(x => x.k === 'rapido')}
+        <h2 class="grupo">Seguir trabajando</h2>
+        <div class="teselas herr seguir">
+          {#if ultimaInfo}<button class="tesela" onclick={() => abrir(ultimaInfo.k)}><span class="t-ico"><Icono n={ultimaInfo.k} tam={24} /></span><span class="t-txt"><b>{ultimaInfo.t}</b><small>Donde lo dejaste</small></span></button>{/if}
+          {#if ultima !== 'rapido' && herramientas.some(x => x.k === 'rapido')}<button class="tesela" onclick={() => abrir('rapido')}><span class="t-ico"><Icono n="rapido" tam={24} /></span><span class="t-txt"><b>Hack rápido</b><small>Todo en una pantalla</small></span></button>{/if}
+        </div>
+      {/if}
       <Buscador {ix} {abrirFicha} irA={(k, q = '') => { abrir(k); if (k === 'entrenadores') buscaEnt = q; if (k === 'salvajes') buscaZona = q; }} />
       <h2 class="grupo">Editar<small>Datos del juego, uno a uno</small></h2>
       <div class="teselas">
@@ -556,7 +622,7 @@
                   <legend>{TRAMOS[k]}</legend>
                   <label>Pokémon<select bind:value={tr.pokemon} onchange={tocarDif} aria-label="Pokémon por jefe: {TRAMOS[k]}">
                     <option value={0}>Los originales</option>
-                    {#each [2, 3, 4, 5, 6] as n (n)}<option value={n}>{n}</option>{/each}
+                    {#each [2, 3, 4, 5, 6] as n (n)}<option value={n}>Al menos {n}</option>{/each}
                   </select></label>
                   <label>Objetos<select bind:value={tr.objetos} onchange={tocarDif} aria-label="Objetos: {TRAMOS[k]}">
                     <option value="original">Los originales</option>
@@ -585,6 +651,19 @@
         <EvolucionesFaciles {ix} {ed} solo />
       {:else if seccion === 'generar'}
         {@const romLista = !!(romGuardada || (romSesion && romSesion.crc === hack.base.manifiesto.lectura?.crc32))}
+        {@const conCambios = secciones.filter(x => x.c)}
+        {@const fase = paso.startsWith('Abriendo') ? 0 : paso.startsWith('Escribiendo') ? 1 : paso.startsWith('Creando') ? 2 : -1}
+        {#if nCambios}
+          <section class="lleva">
+            <h3>Lo que llevará tu hack</h3>
+            <dl>
+              {#if herramientas.some(x => x.k === 'dificultad')}<div><dt>Dificultad</dt><dd>{resumen.dificultad}{resumen.jefesTramos ? ' · jefes por tramos' : ''}</dd></div>{/if}
+              {#if resumen.mejoras.length}<div><dt>Mejoras del juego</dt><dd>{resumen.mejoras.join(', ')}</dd></div>{/if}
+              {#if resumen.topes}<div><dt>Topes de nivel</dt><dd>{resumen.topes}</dd></div>{/if}
+              {#each conCambios as x (x.k)}<div><dt>{x.t}</dt><dd>{x.c === 1 ? '1 cambio' : `${x.c} cambios`}</dd></div>{/each}
+            </dl>
+          </section>
+        {/if}
         <ol class="pasos">
           <li class:hecho={nCambios > 0}>
             <span class="num">{#if nCambios > 0}<Icono n="hecho" tam={16} grosor={2.6} />{:else}1{/if}</span>
@@ -617,6 +696,13 @@
             <div class="p-txt">
               <b>Generar y descargar</b>
               <small>Se crea una ROM nueva y un parche .bps; la ROM original no se toca.</small>
+              {#if fase >= 0}
+                <ol class="progreso" aria-label="Progreso">
+                  {#each ['Abrir la ROM', 'Escribir los cambios', 'Crear el parche'] as t, i}
+                    <li class:hecho={i < fase} class:activo={i === fase}><span class="pr-ico">{#if i < fase}<Icono n="hecho" tam={14} grosor={3} />{/if}</span>{t}</li>
+                  {/each}
+                </ol>
+              {/if}
               {#if romLista}<div class="acciones"><button class="gen-grande" class:prim={!resultado} disabled={!!paso} onclick={() => generar()}><Icono n="generar" tam={20} />{resultado ? 'Generar otra vez' : 'Generar ROM y parche'}</button></div>{/if}
             </div>
           </li>
@@ -660,12 +746,60 @@
       </div>{/key}
     {/if}
   {/if}
-  {#if paso}<p class="msg">{paso}{progreso > 0 && progreso < 1 ? ` ${Math.round(progreso * 100)} %` : ''}</p>{/if}
+  {#if paso && seccion !== 'generar'}<p class="msg">{paso}{progreso > 0 && progreso < 1 ? ` ${Math.round(progreso * 100)} %` : ''}</p>{/if}
   {#if error}<p class="error">{error}</p>{/if}
 </section>
 
 <style>
   /* Cabecera del hack: nombre, cambios pendientes y Generar siempre a mano */
+  .lleva { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px 6px; margin-bottom: 14px; }
+  .lleva h3 { margin: 0 0 4px; font: 700 17px var(--display); }
+  .lleva dl { margin: 0; }
+  .lleva dl > div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+  .lleva dl > div:first-child { border-top: 0; }
+  .lleva dt { color: var(--sub); flex: none; }
+  .lleva dd { margin: 0; font-weight: 700; text-align: right; }
+  .progreso { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 10px; }
+  .progreso li { display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--sub); }
+  .progreso li.hecho, .progreso li.activo { color: var(--ink); }
+  .pr-ico { width: 24px; height: 24px; flex: none; border-radius: 99px; border: 2px solid var(--line2); box-sizing: border-box; display: grid; place-items: center; }
+  .progreso li.hecho .pr-ico { border: 0; background: var(--good-suave); color: var(--good); }
+  .progreso li.activo .pr-ico { border: 3px solid var(--red-suave); border-top-color: var(--red); animation: girar .8s linear infinite; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .progreso li.activo .pr-ico { animation: none; } }
+  /* v0.72: inicio del hack y primeros pasos */
+  .inicio { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; display: grid; gap: 14px; box-shadow: var(--sombra); margin-top: 6px; }
+  .ini-fila { display: flex; align-items: flex-start; gap: 10px; }
+  .ini-fila h2 { margin: 0; flex: 1; min-width: 0; font: 800 clamp(24px, 6vw, 30px)/1.1 var(--display); letter-spacing: -.02em; overflow-wrap: anywhere; }
+  .ini-fila .hist { display: flex; gap: 4px; }
+  .ini-cab p { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--sub); }
+  .sello { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: var(--card2); color: var(--sub); border: 1px solid var(--line); cursor: help; }
+  .sello.ok { background: var(--good-suave); color: var(--good); border-color: transparent; }
+  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+  .cifras button { background: var(--card2); border: 1px solid transparent; border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; text-align: left; cursor: pointer; color: var(--ink); min-height: 64px; }
+  .cifras button:hover { border-color: var(--line); }
+  .cifras b { font: 800 24px/1.1 var(--display); }
+  .cifras b.txt { font-size: 19px; }
+  .cifras small { font-size: 12.5px; color: var(--sub); }
+  .gen-inicio { min-height: 52px; border: 0; border-radius: 14px; background: var(--red); color: var(--sobre-acento); font: 700 16px var(--texto); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+  .avisos-ini { margin-top: 12px; width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: color-mix(in srgb, var(--ambar) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--ambar) 45%, transparent); border-radius: 16px; padding: 12px 14px; color: var(--ink); cursor: pointer; }
+  .avisos-ini > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .avisos-ini small { font-size: 13px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .avisos-ini .ir { font-weight: 700; font-size: 14px; }
+  .bienv { max-width: 560px; margin: 10px auto 0; display: grid; gap: 14px; }
+  .bienv h2 { margin: 6px 0 0; font: 800 clamp(28px, 7vw, 34px)/1.08 var(--display); letter-spacing: -.02em; }
+  .bienv .sub { margin: -8px 0 0; }
+  .b-ok { margin: 0; display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+  .b-ok > span:last-child { display: grid; gap: 2px; }
+  .b-ok small { color: var(--sub); font-size: 13px; }
+  .b-ico { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--good-suave); color: var(--good); }
+  .b-op { display: grid; gap: 8px; justify-items: start; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 20px; color: var(--ink); cursor: pointer; }
+  .b-op b { font: 800 22px var(--display); }
+  .b-op small { font-size: 14.5px; line-height: 1.45; color: var(--sub); }
+  .b-op-ico { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
+  .b-op.oscura { background: #221a1c; border-color: color-mix(in srgb, var(--red) 45%, #221a1c); color: #f3ece6; box-shadow: 0 20px 40px -22px rgb(20 14 16 / .7); }
+  .b-op.oscura small { color: #e2d6cf; }
+  .b-op.oscura .b-op-ico { background: var(--red); color: var(--sobre-acento); }
   .hack-cab { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 10px 10px 16px; box-shadow: var(--sombra); }
   .hack-nom { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
   .hack-nom b { font: 700 18px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -713,9 +847,9 @@
   @media (max-width: 520px) { .como li { padding: 10px; } .como small { display: none; } }
   .n-movil { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .pasos { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 0; }
-  .pasos li { display: flex; gap: 14px; position: relative; padding: 0 0 18px; }
-  .pasos li:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: var(--line2); }
-  .pasos li.hecho:not(:last-child)::before { background: var(--red); }
+  .pasos > li { display: flex; gap: 14px; position: relative; padding: 0 0 18px; }
+  .pasos > li:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: var(--line2); }
+  .pasos > li.hecho:not(:last-child)::before { background: var(--red); }
   .num { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; font: 700 15px var(--texto); background: var(--card2); border: 2px solid var(--line2); color: var(--sub); }
   .hecho .num { background: var(--red); border-color: var(--red); color: var(--sobre-acento); }
   .p-txt { display: grid; gap: 4px; justify-items: start; padding-top: 4px; min-width: 0; }

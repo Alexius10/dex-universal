@@ -254,7 +254,8 @@ export function reforzarJefe(p, t0, cfg, semilla, aux) {
   const t = structuredClone(t0);
   const propios = t0.con_movimientos ? t0.equipo.map(m => m.movimientos ?? []) : [];
   // Número de Pokémon
-  const n = tr.pokemon ? Math.max(2, Math.min(6, tr.pokemon)) : t.equipo.length;
+  // v0.72: el número es un mínimo; un jefe nunca pierde Pokémon (antes el rival de 6 bajaba a 5 con «Difícil»)
+  const n = tr.pokemon ? Math.max(t.equipo.length, Math.min(6, tr.pokemon)) : t.equipo.length;
   while (t.equipo.length > n) {
     const min = Math.min(...t.equipo.map(m => m.nivel));
     t.equipo.splice(t.equipo.findIndex(m => m.nivel === min), 1);
