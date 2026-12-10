@@ -1,4 +1,5 @@
 <script>
+  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   // Aleatorio de salvajes, entrenadores, iniciales y regalos (parte de los datos originales; semilla reproducible)
   import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales } from '../lib/aleatorio.js';
   import { azarAprendizaje } from '../lib/aleatorioMovs.js';
@@ -19,7 +20,7 @@
     if (!secciones.length && !movs) { error = 'Marca al menos una opción.'; return; }
     const tocados = secciones.filter(s => JSON.stringify(ix.p[s] ?? []) !== JSON.stringify(hack.base[s] ?? []));
     const nombres = { zonas: 'Pokémon salvajes', entrenadores: 'entrenadores', regalos: 'iniciales y regalos' };
-    if (tocados.length && !confirm(`Ya hay cambios en: ${tocados.map(s => nombres[s]).join(', ')}. El aleatorio parte del juego original y los sustituye. ¿Seguir?`)) return;
+    if (tocados.length && !await confirmar({ titulo: '¿Sustituir tus cambios?', texto: 'El aleatorio parte del juego original y sustituye lo que hayas cambiado en estas secciones. Se guarda una copia antes.', lista: tocados.map(s => nombres[s]), si: 'Aplicar' })) return;
     ocupado = true;
     try {
       await ed.copia('Antes del aleatorio');
@@ -52,6 +53,7 @@
         fragua = { dificultad: mem };
       }
       await ed.aplicarTodo(porSeccion, {}, fragua);
+      avisar('Aleatorio aplicado', { deshacer: () => ed.deshacer() });
       msg = `Hecho con la semilla ${sem}. Con la misma semilla y las mismas opciones sale lo mismo.`;
     } catch (e) { error = e.message; }
     ocupado = false;
@@ -60,7 +62,7 @@
 
 <details class="azar" class:solo open={solo}>
   <summary>Aleatorio</summary>
-  <p class="nota">Cambia cada Pokémon por otro de fuerza parecida (estadísticas base totales ±10 %), sin legendarios. En los salvajes, dentro de cada zona la misma especie pasa siempre a la misma. Los líderes, el Alto Mando y el Campeón reciben Pokémon de su tipo; el rival lleva la línea del inicial nuevo. Parte del juego original: se aplica antes de la dificultad y de los retoques.</p>
+  <p class="nota">Cambia cada Pokémon por otro de fuerza parecida (estadísticas base totales ±10 %), sin legendarios.</p><details class="mas-info"><summary>Más información</summary><p>En los salvajes, dentro de cada zona la misma especie pasa siempre a la misma. Los líderes, el Alto Mando y el Campeón reciben Pokémon de su tipo; el rival lleva la línea del inicial nuevo. Parte del juego original: se aplica antes de la dificultad y de los retoques.</p></details>
   <div class="opc">
     {#if hay('zonas')}<label class="chk"><input type="checkbox" bind:checked={salv} /> Pokémon salvajes</label>{/if}
     {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={ent} /> Entrenadores</label>{/if}

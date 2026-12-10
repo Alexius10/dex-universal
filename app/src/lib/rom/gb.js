@@ -517,7 +517,7 @@ export function escribirGB(buffer, base, editado) {
       for (let k = 1; k <= n; k++) { const bl = leerBloque(d, gen, o.evos, k - 1); ini = Math.min(ini, bl.ini); todos.push(pend.get(k)?.bloque ?? d.slice(bl.ini, bl.fin)); }
       const total = todos.reduce((t, b) => t + b.length, 0), fin = (banco + 1) * BANCO;
       if (ini < banco * BANCO || ini + total > fin) {
-        for (const b of bloquesEvo) noAplicados.push(`${b.nombre}: movimientos por nivel y evoluciones no caben (faltan ${ini + total - fin} bytes en total; acorta algunas listas).`);
+        for (const b of bloquesEvo) noAplicados.push(`${b.nombre}: movimientos por nivel y evoluciones no caben en la ROM; acorta algunas listas de movimientos por nivel.`);
       } else {
         const nuevo = new Uint8Array(fin - ini);
         let q = 0;
@@ -525,7 +525,7 @@ export function escribirGB(buffer, base, editado) {
         poner(ini, nuevo);
         libre.delete(banco); libreIni.delete(banco);
         for (const b of bloquesEvo) ok.add(b.i);
-        cambios.push(`Movimientos por nivel y evoluciones recolocados juntos (${total} de ${fin - ini} bytes)`);
+        cambios.push('Movimientos por nivel y evoluciones reorganizados para que quepan');
       }
     }
     for (const b of bloquesEvo) {

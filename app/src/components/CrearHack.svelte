@@ -1,4 +1,5 @@
 <script>
+  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   import EditorEquipo from './EditorEquipo.svelte';
   import Icono from './Icono.svelte';
   import Cambios from './Cambios.svelte';
@@ -51,7 +52,7 @@
     await empezar(f, r.crc);
   }
   async function quitarRom(r) {
-    if (!confirm(`¿Quitar «${r.juego}» (${r.archivo}) de este dispositivo?\n\nTus hacks no se borran; para generar uno de ellos tendrás que volver a elegir la ROM.`)) return;
+    if (!await confirmar({ titulo: `¿Quitar «${r.juego}» de este dispositivo?`, texto: `Se quita ${r.archivo}. Tus hacks no se borran, pero para generar uno tendrás que volver a elegir la ROM.`, si: 'Quitar', peligro: true })) return;
     await borrarRom(r.crc); await refrescarRoms();
   }
 
@@ -240,6 +241,7 @@
       try { localStorage.removeItem(clave); } catch { /* no disponible */ }
       const n = r.filter((t, i) => !retocado[i] && JSON.stringify(t) !== JSON.stringify(baseEntMap.get(t.id))).length;
       const nr = retocado.filter(Boolean).length;
+      avisar('Dificultad aplicada', { deshacer: () => ed.deshacer() });
       difMsg = `Aplicado a ${n} entrenadores (${r.filter((t, i) => !retocado[i] && (difModo === 'tramos' ? tramoCristal(t) != null : esJefe(t))).length} jefes).${nr ? ` ${nr === 1 ? 'Un entrenador retocado a mano se ha dejado' : `${nr} entrenadores retocados a mano se han dejado`} como estaba${nr === 1 ? '' : 'n'}.` : ''} Revisa los equipos y retoca lo que quieras.`;
     } catch (e) { error = e.message; }
     guardandoEnt = false;
@@ -283,13 +285,12 @@
   let seccion = $state(null);
   // Qué secciones del hack corresponden a cada pantalla (para «Volver al original» de la pantalla entera)
   const SEC_HIJO = { entrenadores: ['entrenadores'], salvajes: ['zonas'], objetos: ['objetos_mapa', 'tiendas'], regalos: ['regalos'] };
-  let confirmaSec = $state(null);
   const secHijo = $derived((SEC_HIJO[seccion] ?? []).filter(x => (hack?.hijo[x] ?? []).length));
-  $effect(() => { seccion; confirmaSec = null; });
-  async function resetSeccion(ss) {
-    if (confirmaSec !== seccion) { confirmaSec = seccion; return; }
-    confirmaSec = null; editando = null; editandoZ = null;
-    try { await ed.restaurarSecciones(ss); } catch (e) { error = e.message; }
+  async function resetSeccion(ss, titulo) {
+    const n = ss.reduce((t, x) => t + (hack?.hijo[x] ?? []).length, 0);
+    if (!await confirmar({ titulo: `¿Volver al original en ${titulo}?`, texto: `Se quitan ${n === 1 ? 'el cambio' : `los ${n} cambios`} de esta sección. Podrás deshacerlo justo después.`, si: 'Volver al original' })) return;
+    editando = null; editandoZ = null;
+    try { await ed.restaurarSecciones(ss); avisar(`${titulo}: vuelta al original`, { deshacer: () => ed.deshacer() }); } catch (e) { error = e.message; }
   }
   const abrir = k => { seccion = k; editando = null; editandoZ = null; window.scrollTo?.({ top: 0 }); };
   const hackId = $derived(hack?.hijo.manifiesto.id ?? null);
@@ -321,6 +322,16 @@
     ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
     ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'sustituir', t: 'Sustituir', d: 'Convierte un Pokémon o movimiento en otro' }] : []),
   ] : []);
+  // Grupos de la pantalla del hack (v0.71)
+  const GRUPO_DE = { rapido: 'herr', aleatorio: 'herr', dificultad: 'herr', actualizar: 'herr', bloque: 'herr', plantillas: 'herr', sustituir: 'herr', nivel: 'reglas', categorias: 'reglas', evoluciones: 'reglas', nuzlocke: 'reglas', jefes: 'revisar', guia: 'revisar', dex: 'revisar' };
+  const ORDEN = ['rapido', 'aleatorio', 'dificultad', 'actualizar', 'bloque', 'plantillas', 'sustituir', 'nivel', 'categorias', 'evoluciones', 'nuzlocke', 'cambios', 'jefes', 'guia', 'dex'];
+  const grupos = $derived(hack ? [
+    { k: 'herr', t: 'Herramientas', d: 'Muchos cambios de una vez' },
+    { k: 'reglas', t: 'Reglas del juego', d: 'Cómo se juega la partida' },
+    { k: 'revisar', t: 'Revisar', d: 'Antes de generar' },
+  ].map(g => ({ ...g, lista: [...herramientas, { k: 'cambios', t: 'Cambios', d: nCambios ? 'Lista de cambios, copias y resumen para compartir' : 'Copias de seguridad y duplicar' }]
+    .filter(x => (GRUPO_DE[x.k] ?? (x.k === 'cambios' ? 'revisar' : 'herr')) === g.k)
+    .sort((a, b) => ORDEN.indexOf(a.k) - ORDEN.indexOf(b.k)) })).filter(g => g.lista.length) : []);
   const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
 </script>
 
@@ -387,7 +398,7 @@
     {/if}
     {#if !seccion}
       <Buscador {ix} {abrirFicha} irA={(k, q = '') => { abrir(k); if (k === 'entrenadores') buscaEnt = q; if (k === 'salvajes') buscaZona = q; }} />
-      <h2 class="grupo">Qué quieres cambiar</h2>
+      <h2 class="grupo">Editar<small>Datos del juego, uno a uno</small></h2>
       <div class="teselas">
         {#each secciones as x (x.k)}
           <button class="tesela" onclick={() => (x.ir ? irVista(x.ir) : abrir(x.k))}>
@@ -397,21 +408,22 @@
           </button>
         {/each}
       </div>
-      {#if herramientas.length}
-        <h2 class="grupo">Herramientas</h2>
+      {#each grupos as g (g.k)}
+        <h2 class="grupo">{g.t}<small>{g.d}</small></h2>
         <div class="teselas herr">
-          {#each herramientas as x (x.k)}
+          {#each g.lista as x (x.k)}
             <button class="tesela" onclick={() => abrir(x.k)}>
               <span class="t-ico"><Icono n={x.k} tam={24} /></span>
               <span class="t-txt"><b>{x.t}</b><small>{x.d}</small></span>
+              {#if x.k === 'cambios' && nCambios}<span class="t-cambios" title="Cambios en el hack">{nCambios}</span>{/if}
             </button>
           {/each}
         </div>
-      {/if}
+      {/each}
       {#if espacioEnt}
         <div class="espacio" class:lleno={usadoEnt > espacioEnt}>
           <div class="medidor"><span style:width="{Math.min(100, (usadoEnt / espacioEnt) * 100)}%"></span></div>
-          <small>Espacio para equipos de entrenadores: {usadoEnt > espacioEnt ? `te pasas en ${usadoEnt - espacioEnt} bytes` : `queda el ${Math.round((1 - usadoEnt / espacioEnt) * 100)} %`}</small>
+          <small>Espacio para equipos de entrenadores: {usadoEnt > espacioEnt ? `no caben todos` : `${Math.round((1 - usadoEnt / espacioEnt) * 100)} % libre`}</small>
         </div>
       {/if}
       <details class="que-se">
@@ -426,7 +438,7 @@
       {#key seccion}<div class="entra">
       <div class="sec-cab">
         <h2 class="sec-tit"><span class="t-ico"><Icono n={seccion} tam={24} /></span>{info?.t ?? ''}</h2>
-        {#if secHijo.length}<button class="reset-sec" class:confirma={confirmaSec === seccion} onclick={() => resetSeccion(secHijo)}><Icono n="original" tam={16} grosor={2} />{confirmaSec === seccion ? 'Pulsa otra vez para confirmar' : 'Volver al original'}</button>{/if}
+        {#if secHijo.length}<button class="reset-sec" onclick={() => resetSeccion(secHijo, info?.t ?? '')}><Icono n="original" tam={16} grosor={2} />Volver al original</button>{/if}
       </div>
       {#key hack.hijo.manifiesto.id}
       {#if seccion === 'entrenadores'}
@@ -436,7 +448,8 @@
         {#if espacioEnt}
           <div class="espacio" class:lleno={usadoEnt > espacioEnt}>
             <div class="medidor"><span style="width: {Math.min(100, (usadoEnt / espacioEnt) * 100)}%"></span></div>
-            <small>{usadoEnt > espacioEnt ? `Los equipos ocupan ${usadoEnt - espacioEnt} bytes más de los que caben: quita Pokémon, objetos o movimientos a algunos entrenadores.` : `Espacio para equipos: quedan ${espacioEnt - usadoEnt} bytes. Cada Pokémon ocupa 2, +1 con objeto y +4 con movimientos propios.${espacioBanco && espacioEnt > espacioBanco ? (usadoEnt > espacioBanco ? ' Los equipos no caben en su sitio original: al generar la ROM se trasladan a un banco libre.' : ` Si pasan de ${espacioBanco} bytes, al generar la ROM se trasladan a un banco libre.`) : ''}`}</small>
+            <small>{usadoEnt > espacioEnt ? `No caben todos los equipos: quita Pokémon, objetos o movimientos a algunos entrenadores.` : `Espacio para equipos: ${Math.round((1 - usadoEnt / espacioEnt) * 100)} % libre (caben unos ${Math.floor((espacioEnt - usadoEnt) / 2)} Pokémon más).`}</small>
+            <details class="mas-info"><summary>Más información</summary><p>{usadoEnt > espacioEnt ? `Te pasas en ${usadoEnt - espacioEnt} bytes.` : `Quedan ${espacioEnt - usadoEnt} bytes.`} Cada Pokémon ocupa 2 bytes, 1 más si lleva objeto y 4 más si tiene movimientos propios.{espacioBanco && espacioEnt > espacioBanco ? (usadoEnt > espacioBanco ? ' Los equipos ya no caben en su sitio original: al generar la ROM se mueven a una zona libre.' : ` Si pasan de ${espacioBanco} bytes, al generar la ROM se mueven a una zona libre.`) : ''}</p></details>
           </div>
         {/if}
       {:else}
@@ -470,7 +483,7 @@
         {:else}<li class="sub">Ningún entrenador.</li>{/each}
       </ul>
       {#if listaEnt.length > 150}<p class="nota">Se muestran 150 de {listaEnt.length}; usa el buscador.</p>{/if}
-      {#if !sinCombate}<p class="nota">Los combates en pareja que el juego prepara con dos entrenadores distintos (o con un compañero tuyo) se deciden en los eventos del juego, no aquí. Si dejas uno de esos entrenadores en individual, el juego podría seguir planteándolo como doble.</p>{/if}
+      {#if !sinCombate}<p class="nota">Los combates en pareja que el juego prepara con dos entrenadores distintos (o con un compañero tuyo) se deciden en los eventos del juego, no aquí.</p><details class="mas-info"><summary>Más información</summary><p>Si dejas uno de esos entrenadores en individual, el juego podría seguir planteándolo como doble.</p></details>{/if}
     {/if}
 
       {:else if seccion === 'salvajes'}
@@ -556,7 +569,7 @@
                 </fieldset>
               {/each}
             </div>
-            <p class="nota">Potencia: se aplica a sus ataques de daño (los de estado no cuentan); 0 en la máxima es sin límite. Si no hay ataques en ese margen, se usan los más cercanos. Pokémon nuevos: de su tipo para líderes y Alto Mando; variados para el rival, los ejecutivos y Rojo; sin legendarios. Objetos competitivos: Restos para el as y, para el resto, potenciadores de tipo, Garra Rápida, Periscopio, Polvo Brillo, Cinta Focus…</p>
+            <p class="nota">Potencia: se aplica a sus ataques de daño (los de estado no cuentan); 0 en la máxima es sin límite.</p><details class="mas-info"><summary>Más información</summary><p>Si no hay ataques en ese margen, se usan los más cercanos. Pokémon nuevos: de su tipo para líderes y Alto Mando; variados para el rival, los ejecutivos y Rojo; sin legendarios. Objetos competitivos: Restos para el as y, para el resto, potenciadores de tipo, Garra Rápida, Periscopio, Polvo Brillo, Cinta Focus…</p></details>
             <div class="dif-fila">
               <label>Semilla<input type="number" min="0" step="1" bind:value={difSemilla} aria-label="Semilla de la dificultad" /></label>
               <button class="sec" onclick={() => { difSemilla = Math.floor(Math.random() * 1e6); }}>Otra semilla</button>
@@ -665,7 +678,8 @@
   @media (max-width: 480px) { .cambios-n { display: none; } .n-movil { display: inline; } .base-txt { display: none; } }
   .hack-cab { margin-top: 6px; }
   /* Teselas de secciones y herramientas */
-  .hack h2.grupo { font-size: 15px; color: var(--sub); font-family: var(--texto); font-weight: 600; margin: 22px 2px 10px; letter-spacing: 0; }
+  .hack h2.grupo { display: flex; flex-direction: column; gap: 1px; font: 700 19px/1.2 var(--display); color: var(--ink); margin: 26px 2px 10px; letter-spacing: -.01em; }
+  .hack h2.grupo small { font: 500 13.5px var(--texto); color: var(--sub); letter-spacing: 0; }
   .teselas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
   @media (max-width: 520px) { .teselas { grid-template-columns: 1fr 1fr; } }
   .tesela { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: var(--r); padding: 14px; min-height: 112px; cursor: pointer; box-shadow: var(--sombra); transition: border-color var(--t-rapida), transform var(--t-rapida) var(--curva), background-color var(--t-rapida); }
@@ -690,7 +704,6 @@
   .sec-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
   .reset-sec { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line2); background: none; color: var(--sub); border-radius: 10px; min-height: 36px; padding: 0 10px; font: 600 13px var(--texto); cursor: pointer; }
   .reset-sec:hover { color: var(--red2); border-color: var(--red); }
-  .reset-sec.confirma { color: var(--sobre-acento); background: var(--red); border-color: var(--red); }
   .como { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .como li { display: grid; gap: 4px; justify-items: start; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); position: relative; }
   .como li:not(:last-child)::after { content: ''; position: absolute; right: -7px; top: 50%; width: 6px; height: 6px; border-top: 2px solid var(--line2); border-right: 2px solid var(--line2); transform: translateY(-50%) rotate(45deg); }
@@ -713,14 +726,13 @@
   .que-se summary { display: flex; align-items: center; gap: 10px; color: var(--sub); }
   .que-se .nota { margin: 0 16px 14px; }
 
-  .espacio { display: grid; gap: 4px; margin: 4px 0 10px; }
+  .espacio { display: grid; gap: 4px; margin: 14px 0 10px; }
   .espacio .medidor { height: 8px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line); overflow: hidden; }
   .espacio .medidor span { display: block; height: 100%; background: linear-gradient(90deg, var(--ambar), var(--red)); }
   .espacio.lleno .medidor span { background: var(--red); }
   .espacio small { font-size: 13px; color: var(--sub); }
   .espacio.lleno small { color: var(--red2); }
   .dif { margin: 4px 0 12px; }
-  .dif summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
   .dif-fila { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 8px 0; }
   .dif-fila label:not(.chk) { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
   .dif-fila input[type=number] { width: 110px; padding: 8px; border: 1px solid var(--line2); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card); min-height: 42px; }
@@ -751,8 +763,6 @@
   .biblio .nom { display: grid; flex: 1; line-height: 1.25; }
   .biblio small { color: var(--sub); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .prim-mini { background: var(--red) !important; border-color: var(--red) !important; color: var(--sobre-acento) !important; }
-  .sel { position: relative; overflow: hidden; display: inline-block; }
-  .sel input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .guardar { font-size: 14px; color: var(--sub); margin-top: 6px; }
   .resultado h3 { margin: 0 0 10px; }
   .aviso-bloque { margin-top: 10px; padding: 10px; border-radius: 10px; background: color-mix(in srgb, #e0a100 14%, transparent); }

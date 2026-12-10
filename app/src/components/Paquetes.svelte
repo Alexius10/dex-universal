@@ -1,4 +1,5 @@
 <script>
+  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   import { VERSION } from '../lib/version.js';
   import { COLOR_JUEGO } from '../lib/juegos-color.js';
   // Colores claros (Amarillo, Oro…): texto oscuro encima para que se lea
@@ -33,13 +34,13 @@
     nombreNuevo = '';
   }
   // Quitar pide confirmación; si otros datos dependen de este (copias editables, hacks), se quitan también
-  function quitar(p) {
+  async function quitar(p) {
     const id = p.manifiesto.id;
     const dep = [];
     const buscar = x => { for (const h of importados) if (h.manifiesto.extiende === x && !dep.includes(h)) { dep.push(h); buscar(h.manifiesto.id); } };
     buscar(id);
-    const txt = `¿Quitar «${p.manifiesto.nombre}» de este dispositivo?` + (dep.length ? `\n\nTambién se quitarán ${dep.length === 1 ? 'esta copia, que depende' : `estas ${dep.length} copias, que dependen`} de él: ${dep.map(h => h.manifiesto.nombre).join(', ')}.` : '') + '\n\nNo se puede deshacer.';
-    if (!confirm(txt)) return;
+    const ok = await confirmar({ titulo: `¿Quitar «${p.manifiesto.nombre}» de este dispositivo?`, texto: (dep.length ? `También se quitarán ${dep.length === 1 ? 'esta copia, que depende' : `estas ${dep.length} copias, que dependen`} de él.` : '') + ' No se puede deshacer.', lista: dep.map(h => h.manifiesto.nombre), si: 'Quitar', peligro: true });
+    if (!ok) return;
     borrar([...dep.reverse().map(h => h.manifiesto.id), id]);
   }
   async function copiar() {

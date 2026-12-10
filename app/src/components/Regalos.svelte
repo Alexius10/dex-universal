@@ -95,7 +95,7 @@
 </ul>
 {#if error}<p class="error">{error}</p>{/if}
 {#if msg}<p class="ok">{msg}</p>{/if}
-<p class="nota">Los textos del juego no cambian: el Prof. Elm, por ejemplo, seguirá diciendo el nombre del inicial original. Si cambias el Huevo, el Prof. Elm no reconocerá al Pokémon que nace y no te dará la Piedraeterna. El Shuckle de Ciudad Orquídea, el Huevo Raro y el Spearow de Kenya los da el código del juego o dependen de la especie, así que no se cambian aquí.</p>
+<p class="nota">Los textos del juego no cambian: el Prof. Elm, por ejemplo, seguirá diciendo el nombre del inicial original.</p><details class="mas-info"><summary>Más información</summary><p>Si cambias el Huevo, el Prof. Elm no reconocerá al Pokémon que nace y no te dará la Piedraeterna. El Shuckle de Ciudad Orquídea, el Huevo Raro y el Spearow de Kenya los da el código del juego o dependen de la especie, así que no se cambian aquí.</p></details>
 
 <style>
   .reg { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }

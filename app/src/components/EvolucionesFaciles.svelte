@@ -1,4 +1,5 @@
 <script>
+  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   // Cambiar de golpe las evoluciones por intercambio (imposibles jugando solo) y, si se quiere, las de amistad,
   // por evolución a un nivel o con una piedra. Valores propuestos por Claude; el usuario los cambia antes de aplicar.
   let { ix, ed, solo = false } = $props();
@@ -41,6 +42,7 @@
     guardando = true;
     try {
       await ed.guardarVarios('especies', [...porEsp.values()]);
+      avisar(`${elegidas.length} evoluciones cambiadas`, { deshacer: () => ed.deshacer() });
       msg = `Cambiadas ${elegidas.length} evoluciones. Puedes revisarlas en la ficha de cada Pokémon.`;
       filas = filas.filter(f => !f.marcada);
     } catch (e) { error = e.message; }
@@ -51,7 +53,7 @@
 <details class="evf" class:solo open={solo}>
   <summary>Evoluciones por intercambio y amistad</summary>
   {#if filas.length}
-    <p class="nota">Cambia las marcadas por evolución a un nivel o con una piedra. Las de intercambio vienen marcadas; las de amistad se pueden hacer jugando, márcalas si quieres simplificarlas. Los valores son una propuesta: cámbialos antes de aplicar. Si un Pokémon tiene dos evoluciones, usa una piedra para una de ellas: con dos por nivel solo saldría siempre la primera.</p>
+    <p class="nota">Cambia las marcadas por evolución a un nivel o con una piedra.</p><details class="mas-info"><summary>Más información</summary><p>Las de intercambio vienen marcadas; las de amistad se pueden hacer jugando, márcalas si quieres simplificarlas. Los valores son una propuesta: cámbialos antes de aplicar. Si un Pokémon tiene dos evoluciones, usa una piedra para una de ellas: con dos por nivel solo saldría siempre la primera.</p></details>
     <ul>
       {#each filas as f, i (f.de + f.k)}
         <li>

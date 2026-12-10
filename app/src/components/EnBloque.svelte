@@ -1,4 +1,5 @@
 <script>
+  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   // Cambios en bloque (v0.49): captura, huevos y niveles de los salvajes para todo el juego de una vez.
   // Captura y huevos se calculan sobre el valor del juego base (aplicar dos veces no acumula); los niveles se suman a los actuales.
   let { ix, ed, hack } = $props();
@@ -10,7 +11,7 @@
   let fCaptura = $state('2'), fHuevo = $state('2'), dNivel = $state(0);
   let ocupado = $state(false), msg = $state(''), error = $state('');
 
-  async function hacer(f) { msg = ''; error = ''; ocupado = true; try { msg = await f(); } catch (e) { error = e.message; } ocupado = false; }
+  async function hacer(f) { msg = ''; error = ''; ocupado = true; try { msg = await f(); avisar('Cambio aplicado', { deshacer: () => ed.deshacer() }); } catch (e) { error = e.message; } ocupado = false; }
 
   const captura = () => hacer(async () => {
     const k = Number(fCaptura);

@@ -307,14 +307,14 @@ export function escribirEntrenadores2(d, poner, base, editado, { ixEsp, ixMov, i
     const banco = bancoVacio(d);
     const tras = espacioTraslado(d, L);
     if (banco >= 0 && tras != null && total <= tras) {
-      try { trasladar(d, poner, L, bloques, reservar, banco); cambios.push(`Entrenadores: los equipos se han trasladado a un banco libre de la ROM (${total} bytes)`); return { cambios, noAplicados }; }
+      try { trasladar(d, poner, L, bloques, reservar, banco); cambios.push('Entrenadores: los equipos se han movido a una zona libre de la ROM para que quepan'); return { cambios, noAplicados }; }
       catch (e) { noAplicados.push(`Entrenadores: no se pudieron trasladar los equipos (${e.message}).`); cambios.length = 0; return { cambios, noAplicados }; }
     }
   }
   if (total > max) {
     // No cabe: no se escribe ningún equipo, y se dice cuánto sobra
     const cap = Math.max(max, espacioTraslado(d, L) ?? 0);
-    noAplicados.push(`Entrenadores: los equipos nuevos ocupan ${total - cap} bytes más de los que caben en la ROM. Quita Pokémon, objetos o movimientos a algunos entrenadores.`);
+    noAplicados.push(`Entrenadores: los equipos nuevos no caben en la ROM (sobran ${total - cap} bytes). Quita Pokémon, objetos o movimientos a algunos entrenadores.`);
     cambios.length = 0;
     return { cambios, noAplicados };
   }

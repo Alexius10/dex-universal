@@ -1,4 +1,5 @@
 <script>
+  import { confirmar as preguntar, avisar } from '../lib/dialogo.svelte.js';
   // Pantalla de Cambios (v0.43): todo lo que el hack cambia respecto al juego base, por secciones,
   // con un resumen «antes → ahora» y la opción de devolver cada cosa (o una sección entera) al original.
   import Icono from './Icono.svelte';
@@ -91,26 +92,26 @@
   const celdas = $derived(Object.entries(hack.hijo.tabla_tipos ?? {}).flatMap(([a, f]) => Object.entries(f).map(([d, v]) => ({ a, d, v, b: hack.base.tabla_tipos?.[a]?.[d] ?? 1 }))));
   const eliminados = $derived(Object.values(hack.hijo.eliminar ?? {}).reduce((n, l) => n + l.length, 0));
 
-  let abiertos = $state({}), confirmar = $state(null), ocupado = $state(false);
+  let abiertos = $state({}), ocupado = $state(false);
   const LIM = 25;
-  async function todoSeccion(s) {
-    if (confirmar !== s) { confirmar = s; return; }
-    ocupado = true; confirmar = null;
-    try { await ed.restaurarSeccion(s); } finally { ocupado = false; }
+  async function todoSeccion(s, titulo) {
+    if (!await preguntar({ titulo: `¿Volver todo al original en ${titulo}?`, texto: 'Se quitan los cambios de esta sección. Podrás deshacerlo justo después.', si: 'Volver al original' })) return;
+    ocupado = true;
+    try { await ed.restaurarSeccion(s); avisar(`${titulo}: vuelta al original`, { deshacer: () => ed.deshacer() }); } finally { ocupado = false; }
   }
   // ---- Deshacer, empezar de nuevo, copias y duplicar (v0.48)
-  let confirmaTodo = $state(false), copias = $state.raw([]), confirmaCopia = $state(null), msg = $state(''), nombreDup = $state('');
+  let copias = $state.raw([]), msg = $state(''), nombreDup = $state('');
   $effect(() => { hack.hijo; let vivo = true; ed.copias().then(c => { if (vivo) copias = c; }); return () => { vivo = false; }; });
   const nReglas = $derived(Object.keys(hack.hijo.reglas ?? {}).length);
   const total = $derived(grupos.reduce((n, g) => n + g.lista.length, 0) + celdas.length + eliminados + nReglas);
   async function empezar() {
-    if (!confirmaTodo) { confirmaTodo = true; return; }
-    confirmaTodo = false; ocupado = true;
+    if (!await preguntar({ titulo: '¿Empezar de nuevo?', texto: 'Se quitan todos los cambios del hack. Antes se guarda una copia de seguridad para que puedas recuperarlo.', si: 'Empezar de nuevo', peligro: true })) return;
+    ocupado = true;
     try { await ed.empezarDeNuevo(); msg = 'Hack vacío otra vez. Lo que tenías está en Copias de seguridad.'; } finally { ocupado = false; }
   }
   async function restaurar(c) {
-    if (confirmaCopia !== c.clave) { confirmaCopia = c.clave; return; }
-    confirmaCopia = null; ocupado = true;
+    if (!await preguntar({ titulo: '¿Restaurar esta copia?', texto: `Se vuelve al estado del ${fecha(c.fecha)}. Lo que hay ahora se guarda antes como copia.`, si: 'Restaurar' })) return;
+    ocupado = true;
     try { await ed.restaurarCopia(c); msg = `Restaurada la copia del ${fecha(c.fecha)}. Lo que había antes también se ha guardado como copia.`; } finally { ocupado = false; }
   }
   // Resumen para compartir (v0.62): texto legible con todo lo que cambia el hack
@@ -166,7 +167,7 @@
   <button class="con-ico" disabled={!ed.nDeshacer || ocupado} onclick={() => ed.deshacer()}><Icono n="deshacer" tam={18} />Deshacer</button>
   <button class="con-ico" disabled={!ed.nRehacer || ocupado} onclick={() => ed.rehacer()}><Icono n="rehacer" tam={18} />Rehacer</button>
   {#if total || nReglas}<button class="con-ico" onclick={() => (verResumen = !verResumen)} aria-expanded={verResumen}><Icono n="copia" tam={18} />Resumen para compartir</button>{/if}
-  {#if total}<button class="con-ico peligro-b" class:confirma={confirmaTodo} disabled={ocupado} onclick={empezar}><Icono n="original" tam={18} />{confirmaTodo ? 'Pulsa otra vez: se borran todos los cambios' : 'Empezar de nuevo'}</button>{/if}
+  {#if total}<button class="con-ico peligro-b" disabled={ocupado} onclick={empezar}><Icono n="original" tam={18} />Empezar de nuevo</button>{/if}
 </div>
 {#if msg}<p class="ok-msg">{msg}</p>{/if}
 {#if verResumen}
@@ -190,7 +191,7 @@
       <span class="g-ico"><Icono n={g.ico} tam={20} /></span>
       <h3>{g.t}</h3>
       <span class="n">{g.lista.length}</span>
-      <button class="todo" class:confirma={confirmar === g.s} disabled={ocupado} onclick={() => todoSeccion(g.s)}>{confirmar === g.s ? 'Pulsa otra vez para confirmar' : 'Volver todo al original'}</button>
+      <button class="todo" disabled={ocupado} onclick={() => todoSeccion(g.s, g.t ?? g.s)}>Volver todo al original</button>
     </header>
     <ul>
       {#each ver as x (x.id)}
@@ -246,7 +247,7 @@
     {#each copias as c (c.clave)}
       <li>
         <div class="txt"><b>{fecha(c.fecha)}</b><small>{c.motivo} · {c.cambios === 1 ? '1 cambio' : `${c.cambios} cambios`}</small></div>
-        <button class="todo" class:confirma={confirmaCopia === c.clave} disabled={ocupado} onclick={() => restaurar(c)}>{confirmaCopia === c.clave ? 'Pulsa otra vez' : 'Restaurar'}</button>
+        <button class="todo" disabled={ocupado} onclick={() => restaurar(c)}>Restaurar</button>
       </li>
     {:else}<li class="vacio-l">Todavía no hay copias.</li>{/each}
   </ul>
@@ -273,7 +274,6 @@
   .barra-c button, .acc-c button { min-height: 40px; }
   .con-ico { display: inline-flex; align-items: center; gap: 6px; }
   .peligro-b { margin-left: auto; }
-  .peligro-b.confirma { color: var(--sobre-acento) !important; background: var(--red) !important; border-color: var(--red) !important; }
   .ok-msg { color: var(--good); font-weight: 600; font-size: 14px; margin: -4px 0 12px; }
   .acc-c { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .vacio-l { color: var(--sub); font-size: 14px; }
@@ -289,7 +289,6 @@
   .grupo h3 { margin: 0; font: 700 16px var(--display); color: var(--ink); }
   .n { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 99px; display: grid; place-items: center; background: var(--warn-suave); color: var(--warn); font: 700 12.5px var(--texto); }
   .todo { margin-left: auto; border: 1px solid var(--line2); background: none; color: var(--sub); border-radius: 10px; min-height: 36px; padding: 0 10px; font: 600 13px var(--texto); cursor: pointer; }
-  .todo.confirma { color: var(--sobre-acento); background: var(--red); border-color: var(--red); }
   ul { list-style: none; margin: 0; padding: 0; }
   li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
   .txt { flex: 1; min-width: 0; display: grid; gap: 2px; }

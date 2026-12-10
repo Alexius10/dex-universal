@@ -18,6 +18,7 @@
   import { leerSavBW, escribirPokemon, plano, escribirMochila, escribirDinero, huecosCaja, anadirAlEquipo } from './lib/sav/bw.js';
   import Mochila from './components/Mochila.svelte';
   import CrearHack from './components/CrearHack.svelte';
+  import Dialogos from './components/Dialogos.svelte';
   import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, generarPID, aplicarIdentidad, plantillaNueva } from './lib/sav/pk5.js';
 
   const VISTAS = [['hack', 'Hack'], ['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['juegos', 'Juegos']];
@@ -488,3 +489,4 @@
     <Paquetes {indice} {importados} {actual} {validacion} {elegir} {importar} {borrar} {crearHack} hijoActivo={edHijo} restaurarEliminado={(s, id) => aplicar(restaurarEliminado(edHijo, s, id))} {nombreBase} {mensaje} />
   {/if}
 </main>
+<Dialogos />

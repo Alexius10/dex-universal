@@ -1,4 +1,5 @@
 <script>
+  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   import { datosRepelente, esRuta29, datosBotiquin } from '../lib/mejoras.js';
   // Herramienta Mejoras del juego (Cristal): límite de nivel y Caramelo Raro infinito (v0.51), Repelente infinito (v0.52).
   import Icono from './Icono.svelte';
@@ -78,7 +79,7 @@
   async function modo(p) {
     if (p === personal) return;
     if (p) await poner({ topes: todos(), final: r.final.tope });
-    else if (confirm('¿Volver a los topes automáticos? Se pierden los topes que has escrito.')) await poner({ topes: {}, final: undefined });
+    else if (await confirmar({ titulo: '¿Volver a los topes automáticos?', texto: 'Se pierden los topes que has escrito. Podrás deshacerlo.', si: 'Volver a automáticos' })) await poner({ topes: {}, final: undefined });
   }
   function tope(id, v, input) {
     if (v === '' || !Number.isFinite(Number(v))) { input.value = r.hitos.find(h => h.id === id)?.tope ?? ''; return; }
@@ -117,7 +118,7 @@
 
 {#if cfg.limite}
   <h3>Topes del límite de nivel</h3>
-  <p class="nota">Tus Pokémon no pueden pasar del tope del siguiente combate importante: dejan de ganar experiencia útil, el Caramelo Raro no hace efecto y la Guardería no los sube. Al ganar ese combate, el tope pasa al siguiente. Si te saltas uno y ganas otro posterior, cuenta el más avanzado.</p>
+  <p class="nota">Tus Pokémon no pueden pasar del tope del siguiente combate importante: dejan de ganar experiencia útil, el Caramelo Raro no hace efecto y la Guardería no los sube.</p><details class="mas-info"><summary>Más información</summary><p>Al ganar ese combate, el tope pasa al siguiente. Si te saltas uno y ganas otro posterior, cuenta el más avanzado.</p></details>
   <div class="modos" role="radiogroup" aria-label="Cómo se fijan los topes">
     <button role="radio" aria-checked={!personal} class:on={!personal} onclick={() => modo(false)}><b>Automático</b><small>Cada tope es el nivel más alto del equipo de ese combate. Se actualizan solos si cambias equipos o dificultad.</small></button>
     <button role="radio" aria-checked={personal} class:on={personal} onclick={() => modo(true)}><b>Personalizado</b><small>Escribes tú cada tope. Empiezan con los automáticos y ya no cambian solos.</small></button>

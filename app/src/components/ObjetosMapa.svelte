@@ -1,4 +1,5 @@
 <script>
+  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   // Objetos del suelo (visibles y ocultos) y tiendas de un hack de Cristal, con las ayudas de Nuzlocke y el aleatorio
   import { azarSuelo, quitarRevivir, ballsPrimeraTienda, REVIVIR } from '../lib/objetosAzar.js';
   import { MAX_TIENDA } from '../lib/rom/objetos2.js';
@@ -45,7 +46,7 @@
   const balls = () => hacer(async () => { await guardar('tiendas', ballsPrimeraTienda($state.snapshot(tiendas), MAX_TIENDA), tiendas); return 'La tienda de Ciudad Cerezo vende Poké Balls desde el principio.'; });
   const azar = () => hacer(async () => {
     const tocados = suelo.filter(x => baseSuelo.get(x.id)?.objeto !== x.objeto).length;
-    if (tocados && !confirm(`Hay ${tocados} objetos del suelo cambiados. El aleatorio parte de los originales y los sustituye. ¿Seguir?`)) return '';
+    if (tocados && !await confirmar({ titulo: '¿Sustituir los objetos del suelo cambiados?', texto: `Has cambiado ${tocados} objetos del suelo. El aleatorio parte de los originales y los sustituye.`, si: 'Sustituir' })) return '';
     const n = await guardar('objetos_mapa', azarSuelo(ix.p, [...baseSuelo.values()], { sinRevivir: sinRev, actual: $state.snapshot(suelo) }), suelo);
     return `Cambiados ${n} objetos del suelo. Las MT, MO y objetos clave no se tocan.`;
   });

@@ -35,7 +35,7 @@
     <span class="mal">{cuenta.intercambio} solo por intercambio</span><span class="duda">{cuenta.sin_datos} sin datos</span>
   </div>
 </div>
-<p class="nota">«Sin datos» no siempre es imposible: puede conseguirse con un encuentro fijo (como Sudowoodo o Lugia), en el Casino, intercambiando con un personaje o por evento, que Fragua todavía no lee. Para hacerlo conseguible, ponlo en una zona de <button class="enlace" onclick={() => ir('salvajes')}>Pokémon salvajes</button> o en un <button class="enlace" onclick={() => ir('regalos')}>regalo</button>. Los de «Solo por intercambio» se arreglan con la herramienta <button class="enlace" onclick={() => ir('evoluciones')}>Evoluciones</button>.</p>
+<p class="nota">«Sin datos» no siempre es imposible: puede conseguirse con un encuentro fijo (como Sudowoodo o Lugia), en el Casino, intercambiando con un personaje o por evento, que Fragua todavía no lee.</p><details class="mas-info"><summary>Más información</summary><p>Para hacerlo conseguible, ponlo en una zona de <button class="enlace" onclick={() => ir('salvajes')}>Pokémon salvajes</button> o en un <button class="enlace" onclick={() => ir('regalos')}>regalo</button>. Los de «Solo por intercambio» se arreglan con la herramienta <button class="enlace" onclick={() => ir('evoluciones')}>Evoluciones</button>.</p></details>
 
 <div class="filtros">
   <select bind:value={filtro} aria-label="Qué Pokémon ver">

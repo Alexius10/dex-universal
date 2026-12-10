@@ -1,4 +1,5 @@
 <script>
+  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   // Plantillas (v0.49): varios ajustes de una vez, en un solo paso (se deshace de una vez y deja copia antes).
   import Icono from './Icono.svelte';
   import { quitarRevivir, ballsPrimeraTienda, REVIVIR } from '../lib/objetosAzar.js';
@@ -30,6 +31,7 @@
       if (!hecho.length) { error = 'Marca al menos un ajuste.'; ocupado = false; return; }
       await ed.copia('Antes de la plantilla Nuzlocke');
       await ed.guardarMuchos(cambios);
+      avisar('Plantilla aplicada', { deshacer: () => ed.deshacer() });
       msg = `Aplicado: ${hecho.join('; ')}. Se deshace de una vez con Deshacer.`;
     } catch (e) { error = e.message; }
     ocupado = false;

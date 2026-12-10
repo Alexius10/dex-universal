@@ -1,4 +1,5 @@
 <script>
+  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   // Actualizar a la regulación actual (v0.57: movimientos; v0.58: Pokémon). Compara cada movimiento con el juego más reciente en que existe
   // y aplica de una vez los campos elegidos. Después se puede retocar uno a uno en Movimientos.
   import { cargarResuelto } from '../lib/datos.js';
@@ -49,6 +50,7 @@
       const lista = utilesE.map(x => aplicarEspecie($state.snapshot(mapa.get(x.id)), x.cambios, elegE));
       await ed.copia('Antes de actualizar los Pokémon');
       await ed.guardarVarios('especies', lista);
+      avisar(`${lista.length} Pokémon actualizados`, { deshacer: () => ed.deshacer() });
       msg = `${lista.length} Pokémon actualizado${lista.length === 1 ? '' : 's'}. Puedes retocarlos uno a uno en Pokémon o deshacerlo todo con Deshacer.`;
     } catch (e) { error = e.message; }
   }
@@ -66,6 +68,7 @@
       const lista = utiles.map(x => aplicarMovimiento($state.snapshot(mapa.get(x.id)), x.cambios, elegidos));
       await ed.copia('Antes de actualizar los movimientos');
       await ed.guardarVarios('movimientos', lista);
+      avisar(`${lista.length} movimientos actualizados`, { deshacer: () => ed.deshacer() });
       msg = `${lista.length} movimiento${lista.length === 1 ? '' : 's'} actualizado${lista.length === 1 ? '' : 's'}. Puedes retocarlos uno a uno en Movimientos o deshacerlo todo con Deshacer.`;
     } catch (e) { error = e.message; }
   }
@@ -135,7 +138,7 @@
       {/if}
       <div class="acciones"><button class="prim" onclick={aplicarE}>Actualizar {utilesE.length} Pokémon</button></div>
     {/if}
-    <p class="nota">Movimientos por nivel: la lista actual sin los ataques que este juego no tiene; si queda más corta que la original, se completa con los originales. Las MO nunca se quitan. Habilidades: solo las que existen en este juego. No se cambian la experiencia que dan, el crecimiento, la captura, los huevos ni las evoluciones{esCristal ? '; en Cristal no hay habilidades ni tipo Hada' : ''}.</p>
+    <p class="nota">Movimientos por nivel: la lista actual sin los ataques que este juego no tiene; si queda más corta que la original, se completa con los originales.</p><details class="mas-info"><summary>Más información</summary><p>Las MO nunca se quitan. Habilidades: solo las que existen en este juego. No se cambian la experiencia que dan, el crecimiento, la captura, los huevos ni las evoluciones{esCristal ? '; en Cristal no hay habilidades ni tipo Hada' : ''}.</p></details>
   {/if}
 </section>
 

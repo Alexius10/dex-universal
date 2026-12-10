@@ -1,4 +1,5 @@
 <script>
+  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   // Hack rápido (v0.62): elegir en una pantalla y aplicar todo de una vez. Parte del juego original en lo que toca.
   import { cargarResuelto } from '../lib/datos.js';
   import { cargarFuentes } from '../lib/actualizar.js';
@@ -20,10 +21,11 @@
       const fuentes = o.regMov || o.regEsp ? await cargarFuentes(id => cargarResuelto(id, importados)) : null;
       const r = calcularHackRapido($state.snapshot(ix.p), hack.base, fuentes, { ...$state.snapshot(o), semilla: sem });
       const tocadas = Object.keys(r.porSeccion).filter(s => JSON.stringify(ix.p[s] ?? []) !== JSON.stringify(hack.base[s] ?? []));
-      if (tocadas.length && !confirm(`Ya hay cambios en: ${tocadas.map(s => NOMBRES[s] ?? s).join(', ')}. El hack rápido parte del juego original en esas secciones y los sustituye. ¿Seguir?`)) { ocupado = false; return; }
+      if (tocadas.length && !await confirmar({ titulo: '¿Sustituir tus cambios?', texto: 'El hack rápido parte del juego original en estas secciones y sustituye lo que hayas cambiado en ellas. Se guarda una copia antes.', lista: tocadas.map(s => NOMBRES[s] ?? s), si: 'Aplicar' })) { ocupado = false; return; }
       await ed.copia('Antes del hack rápido');
       await ed.aplicarTodo(r.porSeccion, r.reglas, r.fragua);
       hecho = r.resumen;
+      avisar('Hack rápido aplicado', { deshacer: () => ed.deshacer() });
     } catch (e) { error = e.message; }
     ocupado = false;
   }
