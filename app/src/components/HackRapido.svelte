@@ -6,7 +6,7 @@
   import { PERFILES } from '../lib/dificultad.js';
   let { ix, ed, hack, importados, irA } = $props();
 
-  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, reg: false, movs: false, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: { limite: true, caramelo: true, repelente: true, correr: true, mt: true } });
+  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, reg: false, movs: false, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: { limite: true, caramelo: true, repelente: true, correr: true, mt: true, texto: true } });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   const hay = s => (hack.base[s] ?? []).length > 0;
   const NOMBRES = { movimientos: 'Movimientos', especies: 'Pokémon', zonas: 'Pokémon salvajes', entrenadores: 'Entrenadores', regalos: 'Iniciales y regalos', objetos_mapa: 'Objetos del suelo', tiendas: 'Tiendas' };
@@ -63,6 +63,7 @@
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.repelente} /> Repelente infinito</label>
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.correr} /> Correr con B</label>
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.mt} /> MT reutilizables</label>
+    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.texto} /> Texto rápido por defecto</label>
   </fieldset>
 {/if}
 

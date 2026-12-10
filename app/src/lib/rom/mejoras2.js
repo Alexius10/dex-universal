@@ -92,3 +92,18 @@ export function escribirJefes2(d, loc, { ia, curas }, poner) {
     if (curas) poner(o, CURAS[tramoClase(c)]);
   }
 }
+
+// Texto rápido por defecto (v0.65, J3 sin tocar las animaciones): DefaultOptions (las opciones de una partida nueva cuando
+// no hay ninguna guardada) pasa de TEXT_DELAY_MED (3) a TEXT_DELAY_FAST (1). Se localiza por la copia que hace
+// TryLoadSaveData.corrupt: ld hl,DefaultOptions / ld de,wOptions / ld bc,8 / call CopyBytes / call ClearClock / ret.
+export function localizarTexto2(d) {
+  const r = todos(d, [0x21, _, _, 0x11, 0xcc, 0xcf, 0x01, 0x08, 0x00, 0xcd, _, _, 0xcd, _, _, 0xc9, _, 0x00, 0x00, 0x01, 0x40]);
+  if (r.length !== 1) return null;
+  const o = r[0], ptr = d[o + 1] | (d[o + 2] << 8);
+  if ((o % BANCO) + 0x4000 + 16 !== ptr) return null;
+  const v = d[o + 16] & 0x07;
+  if (v !== 3 && v !== 1) return null;
+  return { sitio: o + 16, parcheado: v === 1 };
+}
+export const leerTexto2 = d => !!localizarTexto2(d)?.parcheado;
+export function escribirTexto2(d, loc, poner) { if (!loc.parcheado) poner(loc.sitio, [(d[loc.sitio] & ~0x07) | 0x01]); }

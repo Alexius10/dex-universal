@@ -18,7 +18,8 @@
     if (!nuevo.repelente) delete nuevo.repelente;
     if (!nuevo.correr) delete nuevo.correr;
     if (!nuevo.mt) delete nuevo.mt;
-    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !Object.keys(nuevo.topes).length && nuevo.final == null;
+    if (!nuevo.texto) delete nuevo.texto;
+    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !Object.keys(nuevo.topes).length && nuevo.final == null;
     try { await ed.reglaYDatos('parches_cristal', vacio ? null : nuevo, datos, restaurar); return true; } catch (e) { error = e.message; return false; }
   }
 
@@ -86,6 +87,8 @@
     <span><b>Correr con B</b><small>{enBase.correr ? 'La ROM base ya lo lleva.' : 'Manteniendo B pulsado se anda a la velocidad de la bici. No cambia la bici, el surf ni el hielo.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.mt} disabled={!!enBase.mt} onchange={e => poner({ mt: e.currentTarget.checked })} />
     <span><b>MT reutilizables</b><small>{enBase.mt ? 'La ROM base ya lo lleva.' : 'Enseñar una MT ya no la gasta: con una sola puedes enseñarla a todos los Pokémon compatibles.'}</small></span></label>
+  <label class="op"><input type="checkbox" checked={!!cfg.texto} disabled={!!enBase.texto} onchange={e => poner({ texto: e.currentTarget.checked })} />
+    <span><b>Texto rápido por defecto</b><small>{enBase.texto ? 'La ROM base ya lo lleva.' : 'Las partidas nuevas empiezan con la velocidad de texto en Rápido (si ya hay una partida guardada, se mantienen sus opciones). Las animaciones de combate no cambian.'}</small></span></label>
 </div>
 {#if cfg.caramelo && !cfg.limite}<p class="aviso-c"><Icono n="aviso" tam={16} grosor={2.2} />Sin el límite, el Caramelo Raro infinito permite subir a nivel 100 desde el principio.</p>{/if}
 
