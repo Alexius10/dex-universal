@@ -148,7 +148,9 @@ const BAYAS = ['sitrus-berry', 'lum-berry'];
 const APOYO = ['scope-lens', 'bright-powder', 'focus-band', 'kings-rock', 'sitrus-berry', 'lum-berry'];
 // Movimientos de estado útiles, por preferencia: dormir y paralizar primero; luego mejoras según sea físico o especial
 const DORMIR = ['spore', 'sleep-powder', 'hypnosis', 'lovely-kiss', 'sing'];
-const ESTADO_FIS = [...DORMIR, 'glare', 'thunder-wave', 'stun-spore', 'swords-dance', 'belly-drum', 'curse', 'agility', 'meditate', 'sharpen', 'toxic', 'confuse-ray', 'reflect', 'leech-seed', 'double-team'];
+const ESTADO_FIS = [...DORMIR, 'glare', 'thunder-wave', 'stun-spore', 'swords-dance', 'belly-drum', 'toxic', 'agility', 'curse', 'meditate', 'sharpen', 'confuse-ray', 'reflect', 'leech-seed', 'double-team'];
+// Las MO de mapa no se ponen a los jefes en «lógicos» (todos acababan con Fuerza o Vuelo); Surf y Cascada sí
+const MO_MAPA = new Set(['cut', 'fly', 'strength', 'flash', 'whirlpool', 'rock-smash']);
 const ESTADO_ESP = [...DORMIR, 'glare', 'thunder-wave', 'stun-spore', 'amnesia', 'growth', 'recover', 'soft-boiled', 'milk-drink', 'moonlight', 'morning-sun', 'synthesis', 'toxic', 'confuse-ray', 'light-screen', 'leech-seed', 'double-team'];
 // Ataques con turno de carga o de recarga, o que dependen de repetirse: valen menos al elegir
 const PESO = { 'hyper-beam': 0.6, 'solar-beam': 0.55, 'sky-attack': 0.5, 'skull-bash': 0.5, 'razor-wind': 0.5, dig: 0.85, fly: 0.85, thrash: 0.9, outrage: 0.9, 'petal-dance': 0.9, rollout: 0.4, 'fury-cutter': 0.4, 'ice-ball': 0.4, 'hyper-fang': 1, present: 0, magnitude: 0.7 };
@@ -185,7 +187,8 @@ export function movimientosJefe(e, nivel, movs, { modo = 'logicos', mt = true, p
   const valor = id => pot(id) * ((movs.get(id).precision ?? 100) / 100) * (stab(id) ? 1.5 : 1) * (PESO[id] ?? 1);
   const fisico = (e?.stats?.ataque ?? 0) >= (e?.stats?.at_esp ?? 0);
   // Maldición solo para los que no son de tipo Fantasma (en ellos resta PS)
-  const ESTADO_BUENO = (fisico ? ESTADO_FIS : ESTADO_ESP).filter(id => id !== 'curse' || !e.tipos.includes('ghost'));
+  // (y solo para los lentos: baja la Velocidad)
+  const ESTADO_BUENO = (fisico ? ESTADO_FIS : ESTADO_ESP).filter(id => id !== 'curse' || (!e.tipos.includes('ghost') && (e?.stats?.velocidad ?? 100) < 70));
   const elegidos = [], tipos = new Set();
   if (modo === 'aleatorios') {
     const d = barajar(dano, rnd), s = barajar(estado, rnd);
@@ -195,10 +198,18 @@ export function movimientosJefe(e, nivel, movs, { modo = 'logicos', mt = true, p
     if (s.length && (elegidos.length < 3 || rnd() < 0.5)) elegidos.push(s[0]);
     for (const id of [...d, ...s]) if (elegidos.length < 4 && !elegidos.includes(id)) elegidos.push(id);
   } else {
-    const d = [...dano].sort((a, b) => valor(b) - valor(a));
-    for (const id of d) if (elegidos.length < 3 && !tipos.has(movs.get(id).tipo)) { elegidos.push(id); tipos.add(movs.get(id).tipo); }
-    for (const id of d) if (elegidos.length < 3 && !elegidos.includes(id)) elegidos.push(id);
-    const s = ESTADO_BUENO.find(id => estado.includes(id)) ?? estado[estado.length - 1];
+    // Para cada hueco, entre los ataques casi tan buenos como el mejor (88 % o más) se elige al azar: así no llevan todos lo mismo
+    const sinMO = dano.filter(id => !MO_MAPA.has(id));
+    const d = [...(sinMO.length ? sinMO : dano)].sort((a, b) => valor(b) - valor(a));
+    const escoger = lista => { if (!lista.length) return null; const top = valor(lista[0]); const c = lista.filter(id => valor(id) >= top * 0.88); return c[Math.floor(rnd() * c.length)]; };
+    while (elegidos.length < 3) {
+      const id = escoger(d.filter(x => !elegidos.includes(x) && !tipos.has(movs.get(x).tipo))) ?? escoger(d.filter(x => !elegidos.includes(x)));
+      if (!id) break;
+      elegidos.push(id); tipos.add(movs.get(id).tipo);
+    }
+    // un movimiento de estado solo si es de los útiles; si no, otro ataque
+    const utiles = ESTADO_BUENO.filter(id => estado.includes(id)).slice(0, 3);
+    const s = utiles.length ? utiles[Math.floor(rnd() * utiles.length)] : null;
     if (s) elegidos.push(s);
     for (const id of [...d, ...estado]) if (elegidos.length < 4 && !elegidos.includes(id)) elegidos.push(id);
   }

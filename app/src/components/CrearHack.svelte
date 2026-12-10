@@ -7,6 +7,7 @@
   import Plantillas from './Plantillas.svelte';
   import Actualizar from './Actualizar.svelte';
   import HackRapido from './HackRapido.svelte';
+  import Jefes from './Jefes.svelte';
   import EnBloque from './EnBloque.svelte';
   import Guia from './Guia.svelte';
   import Obtenibles from './Obtenibles.svelte';
@@ -306,7 +307,7 @@
     ...((ix.p.regalos ?? []).length ? [{ k: 'regalos', t: 'Iniciales y regalos', d: `${(ix.p.regalos ?? []).length} Pokémon`, c: nSec('regalos') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
-    ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: 'Regulación, aleatorio, dificultad y mejoras en una pantalla' }] : []),
+    ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: 'Regulación, aleatorio, dificultad y mejoras en una pantalla' }, { k: 'jefes', t: 'Resumen de jefes', d: 'Todos los jefes en orden de partida' }] : []),
     ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Rutas, jefes, objetos y tiendas' }] : []),
     ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué se puede conseguir y cómo' }] : []),
     { k: 'plantillas', t: 'Plantillas', d: 'Nuzlocke en un toque' },
@@ -633,6 +634,8 @@
         <Plantillas {ix} {ed} />
       {:else if seccion === 'bloque'}
         <EnBloque {ix} {ed} {hack} />
+      {:else if seccion === 'jefes'}
+        <Jefes {ix} irA={(k, q = '') => { abrir(k); if (k === 'entrenadores') buscaEnt = q; }} />
       {:else if seccion === 'rapido'}
         <HackRapido {ix} {ed} {hack} {importados} irA={k => (seccion = k)} />
       {:else if seccion === 'actualizar'}
