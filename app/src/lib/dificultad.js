@@ -299,3 +299,6 @@ export function reforzarJefe(p, t0, cfg, semilla, aux) {
   t.n_pokemon = t.equipo.length;
   return t;
 }
+
+/** Huella de un texto (para la memoria de la dificultad: saber si un equipo se ha retocado a mano después) */
+export const hashTexto = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h; };

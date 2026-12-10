@@ -26,7 +26,7 @@
   import { contarCambios, cargarResuelto } from '../lib/datos.js';
   import { listarRoms, guardarRom, leerRomGuardada, borrarRom } from '../lib/biblioteca.js';
   import { tamEntrenador2 } from '../lib/rom/entrenadores2.js';
-  import { aplicarDificultad, esJefe, PERFILES, TRAMOS, tramoCristal } from '../lib/dificultad.js';
+  import { aplicarDificultad, esJefe, PERFILES, TRAMOS, tramoCristal, hashTexto } from '../lib/dificultad.js';
   // hack: { hijo, base } si el juego activo es una copia editable de una ROM leída; si no, null
   let { abrirFicha, ix, ed, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
 
@@ -187,13 +187,15 @@
   const TRAMOS_DEF = PERFILES.dificil.jefes.tramos;
   let difModo = $state('tramos'), difPerfil = $state('personal'), difSemilla = $state(Math.floor(Math.random() * 1e6));
   let difJ = $state({ movimientos: 'logicos', mt: true, tramos: structuredClone(TRAMOS_DEF) });
+  // Se carga al entrar en Dificultad (y al cambiar de hack): así refleja también lo que haya aplicado el Hack rápido
   let difCargado = null;
   $effect(() => {
     const id = hack?.hijo.manifiesto.id;
-    if (!id || difCargado === id) return;
-    difCargado = id;
-    const c = hack.hijo.fragua?.difCfg;
-    if (c) { difPct = c.porcentaje; difEvo = c.evolucionar; difModo = c.modo; difPerfil = c.perfil ?? 'personal'; difSemilla = c.semilla; if (c.jefes) difJ = structuredClone(c.jefes); }
+    const c = hack?.hijo.fragua?.difCfg;
+    const clave = `${id}|${seccion === 'dificultad'}|${JSON.stringify(c ?? null)}`;
+    if (!id || difCargado === clave || seccion !== 'dificultad') return;
+    difCargado = clave;
+    if (c) { difPct = c.porcentaje; difEvo = c.evolucionar; difModo = c.modo; difPerfil = c.perfil ?? 'personal'; difSemilla = c.semilla; if (c.jefes) difJ = structuredClone($state.snapshot(c.jefes)); }
   });
   function perfil(k) {
     difPerfil = k;
@@ -206,7 +208,6 @@
   // aplicarla otra vez no acumule, se guarda en este dispositivo, por entrenador, de qué equipo partió y qué
   // resultado dio: si un entrenador sigue igual que aquel resultado, se vuelve a partir de su equipo de origen;
   // si se ha retocado a mano después, se deja como está (el retoque manda).
-  const hashTexto = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h; };
   async function aplicarDif() {
     difMsg = ''; error = '';
     const pct = Number(difPct);

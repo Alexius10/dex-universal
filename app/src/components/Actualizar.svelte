@@ -11,8 +11,8 @@
   let campos = $state(Object.fromEntries(Object.keys(CAMPOS_MOV).map(k => [k, true])));
   let verLista = $state(false);
 
-  const propuesta = $derived(fuentes ? proponerMovimientos(ix.p, fuentes, { porMovimiento }) : []);
-  const elegidos = $derived(new Set(Object.keys(campos).filter(k => campos[k] && (k !== 'categoria' || porMovimiento))));
+  const propuesta = $derived(fuentes ? proponerMovimientos(ix.p, fuentes, { porMovimiento, probabilidad: esCristal }) : []);
+  const elegidos = $derived(new Set(Object.keys(campos).filter(k => campos[k] && (k !== 'categoria' || porMovimiento) && (k !== 'probabilidad' || esCristal))));
   const utiles = $derived(propuesta.map(x => ({ ...x, cambios: x.cambios.filter(c => elegidos.has(c.campo)) })).filter(x => x.cambios.length));
   const porCampo = $derived(Object.fromEntries(Object.keys(CAMPOS_MOV).map(k => [k, propuesta.filter(x => x.cambios.some(c => c.campo === k)).length])));
 
@@ -40,6 +40,7 @@
   const utilesE = $derived(propE.map(ajustar).map(x => ({ ...x, cambios: Object.fromEntries(Object.entries(x.cambios).filter(([k, v]) => v && elegE.has(k))) })).filter(x => Object.keys(x.cambios).length));
   const porCampoE = $derived(Object.fromEntries(Object.keys(CAMPOS_ESP).map(k => [k, propE.map(ajustar).filter(x => x.cambios[k]).length])));
   const nomMov = id => ix.p.movimientos.find(m => m.id === id)?.nombre ?? id;
+  const nomHab = h => `${ix.p.habilidades?.find(x => x.id === h.id)?.nombre ?? h.id}${h.oculta ? ' (oculta)' : ''}`;
   const lista3 = a => a.length <= 3 ? a.map(nomMov).join(', ') : `${a.slice(0, 3).map(nomMov).join(', ')} y ${a.length - 3} más`;
   async function aplicarE() {
     error = ''; msg = '';
@@ -80,8 +81,8 @@
     <fieldset class="campos">
       <legend>Qué actualizar</legend>
       {#each Object.entries(CAMPOS_MOV) as [k, t] (k)}
-        {@const off = k === 'categoria' && !porMovimiento}
-        <label class:off><input type="checkbox" bind:checked={campos[k]} disabled={off} /> {t} <small>{off ? (esCristal ? 'activa antes Físico/Especial' : 'este juego la decide el tipo') : `${porCampo[k]} cambian`}</small></label>
+        {@const off = (k === 'categoria' && !porMovimiento) || (k === 'probabilidad' && !esCristal)}
+        <label class:off><input type="checkbox" bind:checked={campos[k]} disabled={off} /> {t} <small>{k === 'probabilidad' && !esCristal ? 'en este juego aún no se puede guardar' : off ? (esCristal ? 'activa antes Físico/Especial' : 'este juego la decide el tipo') : `${porCampo[k]} cambian`}</small></label>
       {/each}
     </fieldset>
     <p class="resumen"><b>{utiles.length}</b> movimiento{utiles.length === 1 ? '' : 's'} cambia{utiles.length === 1 ? '' : 'n'} con lo elegido.</p>
@@ -109,7 +110,9 @@
     <fieldset class="campos">
       <legend>Qué actualizar</legend>
       {#each Object.entries(CAMPOS_ESP) as [k, t] (k)}
-        <label><input type="checkbox" bind:checked={camposE[k]} /> {t} <small>{porCampoE[k]} cambian</small></label>
+        {#if k !== 'habilidades' || (ix.p.habilidades ?? []).length}
+          <label><input type="checkbox" bind:checked={camposE[k]} /> {t} <small>{porCampoE[k]} cambian</small></label>
+        {/if}
       {/each}
       <label class="sub-op"><input type="checkbox" bind:checked={soloAnadir} disabled={!camposE.maquinas} /> MT: solo añadir, no quitar <small>las MT actuales son más restrictivas (por ejemplo, Tóxico solo para los de tipo Veneno)</small></label>
     </fieldset>
@@ -123,6 +126,7 @@
             <li><b>{x.nombre}</b> <small>({x.de})</small>
               {#if c.stats}<span>{Object.entries(c.stats).map(([k, [a, b]]) => `${nombreStat(k)} ${a} → ${b}`).join(' · ')}</span>{/if}
               {#if c.tipos}<span>Tipo: {c.tipos[0].map(nombreTipo).join('/')} → {c.tipos[1].map(nombreTipo).join('/')}</span>{/if}
+              {#if c.habilidades}<span>Habilidades: {c.habilidades[0].map(nomHab).join(', ')} → {c.habilidades[1].map(nomHab).join(', ')}</span>{/if}
               {#if c.nivel}<span>Por nivel: {c.nivel.mas.length ? `aprende ${lista3(c.nivel.mas)}` : 'cambian los niveles'}{c.nivel.menos.length ? `; deja ${lista3(c.nivel.menos)}` : ''}</span>{/if}
               {#if c.maquinas}<span>MT/MO: {c.maquinas.mas.length ? `+ ${lista3(c.maquinas.mas)}` : ''}{c.maquinas.mas.length && c.maquinas.menos.length ? '; ' : ''}{c.maquinas.menos.length ? `− ${lista3(c.maquinas.menos)}` : ''}</span>{/if}
             </li>
@@ -131,7 +135,7 @@
       {/if}
       <div class="acciones"><button class="prim" onclick={aplicarE}>Actualizar {utilesE.length} Pokémon</button></div>
     {/if}
-    <p class="nota">Movimientos por nivel: la lista actual sin los ataques que este juego no tiene; si queda más corta que la original, se completa con los originales. Las MO nunca se quitan. No se cambian la experiencia que dan, el crecimiento, la captura, los huevos ni las evoluciones{esCristal ? '; en Cristal no hay habilidades ni tipo Hada' : ''}.</p>
+    <p class="nota">Movimientos por nivel: la lista actual sin los ataques que este juego no tiene; si queda más corta que la original, se completa con los originales. Las MO nunca se quitan. Habilidades: solo las que existen en este juego. No se cambian la experiencia que dan, el crecimiento, la captura, los huevos ni las evoluciones{esCristal ? '; en Cristal no hay habilidades ni tipo Hada' : ''}.</p>
   {/if}
 </section>
 

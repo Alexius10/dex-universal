@@ -35,10 +35,11 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
 
 /**
  * Cambios propuestos para los movimientos del hack.
- * p: paquete resuelto del hack; porMovimiento: true si el juego guarda la categoría por movimiento.
+ * p: paquete resuelto del hack; porMovimiento: true si el juego guarda la categoría por movimiento; probabilidad: false si el
+ * escritor de ese juego no sabe guardar la probabilidad del efecto (por ahora solo Cristal la guarda).
  * Devuelve [{ id, nombre, de, cambios: [{ campo, antes, despues }] }]
  */
-export function proponerMovimientos(p, fuentes, { porMovimiento }) {
+export function proponerMovimientos(p, fuentes, { porMovimiento, probabilidad = true }) {
   const tipos = new Set((p.tipos ?? []).map(t => t.id));
   const catTipo = new Map((p.tipos ?? []).map(t => [t.id, t.categoria]));
   const out = [];
@@ -58,7 +59,7 @@ export function proponerMovimientos(p, fuentes, { porMovimiento }) {
       if (efectiva !== a.categoria) poner('categoria', m.categoria ?? null, a.categoria);
     }
     const pa = m.efecto?.probabilidad, pn = a.efecto?.probabilidad;
-    if (num(pa) && num(pn)) poner('probabilidad', pa, pn);
+    if (probabilidad && num(pa) && num(pn)) poner('probabilidad', pa, pn);
     if (cambios.length) out.push({ id: m.id, nombre: m.nombre, de: f.de, cambios });
   }
   return out;
@@ -76,7 +77,7 @@ export function aplicarMovimiento(m, cambios, campos) {
 }
 
 // ---------- Pokémon (v0.58)
-// Estadísticas base y tipos: del juego más reciente que tiene la especie. Los tipos que el juego no tiene (Hada en 2.ª-5.ª gen)
+// Estadísticas base, tipos y habilidades: del juego más reciente que tiene la especie. Los tipos que el juego no tiene (Hada en 2.ª-5.ª gen)
 // se quitan; si no queda ninguno, se dejan los originales.
 // Movimientos por nivel («moderna + rellenar», decisión del usuario): la lista moderna con sus niveles, sin los movimientos
 // que el juego no tiene; si queda más corta que la original, se añaden los de la original que falten (con su nivel) hasta
@@ -85,8 +86,8 @@ export function aplicarMovimiento(m, cambios, campos) {
 // MT, MO y tutores: compatible si lo aprende (por nivel, MT o tutor) en el juego más reciente que tiene la especie y en el que
 // ese movimiento se enseña con MT o tutor; si ninguno lo enseña, se deja como estaba. Las MO solo se añaden (nunca se quitan, para no bloquear la partida).
 // No se tocan: experiencia que da (la fórmula moderna es otra), crecimiento, captura, huevos ni evoluciones.
-export const CAMPOS_ESP = { stats: 'Estadísticas', tipos: 'Tipos', nivel: 'Movimientos por nivel', maquinas: 'MT, MO y tutores' };
-const STATS = { ps: 'PS', ataque: 'Ataque', defensa: 'Defensa', at_esp: 'At. Esp.', def_esp: 'Def. Esp.', velocidad: 'Velocidad' };
+export const CAMPOS_ESP = { stats: 'Estadísticas', tipos: 'Tipos', habilidades: 'Habilidades', nivel: 'Movimientos por nivel', maquinas: 'MT, MO y tutores' };
+const STATS = { ps: 'PS', ataque: 'Ataque', defensa: 'Defensa', at_esp: 'At. Esp.', def_esp: 'Def. Esp.', especial: 'Especial', velocidad: 'Velocidad' };
 export const nombreStat = k => STATS[k] ?? k;
 
 function indiceFuentes(fuentes) {
@@ -104,6 +105,7 @@ export function proponerEspecies(p, fuentes) {
   const idx = indiceFuentes(fuentes);
   const tipos = new Set((p.tipos ?? []).map(t => t.id));
   const movs = new Set((p.movimientos ?? []).map(m => m.id));
+  const habs = new Set((p.habilidades ?? []).map(h => h.id));
   const mts = (p.maquinas ?? []).filter(m => m.movimiento);
   const esMO = new Map(mts.map(m => [m.movimiento, /^hm/.test(m.id)]));
   const tutores = (p.tutores_gb ?? []).map(t => t.movimiento ?? t).filter(Boolean);
@@ -117,12 +119,26 @@ export function proponerEspecies(p, fuentes) {
     const m = f.esp.get(e.id), cambios = {};
     // estadísticas
     const st = {};
-    for (const k of Object.keys(e.stats ?? {})) if (Number.isFinite(m.stats?.[k]) && m.stats[k] !== e.stats[k]) st[k] = [e.stats[k], m.stats[k]];
+    // en 1.ª gen hay un solo Especial: se toma el Ataque Especial actual
+    const valorMod = k => (k === 'especial' ? m.stats?.especial ?? m.stats?.at_esp : m.stats?.[k]);
+    for (const k of Object.keys(e.stats ?? {})) if (Number.isFinite(valorMod(k)) && valorMod(k) !== e.stats[k]) st[k] = [e.stats[k], valorMod(k)];
     if (Object.keys(st).length) cambios.stats = st;
     // tipos
     let t = (m.tipos ?? []).filter(x => tipos.has(x));
     if (!t.length) t = e.tipos;
     if (t.join() !== (e.tipos ?? []).join()) cambios.tipos = [e.tipos, t];
+    // habilidades (3.ª gen en adelante): las actuales que existen en este juego; la oculta solo si el juego tiene ese hueco.
+    // Si no queda ninguna normal (Gengar tiene ahora Cuerpo Maldito, que no existe en 3.ª gen), se dejan las originales
+    if (Array.isArray(e.habilidades) && e.habilidades.length && Array.isArray(m.habilidades)) {
+      const hayOculta = e.habilidades.some(h => h.oculta);
+      const normales = m.habilidades.filter(h => !h.oculta && habs.has(h.id)).map(h => ({ id: h.id, oculta: false }));
+      const oculta = hayOculta ? m.habilidades.filter(h => h.oculta && habs.has(h.id)).map(h => ({ id: h.id, oculta: true })) : [];
+      if (normales.length) {
+        const nueva = [...normales.slice(0, 2), ...(oculta.length ? oculta.slice(0, 1) : e.habilidades.filter(h => h.oculta))];
+        const clave = l => l.map(h => `${h.id}${h.oculta ? '*' : ''}`).join();
+        if (clave(nueva) !== clave(e.habilidades)) cambios.habilidades = [e.habilidades, nueva];
+      }
+    }
     // movimientos por nivel
     const orig = e.aprendizaje?.nivel ?? [];
     let nuevo = (m.aprendizaje?.nivel ?? []).filter(([, id]) => movs.has(id)).map(([l, id]) => [l > 0 ? l : nivelEvo.get(e.id) ?? 1, id]);
@@ -165,6 +181,7 @@ export function aplicarEspecie(e, cambios, campos) {
   const n = structuredClone(e);
   if (campos.has('stats') && cambios.stats) for (const [k, [, v]] of Object.entries(cambios.stats)) n.stats[k] = v;
   if (campos.has('tipos') && cambios.tipos) n.tipos = [...cambios.tipos[1]];
+  if (campos.has('habilidades') && cambios.habilidades) n.habilidades = structuredClone(cambios.habilidades[1]);
   if (campos.has('nivel') && cambios.nivel) n.aprendizaje = { ...n.aprendizaje, nivel: cambios.nivel.lista.map(x => [...x]) };
   if (campos.has('maquinas') && cambios.maquinas) n.aprendizaje = { ...n.aprendizaje, maquinas: [...cambios.maquinas.maquinas], tutor: [...cambios.maquinas.tutor] };
   return n;

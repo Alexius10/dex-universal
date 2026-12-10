@@ -7,7 +7,7 @@
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales } from './aleatorio.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
-import { aplicarDificultad, PERFILES } from './dificultad.js';
+import { aplicarDificultad, PERFILES, hashTexto } from './dificultad.js';
 import { datosRepelente } from './mejoras.js';
 
 /**
@@ -63,8 +63,13 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   // 3 Dificultad
   const pf = PERFILES[o.perfil];
   let reglaJefes;
+  // Memoria de la dificultad (como la herramienta Dificultad): el equipo de partida y la huella del resultado, para que al
+  // volver a aplicar la dificultad se parta de antes de ella y no se acumule
+  let memoria = null;
   if (pf && (pf.porcentaje || pf.jefes) && entrenadores.length) {
+    const antes = entrenadores;
     entrenadores = aplicarDificultad(p, entrenadores, { porcentaje: pf.porcentaje, evolucionar: true, jefes: pf.jefes, semilla: o.semilla });
+    memoria = Object.fromEntries(entrenadores.map((t, i) => [t.id, { h: hashTexto(JSON.stringify(t)), o: antes[i] }]));
     reglaJefes = pf.jefes && (pf.jefes.ia || pf.jefes.curas) ? { ia: !!pf.jefes.ia, curas: !!pf.jefes.curas } : null;
     resumen.push(`Dificultad: ${pf.nombre}`);
   }
@@ -73,6 +78,16 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   const reglas = {};
   if (reglaJefes !== undefined) reglas.jefes_cristal = reglaJefes;
   const mj = o.mejoras ?? {};
+  // Lo que marca el hack rápido es lo que queda: si antes había Repelente infinito y ahora no, los objetos y tiendas que
+  // tocó vuelven a como en el original
+  if (!mj.repelente && p0.reglas?.parches_cristal?.repelente && !base.reglas?.parches_cristal?.repelente) {
+    const dr = datosRepelente(structuredClone(base), original);
+    if (dr) {
+      const ids = s => new Set(dr[s].map(x => x.id));
+      for (const s of ['objetos_mapa', 'tiendas']) { const i = ids(s); p[s] = (p[s] ?? []).map(x => (i.has(x.id) ? structuredClone(original(s, x.id)) : x)); toca.add(s); }
+    }
+  }
+  const quitarMejoras = !Object.values(mj).some(Boolean) && !!p0.reglas?.parches_cristal && !base.reglas?.parches_cristal;
   if (Object.values(mj).some(Boolean)) {
     const pc = { limite: !!mj.limite, caramelo: !!mj.caramelo, topes: {} };
     if (mj.repelente) {
@@ -90,6 +105,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
     reglas.parches_cristal = pc;
     resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr con B', mj.mt && 'MT reutilizables'].filter(Boolean).join(', ')}`);
   }
+  if (quitarMejoras) reglas.parches_cristal = null;
   const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));
-  return { porSeccion, reglas, fragua: { difCfg: pf?.jefes ? { porcentaje: pf.porcentaje, evolucionar: true, modo: 'tramos', perfil: o.perfil, semilla: o.semilla, jefes: pf.jefes } : undefined }, resumen };
+  return { porSeccion, reglas, fragua: { dificultad: toca.has('entrenadores') ? memoria ?? {} : undefined, difCfg: pf?.jefes ? { porcentaje: pf.porcentaje, evolucionar: true, modo: 'tramos', perfil: o.perfil, semilla: o.semilla, jefes: pf.jefes } : undefined }, resumen };
 }

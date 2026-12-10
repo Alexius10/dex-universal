@@ -23,8 +23,10 @@
     ocupado = true;
     try {
       await ed.copia('Antes del aleatorio');
+      // Todo en un solo paso de deshacer (v0.64)
       const rnd = generador(sem), b = hack.base;
-      const p = ix.p;
+      const p = $state.snapshot(ix.p);
+      const porSeccion = {};
       let iniciales = null;
       if (secciones.includes('regalos')) {
         const r = azarRegalos(p, b.regalos, rnd);
@@ -32,16 +34,24 @@
         // Si los entrenadores no entran en el aleatorio, se ajusta igualmente al rival (desde los iniciales actuales)
         const actuales = new Map((p.regalos ?? []).map(x => [x.id, x]));
         const desdeActual = new Map(r.filter(x => x.inicial).map(x => [actuales.get(x.id)?.especie ?? x.especie, x.especie]));
-        await ed.guardarVarios('regalos', r);
-        if (!secciones.includes('entrenadores')) { const rv = rivalConIniciales(p, p.entrenadores ?? [], desdeActual); if (rv.length) await ed.guardarVarios('entrenadores', rv); }
+        porSeccion.regalos = r;
+        if (!secciones.includes('entrenadores')) { const rv = rivalConIniciales(p, p.entrenadores ?? [], desdeActual); if (rv.length) porSeccion.entrenadores = rv; }
       }
-      if (secciones.includes('zonas')) await ed.guardarVarios('zonas', azarSalvajes(p, b.zonas, rnd));
-      if (secciones.includes('entrenadores')) await ed.guardarVarios('entrenadores', azarEntrenadores(p, b.entrenadores, rnd, { iniciales }));
+      if (secciones.includes('zonas')) porSeccion.zonas = azarSalvajes(p, b.zonas, rnd);
+      if (secciones.includes('entrenadores')) porSeccion.entrenadores = azarEntrenadores(p, b.entrenadores, rnd, { iniciales });
       if (movs) {
         // con su propia semilla derivada, para no cambiar lo que sale en el resto con la misma semilla
-        const r = azarAprendizaje($state.snapshot(ix.p), { ...$state.snapshot(mo), umbral: Number(mo.umbral) || 0, pctStab: Number(mo.pctStab) || 0, pctEstado: Number(mo.pctEstado) || 0 }, generador(sem ^ 0x5eed));
-        await ed.guardarVarios('especies', r);
+        porSeccion.especies = azarAprendizaje(p, { ...$state.snapshot(mo), umbral: Number(mo.umbral) || 0, pctStab: Number(mo.pctStab) || 0, pctEstado: Number(mo.pctEstado) || 0 }, generador(sem ^ 0x5eed));
       }
+      // Los entrenadores que cambia el aleatorio salen de la memoria de la dificultad: la próxima vez se parte de ellos
+      // (antes se tomaban por retocados a mano y la dificultad no los tocaba)
+      let fragua = null;
+      if (porSeccion.entrenadores) {
+        const mem = { ...($state.snapshot(hack.hijo.fragua?.dificultad) ?? {}) };
+        for (const t of porSeccion.entrenadores) delete mem[t.id];
+        fragua = { dificultad: mem };
+      }
+      await ed.aplicarTodo(porSeccion, {}, fragua);
       msg = `Hecho con la semilla ${sem}. Con la misma semilla y las mismas opciones sale lo mismo.`;
     } catch (e) { error = e.message; }
     ocupado = false;
