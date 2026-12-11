@@ -73,7 +73,7 @@ export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null } = {}
   const lineas = iniciales ? [...iniciales].map(([de, a]) => [linea(ctx, de), a]) : [];
   return entrenadores.map(t0 => {
     const t = structuredClone(t0);
-    if (!t.equipo?.length) return t;
+    if (!t.equipo?.length || t.sin_uso) return t;
     if (!porNombre.has(t.nombre)) porNombre.set(t.nombre, new Map());
     const mapa = porNombre.get(t.nombre);
     let tipo = null;

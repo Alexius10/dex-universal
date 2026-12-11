@@ -598,6 +598,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     const td = await cargar(F.entrenadores);
     // Nombres: el archivo de texto con tantas entradas como entrenadores (en GBA van dentro de cada registro)
     let nomEnt = vista ? vista.textos('entrenadores').map(propio) : [];
+    const clasesEnt = vista ? vista.textos('clasesEnt').map(propio) : [];
+    const sinAcentos = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     for (let i = 0; i < txt.length && !nomEnt.length; i++) {
       if (u16(txt[i], F.gen === 4 ? 0 : 2) !== td.length) continue;
       try { const t = decod(txt[i]); if (t.filter(x => /^[\p{L} .'&-]{2,}$/u.test(x)).length > td.length / 2) nomEnt = t; } catch { /* otro archivo */ }
@@ -628,6 +630,19 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
             };
           });
         }
+      }
+      if (vista) {
+        // v0.80: clase del entrenador y marca de jefe (líderes, Alto Mando, Campeón, rival, jefe del Team Rocket)
+        const cl = clasesEnt[d[1]];
+        if (cl) ent.clase = cl;
+        // Registros sin usar: sin nombre ni clase, o con el equipo de relleno que dejó el juego (un Ekans de nivel 5;
+        // en Rojo Fuego son 100, casi todos entrenadores de Hoenn que vienen del código de Rubí/Zafiro)
+        const relleno = ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
+        if (!nomEnt[i] || relleno) { ent.sin_uso = !cl || relleno || (!nomEnt[i] && ent.equipo?.length <= 1); if (ent.sin_uso || !nomEnt[i]) ent.nombre = ent.sin_uso ? `Sin usar (n.º ${i})` : `${cl} (n.º ${i})`; }
+        const k = sinAcentos(cl ?? '').toUpperCase();
+        const jefe = /^(LIDER|LIDERESA|ALTO MANDO|CAMPEON|CAMPEONA|RIVAL|JEFE|BOSS|LEADER|ELITE FOUR|CHAMPION)$/.test(k) && !ent.sin_uso;
+        const maxN = Math.max(0, ...(ent.equipo ?? []).map(m => m.nivel));
+        ent.jefe = jefe ? { tramo: /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) } : null;
       }
       entrenadores.push(ent);
     });

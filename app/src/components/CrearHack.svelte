@@ -31,7 +31,7 @@
   import { contarCambios, cargarResuelto } from '../lib/datos.js';
   import { listarRoms, guardarRom, leerRomGuardada, borrarRom } from '../lib/biblioteca.js';
   import { tamEntrenador2 } from '../lib/rom/entrenadores2.js';
-  import { aplicarDificultad, esJefe, PERFILES, TRAMOS, tramoCristal, hashTexto } from '../lib/dificultad.js';
+  import { aplicarDificultad, esJefe, PERFILES, tramosDe, tramoJefe, hashTexto } from '../lib/dificultad.js';
   // hack: { hijo, base } si el juego activo es una copia editable de una ROM leída; si no, null
   let { abrirFicha, ix, ed, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
 
@@ -61,8 +61,8 @@
 
   // Versión del lector de ROMs: un juego leído con una versión anterior se puede volver a leer para tener
   // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30, objetos y tiendas desde v0.33, probabilidad de efectos desde v0.34, regalos desde v0.35, más espacio para entrenadores desde v0.37). Los cambios del hack no se tocan.
-  const LECTOR = 9; // 8: ciclos de huevo (v0.49); 9: Pokémon salvajes de 3.ª gen (v0.79)
-  const RELEER = { cristal: 8, frlg: 9, e: 9 }; // versión del lector mínima con todos los datos de cada juego
+  const LECTOR = 10; // 8: ciclos de huevo (v0.49); 9: Pokémon salvajes de 3.ª gen (v0.79); 10: clases y jefes de 3.ª gen (v0.80)
+  const RELEER = { cristal: 8, frlg: 10, e: 10 }; // versión del lector mínima con todos los datos de cada juego
   const desactualizado = $derived(!!hack && RELEER[hack.base.manifiesto.juego_base] != null && (hack.base.manifiesto.lectura?.lector ?? 1) < RELEER[hack.base.manifiesto.juego_base]);
   let intentadoAct = null;
   async function actualizarBase(file, crcConocido = null) {
@@ -177,6 +177,7 @@
   const MIN = { individual: 1, doble: 2, triple: 3, rotatorio: 3 };
   let buscaEnt = $state(''), soloEsp = $state(false), guardandoEnt = $state(false), editando = $state(null);
   // En 1.ª y 2.ª generación no hay combates dobles
+  const esCristal = $derived(hack?.base.manifiesto.juego_base === 'cristal');
   const sinCombate = $derived(['cristal', 'oro-plata', 'amarillo', 'rojo-azul'].includes(hack?.base.manifiesto.juego_base));
   // Cristal: los equipos comparten un espacio fijo en la ROM; se muestra cuánto queda
   const espacioEnt = $derived(hack?.base.manifiesto.lectura?.espacio_entrenadores ?? null);
@@ -186,14 +187,19 @@
   const ents = $derived(ix.p.entrenadores ?? []);
   const cuenta = $derived(Object.fromEntries(TODOS.map(([k]) => [k, ents.filter(t => t.combate === k).length])));
   const baseEnt = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
+  // 3.ª gen: la clase va aparte del nombre («Líder» + «Brock»)
+  const nombreCompleto = t => (t.clase && !t.nombre.startsWith(t.clase) && !t.sin_uso ? `${t.clase} ${t.nombre}` : t.nombre);
+  let verSinUso = $state(false);
+  const nSinUso = $derived(ents.filter(t => t.sin_uso).length);
   const listaEnt = $derived.by(() => {
     const q = buscaEnt.trim().toLowerCase();
-    return ents.filter(t => (q ? t.nombre.toLowerCase().includes(q) || String(t.indice) === q || t.equipo.some(m => nombreEsp(m.especie).toLowerCase() === q) : !soloEsp || t.combate !== 'individual' || baseEnt.get(t.id)?.combate !== 'individual' || JSON.stringify(baseEnt.get(t.id)?.equipo) !== JSON.stringify(t.equipo)));
+    return ents.filter(t => (verSinUso || !t.sin_uso) && (q ? t.nombre.toLowerCase().includes(q) || (t.clase ?? '').toLowerCase().includes(q) || String(t.indice) === q || t.equipo.some(m => nombreEsp(m.especie).toLowerCase() === q) : !soloEsp || t.combate !== 'individual' || baseEnt.get(t.id)?.combate !== 'individual' || JSON.stringify(baseEnt.get(t.id)?.equipo) !== JSON.stringify(t.equipo)));
   });
   // ---- Dificultad automática (de momento, Cristal): se calcula desde el juego original
   let difPct = $state(20), difEvo = $state(true), difJefes = $state(true), difMsg = $state('');
   // v0.59: perfiles y jefes por tramos. La configuración se guarda en el hack (fragua.difCfg)
   const TRAMOS_DEF = PERFILES.dificil.jefes.tramos;
+  const TRAMOS = $derived(tramosDe(hack?.base.manifiesto.juego_base));
   let difModo = $state('tramos'), difPerfil = $state('personal'), difSemilla = $state(Math.floor(Math.random() * 1e6));
   let difJ = $state({ movimientos: 'logicos', mt: true, tramos: structuredClone(TRAMOS_DEF) });
   // Se carga al entrar en Dificultad (y al cambiar de hack): así refleja también lo que haya aplicado el Hack rápido
@@ -273,13 +279,13 @@
       const nuevo = {};
       r.forEach((t, i) => { nuevo[t.id] = retocado[i] ? guardado[t.id] : { h: hashTexto(JSON.stringify(t)), o: origen[i] }; });
       await ed.copia('Antes de aplicar la dificultad');
-      const jc = difModo === 'tramos' && (jefesCfg.ia || jefesCfg.curas) ? { ia: !!jefesCfg.ia, curas: !!jefesCfg.curas } : null;
+      const jc = esCristal && difModo === 'tramos' && (jefesCfg.ia || jefesCfg.curas) ? { ia: !!jefesCfg.ia, curas: !!jefesCfg.curas } : null;
       await ed.reglaYDatos('jefes_cristal', jc, { entrenadores: r }, [], { dificultad: nuevo, difCfg: { porcentaje: pct, evolucionar: difEvo, modo: difModo, perfil: difPerfil, nombre: propioDe(difPerfil)?.nombre, semilla, jefes: difModo === 'tramos' ? jefesCfg : null } });
       try { localStorage.removeItem(clave); } catch { /* no disponible */ }
       const n = r.filter((t, i) => !retocado[i] && JSON.stringify(t) !== JSON.stringify(baseEntMap.get(t.id))).length;
       const nr = retocado.filter(Boolean).length;
       avisar('Dificultad aplicada', { deshacer: () => ed.deshacer() });
-      difMsg = `Aplicado a ${n} entrenadores (${r.filter((t, i) => !retocado[i] && (difModo === 'tramos' ? tramoCristal(t) != null : esJefe(t))).length} jefes).${nr ? ` ${nr === 1 ? 'Un entrenador retocado a mano se ha dejado' : `${nr} entrenadores retocados a mano se han dejado`} como estaba${nr === 1 ? '' : 'n'}.` : ''} Revisa los equipos y retoca lo que quieras.`;
+      difMsg = `Aplicado a ${n} entrenadores (${r.filter((t, i) => !retocado[i] && (difModo === 'tramos' ? tramoJefe(t) != null : esJefe(t))).length} jefes).${nr ? ` ${nr === 1 ? 'Un entrenador retocado a mano se ha dejado' : `${nr} entrenadores retocados a mano se han dejado`} como estaba${nr === 1 ? '' : 'n'}.` : ''} Revisa los equipos y retoca lo que quieras.`;
     } catch (e) { error = e.message; }
     guardandoEnt = false;
   }
@@ -363,7 +369,7 @@
     ...((ix.p.movimientos ?? []).length ? [{ k: 'actualizar', t: 'Regulación actual', d: 'Movimientos y Pokémon como en los juegos recientes' }] : []),
     ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'aleatorio', t: 'Aleatorio', d: (ix.p.regalos ?? []).length ? 'Salvajes, entrenadores, iniciales' : 'Salvajes, entrenadores, movimientos' }] : []),
     ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activada: categoría por movimiento' : 'Categoría por movimiento' }] : []),
-    ...(sinCombate && espacioEnt ? [{ k: 'dificultad', t: 'Dificultad', d: 'Sube niveles y refuerza jefes' }] : []),
+    ...((sinCombate && espacioEnt) || ['frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Sube niveles y refuerza jefes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Quita las de intercambio' },
     ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
@@ -562,6 +568,7 @@
       <div class="filtros-ent">
         <input type="search" placeholder="Buscar entrenador, número o Pokémon" bind:value={buscaEnt} aria-label="Buscar entrenador" />
         <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> {sinCombate ? 'Solo con cambios' : 'Solo combates no individuales o con cambios'}</label>
+        {#if nSinUso}<label class="chk"><input type="checkbox" bind:checked={verSinUso} /> Mostrar los {nSinUso} registros sin usar <small class="sub">(el juego no los usa; ninguna herramienta los cambia)</small></label>{/if}
       </div>
       {@const entAbierto = pantalla.ancha && editando ? listaEnt.find(x => x.id === editando) ?? ix.p.entrenadores.find(x => x.id === editando) : null}
       <div class="lado-lado" class:dos={!!entAbierto}>
@@ -570,7 +577,7 @@
           {@const o = baseEnt.get(t.id)}
           <li class:abierto={editando === t.id}>
             <div class="cab-ent">
-              <span class="nom"><b>{t.nombre}</b> <small class="sin-salto">n.º {t.indice}</small>
+              <span class="nom"><b>{nombreCompleto(t)}</b> <small class="sin-salto">n.º {t.indice}</small>
                 {#if o && o.combate !== t.combate}<small class="cambiado">antes {o.combate}</small>{/if}
                 {#if o && t.equipo && JSON.stringify(o.equipo) !== JSON.stringify(t.equipo)}<small class="cambiado">equipo cambiado</small>{/if}
                 {#if t.equipo}<small class="resumen">{t.equipo.map(m => `${nombreEsp(m.especie)} ${m.nivel}`).join(' · ')}</small>{/if}</span>
@@ -587,7 +594,7 @@
       </ul>
       {#if entAbierto}
         <aside class="panel-lado" aria-label="Equipo de {entAbierto.nombre}">
-          <h3>{entAbierto.nombre} <small>n.º {entAbierto.indice}</small></h3>
+          <h3>{nombreCompleto(entAbierto)} <small>n.º {entAbierto.indice}</small></h3>
           {#key entAbierto.id}<EditorEquipo t={entAbierto} {ix} orig={baseEnt.get(entAbierto.id)} restaurar={() => ed.restaurar('entrenadores', entAbierto.id)} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/key}
         </aside>
       {/if}
@@ -669,8 +676,10 @@
               <label class="chk"><input type="checkbox" bind:checked={difJ.mt} onchange={tocarDif} /> Incluir MT y tutores</label>
             </div>
             <div class="dif-fila col">
+              {#if esCristal}
               <label class="chk"><input type="checkbox" bind:checked={difJ.ia} onchange={tocarDif} /> IA más lista: tiene en cuenta los tipos y no usa movimientos de estado con pocos PS</label>
               <label class="chk"><input type="checkbox" bind:checked={difJ.curas} onchange={tocarDif} /> Más curas en combate: Superpoción; Hiperpoción y Cura Total; Restaurar Todo y Máxima Poción (según el tramo)</label>
+              {/if}
             </div>
             <div class="tramos">
               {#each difJ.tramos as tr, k (k)}

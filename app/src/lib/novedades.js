@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v0.80', 'Rojo Fuego y Esmeralda: clases de entrenador, jefes por tramos y Dificultad.'],
   ['v0.79', 'Rojo Fuego y Esmeralda: Pokémon salvajes editables y Aleatorio.'],
   ['v0.78', 'Revisión de errores y retoques: códigos más cortos, mejor marcado en las dos columnas y diálogos más seguros.'],
   ['v0.77', 'Código del Hack rápido: comparte un texto corto y quien lo pegue crea el mismo hack.'],

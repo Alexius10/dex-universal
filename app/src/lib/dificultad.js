@@ -13,7 +13,8 @@ export const LEGENDARIOS = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249,
 const EVITAR = new Set(['self-destruct', 'explosion', 'dream-eater', 'focus-punch', 'snore', 'sleep-talk', 'last-resort', 'belch', 'synchronoise', 'false-swipe']);
 
 export const CLASES_JEFE = /^(Líder|Alto Mando|Campeón|Campeona|Rival|Entrenador|Entrenadora)\b/;
-export const esJefe = t => CLASES_JEFE.test(t.nombre);
+// v0.80: en 3.ª gen el lector marca cada entrenador con `jefe` ({ tramo, variado } o null)
+export const esJefe = t => (t.jefe !== undefined ? !!t.jefe : CLASES_JEFE.test(t.nombre));
 
 /** Evoluciones por nivel sin más condiciones: especie -> [{ a, nivel }] */
 function evosNivel(especies) {
@@ -86,13 +87,25 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     return id;
   };
   // Candidatos para el Pokémon extra: especies del juego no legendarias, por tipo
-  const candidatos = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && e.aprendizaje?.nivel?.length);
+  let candidatos = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && e.aprendizaje?.nivel?.length);
+  // v0.80: en 3.ª gen (Rojo Fuego/Esmeralda) solo Pokémon que aparecen en el juego (salvajes o en equipos) y sus
+  // evoluciones; si no, los jefes de Kanto acababan con Pokémon de Hoenn que no se pueden conseguir. Cristal no cambia.
+  if (base.some(t => t.jefe !== undefined) && (p.zonas ?? []).length) {
+    const hay = new Set();
+    for (const z of p.zonas) for (const m of z.metodos) for (const r of m.ranuras) if (r.especie) hay.add(r.especie);
+    for (const t of base) for (const m of t.equipo ?? []) if (!t.sin_uso) hay.add(m.especie);
+    for (let cambio = true; cambio;) {
+      cambio = false;
+      for (const e of p.especies) if (hay.has(e.id)) for (const v of e.evoluciones ?? []) if (v.a && !hay.has(v.a)) { hay.add(v.a); cambio = true; }
+    }
+    candidatos = candidatos.filter(e => hay.has(e.id));
+  }
   const total = e => Object.values(e?.stats ?? {}).reduce((s, x) => s + x, 0);
 
   const aux = { esp, movs, evolucionada, minNivel, candidatos, total, ids: new Set((p.objetos ?? []).map(o => o.id)) };
   return base.map(t0 => {
     const t = structuredClone(t0);
-    if (!t.equipo?.length) return t;
+    if (!t.equipo?.length || t.sin_uso) return t;
     for (const m of t.equipo) {
       m.nivel = subir(m.nivel);
       if (evolucionar) m.especie = evolucionada(m.especie, m.nivel);
@@ -133,6 +146,10 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
 // Los Pokémon nuevos: líderes y Alto Mando, de su tipo; rival, Rojo y ejecutivos, de tipos variados. Evolucionados según el
 // nivel y sin legendarios. Todo se calcula con semilla: con la misma semilla sale lo mismo.
 export const TRAMOS = ['Hasta la 3.ª medalla', 'De la 4.ª a la 8.ª medalla', 'Alto Mando, Kanto y Rojo'];
+/** Tramo de un jefe (0-2) o null: Cristal por su clase; 3.ª gen por la marca del lector */
+export const tramoJefe = t => (t.jefe !== undefined ? t.jefe?.tramo ?? null : tramoCristal(t));
+export const tramosDe = juego => (juego === 'cristal' ? TRAMOS : TRAMOS_KANTO);
+export const TRAMOS_KANTO = ['Hasta la 3.ª medalla', 'De la 4.ª a la 8.ª medalla', 'Alto Mando y Campeón'];
 export function tramoCristal(t) {
   const c = t.crudo?.clase, n = t.crudo?.n;
   if (c == null) return null;
@@ -246,11 +263,11 @@ export function objetosJefe(equipo, esp, movs, modo, ids) {
  * Devuelve una copia del entrenador o el mismo si no es jefe.
  */
 export function reforzarJefe(p, t0, cfg, semilla, aux) {
-  const k = tramoCristal(t0);
+  const k = tramoJefe(t0);
   if (k == null || !t0.equipo?.length) return t0;
   const tr = cfg.tramos[k];
   const { esp, movs, evolucionada, minNivel, candidatos, total, ids } = aux;
-  const rnd = azar(semilla ^ (t0.crudo.clase * 7919 + t0.crudo.n * 104729));
+  const rnd = azar(semilla ^ (t0.jefe !== undefined ? t0.indice * 104729 : t0.crudo.clase * 7919 + t0.crudo.n * 104729));
   const t = structuredClone(t0);
   const propios = t0.con_movimientos ? t0.equipo.map(m => m.movimientos ?? []) : [];
   // Número de Pokémon
@@ -264,7 +281,7 @@ export function reforzarJefe(p, t0, cfg, semilla, aux) {
     const cuenta = new Map();
     for (const m of t.equipo) for (const ty of esp.get(m.especie)?.tipos ?? []) cuenta.set(ty, (cuenta.get(ty) ?? 0) + 1);
     const tipo = [...cuenta].sort((a, b) => b[1] - a[1] || (a[0] === 'normal') - (b[0] === 'normal'))[0]?.[0];
-    const variado = VARIADOS.has(t0.crudo.clase);
+    const variado = t0.jefe !== undefined ? !!t0.jefe?.variado : VARIADOS.has(t0.crudo.clase);
     const tope = Math.max(...t.equipo.map(m => total(esp.get(m.especie)))) * 1.15;
     const nivelMax = Math.max(...t.equipo.map(m => m.nivel));
     const nivel = Math.max(2, nivelMax - 2);

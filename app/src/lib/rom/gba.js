@@ -190,6 +190,7 @@ export function vistaGBA(g, { tmCompat, nObj }) {
       case 'objetos': return [...Array(nObj)].map((_, k) => texto3(d, o.objetos + k * 44, 14));
       case 'descObj': return [...Array(nObj)].map((_, k) => { const p = u32(d, o.objetos + k * 44 + 20); return esPtr(p) ? texto3(d, p - PTR) : ''; });
       case 'entrenadores': return [...Array(o.nEntrenadores)].map((_, k) => texto3(d, o.entrenadores + k * 40 + 4, 12));
+      case 'clasesEnt': { const c = localizarClases3(d, o.entrenadores); return c ? [...Array(c.n)].map((_, k) => texto3(d, c.ini + k * 13, 13)) : []; }
       default: return [];
     }
   };
@@ -360,4 +361,17 @@ export function nombresMapas3(d) {
     return esP(p) ? texto3(d, p - PTR, 40) : null;
   };
   return (g, m) => nombre(seccion(g, m));
+}
+
+// Nombres de las clases de entrenador (v0.80): textos de 13 bytes justo antes de la tabla de entrenadores, que empiezan
+// por dos «ENTRENADOR» (o «PKMN TRAINER») seguidos. Rojo Fuego ES: 107 clases en 0x239CC4; Esmeralda ES: 66.
+export function localizarClases3(d, T) {
+  if (!(T > 0)) return null;
+  for (const s of ['ENTRENADOR', 'PKMN TRAINER', 'ENTRENADORA']) {
+    const e = [...codificar(s), 0xff];
+    for (let i = buscar(d, e, Math.max(0, T - 13 * 400)); i >= 0 && i < T; i = buscar(d, e, i + 1)) {
+      if (e.every((x, k) => d[i + 13 + k] === x) && T - i >= 13 * 20) return { ini: i, n: Math.floor((T - i) / 13) };
+    }
+  }
+  return null;
 }
