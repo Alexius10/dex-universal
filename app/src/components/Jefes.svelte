@@ -4,7 +4,8 @@
   import { sprites } from '../lib/sprites.svelte.js';
   import { resumenJefes, inicialRival } from '../lib/jefes.js';
   import { TRAMOS } from '../lib/dificultad.js';
-  let { ix, irA } = $props();
+  import GraficaDificultad from './GraficaDificultad.svelte';
+  let { ix, irA, base = null } = $props();
 
   let variante = $state(1);
   const lista = $derived(resumenJefes(ix.p, variante));
@@ -13,6 +14,10 @@
   const conSprites = $derived(!!(sprites.conjunto || sprites.web));
   const limite = $derived(!!ix.reglas.parches_cristal?.limite);
   const maxNv = t => Math.max(...t.equipo.map(m => m.nivel));
+  const puntos = $derived(lista.flatMap(b => b.entrenadores.map(({ t, tope }) => {
+    const o = base?.get(t.id);
+    return { nombre: t.nombre, lugar: b.lugar, hack: maxNv(t), orig: o?.equipo?.length ? maxNv(o) : null, tope };
+  })));
   const inicialNombre = v => esp.get(inicialRival(ix.p, v))?.nombre ?? `Variante ${v}`;
 </script>
 
@@ -24,6 +29,8 @@
     <button role="radio" aria-checked={variante === v} class:on={variante === v} onclick={() => (variante = v)}>{inicialNombre(v)}</button>
   {/each}
 </div>
+
+{#if puntos.length > 1}<GraficaDificultad {puntos} />{/if}
 
 {#each lista as b (b.lugar)}
   <h3 class="lugar">{b.lugar}</h3>

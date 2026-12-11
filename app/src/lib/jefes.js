@@ -23,8 +23,9 @@ export const ORDEN_JEFES = [
   { lugar: 'Gimnasio de Ciudad Endrino', ids: () => [e(8, 1)], hito: 'johto8' },
   { lugar: 'Calle Victoria', ids: v => [rival(5, v)], hito: 'rival-victoria' },
   { lugar: 'Alto Mando', ids: () => [e(11, 1), e(15, 1), e(13, 1), e(14, 1), e(16, 1)], hito: 'will' },
-  { lugar: 'Kanto', ids: () => [17, 18, 19, 21, 26, 35, 46, 64].map(c => e(c, 1)), hito: 'kanto1' },
+  // v0.74: el rival del Monte Moon antes que los líderes de Kanto (se suele encontrar pronto en Kanto)
   { lugar: 'Monte Moon (rival)', ids: v => [e(42, v)], hito: 'kanto1' },
+  { lugar: 'Kanto', ids: () => [17, 18, 19, 21, 26, 35, 46, 64].map(c => e(c, 1)), hito: 'kanto1' },
   { lugar: 'Monte Plateado', ids: () => [e(63, 1)], hito: null },
 ];
 // Líderes que se pueden ganar en cualquier orden: el tope es el del n-ésimo hito de su grupo, por nivel (como el límite)

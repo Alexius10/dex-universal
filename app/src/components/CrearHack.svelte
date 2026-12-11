@@ -663,6 +663,7 @@
           {/if}
           <div class="acciones"><button class="prim" disabled={guardandoEnt} onclick={aplicarDif}>Aplicar dificultad</button></div>
           {#if difMsg}<p class="ok">{difMsg}</p>{/if}
+          {#if herramientas.some(x => x.k === 'jefes')}<button class="sec-link" onclick={() => abrir('jefes')}><Icono n="jefes" tam={18} />Ver la gráfica de dificultad</button>{/if}
         </div>
       {:else if seccion === 'nuzlocke'}
         <ObjetosMapa {ix} {ed} {hack} parte="nuzlocke" />
@@ -753,7 +754,7 @@
       {:else if seccion === 'bloque'}
         <EnBloque {ix} {ed} {hack} />
       {:else if seccion === 'jefes'}
-        <Jefes {ix} irA={(k, q = '') => { abrir(k); if (k === 'entrenadores') buscaEnt = q; }} />
+        <Jefes {ix} base={baseEnt} irA={(k, q = '') => { abrir(k); if (k === 'entrenadores') buscaEnt = q; }} />
       {:else if seccion === 'rapido'}
         <HackRapido {ix} {ed} {hack} {importados} irA={k => (seccion = k)} />
       {:else if seccion === 'actualizar'}
@@ -786,6 +787,8 @@
   .progreso li.activo .pr-ico { border: 3px solid var(--red-suave); border-top-color: var(--red); animation: girar .8s linear infinite; }
   @keyframes girar { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .progreso li.activo .pr-ico { animation: none; } }
+  .sec-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line2); background: var(--card); color: var(--ink); font: 600 14.5px var(--texto); cursor: pointer; }
+  .sec-link :global(svg) { color: var(--red); }
   /* v0.73: lista + ficha en dos columnas en PC ancho */
   .lado-lado.dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
   .panel-lado { position: sticky; top: 76px; max-height: calc(100dvh - 96px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; box-shadow: var(--sombra); }
