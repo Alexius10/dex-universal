@@ -129,7 +129,7 @@
     if (dc || jc) {
       L.push('## Dificultad');
       if (dc) {
-        L.push(`- Perfil: ${PERF[dc.perfil] ?? 'Personalizado'}; niveles +${dc.porcentaje} %${dc.evolucionar ? ', evolucionados según el nivel' : ''}`);
+        L.push(`- Perfil: ${PERF[dc.perfil] ?? ((dc.perfil?.startsWith('propio:') && dc.nombre) || 'Personalizado')}; niveles +${dc.porcentaje} %${dc.evolucionar ? ', evolucionados según el nivel' : ''}`);
         if (dc.jefes) dc.jefes.tramos.forEach((t, k) => L.push(`- Jefes ${TR[k]}: ${t.pokemon ? `${t.pokemon} Pokémon` : 'Pokémon originales'}, objetos ${OBJS[t.objetos] ?? t.objetos}${t.potMin ? `, ataques de ${t.potMin} de potencia o más` : ''}${t.potMax ? `, ataques de ${t.potMax} de potencia como mucho` : ''}`));
       }
       if (jc) L.push(`- Jefes: ${[jc.ia && 'IA más lista', jc.curas && 'más curas en combate'].filter(Boolean).join(' y ')}`);

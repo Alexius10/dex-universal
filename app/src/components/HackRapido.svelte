@@ -5,6 +5,7 @@
   import { cargarFuentes } from '../lib/actualizar.js';
   import { calcularHackRapido } from '../lib/hackRapido.js';
   import { PERFILES } from '../lib/dificultad.js';
+  import { propios, propioDe, describir } from '../lib/perfilesPropios.svelte.js';
   let { ix, ed, hack, importados, irA } = $props();
 
   let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, reg: false, movs: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: { limite: true, caramelo: true, repelente: true, correr: true, mt: true, texto: true, obediencia: true, botiquin: true, mo: true } });
@@ -19,7 +20,9 @@
     ocupado = true;
     try {
       const fuentes = o.regMov || o.regEsp ? await cargarFuentes(id => cargarResuelto(id, importados)) : null;
-      const r = calcularHackRapido($state.snapshot(ix.p), hack.base, fuentes, { ...$state.snapshot(o), semilla: sem });
+      const pr = propioDe(o.perfil);
+      if (o.perfil.startsWith('propio:') && !pr) { error = 'Ese perfil ya no existe.'; ocupado = false; return; }
+      const r = calcularHackRapido($state.snapshot(ix.p), hack.base, fuentes, { ...$state.snapshot(o), semilla: sem, perfilCfg: pr ? $state.snapshot(pr) : null });
       const tocadas = Object.keys(r.porSeccion).filter(s => JSON.stringify(ix.p[s] ?? []) !== JSON.stringify(hack.base[s] ?? []));
       if (tocadas.length && !await confirmar({ titulo: '¿Sustituir tus cambios?', texto: 'El hack rápido parte del juego original en estas secciones y sustituye lo que hayas cambiado en ellas. Se guarda una copia antes.', lista: tocadas.map(s => NOMBRES[s] ?? s), si: 'Aplicar' })) { ocupado = false; return; }
       await ed.copia('Antes del hack rápido');
@@ -59,8 +62,11 @@
     {#each Object.entries(PERFILES) as [k, pf] (k)}
       <button role="radio" aria-checked={o.perfil === k} class:on={o.perfil === k} onclick={() => (o.perfil = k)}>{pf.nombre}</button>
     {/each}
+    {#each propios.lista as pr (pr.id)}
+      <button role="radio" class="propio" aria-checked={o.perfil === `propio:${pr.id}`} class:on={o.perfil === `propio:${pr.id}`} onclick={() => (o.perfil = `propio:${pr.id}`)} title="Perfil guardado por ti">{pr.nombre}</button>
+    {/each}
   </div>
-  <p class="nota">{o.perfil === 'normal' ? 'Los entrenadores quedan como en el original (o como salgan del aleatorio).' : o.perfil === 'dificil' ? 'Niveles +15 %. Jefes con 4, 5 y 6 Pokémon según el tramo, buenos movimientos, objetos, IA más lista y curas.' : 'Niveles +30 %. Jefes con 6 Pokémon, buenos movimientos, objetos competitivos, IA más lista y curas.'} Los detalles se cambian luego en Dificultad.</p>
+  <p class="nota">{propioDe(o.perfil) ? `Tu perfil: ${describir(propioDe(o.perfil).cfg)}.` : o.perfil === 'normal' ? 'Los entrenadores quedan como en el original (o como salgan del aleatorio).' : o.perfil === 'dificil' ? 'Niveles +15 %. Jefes con 4, 5 y 6 Pokémon según el tramo, buenos movimientos, objetos, IA más lista y curas.' : 'Niveles +30 %. Jefes con 6 Pokémon, buenos movimientos, objetos competitivos, IA más lista y curas.'} Los detalles se cambian luego en Dificultad.</p>
 </fieldset>
 
 {#if hack.base.manifiesto.juego_base === 'cristal'}
@@ -106,4 +112,5 @@
   .hecho { border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; background: var(--card); }
   .hecho ul { margin: 6px 0 10px; padding-left: 18px; }
   .nota { color: var(--sub); font-size: 13px; margin: 0; }
+  .perfiles button.propio { border-style: dashed; }
 </style>

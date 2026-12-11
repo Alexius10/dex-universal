@@ -15,6 +15,7 @@
   import { avisosHack } from '../lib/avisos.js';
   import { resumenHack, esLimpia } from '../lib/resumenHack.js';
   import { pantalla } from '../lib/pantalla.svelte.js';
+  import { propios, guardarPropio, borrarPropio, propioDe } from '../lib/perfilesPropios.svelte.js';
   import Buscador from './Buscador.svelte';
   import NivelMax from './NivelMax.svelte';
   import EditorZona from './EditorZona.svelte';
@@ -205,9 +206,39 @@
   });
   function perfil(k) {
     difPerfil = k;
+    const pr = propioDe(k);
+    if (pr) {
+      const c = pr.cfg;
+      difPct = c.porcentaje; difEvo = c.evolucionar; difModo = c.modo;
+      if (c.modo === 'tramos' && c.jefes) difJ = structuredClone(c.jefes);
+      nombrePerfil = pr.nombre;
+      return;
+    }
     const p = PERFILES[k];
     difPct = p.porcentaje;
     if (p.jefes) { difModo = 'tramos'; difJ = structuredClone(p.jefes); } else difModo = 'no';
+  }
+  // v0.76: perfiles propios (guardados en este dispositivo)
+  let nombrePerfil = $state(''), msgPerfil = $state('');
+  function cfgActual() {
+    const jefes = difModo === 'tramos' ? $state.snapshot(difJ) : difModo === 'sencillo';
+    if (difModo === 'tramos') for (const tr of jefes.tramos) { tr.potMin = Math.max(0, Number(tr.potMin) || 0); tr.potMax = Math.max(0, Number(tr.potMax) || 0); tr.pokemon = Number(tr.pokemon) || 0; }
+    return { porcentaje: Number(difPct) || 0, evolucionar: !!difEvo, modo: difModo, jefes };
+  }
+  function guardarPerfil() {
+    msgPerfil = '';
+    try {
+      const pct = Number(difPct);
+      if (!Number.isFinite(pct) || pct < 0 || pct > 300) throw new Error('El porcentaje debe estar entre 0 y 300.');
+      const id = guardarPropio(nombrePerfil, cfgActual());
+      difPerfil = `propio:${id}`;
+      avisar(`Perfil «${nombrePerfil.trim()}» guardado`);
+    } catch (e) { msgPerfil = e.message; }
+  }
+  async function borrarPerfil() {
+    const pr = propioDe(difPerfil);
+    if (!pr || !await confirmar({ titulo: `¿Borrar el perfil «${pr.nombre}»?`, texto: 'Solo se borra el perfil guardado. Los hacks a los que ya lo aplicaste no cambian.', si: 'Borrar', peligro: true })) return;
+    borrarPropio(pr.id); difPerfil = 'personal'; nombrePerfil = '';
   }
   const tocarDif = () => { difPerfil = 'personal'; };
   // La dificultad se aplica sobre los equipos actuales (así respeta el aleatorio y los cambios a mano). Para que
@@ -241,7 +272,7 @@
       r.forEach((t, i) => { nuevo[t.id] = retocado[i] ? guardado[t.id] : { h: hashTexto(JSON.stringify(t)), o: origen[i] }; });
       await ed.copia('Antes de aplicar la dificultad');
       const jc = difModo === 'tramos' && (jefesCfg.ia || jefesCfg.curas) ? { ia: !!jefesCfg.ia, curas: !!jefesCfg.curas } : null;
-      await ed.reglaYDatos('jefes_cristal', jc, { entrenadores: r }, [], { dificultad: nuevo, difCfg: { porcentaje: pct, evolucionar: difEvo, modo: difModo, perfil: difPerfil, semilla, jefes: difModo === 'tramos' ? jefesCfg : null } });
+      await ed.reglaYDatos('jefes_cristal', jc, { entrenadores: r }, [], { dificultad: nuevo, difCfg: { porcentaje: pct, evolucionar: difEvo, modo: difModo, perfil: difPerfil, nombre: propioDe(difPerfil)?.nombre, semilla, jefes: difModo === 'tramos' ? jefesCfg : null } });
       try { localStorage.removeItem(clave); } catch { /* no disponible */ }
       const n = r.filter((t, i) => !retocado[i] && JSON.stringify(t) !== JSON.stringify(baseEntMap.get(t.id))).length;
       const nr = retocado.filter(Boolean).length;
@@ -607,6 +638,9 @@
               <button role="radio" aria-checked={difPerfil === k} class:on={difPerfil === k} onclick={() => perfil(k)}>{pf.nombre}</button>
             {/each}
             <button role="radio" aria-checked={difPerfil === 'personal'} class:on={difPerfil === 'personal'} onclick={() => (difPerfil = 'personal')}>Personalizado</button>
+            {#each propios.lista as pr (pr.id)}
+              <button role="radio" class="propio" aria-checked={difPerfil === `propio:${pr.id}`} class:on={difPerfil === `propio:${pr.id}`} onclick={() => perfil(`propio:${pr.id}`)} title="Perfil guardado por ti">{pr.nombre}</button>
+            {/each}
           </div>
           <p class="nota">Un perfil rellena todas las opciones de abajo; después puedes cambiar lo que quieras. Se aplica sobre los equipos actuales (por ejemplo, después del aleatorio); si la vuelves a aplicar sin tocar nada entre medias, no se acumula.</p>
           <div class="dif-fila">
@@ -662,6 +696,15 @@
             <p class="nota">Con la misma semilla y las mismas opciones sale siempre lo mismo.</p>
           {/if}
           <div class="acciones"><button class="prim" disabled={guardandoEnt} onclick={aplicarDif}>Aplicar dificultad</button></div>
+          {#if difPerfil === 'personal' || propioDe(difPerfil)}
+            <div class="guardar-perfil">
+              <label>Guardar como perfil<input type="text" maxlength="30" bind:value={nombrePerfil} placeholder="Por ejemplo, Nuzlocke duro" /></label>
+              <button class="sec-link" disabled={!nombrePerfil.trim()} onclick={guardarPerfil}>{propios.lista.some(x => x.nombre.toLowerCase() === nombrePerfil.trim().toLowerCase()) ? 'Actualizar perfil' : 'Guardar perfil'}</button>
+              {#if propioDe(difPerfil)}<button class="sec-link peligro" onclick={borrarPerfil}>Borrar perfil</button>{/if}
+              {#if msgPerfil}<p class="error">{msgPerfil}</p>{/if}
+            </div>
+          {/if}
+
           {#if difMsg}<p class="ok">{difMsg}</p>{/if}
           {#if herramientas.some(x => x.k === 'jefes')}<button class="sec-link" onclick={() => abrir('jefes')}><Icono n="jefes" tam={18} />Ver la gráfica de dificultad</button>{/if}
         </div>
@@ -789,6 +832,12 @@
   @media (prefers-reduced-motion: reduce) { .progreso li.activo .pr-ico { animation: none; } }
   .sec-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line2); background: var(--card); color: var(--ink); font: 600 14.5px var(--texto); cursor: pointer; }
   .sec-link :global(svg) { color: var(--red); }
+  .sec-link:disabled { opacity: .5; cursor: default; }
+  .sec-link.peligro { color: var(--warn); }
+  .guardar-perfil { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 10px; margin: 16px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .guardar-perfil label { display: grid; gap: 4px; font-size: 13.5px; color: var(--sub); flex: 1 1 220px; }
+  .guardar-perfil .error { flex-basis: 100%; margin: 0; }
+  .perfiles button.propio { border-style: dashed; }
   /* v0.73: lista + ficha en dos columnas en PC ancho */
   .lado-lado.dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
   .panel-lado { position: sticky; top: 76px; max-height: calc(100dvh - 96px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; box-shadow: var(--sombra); }

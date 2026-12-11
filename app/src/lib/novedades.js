@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v0.76', 'Perfiles propios de dificultad: guarda tu configuración con un nombre y úsala en cualquier hack, también en el Hack rápido.'],
   ['v0.75', 'Hack rápido: casilla «Evolución sin intercambio» (Kadabra a nivel 37, Slowpoke con Piedra Agua…).'],
   ['v0.74', 'Gráfica de dificultad en el Resumen de jefes: el nivel de cada jefe a lo largo de la partida, comparado con el original y con el tope de nivel.'],
   ['v0.73', 'Dos columnas en PC (lista y ficha a la vez), barra inferior más sencilla con «Datos», y nueva pantalla de Ajustes con novedades y aviso legal.'],

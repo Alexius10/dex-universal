@@ -69,16 +69,18 @@ export function calcularHackRapido(p0, base, fuentes, o) {
     if (cambiadas.size) { p.especies = p.especies.map(e => cambiadas.get(e.id) ?? e); resumen.push(`Evolución sin intercambio: ${cambiadas.size} Pokémon`); }
   }
   // 3 Dificultad
-  const pf = PERFILES[o.perfil];
+  // v0.76: perfil propio → o.perfilCfg = { nombre, cfg: { porcentaje, evolucionar, modo, jefes } }
+  const pr = o.perfil?.startsWith('propio:') ? o.perfilCfg : null;
+  const pf = pr ? { nombre: pr.nombre, porcentaje: pr.cfg.porcentaje, evolucionar: pr.cfg.evolucionar, modo: pr.cfg.modo, jefes: pr.cfg.modo === 'tramos' ? pr.cfg.jefes : pr.cfg.modo === 'sencillo' } : PERFILES[o.perfil];
   let reglaJefes;
   // Memoria de la dificultad (como la herramienta Dificultad): el equipo de partida y la huella del resultado, para que al
   // volver a aplicar la dificultad se parta de antes de ella y no se acumule
   let memoria = null;
   if (pf && (pf.porcentaje || pf.jefes) && entrenadores.length) {
     const antes = entrenadores;
-    entrenadores = aplicarDificultad(p, entrenadores, { porcentaje: pf.porcentaje, evolucionar: true, jefes: pf.jefes, semilla: o.semilla });
+    entrenadores = aplicarDificultad(p, entrenadores, { porcentaje: pf.porcentaje, evolucionar: pf.evolucionar ?? true, jefes: pf.jefes, semilla: o.semilla });
     memoria = Object.fromEntries(entrenadores.map((t, i) => [t.id, { h: hashTexto(JSON.stringify(t)), o: antes[i] }]));
-    reglaJefes = pf.jefes && (pf.jefes.ia || pf.jefes.curas) ? { ia: !!pf.jefes.ia, curas: !!pf.jefes.curas } : null;
+    reglaJefes = pf.jefes?.ia || pf.jefes?.curas ? { ia: !!pf.jefes.ia, curas: !!pf.jefes.curas } : null;
     resumen.push(`Dificultad: ${pf.nombre}`);
   }
   if (o.ent || o.reg || (pf && (pf.porcentaje || pf.jefes))) { p.entrenadores = entrenadores; toca.add('entrenadores'); }
@@ -140,5 +142,5 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   }
   if (quitarMejoras) reglas.parches_cristal = null;
   const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));
-  return { porSeccion, reglas, fragua: { dificultad: toca.has('entrenadores') ? memoria ?? {} : undefined, difCfg: pf?.jefes ? { porcentaje: pf.porcentaje, evolucionar: true, modo: 'tramos', perfil: o.perfil, semilla: o.semilla, jefes: pf.jefes } : undefined }, resumen };
+  return { porSeccion, reglas, fragua: { dificultad: toca.has('entrenadores') ? memoria ?? {} : undefined, difCfg: pf && (pf.porcentaje || pf.jefes) ? { porcentaje: pf.porcentaje, evolucionar: pf.evolucionar ?? true, modo: pf.modo ?? 'tramos', perfil: o.perfil, nombre: pr?.nombre, semilla: o.semilla, jefes: typeof pf.jefes === 'object' ? pf.jefes : null } : undefined }, resumen };
 }
