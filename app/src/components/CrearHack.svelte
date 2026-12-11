@@ -14,6 +14,7 @@
   import Obtenibles from './Obtenibles.svelte';
   import { avisosHack } from '../lib/avisos.js';
   import { resumenHack, esLimpia } from '../lib/resumenHack.js';
+  import { pantalla } from '../lib/pantalla.svelte.js';
   import Buscador from './Buscador.svelte';
   import NivelMax from './NivelMax.svelte';
   import EditorZona from './EditorZona.svelte';
@@ -392,7 +393,7 @@
   {:else}
     {#if seccion}
     <div class="hack-cab">
-      <div class="hack-nom"><b>{hack.hijo.manifiesto.nombre}</b><small><span class="base-txt">Basado en {hack.base.manifiesto.nombre}</span><span class="n-movil" role="button" tabindex="0" onclick={() => abrir('cambios')} onkeydown={e => e.key === 'Enter' && abrir('cambios')}>{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</span></small></div>
+      <div class="hack-nom"><b>{hack.hijo.manifiesto.nombre}</b><small><span class="base-txt">Basado en {hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}</span><span class="n-movil" role="button" tabindex="0" onclick={() => abrir('cambios')} onkeydown={e => e.key === 'Enter' && abrir('cambios')}>{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</span></small></div>
       <button class="cambios-n" class:hay={nCambios > 0} onclick={() => abrir('cambios')}>{nCambios === 1 ? '1 cambio' : `${nCambios} cambios`}</button>
       <span class="hist">
         <button class="ico-btn" disabled={!ed.nDeshacer} onclick={() => ed.deshacer()} aria-label="Deshacer el último cambio" title="Deshacer"><Icono n="deshacer" tam={20} /></button>
@@ -528,6 +529,8 @@
         <input type="search" placeholder="Buscar entrenador, número o Pokémon" bind:value={buscaEnt} aria-label="Buscar entrenador" />
         <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> {sinCombate ? 'Solo con cambios' : 'Solo combates no individuales o con cambios'}</label>
       </div>
+      {@const entAbierto = pantalla.ancha && editando ? listaEnt.find(x => x.id === editando) ?? ix.p.entrenadores.find(x => x.id === editando) : null}
+      <div class="lado-lado" class:dos={!!entAbierto}>
       <ul class="ents">
         {#each listaEnt.slice(0, 150) as t (t.id)}
           {@const o = baseEnt.get(t.id)}
@@ -544,10 +547,17 @@
               {/if}
               {#if t.equipo}<button class="mini" onclick={() => (editando = editando === t.id ? null : t.id)} aria-expanded={editando === t.id}>{editando === t.id ? 'Cerrar' : 'Equipo'}</button>{/if}
             </div>
-            {#if editando === t.id}<EditorEquipo {t} {ix} orig={o} restaurar={() => ed.restaurar('entrenadores', t.id)} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/if}
+            {#if editando === t.id && !pantalla.ancha}<EditorEquipo {t} {ix} orig={o} restaurar={() => ed.restaurar('entrenadores', t.id)} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/if}
           </li>
-        {:else}<li class="sub">Ningún entrenador.</li>{/each}
+        {:else}<li class="vacio-lista">Ningún entrenador coincide con la búsqueda.</li>{/each}
       </ul>
+      {#if entAbierto}
+        <aside class="panel-lado" aria-label="Equipo de {entAbierto.nombre}">
+          <h3>{entAbierto.nombre} <small>n.º {entAbierto.indice}</small></h3>
+          {#key entAbierto.id}<EditorEquipo t={entAbierto} {ix} orig={baseEnt.get(entAbierto.id)} restaurar={() => ed.restaurar('entrenadores', entAbierto.id)} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/key}
+        </aside>
+      {/if}
+      </div>
       {#if listaEnt.length > 150}<p class="nota">Se muestran 150 de {listaEnt.length}; usa el buscador.</p>{/if}
       {#if !sinCombate}<p class="nota">Los combates en pareja que el juego prepara con dos entrenadores distintos (o con un compañero tuyo) se deciden en los eventos del juego, no aquí.</p><details class="mas-info"><summary>Más información</summary><p>Si dejas uno de esos entrenadores en individual, el juego podría seguir planteándolo como doble.</p></details>{/if}
     {/if}
@@ -558,6 +568,8 @@
       <div class="filtros-ent">
         <input type="search" placeholder="Buscar zona o Pokémon" bind:value={buscaZona} aria-label="Buscar zona o Pokémon salvaje" />
       </div>
+      {@const zonaAbierta = pantalla.ancha && editandoZ ? zonas.find(x => x.id === editandoZ) : null}
+      <div class="lado-lado" class:dos={!!zonaAbierta}>
       <ul class="ents">
         {#each listaZonas.slice(0, 150) as z (z.id)}
           <li class:abierto={editandoZ === z.id}>
@@ -567,10 +579,17 @@
                 <small class="resumen">{z.metodos.map(m => m.nombre.replace(/ \(.*$/, '')).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: {resumenZona(z)}</small></span>
               <button class="mini" onclick={() => (editandoZ = editandoZ === z.id ? null : z.id)} aria-expanded={editandoZ === z.id}>{editandoZ === z.id ? 'Cerrar' : 'Editar'}</button>
             </div>
-            {#if editandoZ === z.id}<EditorZona {z} {ix} orig={baseZona.get(z.id)} restaurar={() => ed.restaurar('zonas', z.id)} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/if}
+            {#if editandoZ === z.id && !pantalla.ancha}<EditorZona {z} {ix} orig={baseZona.get(z.id)} restaurar={() => ed.restaurar('zonas', z.id)} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/if}
           </li>
-        {:else}<li class="sub">Ninguna zona.</li>{/each}
+        {:else}<li class="vacio-lista">Ninguna zona coincide con la búsqueda.</li>{/each}
       </ul>
+      {#if zonaAbierta}
+        <aside class="panel-lado" aria-label="Pokémon salvajes de {zonaAbierta.nombre}">
+          <h3>{zonaAbierta.nombre}</h3>
+          {#key zonaAbierta.id}<EditorZona z={zonaAbierta} {ix} orig={baseZona.get(zonaAbierta.id)} restaurar={() => ed.restaurar('zonas', zonaAbierta.id)} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/key}
+        </aside>
+      {/if}
+      </div>
       {#if listaZonas.length > 150}<p class="nota">Se muestran 150 de {listaZonas.length}; usa el buscador.</p>{/if}
       <p class="nota">Las probabilidades (%) de cada ranura las fija el juego; cambia qué Pokémon hay en cada una y su nivel. Las zonas sin nombre son mapas que el juego elige durante la partida.</p>
     {/if}
@@ -767,6 +786,13 @@
   .progreso li.activo .pr-ico { border: 3px solid var(--red-suave); border-top-color: var(--red); animation: girar .8s linear infinite; }
   @keyframes girar { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .progreso li.activo .pr-ico { animation: none; } }
+  /* v0.73: lista + ficha en dos columnas en PC ancho */
+  .lado-lado.dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
+  .panel-lado { position: sticky; top: 76px; max-height: calc(100dvh - 96px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; box-shadow: var(--sombra); }
+  .panel-lado h3 { margin: 0 0 6px; font: 700 19px var(--display); }
+  .panel-lado h3 small { font: 500 13px var(--texto); color: var(--sub); }
+  .lado-lado.dos .ents li.abierto { outline: 2px solid var(--red); outline-offset: -2px; }
+  .vacio-lista { list-style: none; text-align: center; padding: 28px 12px; color: var(--sub); background: var(--card); border: 1px dashed var(--line2); border-radius: 16px; }
   /* v0.72: inicio del hack y primeros pasos */
   .inicio { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; display: grid; gap: 14px; box-shadow: var(--sombra); margin-top: 6px; }
   .ini-fila { display: flex; align-items: flex-start; gap: 10px; }

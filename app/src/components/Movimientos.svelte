@@ -2,7 +2,7 @@
   import Icono from './Icono.svelte';
   import TipoBadge from './TipoBadge.svelte';
   import { normalizar, CATEGORIA, categoriaMov } from '../lib/ui.js';
-  let { ix, abrir, ed, filtro = $bindable({ texto: '', tipo: '', cat: '' }) } = $props();
+  let { ix, abrir, ed, activo = null, filtro = $bindable({ texto: '', tipo: '', cat: '' }) } = $props();
   let nombreNuevo = $state(''), creando = $state(false);
   const lista = $derived.by(() => {
     const q = normalizar(filtro.texto.trim());
@@ -36,7 +36,7 @@
   <thead><tr><th>Movimiento</th><th>Tipo</th><th class="colcat">Cat.</th><th class="n">Pot.</th><th class="n">Prec.</th><th class="n">PP</th></tr></thead>
   <tbody>
     {#each lista as m (m.id)}
-      <tr class="click" onclick={() => abrir('movimiento', m.id)}>
+      <tr class="click" class:activo={activo === m.id} onclick={() => abrir('movimiento', m.id)}>
         <td><button class="enlace">{m.nombre}</button>{#if ed.activo && ed.modificado('movimientos', m.id)}{' '}<span class="mod">mod.</span>{/if}{#if ix.difMov?.has(m.id)}{' '}<span class="tag-cambio">cambios</span>{/if}</td><td><TipoBadge {ix} id={m.tipo} peque /></td>
         <td class="colcat">{#if CATEGORIA[categoriaMov(ix, m)]}<span class="cat cat-{categoriaMov(ix, m)}">{CATEGORIA[categoriaMov(ix, m)].slice(0, 3)}</span>{:else}—{/if}</td>
         <td class="n">{m.potencia ?? '—'}</td><td class="n">{m.precision ?? '—'}</td><td class="n">{m.pp ?? '—'}</td>

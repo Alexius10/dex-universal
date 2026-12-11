@@ -4,7 +4,7 @@
   import { sprites } from '../lib/sprites.svelte.js';
   import TipoBadge from './TipoBadge.svelte';
   import { normalizar } from '../lib/ui.js';
-  let { ix, abrir, ed, filtro = $bindable({ texto: '', tipo: '', formas: true, mod: false, cambios: false }) } = $props();
+  let { ix, abrir, ed, activo = null, filtro = $bindable({ texto: '', tipo: '', formas: true, mod: false, cambios: false }) } = $props();
   let nombreNuevo = $state(''), creando = $state(false);
   const lista = $derived.by(() => {
     const q = normalizar(filtro.texto.trim());
@@ -36,7 +36,7 @@
 <p class="cuenta">{lista.length} resultados</p>
 <ul class="lista">
   {#each lista as e (e.id)}
-    <li><button onclick={() => abrir('especie', e.id)}>
+    <li><button class:activo={activo === e.id} aria-current={activo === e.id ? 'true' : undefined} onclick={() => abrir('especie', e.id)}>
       {#if sprites.conjunto || sprites.web}<span class="ranura"><Sprite id={e.id} numero={e.numero} tam={36} /></span>{/if}
       <span class="num">{String(e.numero).padStart(4, '0')}</span>
       <span class="nom">{e.nombre}{#if ed.activo && ed.modificado('especies', e.id)}{' '}<span class="mod">mod.</span>{/if}{#if ix.difEsp?.get(e.id)?.basicos}{' '}<span class="tag-cambio">cambios</span>{/if}</span>

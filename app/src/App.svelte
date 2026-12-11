@@ -19,9 +19,15 @@
   import Mochila from './components/Mochila.svelte';
   import CrearHack from './components/CrearHack.svelte';
   import Dialogos from './components/Dialogos.svelte';
+  import Ajustes from './components/Ajustes.svelte';
+  import { pantalla } from './lib/pantalla.svelte.js';
   import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, generarPID, aplicarIdentidad, plantillaNueva } from './lib/sav/pk5.js';
 
-  const VISTAS = [['hack', 'Hack'], ['partida', 'Partida'], ['pokedex', 'Pokédex'], ['movimientos', 'Movimientos'], ['tipos', 'Tipos'], ['juegos', 'Juegos']];
+  // v0.73: 5 pestañas; «Datos» agrupa Movimientos y Tipos. Ajustes se abre desde la cabecera
+  const VISTAS = [['hack', 'Hack'], ['partida', 'Partida'], ['pokedex', 'Pokédex'], ['datos', 'Datos'], ['juegos', 'Juegos']];
+  const VALIDAS = ['hack', 'partida', 'pokedex', 'movimientos', 'tipos', 'juegos', 'ajustes'];
+  const DATOS = [['movimientos', 'Movimientos'], ['tipos', 'Tipos']];
+  let ultimaDatos = $state('movimientos');
   // Cabecera de cada pantalla principal (v0.44); {j} = juego activo
   const CABECERAS = {
     pokedex: ['Pokédex', 'Pokémon de {j}. Toca uno para ver o editar su ficha.'],
@@ -29,6 +35,7 @@
     tipos: ['Tipos', 'Tabla de tipos de {j} y calculadora de debilidades.'],
     partida: ['Partida', 'Abre tu archivo de guardado (.sav) para ver y editar tu equipo y tus cajas.'],
     juegos: ['Juegos', 'El juego activo decide qué datos ves en Pokédex, Movimientos y Tipos, y con qué datos se valida tu partida.'],
+    ajustes: ['Ajustes', 'Apariencia, novedades y acerca de Fragua.'],
   };
   const ICONOS = {
     hack: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
@@ -46,11 +53,16 @@
   let mapa = $state.raw(null), sav = $state.raw(null);
   let fPoke = $state({ texto: '', tipo: '', formas: true, mod: false }), fMov = $state({ texto: '', tipo: '', cat: '' }), selTipos = $state(['', '']);
 
-  const leerHash = () => { let h = location.hash.slice(1); if (h === 'paquetes') h = 'juegos'; if (VISTAS.some(v => v[0] === h)) { vista = h; pila = []; } };
-  function irVista(v) { vista = v; pila = []; try { history.replaceState(null, '', '#' + v); } catch { location.hash = v; } scrollTo(0, 0); }
+  const leerHash = () => { let h = location.hash.slice(1); if (h === 'paquetes') h = 'juegos'; if (h === 'datos') h = 'movimientos'; if (VALIDAS.includes(h)) { vista = h; pila = []; } };
+  function irVista(v) { if (v === 'datos') v = ultimaDatos; if (v === 'movimientos' || v === 'tipos') ultimaDatos = v; vista = v; pila = []; try { history.replaceState(null, '', '#' + v); } catch { location.hash = v; } scrollTo(0, 0); }
   // Las fichas abiertas se apilan también en el historial: el botón «atrás» del móvil vuelve a la anterior
   function apilar(x) { pila = [...pila, x]; try { history.pushState({ ficha: pila.length }, ''); } catch { /* sin historial */ } scrollTo(0, 0); }
-  function abrir(tipo, id) { apilar({ tipo, id }); }
+  function abrir(tipo, id) {
+    // v0.73: en PC ancho, con la lista al lado, elegir otro de la lista sustituye la ficha en vez de apilarla
+    const top = pila.at(-1);
+    if (enDosColumnas && pila.length === 1 && top?.tipo === tipo) { pila = [{ tipo, id }]; return; }
+    apilar({ tipo, id });
+  }
   function volver() { if (history.state?.ficha) history.back(); else pila = pila.slice(0, -1); }
   function alVolverAtras() { if (pila.length) pila = pila.slice(0, -1); }
 
@@ -405,8 +417,8 @@
     } catch (e) { error = 'No se pudieron cargar los paquetes: ' + e.message; cargando = false; }
   });
   const detalle = $derived(pila.at(-1));
+  const enDosColumnas = $derived(pantalla.ancha && !!detalle && ((vista === 'pokedex' && detalle.tipo === 'especie') || (vista === 'movimientos' && detalle.tipo === 'movimiento')));
   // ---- Tema: automático (el del sistema), claro u oscuro
-  const TEMAS = ['auto', 'claro', 'oscuro'];
   let tema = $state((() => { try { return localStorage.getItem('dex-tema') || 'auto'; } catch { return 'auto'; } })());
   $effect(() => {
     const r = document.documentElement;
@@ -415,7 +427,6 @@
     const oscuro = tema === 'oscuro' || (tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', oscuro ? '#1b1719' : '#f4f0ec');
   });
-  const temaTexto = { auto: 'Tema automático (como el sistema)', claro: 'Tema claro', oscuro: 'Tema oscuro' };
   // ---- Cabecera con borde al desplazarse e indicador de la pestaña activa
   let desplazado = $state(false), navEl = $state(null), ind = $state({ x: 0, w: 0, ok: false });
   $effect(() => {
@@ -439,17 +450,14 @@
     <i class="punto" aria-hidden="true"></i><span><small>{edHijo ? 'Editando' : 'Juego'}</small><b>{nombreActual.replace(/^Pokémon:? /, '') || '…'}</b></span>
     <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
   </button>
-  <button class="tema-btn" onclick={() => (tema = TEMAS[(TEMAS.indexOf(tema) + 1) % 3])} title={temaTexto[tema]} aria-label={`${temaTexto[tema]}. Pulsa para cambiar`}>
-    {#if tema === 'auto'}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" /></svg>
-    {:else if tema === 'claro'}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></svg>
-    {:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>{/if}
-  </button>
+  <button class="tema-btn" class:on={vista === 'ajustes'} onclick={() => irVista('ajustes')} title="Ajustes" aria-label="Ajustes: tema, novedades y acerca de Fragua"><Icono n="ajustes" tam={20} /></button>
 </header>
 <nav class="tabs" aria-label="Secciones" bind:this={navEl}>
   <span class="indicador" aria-hidden="true" style:transform="translateX({ind.x}px)" style:width="{ind.w}px" style:opacity={ind.ok ? 1 : 0}></span>
   {#each VISTAS as [k, t]}
-    <button class:on={vista === k && !detalle} aria-current={vista === k ? 'page' : undefined} onclick={() => irVista(k)}>
-      <Icono n={k} /><span>{t}</span>
+    {@const activa = k === 'datos' ? vista === 'movimientos' || vista === 'tipos' : vista === k}
+    <button class:on={activa && !detalle} aria-current={activa ? 'page' : undefined} onclick={() => irVista(k)}>
+      <Icono n={k} /><span>{t}</span>{#if k === 'partida'}<i class="beta-dot" aria-label="(beta)"></i>{/if}
     </button>
   {/each}
 </nav>
@@ -457,15 +465,34 @@
 <main>
   {#if error}<p class="error">{error}</p>{/if}
   {#if baseSprites && !cargando}<AvisoSprites base={baseSprites} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} />{/if}
-  {#if cargando}<p class="sub">Cargando {nombreActual}…</p>{/if}
-  {#if !detalle && CABECERAS[vista] && !(vista === 'partida' && sav)}
+  {#if cargando}<p class="cargando-blq" role="status"><span class="girar" aria-hidden="true"></span>Cargando {nombreActual.replace(/^Pokémon:? /, '') || 'datos'}…</p>{/if}
+  {#if (!detalle || enDosColumnas) && CABECERAS[vista] && !(vista === 'partida' && sav)}
     <header class="pag-cab">
       <span class="t-ico"><Icono n={vista} tam={24} /></span>
-      <div><h1>{CABECERAS[vista][0]}</h1><small>{CABECERAS[vista][1].replace('{j}', nombreActual.replace(/^Pokémon:? /, ''))}</small></div>
+      <div><h1>{CABECERAS[vista][0]}{#if vista === 'partida'} <span class="beta" title="De momento solo partidas de 5.ª generación (Negro/Blanco y Negro 2/Blanco 2)">Beta</span>{/if}</h1><small>{CABECERAS[vista][1].replace('{j}', nombreActual.replace(/^Pokémon:? /, ''))}</small></div>
     </header>
   {/if}
+  {#if (vista === 'movimientos' || vista === 'tipos') && (!detalle || enDosColumnas)}
+    <div class="seg-datos" role="tablist" aria-label="Datos">
+      {#each DATOS as [k, t]}<button role="tab" aria-selected={vista === k} class:on={vista === k} onclick={() => irVista(k)}><Icono n={k} tam={18} />{t}</button>{/each}
+    </div>
+  {/if}
   {#if ix}
-    {#if detalle}
+    {#if enDosColumnas}
+      <div class="dos-col">
+        <div class="col-lista">
+          {#if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} activo={detalle.id} />{:else}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} activo={detalle.id} />{/if}
+        </div>
+        <div class="col-ficha">
+          <button class="volver" onclick={() => { pila = []; try { history.replaceState(null, '', '#' + vista); } catch {} }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>Cerrar ficha</button>
+          {#key detalle.id}
+          {#if detalle.tipo === 'especie' && ix.especies.has(detalle.id)}<Especie {ix} id={detalle.id} {abrir} {ed} />
+          {:else if detalle.tipo === 'movimiento' && ix.movimientos.has(detalle.id)}<Movimiento {ix} id={detalle.id} {abrir} {ed} />
+          {:else}<p class="sub">No existe en el juego activo.</p>{/if}
+          {/key}
+        </div>
+      </div>
+    {:else if detalle}
       {#key pila.length}<div class="entra-lado">
       <button class="volver" onclick={volver}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>Volver</button>
       {#if detalle.tipo === 'especie' && ix.especies.has(detalle.id)}<Especie {ix} id={detalle.id} {abrir} {ed} />
@@ -479,6 +506,7 @@
     {:else if vista === 'partida'}
       {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={cargarMapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => apilar({ tipo: 'mochila' })} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
+    {:else if vista === 'ajustes'}<Ajustes bind:tema />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />
     {:else if vista === 'tipos'}<Tipos {ix} {ed} bind:sel={selTipos} />
     {/if}
