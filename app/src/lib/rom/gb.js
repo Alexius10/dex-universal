@@ -8,7 +8,7 @@ import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
-import { localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2, localizarAtributos2, leerJefes2, escribirJefes2, localizarTexto2, leerTexto2, escribirTexto2, localizarObediencia2, leerObediencia2, escribirObediencia2, localizarBotiquin2, leerBotiquin2, escribirBotiquin2, localizarMO2, leerMO2, escribirMO2 } from './mejoras2.js';
+import { localizarMochila2, escribirMochila2, localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2, localizarAtributos2, leerJefes2, escribirJefes2, localizarTexto2, leerTexto2, escribirTexto2, localizarObediencia2, leerObediencia2, escribirObediencia2, localizarBotiquin2, leerBotiquin2, escribirBotiquin2, localizarMO2, leerMO2, escribirMO2 } from './mejoras2.js';
 import { localizarRepelente2, leerRepelente2, escribirRepelente2 } from './repelente2.js';
 import { localizarNivelMax2, leerNivelMax2, escribirNivelMax2, carameloInfinito2 } from './nivelmax2.js';
 import { calcularHitos, HITOS_CRISTAL } from '../nivelmax.js';
@@ -636,6 +636,13 @@ export function escribirGB(buffer, base, editado) {
         cambios.push(`Botiquín (Centro Pokémon portátil): objeto clave que cura a todo el equipo fuera de combate, sin gastarse${ok ? '' : ' (no se pudo cambiar su nombre en la ROM)'}`);
       }
     } else if (pb?.botiquin && pc && !pc.botiquin) noAplicados.push('Botiquín: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
+    // v0.82: el Repelente infinito y el Botiquín, en el bolsillo de objetos clave al empezar partida nueva
+    if (familiaGB(g).fam === 'cristal' && (pc?.repelente || pc?.botiquin)) {
+      const lm = localizarMochila2(d);
+      const quiero = [...(pc.repelente ? [0x14] : []), ...(pc.botiquin ? [BOTIQUIN_IDX] : [])];
+      if (!lm) noAplicados.push('Objetos en la mochila al empezar: no se reconoce el código de partida nueva (¿no es una copia limpia de Cristal?). Tendrás que conseguirlos en el juego.');
+      else { const n = escribirMochila2(d, lm, quiero, poner, reservar); if (n.length) cambios.push(`Partida nueva: ${n.map(x => (x === 0x14 ? 'Repelente' : 'Botiquín')).join(' y ')} ya en el bolsillo de objetos clave (hay que empezar partida nueva)`); }
+    }
     // IA y curas de los jefes (v0.60)
     {
       const jc = editado.reglas?.jefes_cristal ?? {}, jb = base.reglas?.jefes_cristal ?? {};

@@ -57,11 +57,14 @@ export function avisosHack(p, base) {
     const tiendas = (p.tiendas ?? []).filter(t => t.objetos.includes(rep)).map(t => t.nombre);
     const suelo = (p.objetos_mapa ?? []).filter(o => o.objeto === rep);
     if (tiendas.length) out.push({ texto: `Repelente infinito: ${nombre} sigue a la venta (${lista(tiendas, 3)}); al ser objeto clave no conviene venderlo (comprar varios no tiene sentido).`, seccion: 'objetos' });
-    if (!suelo.length && !tiendas.length) out.push({ texto: `Repelente infinito: ${nombre} no está en ningún objeto del suelo ni tienda; colócalo en Objetos para poder conseguirlo.`, seccion: 'objetos' });
-    else if (suelo.length > 1) out.push({ texto: `Repelente infinito: ${nombre} está en ${suelo.length} objetos del suelo; basta con uno.`, seccion: 'objetos' });
+    // v0.82: ya va en la mochila al empezar; uno en el suelo (de hacks anteriores) sobra
+    if (suelo.length) out.push({ texto: `Repelente infinito: ya está en la mochila al empezar, pero también en ${suelo.length === 1 ? 'un objeto del suelo' : `${suelo.length} objetos del suelo`} (${lista(suelo.map(o => o.lugar))}). Desactiva y vuelve a activar la mejora en Mejoras del juego para quitarlo.`, seccion: 'nivel' });
   }
   // 7) Centro Pokémon portátil y Nuzlocke: el Botiquín revive a los debilitados (como un Centro Pokémon)
   if (p.reglas?.parches_cristal?.botiquin) {
+    const bot = p.indices_juego?.objetos?.[0x19];
+    const suelo = (p.objetos_mapa ?? []).filter(o => o.objeto === bot);
+    if (bot && suelo.length) out.push({ texto: `Botiquín: ya está en la mochila al empezar, pero también en el suelo (${lista(suelo.map(o => o.lugar))}). Desactiva y vuelve a activar la mejora en Mejoras del juego para quitarlo.`, seccion: 'nivel' });
     const revivir = new Set(['revive', 'max-revive']);
     const habia = [...(base.objetos_mapa ?? []), ...(base.tiendas ?? []).flatMap(t => t.objetos.map(objeto => ({ objeto })))].some(x => revivir.has(x.objeto));
     const hay = [...(p.objetos_mapa ?? []), ...(p.tiendas ?? []).flatMap(t => t.objetos.map(objeto => ({ objeto })))].some(x => revivir.has(x.objeto));

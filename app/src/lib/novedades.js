@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v0.82', 'Cristal: el Repelente infinito y el Botiquín ya están en la mochila al empezar partida nueva.'],
   ['v0.81', 'Cristal: Unown ya no puede salir como inicial o regalo (colgaba el juego).'],
   ['v0.80', 'Rojo Fuego y Esmeralda: clases de entrenador, jefes por tramos y Dificultad.'],
   ['v0.79', 'Rojo Fuego y Esmeralda: Pokémon salvajes editables y Aleatorio.'],

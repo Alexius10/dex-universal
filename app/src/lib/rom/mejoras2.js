@@ -206,3 +206,47 @@ export function escribirMO2(d, loc, poner, reservar) {
   poner(p, c);
   poner(loc.sitio, [0xc3, a & 255, a >> 8, 0x00, 0x00, 0x00]);
 }
+
+// Objetos de calidad de vida en la mochila al empezar (v0.82, decisión del usuario: no se pueden pasar por alto).
+// _ResetWRAM (partida nueva) vacía las listas con InitList (xor a / ld [hli],a / dec a / ld [hl],a / ret): la llamada de
+// los objetos clave (ld hl, wNumKeyItems / call InitList) pasa a una rutina nueva del mismo banco que deja la lista con
+// los objetos dados: n.º, objetos, 0xFF. Cristal ES: banco 1, 0x5C24, wNumKeyItems = D8BC.
+export function localizarMochila2(d) {
+  const il = todos(d, [0xaf, 0x22, 0x3d, 0x77, 0xc9]);
+  for (const i of il) {
+    const b = i >> 14, a = dir(i);
+    // 6 llamadas seguidas «ld hl, X / call InitList» (equipo, caja, objetos, clave, Poké Balls, PC): la de clave es la 4.ª
+    const sitios = todos(d, [0xcd, a & 255, a >> 8], b * BANCO, (b + 1) * BANCO).map(c => c - 3).filter(o => d[o] === 0x21);
+    const seguidas = sitios.filter(o => sitios.includes(o + 6) || sitios.includes(o - 6));
+    if (seguidas.length < 4) continue;
+    const ini = seguidas.find(o => sitios.includes(o + 6) && sitios.includes(o + 12) && sitios.includes(o + 18));
+    if (ini == null) continue;
+    const clave = ini + 6, ram = d[clave + 1] | (d[clave + 2] << 8);
+    return { sitio: clave, ram, parcheado: false };
+  }
+  // ya parcheada: «call X / nop nop nop» donde X empieza por «ld hl, ram»
+  for (let o = BANCO; o < 2 * BANCO - 6; o++) {
+    if (d[o] === 0xcd && d[o + 3] === 0 && d[o + 4] === 0 && d[o + 5] === 0 && d[o - 6] === 0x21 && d[o + 6] === 0x21) {
+      const t = BANCO * (o >> 14) + (d[o + 1] | (d[o + 2] << 8)) - 0x4000;
+      if (t > 0 && d[t] === 0x21 && d[t + 3] === 0x3e && d[t + 5] === 0x22) {
+        const n = d[t + 4], ya = [];
+        for (let k = 0; k < n; k++) { if (d[t + 6 + k * 3] !== 0x3e) return null; ya.push(d[t + 7 + k * 3]); }
+        return { sitio: o, ram: d[t + 1] | (d[t + 2] << 8), parcheado: true, ya };
+      }
+    }
+  }
+  return null;
+}
+/** Devuelve los objetos que se han añadido (vacío si ya estaban) */
+export function escribirMochila2(d, loc, objetos0, poner, reservar) {
+  const ya = loc.ya ?? [];
+  if (objetos0.every(x => ya.includes(x))) return [];
+  const objetos = [...ya, ...objetos0.filter(x => !ya.includes(x))];
+  const r = [0x21, loc.ram & 255, loc.ram >> 8, 0x3e, objetos.length, 0x22];
+  for (const x of objetos) r.push(0x3e, x, 0x22);
+  r.push(0x3e, 0xff, 0x77, 0xc9);
+  const p = reservar(loc.sitio >> 14, r.length), a = dir(p);
+  poner(p, r);
+  poner(loc.sitio, [0xcd, a & 255, a >> 8, 0, 0, 0]);
+  return objetos0.filter(x => !ya.includes(x));
+}

@@ -27,7 +27,7 @@
     try { await ed.reglaYDatos('parches_cristal', vacio ? null : nuevo, datos, restaurar); return true; } catch (e) { error = e.message; return false; }
   }
 
-  // Repelente infinito (v0.52): el Repelente pasa a objeto clave. Se coloca en lugar de la Poción del suelo de la Ruta 29;
+  // Repelente infinito (v0.52): el Repelente pasa a objeto clave; desde v0.82 está en la mochila al empezar;
   // los Repelentes de las tiendas se quitan y los del suelo pasan a Superrepelente (como objeto clave, comprarlo o
   // recogerlo varias veces no tiene sentido).
   const OBJ = $derived(ix.p.indices_juego?.objetos ?? {});
@@ -37,10 +37,11 @@
     const suelo = ix.p.objetos_mapa ?? [], tiendas = ix.p.tiendas ?? [];
     if (activar) {
       const dr = datosRepelente($state.snapshot(ix.p), (s, id) => ed.original(s, id));
-      const sitio = dr.sitio, obj = dr.objetos_mapa, tie = dr.tiendas;
+      const obj = dr.objetos_mapa, tie = dr.tiendas;
       if (await poner({ repelente: true }, { objetos_mapa: obj, tiendas: tie })) {
-        const partes = [sitio ? `está en ${sitio.lugar} (en lugar de la Poción)` : 'no he encontrado la Poción del suelo de la Ruta 29: colócalo tú en Objetos'];
-        if (obj.length - (sitio ? 1 : 0)) { const n = obj.length - (sitio ? 1 : 0); partes.push(n === 1 ? 'el otro Repelente del suelo pasa a Superrepelente' : `${n} Repelentes del suelo pasan a Superrepelente`); }
+        const partes = ['estará en el bolsillo de objetos clave al empezar partida nueva'];
+        const n = obj.filter(o => o.objeto === sup).length;
+        if (n) partes.push(n === 1 ? 'el Repelente del suelo pasa a Superrepelente' : `${n} Repelentes del suelo pasan a Superrepelente`);
         if (tie.length) partes.push(`se quita de ${tie.length === 1 ? 'una tienda' : `${tie.length} tiendas`}`);
         msg = `Repelente infinito: ${partes.join('; ')}.`;
       }
@@ -63,11 +64,11 @@
     if (!db) { error = 'No se reconocen los objetos de este juego.'; return; }
     if (activar) {
       if (await poner({ botiquin: true }, { objetos_mapa: db.objetos_mapa, objetos: db.objetos }))
-        msg = db.sitio ? `Botiquín: está en ${db.sitio.lugar} (en lugar del Antídoto).` : 'Botiquín: no he encontrado el Antídoto del suelo de la Ruta 30; colócalo tú en Objetos.';
+        msg = 'Botiquín: estará en el bolsillo de objetos clave al empezar partida nueva.';
     } else {
       const volver = [['objetos', db.bot]];
       for (const o of ix.p.objetos_mapa ?? []) { const or = ed.original('objetos_mapa', o.id); if (or && o.objeto === db.bot && or.objeto === db.ant) volver.push(['objetos_mapa', o.id]); }
-      if (await poner({ botiquin: false }, {}, volver)) msg = 'Botiquín quitado; el Antídoto vuelve a la Ruta 30.';
+      if (await poner({ botiquin: false }, {}, volver)) msg = 'Botiquín quitado.';
     }
   }
 
@@ -100,7 +101,7 @@
   <label class="op"><input type="checkbox" checked={!!cfg.caramelo} disabled={!!enBase.caramelo} onchange={e => poner({ caramelo: e.currentTarget.checked })} />
     <span><b>Caramelo Raro infinito</b><small>No se gasta al usarlo. Con el límite activado solo sube hasta el tope.</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />
-    <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : 'El Repelente pasa a objeto clave: se usa una vez para activarlo y otra para quitarlo (se puede registrar en SELECT). Dejan de salir los salvajes de menos nivel que tu primer Pokémon, salvo Raikou y Entei.'}</small></span></label>
+    <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : 'El Repelente pasa a objeto clave: se usa una vez para activarlo y otra para quitarlo (se puede registrar en SELECT). Dejan de salir los salvajes de menos nivel que tu primer Pokémon, salvo Raikou y Entei. Está en la mochila desde el principio de la partida.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.correr} disabled={!!enBase.correr} onchange={e => poner({ correr: e.currentTarget.checked })} />
     <span><b>Correr con B</b><small>{enBase.correr ? 'La ROM base ya lo lleva.' : 'Manteniendo B pulsado se anda a la velocidad de la bici. No cambia la bici, el surf ni el hielo.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.mt} disabled={!!enBase.mt} onchange={e => poner({ mt: e.currentTarget.checked })} />
@@ -110,7 +111,7 @@
   <label class="op"><input type="checkbox" checked={!!cfg.obediencia} disabled={!!enBase.obediencia} onchange={e => poner({ obediencia: e.currentTarget.checked })} />
     <span><b>Obediencia total</b><small>{enBase.obediencia ? 'La ROM base ya lo lleva.' : 'Los Pokémon intercambiados (o de otro entrenador) te obedecen siempre, aunque te falten medallas.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.botiquin} disabled={!!enBase.botiquin} onchange={e => botiquin(e.currentTarget.checked)} />
-    <span><b>Centro Pokémon portátil</b><small>{enBase.botiquin ? 'La ROM base ya lo lleva.' : 'Un objeto clave nuevo, el Botiquín: al usarlo fuera de combate cura a todo el equipo, sin gastarse (se puede registrar en SELECT). Se coloca en la Ruta 30, en lugar del Antídoto.'}</small></span></label>
+    <span><b>Centro Pokémon portátil</b><small>{enBase.botiquin ? 'La ROM base ya lo lleva.' : 'Un objeto clave nuevo, el Botiquín: al usarlo fuera de combate cura a todo el equipo, sin gastarse (se puede registrar en SELECT). Está en la mochila desde el principio de la partida.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.mo} disabled={!!enBase.mo} onchange={e => poner({ mo: e.currentTarget.checked })} />
     <span><b>MO sin enseñarlas</b><small>{enBase.mo ? 'La ROM base ya lo lleva.' : 'Corte, Surf, Fuerza, Remolino, Cascada, Golpe Roca y Golpe Cabeza se usan en el mapa si algún Pokémon del equipo puede aprenderlos, aunque no los sepa (con su medalla, como siempre). Vuelo y Destello hay que enseñarlos.'}</small></span></label>
 </div>
