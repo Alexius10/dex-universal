@@ -5,11 +5,32 @@
   import { cargarFuentes } from '../lib/actualizar.js';
   import { calcularHackRapido } from '../lib/hackRapido.js';
   import { PERFILES } from '../lib/dificultad.js';
-  import { propios, propioDe, describir } from '../lib/perfilesPropios.svelte.js';
+  import { propios, propioDe, describir, guardarPropio } from '../lib/perfilesPropios.svelte.js';
+  import { crearCodigo, leerCodigo } from '../lib/codigoRapido.js';
   let { ix, ed, hack, importados, irA } = $props();
 
   let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, reg: false, movs: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: { limite: true, caramelo: true, repelente: true, correr: true, mt: true, texto: true, obediencia: true, botiquin: true, mo: true } });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
+  // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
+  let propioCodigo = $state(null), textoCodigo = $state(''), errCodigo = $state(''), codigo = $state(hack.hijo.fragua?.codigoRapido ?? ''), copiado = $state(false);
+  const perfilDe = k => (k === 'propio:codigo' ? propioCodigo : propioDe(k));
+  function usarCodigo() {
+    errCodigo = '';
+    try {
+      const r = leerCodigo(textoCodigo);
+      if (r.juego !== hack.base.manifiesto.juego_base) throw new Error('Este código es de otro juego.');
+      const mejoras = { ...o.mejoras, ...r.o.mejoras };
+      Object.assign(o, r.o, { mejoras });
+      if (r.propio) { propioCodigo = r.propio; o.perfil = 'propio:codigo'; }
+      textoCodigo = '';
+      avisar('Opciones del código cargadas. Revísalas y pulsa «Aplicar todo»');
+    } catch (e) { errCodigo = e.message; }
+  }
+  function guardarDelCodigo() {
+    try { const id = guardarPropio(propioCodigo.nombre, propioCodigo.cfg); o.perfil = `propio:${id}`; propioCodigo = null; avisar('Perfil guardado'); }
+    catch (e) { error = e.message; }
+  }
+  async function copiar() { try { await navigator.clipboard.writeText(codigo); copiado = true; setTimeout(() => (copiado = false), 2000); } catch { copiado = false; } }
   const hay = s => (hack.base[s] ?? []).length > 0;
   const NOMBRES = { movimientos: 'Movimientos', especies: 'Pokémon', zonas: 'Pokémon salvajes', entrenadores: 'Entrenadores', regalos: 'Iniciales y regalos', objetos_mapa: 'Objetos del suelo', tiendas: 'Tiendas' };
 
@@ -20,13 +41,16 @@
     ocupado = true;
     try {
       const fuentes = o.regMov || o.regEsp ? await cargarFuentes(id => cargarResuelto(id, importados)) : null;
-      const pr = propioDe(o.perfil);
+      const pr = perfilDe(o.perfil);
       if (o.perfil.startsWith('propio:') && !pr) { error = 'Ese perfil ya no existe.'; ocupado = false; return; }
       const r = calcularHackRapido($state.snapshot(ix.p), hack.base, fuentes, { ...$state.snapshot(o), semilla: sem, perfilCfg: pr ? $state.snapshot(pr) : null });
       const tocadas = Object.keys(r.porSeccion).filter(s => JSON.stringify(ix.p[s] ?? []) !== JSON.stringify(hack.base[s] ?? []));
       if (tocadas.length && !await confirmar({ titulo: '¿Sustituir tus cambios?', texto: 'El hack rápido parte del juego original en estas secciones y sustituye lo que hayas cambiado en ellas. Se guarda una copia antes.', lista: tocadas.map(s => NOMBRES[s] ?? s), si: 'Aplicar' })) { ocupado = false; return; }
+      let cod = '';
+      try { cod = crearCodigo(hack.base.manifiesto.juego_base, { ...$state.snapshot(o), semilla: sem }, pr ? $state.snapshot(pr) : null); } catch {}
       await ed.copia('Antes del hack rápido');
-      await ed.aplicarTodo(r.porSeccion, r.reglas, r.fragua);
+      await ed.aplicarTodo(r.porSeccion, r.reglas, { ...r.fragua, codigoRapido: cod || null });
+      codigo = cod;
       hecho = r.resumen;
       avisar('Hack rápido aplicado', { deshacer: () => ed.deshacer() });
     } catch (e) { error = e.message; }
@@ -35,6 +59,19 @@
 </script>
 
 <p class="sub">Elige y aplica todo de una vez. Después puedes retocar cualquier cosa en su sección o deshacerlo con un solo Deshacer.</p>
+
+{#if hack.base.manifiesto.juego_base === 'cristal'}
+  <details class="hr-codigo">
+    <summary>¿Tienes un código de Hack rápido?</summary>
+    <div class="cod-fila">
+      <label class="sr" for="hr-cod">Código</label>
+      <input id="hr-cod" type="text" bind:value={textoCodigo} placeholder="FR1-C-…" autocomplete="off" spellcheck="false" />
+      <button class="sec" disabled={!textoCodigo.trim()} onclick={usarCodigo}>Usar código</button>
+    </div>
+    {#if errCodigo}<p class="error">{errCodigo}</p>{/if}
+    <p class="nota">Rellena las opciones de abajo como las tenía quien te lo pasó. Con la misma ROM base y la misma versión de Fragua sale el mismo hack.</p>
+  </details>
+{/if}
 
 <fieldset class="hr-paso">
   <legend>1. Regulación actual</legend>
@@ -62,11 +99,13 @@
     {#each Object.entries(PERFILES) as [k, pf] (k)}
       <button role="radio" aria-checked={o.perfil === k} class:on={o.perfil === k} onclick={() => (o.perfil = k)}>{pf.nombre}</button>
     {/each}
+    {#if propioCodigo}<button role="radio" class="propio" aria-checked={o.perfil === 'propio:codigo'} class:on={o.perfil === 'propio:codigo'} onclick={() => (o.perfil = 'propio:codigo')} title="Perfil que venía en el código">{propioCodigo.nombre}</button>{/if}
     {#each propios.lista as pr (pr.id)}
       <button role="radio" class="propio" aria-checked={o.perfil === `propio:${pr.id}`} class:on={o.perfil === `propio:${pr.id}`} onclick={() => (o.perfil = `propio:${pr.id}`)} title="Perfil guardado por ti">{pr.nombre}</button>
     {/each}
   </div>
-  <p class="nota">{propioDe(o.perfil) ? `Tu perfil: ${describir(propioDe(o.perfil).cfg)}.` : o.perfil === 'normal' ? 'Los entrenadores quedan como en el original (o como salgan del aleatorio).' : o.perfil === 'dificil' ? 'Niveles +15 %. Jefes con 4, 5 y 6 Pokémon según el tramo, buenos movimientos, objetos, IA más lista y curas.' : 'Niveles +30 %. Jefes con 6 Pokémon, buenos movimientos, objetos competitivos, IA más lista y curas.'} Los detalles se cambian luego en Dificultad.</p>
+  {#if o.perfil === 'propio:codigo' && propioCodigo}<p class="nota">Perfil del código: {describir(propioCodigo.cfg)}. <button class="link" onclick={guardarDelCodigo}>Guardarlo en mis perfiles</button></p>{:else}
+  <p class="nota">{propioDe(o.perfil) ? `Tu perfil: ${describir(propioDe(o.perfil).cfg)}.` : o.perfil === 'normal' ? 'Los entrenadores quedan como en el original (o como salgan del aleatorio).' : o.perfil === 'dificil' ? 'Niveles +15 %. Jefes con 4, 5 y 6 Pokémon según el tramo, buenos movimientos, objetos, IA más lista y curas.' : 'Niveles +30 %. Jefes con 6 Pokémon, buenos movimientos, objetos competitivos, IA más lista y curas.'} Los detalles se cambian luego en Dificultad.</p>{/if}
 </fieldset>
 
 {#if hack.base.manifiesto.juego_base === 'cristal'}
@@ -97,6 +136,13 @@
     <div class="acciones"><button class="prim" onclick={() => irA('generar')}>Generar la ROM</button></div>
   </div>
 {/if}
+{#if codigo}
+  <div class="hr-cod-final">
+    <b>Código de este hack</b>
+    <p class="nota">Pásalo a quien quiera crear el mismo hack: lo pega en «¿Tienes un código?». No incluye los cambios que hagas a mano después.</p>
+    <div class="cod-fila"><code>{codigo}</code><button class="sec" onclick={copiar}>{copiado ? 'Copiado' : 'Copiar'}</button></div>
+  </div>
+{/if}
 
 <style>
   .hr-paso { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px 12px; margin: 10px 0; display: grid; gap: 4px; background: var(--card); }
@@ -113,4 +159,14 @@
   .hecho ul { margin: 6px 0 10px; padding-left: 18px; }
   .nota { color: var(--sub); font-size: 13px; margin: 0; }
   .perfiles button.propio { border-style: dashed; }
+  .hr-codigo { border: 1px dashed var(--line2); border-radius: 14px; padding: 4px 12px; margin: 10px 0; background: var(--card); }
+  .hr-codigo summary { min-height: 40px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+  .cod-fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .cod-fila input { flex: 1 1 200px; font-family: ui-monospace, monospace; }
+  .cod-fila code { flex: 1 1 200px; font-size: 14px; padding: 10px 12px; background: var(--hundido); border-radius: 10px; overflow-wrap: anywhere; user-select: all; }
+  .sec { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid var(--line2); background: var(--card); color: var(--ink); font-weight: 700; cursor: pointer; }
+  .sec:disabled { opacity: .5; cursor: default; }
+  .hr-cod-final { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 12px 0; background: var(--card); }
+  .link { background: none; border: 0; padding: 0; color: var(--red); font-weight: 700; cursor: pointer; text-decoration: underline; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
