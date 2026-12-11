@@ -19,7 +19,9 @@ const total = e => Object.values(e?.stats ?? {}).reduce((s, x) => s + x, 0);
 
 function preparar(p) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
-  const pool = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && total(e) > 0);
+  // v0.81: en Cristal, Unown nunca sale al azar: como inicial o regalo cuelga el juego al enseñarlo, y salvaje fuera de las Ruinas Alfa no aparece hasta descifrar letras
+  const fuera = p.manifiesto?.juego_base === 'cristal' ? new Set(['unown']) : new Set();
+  const pool = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && total(e) > 0 && !fuera.has(e.id));
   return { esp, pool };
 }
 /** Otra especie de fuerza parecida (y del tipo dado, si se pide y es posible) */

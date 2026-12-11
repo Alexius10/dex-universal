@@ -87,7 +87,7 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     return id;
   };
   // Candidatos para el Pokémon extra: especies del juego no legendarias, por tipo
-  let candidatos = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && e.aprendizaje?.nivel?.length);
+  let candidatos = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && e.aprendizaje?.nivel?.length && !(e.id === 'unown' && p.manifiesto?.juego_base === 'cristal'));
   // v0.80: en 3.ª gen (Rojo Fuego/Esmeralda) solo Pokémon que aparecen en el juego (salvajes o en equipos) y sus
   // evoluciones; si no, los jefes de Kanto acababan con Pokémon de Hoenn que no se pueden conseguir. Cristal no cambia.
   if (base.some(t => t.jefe !== undefined) && (p.zonas ?? []).length) {

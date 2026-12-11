@@ -39,6 +39,8 @@
     error = ''; msg = '';
     const esp = idEsp.get(f.esp.trim().toLowerCase());
     if (!esp) { error = `${x.nombre}: «${f.esp}» no existe en este juego.`; return; }
+    // v0.81: en Cristal, un Unown de regalo cuelga el juego al enseñarlo (su letra depende de datos que aún no existen)
+    if (esp === 'unown' && ix.p.manifiesto?.juego_base === 'cristal' && esp !== x.especie) { error = `${x.nombre}: Unown no puede ser inicial ni regalo en Cristal; el juego se cuelga al enseñarlo.`; return; }
     const nivel = Number(f.nivel);
     if (!Number.isInteger(nivel) || nivel < 1 || nivel > 100) { error = `${x.nombre}: el nivel debe estar entre 1 y 100.`; return; }
     let objeto = null;
