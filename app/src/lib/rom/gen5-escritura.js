@@ -6,7 +6,7 @@
 import { narc } from './nds.js';
 import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { FAMILIAS } from './gen5.js';
-import { abrirGBA, almacenGBA } from './gba.js';
+import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3 } from './gba.js';
 import { escribirGB } from './gb.js';
 import { escribirEquipo, leerEquipo, tamMiembro } from './equipos.js';
 import { escribirZona5, escribirZona4 } from './zonas.js';
@@ -202,7 +202,7 @@ export function escribirGen5(buffer, base, editado) {
             movs: t.con_movimientos ? [0, 1, 2, 3].map(q => (m.movimientos?.[q] ? idx(iMov, m.movimientos[q], 'El movimiento') : 0)) : null,
           };
         });
-        if (o.combate !== 'individual' && t.combate !== 'individual' && miembros.length < MIN[t.combate]) throw new Error(`un combate ${t.combate} necesita al menos ${MIN[t.combate]} Pokémon`);
+        if (o.combate !== 'individual' && t.combate !== 'individual' && miembros.length < MIN[t.combate] && miembros.length < o.equipo.length) throw new Error(`un combate ${t.combate} necesita al menos ${MIN[t.combate]} Pokémon`);
         datosEnt ??= { lista: A.lista(rutaEnt) };
         const rec = datosEnt.lista[o.indice];
         const bandVieja = rec[0] & 3, band = (t.con_movimientos ? 1 : 0) | (t.con_objetos ? 2 : 0);
@@ -231,7 +231,8 @@ export function escribirGen5(buffer, base, editado) {
       if (k > 1) { noAplicados.push(`${t.nombre}: en la 4.ª generación solo hay combates individuales y dobles.`); continue; }
       k = k ? F.combateDoble : 0;
     }
-    if (nuevoN < MIN[t.combate]) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): tiene ${nuevoN} Pokémon; un combate ${t.combate} necesita al menos ${MIN[t.combate]}.`); continue; }
+    if (nuevoN < MIN[t.combate] && nuevoN < (o.equipo?.length ?? 0)) { // (registros sin usar del juego ya vienen así)
+      noAplicados.push(`${t.nombre} (n.º ${o.indice}): tiene ${nuevoN} Pokémon; un combate ${t.combate} necesita al menos ${MIN[t.combate]}.`); continue; }
     datosEnt ??= { lista: A.lista(rutaEnt) };
     datosEnt.lista[o.indice][F.offCombate] = k;
     cambios.push(`${t.nombre} (n.º ${o.indice}): combate ${o.combate} → ${t.combate}`);
@@ -241,7 +242,8 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- Pokémon salvajes
   const bZon = new Map((base.zonas ?? []).map(z => [z.id, z]));
-  let encs = null;
+  let encs = null, z3 = null;
+  const escritos3 = new Map();
   const espDe = new Map(editado.especies.map(e => [e.id, e]));
   for (const z of editado.zonas ?? []) {
     const o = bZon.get(z.id);
@@ -259,6 +261,24 @@ export function escribirGen5(buffer, base, editado) {
           return { esp: idx(iEsp, e.forma_de ?? e.id, 'El Pokémon'), forma, min: r.nivel_min, max: r.nivel_max };
         }),
       }));
+      if (g3) {
+        // v0.79: 3.ª gen, cada forma de encuentro en sus ranuras (la pesca son 3 cañas en la misma lista)
+        const ini = base.manifiesto.lectura?.salvajes3;
+        if (ini == null) throw new Error('los Pokémon salvajes de esta ROM no se encontraron');
+        z3 ??= leerSalvajes3(A.datos, ini);
+        const r3 = z3[o.indice];
+        if (!r3) throw new Error('no se encontró la zona en la ROM');
+        for (const m of metodos) {
+          const m3 = r3.metodos.find(x => x.clave === m.clave);
+          if (!m3 || m3.ranuras.length !== m.ranuras.length) throw new Error(`${m.nombre}: no coincide con la ROM`);
+          const off = m3.mons + m3.desde * 4, bytes = ranurasSalvajes3(m), k = String(off);
+          if (escritos3.has(k) && escritos3.get(k).some((x, i) => x !== bytes[i])) throw new Error(`${m.nombre}: estas ranuras las comparte otra zona con valores distintos; pon los mismos en ambas`);
+          escritos3.set(k, bytes);
+          A.poner(off, bytes);
+        }
+        cambios.push(`${z.nombre}: Pokémon salvajes`);
+        continue;
+      }
       if (F.gen < 4 || !F.encuentros) throw new Error('los Pokémon salvajes de este juego todavía no se escriben');
       encs ??= A.lista(F.encuentros);
       encs[o.indice] = F.gen === 5 ? escribirZona5(encs[o.indice], metodos) : escribirZona4(encs[o.indice], metodos, base.manifiesto.juego_base);

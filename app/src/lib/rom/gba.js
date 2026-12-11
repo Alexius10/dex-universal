@@ -267,5 +267,97 @@ export function almacenGBA(g, tmCompat) {
       const q = reservar(bytes.length); poner(q, bytes); return q + PTR;
     },
     resultado: () => ({ rom: d, paginas }),
+    datos: d,
+    poner,
   };
+}
+
+// ---- Pokémon salvajes de 3.ª gen (v0.79) ----------------------------------------------------------------
+// gWildMonHeaders: registros de 20 bytes (grupo, mapa, 2 de relleno y 4 punteros: hierba, agua, golpe roca, pesca),
+// terminados en grupo 0xFF. Cada puntero lleva a {tasa, 3 de relleno, puntero a las ranuras}; ranura = nivel mín.,
+// nivel máx., especie (u16). Se localiza por su forma, así que vale también para hacks que la hayan movido.
+const RANURAS3 = [
+  [12, [['hierba', 'Hierba', [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1], 0]]],
+  [5, [['surf', 'Surf', [60, 30, 5, 4, 1], 0]]],
+  [5, [['golpe_roca', 'Golpe Roca', [60, 30, 5, 4, 1], 0]]],
+  [10, [['cana_vieja', 'Caña Vieja', [70, 30], 0], ['cana_buena', 'Caña Buena', [60, 20, 20], 2], ['supercana', 'Supercaña', [40, 40, 15, 4, 1], 5]]],
+];
+export function localizarSalvajes3(d, nEsp = 440) {
+  const esP = v => v >= PTR && v < PTR + d.length;
+  const info = (p, n) => {
+    if (p === 0) return true;
+    if (!esP(p)) return false;
+    const o = p - PTR;
+    if (d[o] === 0 || d[o] > 100 || d[o + 1] || d[o + 2] || d[o + 3]) return false;
+    const m = u32(d, o + 4);
+    if (!esP(m)) return false;
+    for (let k = 0, q = m - PTR; k < n; k++, q += 4) { const a = d[q], b = d[q + 1], s = u16(d, q + 2); if (!(a >= 1 && a <= b && b <= 100 && s >= 1 && s <= nEsp)) return false; }
+    return true;
+  };
+  for (let o = 0; o + 20 <= d.length; o += 4) {
+    let n = 0, x = o;
+    while (x + 20 <= d.length && !(d[x] === 0xff && d[x + 1] === 0xff)) {
+      if (d[x + 2] || d[x + 3]) { n = -1; break; }
+      const ps = [0, 1, 2, 3].map(k => u32(d, x + 4 + k * 4));
+      if (!ps.some(Boolean) || !ps.every((p, k) => info(p, RANURAS3[k][0]))) { n = -1; break; }
+      n++; x += 20;
+    }
+    if (n >= 30) return o;
+  }
+  return -1;
+}
+export function leerSalvajes3(d, ini) {
+  const out = [];
+  for (let x = ini, i = 0; !(d[x] === 0xff && d[x + 1] === 0xff); x += 20, i++) {
+    const metodos = [];
+    RANURAS3.forEach(([n, partes], k) => {
+      const p = u32(d, x + 4 + k * 4);
+      if (!p) return;
+      const o = p - PTR, tasa = d[o], m = u32(d, o + 4) - PTR;
+      for (const [clave, nombre, prob, desde] of partes)
+        metodos.push({ clave, nombre, tasa, mons: m, desde, ranuras: prob.map((pr, j) => { const q = m + (desde + j) * 4; return { esp: u16(d, q + 2), min: d[q], max: d[q + 1], prob: pr }; }) });
+    });
+    out.push({ indice: i, grupo: d[x], mapa: d[x + 1], metodos });
+  }
+  return out;
+}
+/** Escribe las ranuras de una forma de encuentro (mons y desde vienen de leerSalvajes3) */
+export function ranurasSalvajes3(m) {
+  const b = new Uint8Array(m.ranuras.length * 4);
+  m.ranuras.forEach((r, j) => { b[j * 4] = r.min; b[j * 4 + 1] = r.max; b[j * 4 + 2] = r.esp & 255; b[j * 4 + 3] = r.esp >> 8; });
+  return b;
+}
+
+// Nombres de los lugares: sección del mapa (byte 0x14 de su cabecera, por gMapGroups) → texto.
+// Rojo Fuego/Verde Hoja: tabla de punteros desde la sección 0x58 (Kanto); Rubí/Zafiro/Esmeralda: registros de 8 bytes
+// (x, y, ancho, alto, puntero) desde la sección 0.
+export function nombresMapas3(d) {
+  const esP = v => v >= PTR && v < PTR + d.length;
+  const cab = p => { if (!esP(p)) return false; const o = p - PTR; return esP(u32(d, o)) && esP(u32(d, o + 4)) && esP(u32(d, o + 8)) && (!u32(d, o + 12) || esP(u32(d, o + 12))) && d[o + 0x14] < 0xd5; };
+  let grupos = -1;
+  for (let o = 0; o + 120 <= d.length && grupos < 0; o += 4) {
+    let k = 0;
+    while (k < 30 && esP(u32(d, o + k * 4)) && cab(u32(d, u32(d, o + k * 4) - PTR))) k++;
+    if (k === 30) grupos = o;
+  }
+  if (grupos < 0) return null;
+  let tabla = -1, base = 0, paso = 4, desp = 0;
+  for (const [s, idx, b, ps, dp] of [['RUTA 1', 13, 0x58, 4, 0], ['ROUTE 1', 13, 0x58, 4, 0], ['RUTA 101', 16, 0, 8, 4], ['ROUTE 101', 16, 0, 8, 4]]) {
+    const t = buscar(d, [...codificar(s), 0xff]);
+    if (t < 0) continue;
+    const pt = u32s(t + PTR);
+    for (let q = buscar(d, pt, 0, 4); q >= 0; q = buscar(d, pt, q + 4, 4)) {
+      const ini = q - dp - idx * ps;
+      if (ini >= 0 && [0, 1, 2].every(k => esP(u32(d, ini + dp + k * ps)))) { tabla = ini; base = b; paso = ps; desp = dp; break; }
+    }
+    if (tabla >= 0) break;
+  }
+  if (tabla < 0) return null;
+  const seccion = (g, m) => { const pg = u32(d, grupos + g * 4); if (!esP(pg)) return null; const ph = u32(d, pg - PTR + m * 4); return cab(ph) ? d[ph - PTR + 0x14] : null; };
+  const nombre = sec => {
+    if (sec == null || sec < base) return null;
+    const p = u32(d, tabla + desp + (sec - base) * paso);
+    return esP(p) ? texto3(d, p - PTR, 40) : null;
+  };
+  return (g, m) => nombre(seccion(g, m));
 }

@@ -117,5 +117,5 @@
   .et { font-size: 13px; color: var(--sub); }
   .antes { grid-column: 2 / -1; color: var(--warn); font-size: 13px; }
   .acciones button { display: inline-flex; align-items: center; gap: 6px; }
-  @media (max-width: 640px) { .ranura { grid-template-columns: 44px 1fr; } .nv { grid-column: 2; } }
+  @media (max-width: 640px) { .ranura { grid-template-columns: 44px 1fr; } .nv { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-end; } }
 </style>

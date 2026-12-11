@@ -61,8 +61,9 @@
 
   // Versión del lector de ROMs: un juego leído con una versión anterior se puede volver a leer para tener
   // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30, objetos y tiendas desde v0.33, probabilidad de efectos desde v0.34, regalos desde v0.35, más espacio para entrenadores desde v0.37). Los cambios del hack no se tocan.
-  const LECTOR = 8; // 8: ciclos de huevo (v0.49)
-  const desactualizado = $derived(!!hack && hack.base.manifiesto.juego_base === 'cristal' && (hack.base.manifiesto.lectura?.lector ?? 1) < LECTOR);
+  const LECTOR = 9; // 8: ciclos de huevo (v0.49); 9: Pokémon salvajes de 3.ª gen (v0.79)
+  const RELEER = { cristal: 8, frlg: 9, e: 9 }; // versión del lector mínima con todos los datos de cada juego
+  const desactualizado = $derived(!!hack && RELEER[hack.base.manifiesto.juego_base] != null && (hack.base.manifiesto.lectura?.lector ?? 1) < RELEER[hack.base.manifiesto.juego_base]);
   let intentadoAct = null;
   async function actualizarBase(file, crcConocido = null) {
     error = '';
@@ -360,7 +361,7 @@
     { k: 'plantillas', t: 'Plantillas', d: 'Nuzlocke en un toque' },
     { k: 'bloque', t: 'En bloque', d: 'Captura, huevos y niveles para todo' },
     ...((ix.p.movimientos ?? []).length ? [{ k: 'actualizar', t: 'Regulación actual', d: 'Movimientos y Pokémon como en los juegos recientes' }] : []),
-    ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'aleatorio', t: 'Aleatorio', d: 'Salvajes, entrenadores, iniciales' }] : []),
+    ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'aleatorio', t: 'Aleatorio', d: (ix.p.regalos ?? []).length ? 'Salvajes, entrenadores, iniciales' : 'Salvajes, entrenadores, movimientos' }] : []),
     ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activada: categoría por movimiento' : 'Categoría por movimiento' }] : []),
     ...(sinCombate && espacioEnt ? [{ k: 'dificultad', t: 'Dificultad', d: 'Sube niveles y refuerza jefes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto' }] : []),
@@ -439,7 +440,7 @@
       <div class="aviso-act">
         {#if paso}<p>{paso}</p>
         {:else}
-          <p><b>Hay datos nuevos para este juego</b> (Pokémon salvajes, entrenadores, objetos, tiendas, efectos de los ataques, iniciales y regalos). Elige la ROM original para leerlos; tus cambios se conservan.</p>
+          <p><b>Hay datos nuevos para este juego</b> ({hack.base.manifiesto.juego_base === 'cristal' ? 'Pokémon salvajes, entrenadores, objetos, tiendas, efectos de los ataques, iniciales y regalos' : 'Pokémon salvajes'}). Elige la ROM original para leerlos; tus cambios se conservan.</p>
           <label class="boton-archivo mini">Elegir la ROM<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) actualizarBase(f); }} /></label>
         {/if}
       </div>

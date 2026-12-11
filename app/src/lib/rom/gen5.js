@@ -8,7 +8,7 @@ import { extraerSprites2 } from './sprites2.js';
 import { extraerSprites1 } from './sprites1.js';
 import { extraerSprites4 } from './sprites4.js';
 import { abrirGB, esGB, familiaGB, leerGB } from './gb.js';
-import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA } from './gba.js';
+import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA, localizarSalvajes3, leerSalvajes3, nombresMapas3 } from './gba.js';
 import { leerEquipo, tamMiembro } from './equipos.js';
 import { leerZona5, leerZona4, cabecerasMapa4, nombresUnicos, TEMPORADAS } from './zonas.js';
 import { abrirNDS, narc, textosGen4, textosGen5, u16 } from './nds.js';
@@ -275,7 +275,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   const T = F.textos;
   // En 3.ª y 4.ª gen muchos nombres van en mayúsculas: se muestran como nombre propio
   const MINUS = new Set(['de', 'del', 'la', 'el', 'y', 'en', 'al', 'a', 'los', 'las']);
-  const propio = s => (F.gen <= 4 && s && s === s.toUpperCase() && /\p{Lu}/u.test(s)
+  const propio = s0 => { const s = s0?.replace(/POKéMON/g, 'POKÉMON'); return propio0(s); };
+  const propio0 = s => (F.gen <= 4 && s && s === s.toUpperCase() && /\p{Lu}/u.test(s)
     ? s.toLowerCase().replace(/(^|[\s.-])(\p{L}+)/gu, (m, a, w) => a + (a === ' ' && MINUS.has(w) ? w : w[0].toUpperCase() + w.slice(1))) : s);
   const g3 = F.gen === 3 ? propio : (x => x);
   const nEsp = texto(T.especies).map(propio), nMov = texto(T.movimientos).map(g3), dMov = texto(T.descMov);
@@ -634,6 +635,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // ---- Pokémon salvajes
   const zonas = [];
+  let salvajes3 = -1;
   try {
     if (F.gen >= 4 && F.encuentros) {
       const encs = narc(await rom.archivo(F.encuentros));
@@ -672,6 +674,20 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
       lista.forEach((z, k) => zonas.push({ id: `zona-${z.indice}`, ...z, nombre: unicos[k] }));
       if (fam === 'pt') avisos.push('Platino: se editan la hierba (también de día y de noche), el surf y la pesca; los enjambres, Pokéradar y los Pokémon que aparecen con un cartucho de GBA se conservan como están.');
       if (fam === 'hgss') avisos.push('HeartGold/SoulSilver: los enjambres y los Pokémon de la radio (Hoenn/Sinnoh) se conservan como están.');
+    } else if (gba) {
+      // v0.79: 3.ª gen desde la ROM (gWildMonHeaders), con el nombre del lugar de cada mapa
+      const ini = localizarSalvajes3(gba.datos);
+      if (ini >= 0) {
+        salvajes3 = ini;
+        const nombreMapa = nombresMapas3(gba.datos);
+        const lista = leerSalvajes3(gba.datos, ini).filter(z => z.metodos.length).map(z => ({
+          indice: z.indice, nombre: propio(nombreMapa?.(z.grupo, z.mapa) ?? '') || `Mapa ${z.grupo}.${z.mapa}`, temporadas: 1,
+          metodos: z.metodos.map(m => ({ clave: m.clave, nombre: m.nombre, temporada: null, tasa: m.tasa,
+            ranuras: m.ranuras.map(r => ({ especie: r.esp ? esp(r.esp) : null, nivel_min: r.min, nivel_max: r.max, prob: r.prob, crudo: { forma: 0 } })) })),
+        }));
+        const unicos = nombresUnicos(lista.map(z => z.nombre));
+        lista.forEach((z, k) => zonas.push({ id: `zona-${z.indice}`, ...z, nombre: unicos[k] }));
+      }
     }
   } catch { avisos.push('No se pudieron leer los Pokémon salvajes.'); }
 
@@ -691,7 +707,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     paquete: {
       manifiesto: { id: id ?? `rom-${rom.codigo.toLowerCase()}`, nombre: nombre ?? `ROM ${rom.titulo}`, version: '0.2.0', formato: '0.6', extiende: null,
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam,
-        lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}) }, notas: avisos.join(' ') },
+        lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}), ...(salvajes3 >= 0 ? { salvajes3 } : {}) }, notas: avisos.join(' ') },
       reglas: { ...structuredClone(oficial.reglas), habilidades: true },
       tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas,
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),
