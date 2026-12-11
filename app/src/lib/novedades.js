@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v0.78', 'Revisión de errores y retoques: códigos más cortos, mejor marcado en las dos columnas y diálogos más seguros.'],
   ['v0.77', 'Código del Hack rápido: comparte un texto corto y quien lo pegue crea el mismo hack.'],
   ['v0.76', 'Perfiles propios de dificultad: guarda tu configuración con un nombre y úsala en cualquier hack, también en el Hack rápido.'],
   ['v0.75', 'Hack rápido: casilla «Evolución sin intercambio» (Kadabra a nivel 37, Slowpoke con Piedra Agua…).'],

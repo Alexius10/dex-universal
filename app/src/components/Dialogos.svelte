@@ -6,7 +6,8 @@
   $effect(() => {
     if (ui.dialogo && caja) {
       previo = document.activeElement;
-      caja.querySelector('button.d-si')?.focus();
+      // en los peligrosos (borrar, quitar) el foco va a «Cancelar» para que un Intro no borre sin querer
+      caja.querySelector(ui.dialogo.peligro ? 'button.d-no' : 'button.d-si')?.focus();
     } else if (!ui.dialogo && previo) { previo.focus?.(); previo = null; }
   });
   function tecla(e) {

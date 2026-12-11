@@ -27,3 +27,5 @@ export function describir(cfg) {
   if (cfg.jefes?.curas) t.push('más curas');
   return t.join(', ');
 }
+
+export { sanearCfg } from './perfilCfg.js';

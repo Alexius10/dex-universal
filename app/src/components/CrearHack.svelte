@@ -120,10 +120,11 @@
         catch (e) { avisoBiblio = `La ROM no se ha podido guardar en este dispositivo (${e.message}). El hack se crea igual; para generarlo tendrás que volver a elegirla.`; }
       }
       const n = (nombre.trim() || `Mi hack de ${base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}`);
-      await crearHack(`hack-${Date.now().toString(36)}`, n, idBase);
+      const idNuevo = `hack-${Date.now().toString(36)}`;
+      await crearHack(idNuevo, n, idBase);
       nombre = '';
       // v0.72: primeros pasos tras crear un hack de Cristal (Jugar ya / Crear con detalle)
-      bienvenida = base.manifiesto.juego_base === 'cristal';
+      bienvenida = base.manifiesto.juego_base === 'cristal' ? idNuevo : null;
     } catch (e) { error = e.message; }
     paso = '';
   }
@@ -331,11 +332,12 @@
   let ultima = $state(null);
   const claveUltima = () => `fragua-ultima-${hack?.hijo.manifiesto.id}`;
   const abrir = k => {
-    seccion = k; editando = null; editandoZ = null; bienvenida = false; window.scrollTo?.({ top: 0 });
+    seccion = k; editando = null; editandoZ = null; bienvenida = null; window.scrollTo?.({ top: 0 });
     if (k && !['generar', 'cambios'].includes(k)) { ultima = k; try { localStorage.setItem(claveUltima(), k); } catch {} }
   };
   const hackId = $derived(hack?.hijo.manifiesto.id ?? null);
-  let bienvenida = $state(false);
+  // id del hack recién creado que muestra los primeros pasos (solo ese hack)
+  let bienvenida = $state(null);
   $effect(() => { const id = hackId; seccion = null; let u = null; try { u = id ? localStorage.getItem(`fragua-ultima-${id}`) : null; } catch {} ultima = u; });
   // Avisos antes de generar (v0.50): en Generar y, desde v0.72, en el inicio del hack
   const avisos = $derived(hack && (seccion === 'generar' || !seccion) ? avisosHack(ix.p, hack.base) : []);
@@ -442,7 +444,7 @@
         {/if}
       </div>
     {/if}
-    {#if !seccion && bienvenida && herramientas.some(x => x.k === 'rapido')}
+    {#if !seccion && bienvenida === hackId && herramientas.some(x => x.k === 'rapido')}
       <div class="bienv entra">
         <p class="b-ok"><span class="b-ico"><Icono n="hecho" tam={18} grosor={2.6} /></span><span><b>{hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')} reconocido</b><small>{limpia ? 'Copia limpia verificada. ' : ''}Todo se hace en tu dispositivo.</small></span></p>
         <h2>¿Cómo quieres empezar?</h2>
@@ -452,7 +454,7 @@
           <b>Jugar ya</b>
           <small>Eliges dificultad y mejoras en una pantalla y generas el parche en un par de minutos.</small>
         </button>
-        <button class="b-op" onclick={() => (bienvenida = false)}>
+        <button class="b-op" onclick={() => (bienvenida = null)}>
           <span class="b-op-ico"><Icono n="editar" tam={22} /></span>
           <b>Crear con detalle</b>
           <small>Editas Pokémon, entrenadores, movimientos y reglas uno a uno.</small>

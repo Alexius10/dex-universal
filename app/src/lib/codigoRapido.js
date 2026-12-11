@@ -1,3 +1,4 @@
+import { sanearCfg } from './perfilCfg.js';
 // Código del Hack rápido (v0.77): texto corto con las opciones y la semilla para volver a crear el mismo hack.
 // Formato: FR1-<juego>-<casillas en base 36>-<perfil>-<semilla en base 36>[-<perfil propio en base64url>]-<control>
 // El mismo código con la misma versión de Fragua y la misma ROM base da el mismo hack (la Regulación actual depende de
@@ -9,6 +10,21 @@ const JUEGOS = { cristal: 'C' };
 
 const b64 = t => btoa(unescape(encodeURIComponent(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const deb64 = t => decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/'))));
+// Perfil propio compacto (v0.77): números en base 36 separados por «.» y el nombre en base64url al final
+const MODOS = ['tramos', 'sencillo', 'no'], MOVS = ['logicos', 'aleatorios', 'originales'], OBJS = ['original', 'ninguno', 'bayas', 'competitivos'];
+function propioCorto({ nombre, cfg }) {
+  const c = sanearCfg(cfg), j = c.modo === 'tramos' ? c.jefes : null;
+  const n = [c.porcentaje, +c.evolucionar, MODOS.indexOf(c.modo)];
+  if (j) { n.push(MOVS.indexOf(j.movimientos), +j.mt, +j.ia, +j.curas); for (const t of j.tramos) n.push(t.pokemon, t.potMin, t.potMax, OBJS.indexOf(t.objetos)); }
+  return 'P' + n.map(x => x.toString(36)).join('.') + '.' + b64(nombre);
+}
+function leerPropioCorto(t) {
+  const p = t.slice(1).split('.'), nombre = deb64(p.pop()), n = p.map(x => parseInt(x, 36));
+  if (n.some(x => !Number.isFinite(x))) throw new Error();
+  const cfg = { porcentaje: n[0], evolucionar: !!n[1], modo: MODOS[n[2]] };
+  if (cfg.modo === 'tramos') cfg.jefes = { movimientos: MOVS[n[3]], mt: !!n[4], ia: !!n[5], curas: !!n[6], tramos: [0, 1, 2].map(k => ({ pokemon: n[7 + k * 4], potMin: n[8 + k * 4], potMax: n[9 + k * 4], objetos: OBJS[n[10 + k * 4]] })) };
+  return { n: nombre, c: cfg };
+}
 const control = t => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1296, 7).toString(36).padStart(2, '0');
 
 /** o: opciones del Hack rápido; propio: { nombre, cfg } si el perfil es propio */
@@ -23,7 +39,7 @@ export function crearCodigo(juego, o, propio = null) {
   const partes = ['FR1', j, bits.toString(36), String(pf), (o.semilla >>> 0).toString(36)];
   if (pf === 3) {
     if (!propio) throw new Error('Ese perfil ya no existe.');
-    partes.push(b64(JSON.stringify({ n: propio.nombre, c: propio.cfg })));
+    partes.push(propioCorto(propio));
   }
   const cuerpo = partes.join('-');
   return `${cuerpo}-${control(cuerpo)}`;
@@ -46,9 +62,11 @@ export function leerCodigo(texto) {
   MEJORAS.forEach((k, i) => { o.mejoras[k] = !!(bits & (1 << (CASILLAS.length + i))); });
   let propio = null;
   if (pf === 3) {
-    try { const x = JSON.parse(deb64(p.slice(5, -1).join('-'))); propio = { nombre: String(x.n).slice(0, 30), cfg: x.c }; }
+    try { const t = p.slice(5, -1).join('-'); const x = t.startsWith('P') ? leerPropioCorto(t) : JSON.parse(deb64(t)); propio = { nombre: String(x.n).slice(0, 30), cfg: x.c }; }
     catch { throw new Error('El perfil de dificultad del código no se puede leer.'); }
-    if (!propio.cfg || typeof propio.cfg.porcentaje !== 'number') throw new Error('El perfil de dificultad del código no se puede leer.');
+    propio.cfg = sanearCfg(propio.cfg);
+    if (!propio.cfg) throw new Error('El perfil de dificultad del código no se puede leer.');
+    if (!propio.nombre.trim()) propio.nombre = 'Perfil del código';
   }
   return { juego, o, propio };
 }

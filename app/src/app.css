@@ -414,3 +414,6 @@ main:has(.dos-col),main:has(.lado-lado.dos){max-width:1320px}
 .girar{width:22px;height:22px;border-radius:99px;border:3px solid var(--red-suave);border-top-color:var(--red);animation:girar-g .8s linear infinite}
 @keyframes girar-g{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.girar{animation:none}}
+/* v0.77: elemento abierto en la lista de dos columnas */
+.col-lista tr.activo td{background:var(--red-suave)}
+.col-lista li button.activo{background:var(--red-suave);box-shadow:inset 3px 0 0 var(--red)}

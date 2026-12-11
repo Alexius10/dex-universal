@@ -37,7 +37,7 @@
   async function aplicar() {
     error = ''; hecho = null;
     const sem = Number(o.semilla);
-    if (!Number.isInteger(sem) || sem < 0) { error = 'La semilla debe ser un número entero positivo.'; return; }
+    if (!Number.isInteger(sem) || sem < 0 || sem > 4294967295) { error = 'La semilla debe ser un número entero entre 0 y 4294967295.'; return; }
     ocupado = true;
     try {
       const fuentes = o.regMov || o.regEsp ? await cargarFuentes(id => cargarResuelto(id, importados)) : null;

@@ -53,7 +53,7 @@
   let mapa = $state.raw(null), sav = $state.raw(null);
   let fPoke = $state({ texto: '', tipo: '', formas: true, mod: false }), fMov = $state({ texto: '', tipo: '', cat: '' }), selTipos = $state(['', '']);
 
-  const leerHash = () => { let h = location.hash.slice(1); if (h === 'paquetes') h = 'juegos'; if (h === 'datos') h = 'movimientos'; if (VALIDAS.includes(h)) { vista = h; pila = []; } };
+  const leerHash = () => { let h = location.hash.slice(1); if (h === 'paquetes') h = 'juegos'; if (h === 'datos') h = 'movimientos'; if (VALIDAS.includes(h)) { vista = h; pila = []; if (h === 'movimientos' || h === 'tipos') ultimaDatos = h; } };
   function irVista(v) { if (v === 'datos') v = ultimaDatos; if (v === 'movimientos' || v === 'tipos') ultimaDatos = v; vista = v; pila = []; try { history.replaceState(null, '', '#' + v); } catch { location.hash = v; } scrollTo(0, 0); }
   // Las fichas abiertas se apilan también en el historial: el botón «atrás» del móvil vuelve a la anterior
   function apilar(x) { pila = [...pila, x]; try { history.pushState({ ficha: pila.length }, ''); } catch { /* sin historial */ } scrollTo(0, 0); }
@@ -456,7 +456,7 @@
   <span class="indicador" aria-hidden="true" style:transform="translateX({ind.x}px)" style:width="{ind.w}px" style:opacity={ind.ok ? 1 : 0}></span>
   {#each VISTAS as [k, t]}
     {@const activa = k === 'datos' ? vista === 'movimientos' || vista === 'tipos' : vista === k}
-    <button class:on={activa && !detalle} aria-current={activa ? 'page' : undefined} onclick={() => irVista(k)}>
+    <button class:on={activa && (!detalle || enDosColumnas)} aria-current={activa ? 'page' : undefined} onclick={() => irVista(k)}>
       <Icono n={k} /><span>{t}</span>{#if k === 'partida'}<i class="beta-dot" aria-label="(beta)"></i>{/if}
     </button>
   {/each}
@@ -484,7 +484,7 @@
           {#if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} activo={detalle.id} />{:else}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} activo={detalle.id} />{/if}
         </div>
         <div class="col-ficha">
-          <button class="volver" onclick={() => { pila = []; try { history.replaceState(null, '', '#' + vista); } catch {} }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>Cerrar ficha</button>
+          <button class="volver" onclick={volver}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>Cerrar ficha</button>
           {#key detalle.id}
           {#if detalle.tipo === 'especie' && ix.especies.has(detalle.id)}<Especie {ix} id={detalle.id} {abrir} {ed} />
           {:else if detalle.tipo === 'movimiento' && ix.movimientos.has(detalle.id)}<Movimiento {ix} id={detalle.id} {abrir} {ed} />
