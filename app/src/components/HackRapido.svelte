@@ -1,9 +1,9 @@
 <script>
-  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
-  // Hack rápido (v0.62): elegir en una pantalla y aplicar todo de una vez. Parte del juego original en lo que toca.
+  import { avisar } from '../lib/dialogo.svelte.js';
+  // Hack rápido (v0.62): elegir en una pantalla y aplicar todo de una vez. Rellena la receta del hack entera (v0.83).
   import { cargarResuelto } from '../lib/datos.js';
   import { cargarFuentes } from '../lib/actualizar.js';
-  import { calcularHackRapido } from '../lib/hackRapido.js';
+  import { calcularHackRapido, recetaDeRapido } from '../lib/hackRapido.js';
   import { PERFILES } from '../lib/dificultad.js';
   import { propios, propioDe, describir, guardarPropio } from '../lib/perfilesPropios.svelte.js';
   import { crearCodigo, leerCodigo } from '../lib/codigoRapido.js';
@@ -32,7 +32,6 @@
   }
   async function copiar() { try { await navigator.clipboard.writeText(codigo); copiado = true; setTimeout(() => (copiado = false), 2000); } catch { copiado = false; } }
   const hay = s => (hack.base[s] ?? []).length > 0;
-  const NOMBRES = { movimientos: 'Movimientos', especies: 'Pokémon', zonas: 'Pokémon salvajes', entrenadores: 'Entrenadores', regalos: 'Iniciales y regalos', objetos_mapa: 'Objetos del suelo', tiendas: 'Tiendas' };
 
   async function aplicar() {
     error = ''; hecho = null;
@@ -44,12 +43,13 @@
       const pr = perfilDe(o.perfil);
       if (o.perfil.startsWith('propio:') && !pr) { error = 'Ese perfil ya no existe.'; ocupado = false; return; }
       const r = calcularHackRapido($state.snapshot(ix.p), hack.base, fuentes, { ...$state.snapshot(o), semilla: sem, perfilCfg: pr ? $state.snapshot(pr) : null });
-      const tocadas = Object.keys(r.porSeccion).filter(s => JSON.stringify(ix.p[s] ?? []) !== JSON.stringify(hack.base[s] ?? []));
-      if (tocadas.length && !await confirmar({ titulo: '¿Sustituir tus cambios?', texto: 'El hack rápido parte del juego original en estas secciones y sustituye lo que hayas cambiado en ellas. Se guarda una copia antes.', lista: tocadas.map(s => NOMBRES[s] ?? s), si: 'Aplicar' })) { ocupado = false; return; }
       let cod = '';
       try { cod = crearCodigo(hack.base.manifiesto.juego_base, { ...$state.snapshot(o), semilla: sem }, pr ? $state.snapshot(pr) : null); } catch {}
+      // v0.83: el Hack rápido rellena la receta entera; las mejoras del juego (reglas y sus objetos) van aparte
+      const receta = recetaDeRapido({ ...$state.snapshot(o), semilla: sem, perfilCfg: pr ? $state.snapshot(pr) : null });
+      const datos = Object.fromEntries(['objetos_mapa', 'tiendas', 'objetos'].filter(s => r.porSeccion[s]).map(s => [s, r.porSeccion[s]]));
       await ed.copia('Antes del hack rápido');
-      await ed.aplicarTodo(r.porSeccion, r.reglas, { ...r.fragua, codigoRapido: cod || null });
+      await ed.fijarReceta(receta, { reglas: { ...r.reglas, jefes_cristal: null }, datos, fragua: { dificultad: null, difCfg: null, codigoRapido: cod || null } });
       codigo = cod;
       hecho = r.resumen;
       avisar('Hack rápido aplicado', { deshacer: () => ed.deshacer() });

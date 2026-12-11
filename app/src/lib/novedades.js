@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v0.83', 'Receta del hack: regulación, aleatorio, evoluciones y dificultad se aplican siempre en ese orden desde el original. Cambiar el aleatorio ya no borra la dificultad, y tus cambios a mano se ven aparte.'],
   ['v0.82', 'Cristal: el Repelente infinito y el Botiquín ya están en la mochila al empezar partida nueva.'],
   ['v0.81', 'Cristal: Unown ya no puede salir como inicial o regalo (colgaba el juego).'],
   ['v0.80', 'Rojo Fuego y Esmeralda: clases de entrenador, jefes por tramos y Dificultad.'],

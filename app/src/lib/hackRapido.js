@@ -144,3 +144,20 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));
   return { porSeccion, reglas, fragua: { dificultad: toca.has('entrenadores') ? memoria ?? {} : undefined, difCfg: pf && (pf.porcentaje || pf.jefes) ? { porcentaje: pf.porcentaje, evolucionar: pf.evolucionar ?? true, modo: pf.modo ?? 'tramos', perfil: o.perfil, nombre: pr?.nombre, semilla: o.semilla, jefes: typeof pf.jefes === 'object' ? pf.jefes : null } : undefined }, resumen };
 }
+
+/** v0.83: las opciones del Hack rápido como receta completa (lo que no se marca queda fuera de la receta). */
+export function recetaDeRapido(o) {
+  const pr = o.perfil?.startsWith('propio:') ? o.perfilCfg : null;
+  const pf = pr ? { nombre: pr.nombre, porcentaje: pr.cfg.porcentaje, evolucionar: pr.cfg.evolucionar, modo: pr.cfg.modo, jefes: pr.cfg.modo === 'tramos' ? pr.cfg.jefes : null } : PERFILES[o.perfil];
+  const r = {
+    regulacion: o.regMov || o.regEsp ? { movs: o.regMov ? { campos: null } : null, esp: o.regEsp ? { campos: null } : null } : null,
+    aleatorio: o.salv || o.ent || o.reg || o.movs ? { salv: !!o.salv, ent: !!o.ent, reg: !!o.reg, movs: !!o.movs, mo: { modo: 'estadisticas' }, semilla: o.semilla } : null,
+    evo: o.evo ? true : null,
+    dificultad: null,
+  };
+  if (pf && (pf.porcentaje || pf.jefes)) {
+    const modo = pr ? pf.modo : pf.jefes ? (typeof pf.jefes === 'object' ? 'tramos' : 'sencillo') : 'no';
+    r.dificultad = { porcentaje: pf.porcentaje, evolucionar: pf.evolucionar ?? true, modo, perfil: o.perfil, nombre: pr?.nombre, semilla: o.semilla, jefes: typeof pf.jefes === 'object' ? pf.jefes : null };
+  }
+  return r;
+}

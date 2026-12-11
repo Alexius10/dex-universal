@@ -5,7 +5,7 @@
   import Icono from './Icono.svelte';
   import { STAT_NOMBRE } from '../lib/ui.js';
   import { VERSION } from '../lib/version.js';
-  let { hack, ix, ed } = $props();
+  let { hack, ix, ed, irA = null } = $props();
 
   const SECC = [
     ['especies', 'Pokémon', 'pokemon'], ['movimientos', 'Movimientos', 'movimientos'], ['entrenadores', 'Entrenadores', 'entrenadores'],
@@ -84,7 +84,8 @@
 
   const grupos = $derived(SECC.map(([s, t, ico]) => {
     const lista = (hack.hijo[s] ?? []).map(d => {
-      const b = (hack.base[s] ?? []).find(e => e.id === d.id), c = (ix.p[s] ?? []).find(e => e.id === d.id);
+      // v0.83: «antes» es lo que deja la receta (sin receta, el juego original)
+      const b = ed.capa(s, d.id) ?? (hack.base[s] ?? []).find(e => e.id === d.id), c = (ix.p[s] ?? []).find(e => e.id === d.id);
       return { id: d.id, nombre: nombre(s, c, b), lineas: resumen(s, b, c ?? b, d) };
     });
     return { s, t, ico, lista };
@@ -92,10 +93,23 @@
   const celdas = $derived(Object.entries(hack.hijo.tabla_tipos ?? {}).flatMap(([a, f]) => Object.entries(f).map(([d, v]) => ({ a, d, v, b: hack.base.tabla_tipos?.[a]?.[d] ?? 1 }))));
   const eliminados = $derived(Object.values(hack.hijo.eliminar ?? {}).reduce((n, l) => n + l.length, 0));
 
+  // v0.83: lo que hace cada capa de la receta
+  const capas = $derived.by(() => {
+    const r = hack.hijo.receta ?? {}, c = (hack.hijo, ed.resumenReceta());
+    const pl = (n, a, b) => (n == null ? '' : `${n} ${n === 1 ? a : b}`);
+    const j = a => a.filter(Boolean).join(' · ');
+    return [
+      r.regulacion && { k: 'regulacion', ir: 'actualizar', t: 'Regulación actual', d: j([pl(c.regulacion?.movimientos, 'movimiento', 'movimientos'), pl(c.regulacion?.especies, 'Pokémon', 'Pokémon')]) || 'Activa' },
+      r.aleatorio && { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', extra: `Semilla ${r.aleatorio.semilla}`, d: j([r.aleatorio.salv && pl(c.aleatorio?.zonas, 'zona', 'zonas'), r.aleatorio.ent && pl(c.aleatorio?.entrenadores, 'entrenador', 'entrenadores'), r.aleatorio.reg && 'iniciales y regalos', r.aleatorio.movs && 'movimientos que aprenden', `semilla ${r.aleatorio.semilla}`]) },
+      r.evo && { k: 'evo', ir: 'evoluciones', t: 'Evoluciones', d: pl(c.evo?.especies, 'Pokémon', 'Pokémon') || 'Activa' },
+      r.dificultad && { k: 'dificultad', ir: 'dificultad', t: 'Dificultad', extra: r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado', d: j([pl(c.dificultad?.entrenadores, 'entrenador cambiado', 'entrenadores cambiados'), r.dificultad.porcentaje ? `niveles +${r.dificultad.porcentaje} %` : '', ix.reglas.jefes_cristal?.ia && 'IA más lista', ix.reglas.jefes_cristal?.curas && 'más curas', r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado']) },
+    ].filter(Boolean);
+  });
   let abiertos = $state({}), ocupado = $state(false);
   const LIM = 25;
   async function todoSeccion(s, titulo) {
-    if (!await preguntar({ titulo: `¿Volver todo al original en ${titulo}?`, texto: 'Se quitan los cambios de esta sección. Podrás deshacerlo justo después.', si: 'Volver al original' })) return;
+    const r = capas.length > 0;
+    if (!await preguntar({ titulo: r ? `¿Quitar los cambios a mano de ${titulo}?` : `¿Volver todo al original en ${titulo}?`, texto: r ? 'Se quitan los cambios a mano de esta sección; queda como la deja la receta. Podrás deshacerlo justo después.' : 'Se quitan los cambios de esta sección. Podrás deshacerlo justo después.', si: r ? 'Quitarlos' : 'Volver al original' })) return;
     ocupado = true;
     try { await ed.restaurarSeccion(s); avisar(`${titulo}: vuelta al original`, { deshacer: () => ed.deshacer() }); } finally { ocupado = false; }
   }
@@ -103,7 +117,7 @@
   let copias = $state.raw([]), msg = $state(''), nombreDup = $state('');
   $effect(() => { hack.hijo; let vivo = true; ed.copias().then(c => { if (vivo) copias = c; }); return () => { vivo = false; }; });
   const nReglas = $derived(Object.keys(hack.hijo.reglas ?? {}).length);
-  const total = $derived(grupos.reduce((n, g) => n + g.lista.length, 0) + celdas.length + eliminados + nReglas);
+  const total = $derived(grupos.reduce((n, g) => n + g.lista.length, 0) + celdas.length + eliminados + nReglas + capas.length);
   async function empezar() {
     if (!await preguntar({ titulo: '¿Empezar de nuevo?', texto: 'Se quitan todos los cambios del hack. Antes se guarda una copia de seguridad para que puedas recuperarlo.', si: 'Empezar de nuevo', peligro: true })) return;
     ocupado = true;
@@ -122,7 +136,7 @@
   const textoResumen = $derived.by(() => {
     if (!verResumen) return '';
     const L = [`# ${hack.hijo.manifiesto.nombre}`, '', `Hecho con Fragua ${VERSION} sobre ${hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}. Se aplica como parche a la ROM original.`, ''];
-    const pc = ix.reglas.parches_cristal, jc = ix.reglas.jefes_cristal, dc = hack.hijo.fragua?.difCfg;
+    const pc = ix.reglas.parches_cristal, jc = ix.reglas.jefes_cristal, dc = hack.hijo.receta?.dificultad ?? hack.hijo.fragua?.difCfg;
     const mej = pc ? [pc.limite && `Límite de nivel (topes ${Object.keys(pc.topes ?? {}).length ? 'personalizados' : 'automáticos: el nivel más alto del equipo de cada combate importante'})`, pc.caramelo && 'Caramelo Raro infinito', pc.repelente && 'Repelente infinito (objeto clave en la Ruta 29; se activa y desactiva)', pc.correr && 'Correr con B', pc.mt && 'MT reutilizables', pc.texto && 'Texto rápido por defecto', pc.obediencia && 'Obediencia total', pc.botiquin && 'Centro Pokémon portátil (Botiquín en la Ruta 30)', pc.mo && 'MO sin enseñarlas (salvo Vuelo y Destello)'].filter(Boolean) : [];
     if (ix.reglas.categoria_dano === 'por_movimiento' && hack.base.manifiesto.juego_base === 'cristal') mej.push('División física/especial por movimiento');
     if (mej.length) L.push('## Mejoras del juego', ...mej.map(x => `- ${x}`), '');
@@ -130,13 +144,14 @@
       L.push('## Dificultad');
       if (dc) {
         L.push(`- Perfil: ${PERF[dc.perfil] ?? ((dc.perfil?.startsWith('propio:') && dc.nombre) || 'Personalizado')}; niveles +${dc.porcentaje} %${dc.evolucionar ? ', evolucionados según el nivel' : ''}`);
-        if (dc.jefes) dc.jefes.tramos.forEach((t, k) => L.push(`- Jefes ${TR[k]}: ${t.pokemon ? `al menos ${t.pokemon} Pokémon` : 'Pokémon originales'}, objetos ${OBJS[t.objetos] ?? t.objetos}${t.potMin ? `, ataques de ${t.potMin} de potencia o más` : ''}${t.potMax ? `, ataques de ${t.potMax} de potencia como mucho` : ''}`));
+        if (dc.jefes?.tramos) dc.jefes.tramos.forEach((t, k) => L.push(`- Jefes ${TR[k]}: ${t.pokemon ? `al menos ${t.pokemon} Pokémon` : 'Pokémon originales'}, objetos ${OBJS[t.objetos] ?? t.objetos}${t.potMin ? `, ataques de ${t.potMin} de potencia o más` : ''}${t.potMax ? `, ataques de ${t.potMax} de potencia como mucho` : ''}`));
       }
       if (jc) L.push(`- Jefes: ${[jc.ia && 'IA más lista', jc.curas && 'más curas en combate'].filter(Boolean).join(' y ')}`);
       L.push('');
     }
+    if (capas.length) { L.push('## Receta (desde el juego original, en este orden)', ...capas.map(c => `- ${c.t}: ${c.d}`), ''); }
     for (const g of grupos) {
-      L.push(`## ${g.t} (${g.lista.length})`);
+      L.push(`## ${capas.length ? 'A mano: ' : ''}${g.t} (${g.lista.length})`);
       for (const x of g.lista) {
         L.push(`- ${x.nombre}: ${x.lineas.join('; ')}`);
         // en el resumen, la lista nueva de movimientos por nivel
@@ -178,13 +193,24 @@
     <div class="acciones"><button class="prim" onclick={copiarResumen}>{copiado ? 'Copiado' : 'Copiar'}</button><button onclick={descargarResumen}>Descargar .txt</button></div>
   </section>
 {/if}
-{#if !grupos.length && !celdas.length && !eliminados && !nReglas}
+{#if !grupos.length && !celdas.length && !eliminados && !nReglas && !capas.length}
   <div class="vacio">
     <Icono n="cambios" tam={32} />
     <p><b>Todavía no has cambiado nada.</b><br />Elige una sección para empezar; cada cambio aparecerá aquí.</p>
   </div>
 {/if}
 
+{#if capas.length}
+  <section class="grupo receta-c">
+    <header><span class="g-ico"><Icono n="receta" tam={20} /></span><h3>Por la receta</h3><span class="n">{capas.length}</span>{#if irA}<button class="todo" onclick={() => irA('receta')}>Ver la receta</button>{/if}</header>
+    <ul>
+      {#each capas as c (c.k)}
+        <li><div class="txt"><b>{c.t}</b><small>{c.d}</small></div>{#if irA}<button class="todo" onclick={() => irA(c.ir)}>Cambiar</button>{/if}</li>
+      {/each}
+    </ul>
+  </section>
+  {#if grupos.length}<h3 class="a-mano">A mano ({grupos.reduce((n, g) => n + g.lista.length, 0)})<small>Van encima de la receta y mandan siempre. Quitar uno lo deja como lo deja la receta.</small></h3>{/if}
+{/if}
 {#each grupos as g (g.s)}
   {@const ver = abiertos[g.s] ? g.lista : g.lista.slice(0, LIM)}
   <section class="grupo">
@@ -192,13 +218,13 @@
       <span class="g-ico"><Icono n={g.ico} tam={20} /></span>
       <h3>{g.t}</h3>
       <span class="n">{g.lista.length}</span>
-      <button class="todo" disabled={ocupado} onclick={() => todoSeccion(g.s, g.t ?? g.s)}>Volver todo al original</button>
+      <button class="todo" disabled={ocupado} onclick={() => todoSeccion(g.s, g.t ?? g.s)}>{capas.length ? 'Quitar todos' : 'Volver todo al original'}</button>
     </header>
     <ul>
       {#each ver as x (x.id)}
         <li>
           <div class="txt"><b>{x.nombre}</b>{#each x.lineas as l}<small>{l}</small>{/each}</div>
-          <button class="volver-o" disabled={ocupado} onclick={() => ed.restaurar(g.s, x.id)} aria-label="Volver al original: {x.nombre}" title="Volver al original"><Icono n="original" tam={18} /></button>
+          <button class="volver-o" disabled={ocupado} onclick={() => ed.restaurar(g.s, x.id)} aria-label="{capas.length ? 'Quitar el cambio a mano' : 'Volver al original'}: {x.nombre}" title={capas.length ? 'Quitar el cambio a mano' : 'Volver al original'}><Icono n="original" tam={18} /></button>
         </li>
       {/each}
     </ul>
@@ -268,6 +294,8 @@
 </section>
 
 <style>
+  .a-mano { margin: 18px 0 8px; font-size: 16px; display: grid; gap: 2px; }
+  .a-mano small { font-weight: 400; color: var(--sub); font-size: 13px; }
   .resumen-c { display: grid; gap: 8px; margin: 8px 0 14px; }
   .resumen-c textarea { width: 100%; box-sizing: border-box; font: 13px/1.45 var(--texto); padding: 10px; border: 1px solid var(--line2); border-radius: 12px; background: var(--card); color: var(--ink); resize: vertical; }
   .resumen-c .acciones { display: flex; gap: 8px; flex-wrap: wrap; }

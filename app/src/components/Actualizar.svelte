@@ -43,15 +43,17 @@
   const nomMov = id => ix.p.movimientos.find(m => m.id === id)?.nombre ?? id;
   const nomHab = h => `${ix.p.habilidades?.find(x => x.id === h.id)?.nombre ?? h.id}${h.oculta ? ' (oculta)' : ''}`;
   const lista3 = a => a.length <= 3 ? a.map(nomMov).join(', ') : `${a.slice(0, 3).map(nomMov).join(', ')} y ${a.length - 3} más`;
+  // v0.83: la regulación es la primera capa de la receta. Se guardan los campos elegidos (sumados a los de antes)
+  const reg = () => ed.receta().regulacion ?? {};
+  const unir = (a, b) => (a?.campos == null && a ? null : [...new Set([...(a?.campos ?? []), ...b])]);
   async function aplicarE() {
     error = ''; msg = '';
     try {
-      const mapa = new Map(ix.p.especies.map(e => [e.id, e]));
-      const lista = utilesE.map(x => aplicarEspecie($state.snapshot(mapa.get(x.id)), x.cambios, elegE));
+      const n = utilesE.length, r = reg();
       await ed.copia('Antes de actualizar los Pokémon');
-      await ed.guardarVarios('especies', lista);
-      avisar(`${lista.length} Pokémon actualizados`, { deshacer: () => ed.deshacer() });
-      msg = `${lista.length} Pokémon actualizado${lista.length === 1 ? '' : 's'}. Puedes retocarlos uno a uno en Pokémon o deshacerlo todo con Deshacer.`;
+      await ed.fijarReceta({ regulacion: { ...r, esp: { campos: unir(r.esp, [...elegE]), soloAnadir: r.esp ? !!r.esp.soloAnadir && soloAnadir : soloAnadir } } });
+      avisar(`${n} Pokémon actualizados`, { deshacer: () => ed.deshacer() });
+      msg = `${n} Pokémon actualizado${n === 1 ? '' : 's'}. Queda en la receta del hack: puedes retocarlos uno a uno en Pokémon (tus retoques mandan) o quitarlo desde Receta.`;
     } catch (e) { error = e.message; }
   }
 
@@ -64,12 +66,11 @@
   async function aplicar() {
     error = ''; msg = '';
     try {
-      const mapa = new Map(ix.p.movimientos.map(m => [m.id, m]));
-      const lista = utiles.map(x => aplicarMovimiento($state.snapshot(mapa.get(x.id)), x.cambios, elegidos));
+      const n = utiles.length, r = reg();
       await ed.copia('Antes de actualizar los movimientos');
-      await ed.guardarVarios('movimientos', lista);
-      avisar(`${lista.length} movimientos actualizados`, { deshacer: () => ed.deshacer() });
-      msg = `${lista.length} movimiento${lista.length === 1 ? '' : 's'} actualizado${lista.length === 1 ? '' : 's'}. Puedes retocarlos uno a uno en Movimientos o deshacerlo todo con Deshacer.`;
+      await ed.fijarReceta({ regulacion: { ...r, movs: { campos: unir(r.movs, [...elegidos]) } } });
+      avisar(`${n} movimientos actualizados`, { deshacer: () => ed.deshacer() });
+      msg = `${n} movimiento${n === 1 ? '' : 's'} actualizado${n === 1 ? '' : 's'}. Queda en la receta del hack: puedes retocarlos uno a uno en Movimientos (tus retoques mandan) o quitarlo desde Receta.`;
     } catch (e) { error = e.message; }
   }
 </script>

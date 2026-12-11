@@ -5,7 +5,7 @@
   import Paso from './Paso.svelte';
   import Icono from './Icono.svelte';
   import TipoBadge from './TipoBadge.svelte';
-  let { t, ix, guardar, cerrar, orig = null, restaurar = null } = $props();
+  let { t, ix, guardar, cerrar, orig = null, restaurar = null, txtRestaurar = 'Volver al original' } = $props();
 
   const copia = $state.snapshot(t);
   let conMov = $state(!!copia.con_movimientos), conObj = $state(!!copia.con_objetos);
@@ -45,7 +45,6 @@
   const inicioTxt = $state.snapshot(txt), inicioEq = $state.snapshot(equipo);
   function deshacer() { equipo = structuredClone(inicioEq); txt = structuredClone(inicioTxt); conMov = !!copia.con_movimientos; conObj = !!copia.con_objetos; error = ''; }
   const tocado = $derived(JSON.stringify($state.snapshot(equipo)) !== JSON.stringify(inicioEq) || JSON.stringify($state.snapshot(txt)) !== JSON.stringify(inicioTxt) || conMov !== !!copia.con_movimientos || conObj !== !!copia.con_objetos);
-  const distintoDelOriginal = $derived(!!orig && JSON.stringify(orig.equipo) !== JSON.stringify(t.equipo));
   // «antes»: lo que había en el juego original en ese hueco del equipo
   function antes(k) {
     const o = orig?.equipo?.[k];
@@ -114,7 +113,7 @@
   {#if error}<p class="error">{error}</p>{/if}
   <div class="acciones">
     {#if tocado}<button type="button" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}
-    {#if distintoDelOriginal && restaurar}<button type="button" onclick={() => { restaurar(); cerrar(); }}><Icono n="original" tam={18} />Volver al original</button>{/if}
+    {#if restaurar}<button type="button" onclick={() => { restaurar(); cerrar(); }}><Icono n="original" tam={18} />{txtRestaurar}</button>{/if}
     <button type="button" onclick={cerrar}>Cancelar</button>
     <button class="prim" disabled={guardando}>Guardar equipo</button>
   </div>

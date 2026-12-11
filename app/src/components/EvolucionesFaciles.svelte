@@ -31,17 +31,13 @@
     const elegidas = filas.filter(f => f.marcada);
     if (!elegidas.length) { error = 'Marca al menos una evolución.'; return; }
     for (const f of elegidas) if (f.modo === 'nivel' && !(Number.isInteger(Number(f.nivel)) && f.nivel >= 2 && f.nivel <= 100)) { error = `${nombre(f.de)}: el nivel debe estar entre 2 y 100.`; return; }
-    const porEsp = new Map();
-    for (const f of elegidas) {
-      if (!porEsp.has(f.de)) porEsp.set(f.de, structuredClone($state.snapshot(ix.especies.get(f.de))));
-      const e = porEsp.get(f.de);
-      e.evoluciones[f.k] = f.modo === 'nivel'
-        ? { a: f.a, metodo: 'subir_nivel', condiciones: { nivel_minimo: Number(f.nivel) } }
-        : { a: f.a, metodo: 'usar_objeto', condiciones: { objeto: f.piedra } };
-    }
+    // v0.83: capa «Evoluciones» de la receta (se suma a las que ya hubiera)
+    const ev = ed.receta().evo;
+    const previas = (ev?.cambios ?? []).filter(c => !elegidas.some(f => f.de === c.de && f.k === c.k));
+    const cambios = [...previas, ...elegidas.map(f => ({ de: f.de, k: f.k, a: f.a, modo: f.modo, nivel: Number(f.nivel), piedra: f.piedra }))];
     guardando = true;
     try {
-      await ed.guardarVarios('especies', [...porEsp.values()]);
+      await ed.fijarReceta({ evo: { auto: ev === true || !!ev?.auto, cambios } });
       avisar(`${elegidas.length} evoluciones cambiadas`, { deshacer: () => ed.deshacer() });
       msg = `Cambiadas ${elegidas.length} evoluciones. Puedes revisarlas en la ficha de cada Pokémon.`;
       filas = filas.filter(f => !f.marcada);

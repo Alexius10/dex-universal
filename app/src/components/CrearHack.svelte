@@ -23,6 +23,7 @@
   import ObjetosMapa from './ObjetosMapa.svelte';
   import Regalos from './Regalos.svelte';
   import Aleatorio from './Aleatorio.svelte';
+  import Receta from './Receta.svelte';
   import { guardarSprites } from '../lib/sprites.svelte.js';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
@@ -206,7 +207,7 @@
   let difCargado = null;
   $effect(() => {
     const id = hack?.hijo.manifiesto.id;
-    const c = hack?.hijo.fragua?.difCfg;
+    const c = hack?.hijo.receta?.dificultad ?? hack?.hijo.fragua?.difCfg;
     const clave = `${id}|${seccion === 'dificultad'}|${JSON.stringify(c ?? null)}`;
     if (!id || difCargado === clave || seccion !== 'dificultad') return;
     difCargado = clave;
@@ -249,44 +250,31 @@
     borrarPropio(pr.id); difPerfil = 'personal'; nombrePerfil = '';
   }
   const tocarDif = () => { difPerfil = 'personal'; };
-  // La dificultad se aplica sobre los equipos actuales (así respeta el aleatorio y los cambios a mano). Para que
-  // aplicarla otra vez no acumule, se guarda en este dispositivo, por entrenador, de qué equipo partió y qué
-  // resultado dio: si un entrenador sigue igual que aquel resultado, se vuelve a partir de su equipo de origen;
-  // si se ha retocado a mano después, se deja como está (el retoque manda).
+  // v0.83: la dificultad es una capa de la receta: se calcula siempre desde el juego original, después de la regulación,
+  // el aleatorio y las evoluciones de la receta. Los retoques a mano de un entrenador mandan sobre ella.
   async function aplicarDif() {
     difMsg = ''; error = '';
     const pct = Number(difPct);
     if (!Number.isFinite(pct) || pct < 0 || pct > 300) { error = 'El porcentaje debe estar entre 0 y 300.'; return; }
-    // Desde v0.48 la memoria va dentro del hack (así viaja con deshacer, copias, duplicados y exportación);
-    // si no la hay, se aprovecha la que guardaban las versiones anteriores en este dispositivo
-    const clave = `fragua-dificultad-${hack.hijo.manifiesto.id}`;
-    let guardado = hack.hijo.fragua?.dificultad ?? null;
-    if (!guardado) { try { guardado = JSON.parse(localStorage.getItem(clave) ?? '{}') ?? {}; } catch { guardado = {}; } }
-    if (Array.isArray(guardado) || typeof guardado !== 'object' || guardado.res != null) guardado = {}; // formato de v0.36
-    const actuales = $state.snapshot(ents);
-    // Retocados a mano después de la última dificultad: no se tocan. Uno que vuelve a estar como en el juego
-    // original (por «Volver al original» o deshacer) no cuenta como retocado: se parte de él.
-    const comoBase = t => JSON.stringify(t) === JSON.stringify(baseEntMap.get(t.id));
-    const retocado = actuales.map(t => { const g = guardado[t.id]; return !!g && !comoBase(t) && g.h !== hashTexto(JSON.stringify(t)); });
-    const origen = actuales.map(t => { const g = guardado[t.id]; return g && !comoBase(t) && g.h === hashTexto(JSON.stringify(t)) ? g.o : t; });
     guardandoEnt = true;
     try {
-      const jefesCfg = difModo === 'tramos' ? $state.snapshot(difJ) : difModo === 'sencillo';
-      if (difModo === 'tramos') for (const tr of jefesCfg.tramos) { tr.potMin = Math.max(0, Number(tr.potMin) || 0); tr.potMax = Math.max(0, Number(tr.potMax) || 0); tr.pokemon = Number(tr.pokemon) || 0; }
+      const jefesCfg = difModo === 'tramos' ? $state.snapshot(difJ) : null;
+      if (jefesCfg) for (const tr of jefesCfg.tramos) { tr.potMin = Math.max(0, Number(tr.potMin) || 0); tr.potMax = Math.max(0, Number(tr.potMax) || 0); tr.pokemon = Number(tr.pokemon) || 0; }
       const semilla = Math.max(0, Math.floor(Number(difSemilla) || 0));
-      const calc = aplicarDificultad(ix.p, origen, { porcentaje: pct, evolucionar: difEvo, jefes: jefesCfg, semilla });
-      const r = calc.map((t, i) => (retocado[i] ? actuales[i] : t));
-      const nuevo = {};
-      r.forEach((t, i) => { nuevo[t.id] = retocado[i] ? guardado[t.id] : { h: hashTexto(JSON.stringify(t)), o: origen[i] }; });
+      const cfg = { porcentaje: pct, evolucionar: !!difEvo, modo: difModo, perfil: difPerfil, nombre: propioDe(difPerfil)?.nombre, semilla, jefes: jefesCfg };
+      const sinNada = !pct && difModo === 'no';
       await ed.copia('Antes de aplicar la dificultad');
-      const jc = esCristal && difModo === 'tramos' && (jefesCfg.ia || jefesCfg.curas) ? { ia: !!jefesCfg.ia, curas: !!jefesCfg.curas } : null;
-      await ed.reglaYDatos('jefes_cristal', jc, { entrenadores: r }, [], { dificultad: nuevo, difCfg: { porcentaje: pct, evolucionar: difEvo, modo: difModo, perfil: difPerfil, nombre: propioDe(difPerfil)?.nombre, semilla, jefes: difModo === 'tramos' ? jefesCfg : null } });
-      try { localStorage.removeItem(clave); } catch { /* no disponible */ }
-      const n = r.filter((t, i) => !retocado[i] && JSON.stringify(t) !== JSON.stringify(baseEntMap.get(t.id))).length;
-      const nr = retocado.filter(Boolean).length;
-      avisar('Dificultad aplicada', { deshacer: () => ed.deshacer() });
-      difMsg = `Aplicado a ${n} entrenadores (${r.filter((t, i) => !retocado[i] && (difModo === 'tramos' ? tramoJefe(t) != null : esJefe(t))).length} jefes).${nr ? ` ${nr === 1 ? 'Un entrenador retocado a mano se ha dejado' : `${nr} entrenadores retocados a mano se han dejado`} como estaba${nr === 1 ? '' : 'n'}.` : ''} Revisa los equipos y retoca lo que quieras.`;
+      await ed.fijarReceta({ dificultad: sinNada ? null : cfg }, { reglas: { jefes_cristal: null }, fragua: { dificultad: null, difCfg: null } });
+      try { localStorage.removeItem(`fragua-dificultad-${hack.hijo.manifiesto.id}`); } catch { /* no disponible */ }
+      avisar(sinNada ? 'Dificultad quitada de la receta' : 'Dificultad aplicada', { deshacer: () => ed.deshacer() });
+      difMsg = sinNada ? 'Sin dificultad: los entrenadores quedan como en el original (o como los deje el resto de la receta).' : 'Guardada en la receta. Se aplica después del aleatorio y de las evoluciones, así que no se pierde si los cambias. Revisa los equipos y retoca lo que quieras: tus retoques mandan.';
     } catch (e) { error = e.message; }
+    guardandoEnt = false;
+  }
+  async function quitarDif() {
+    guardandoEnt = true;
+    try { await ed.fijarReceta({ dificultad: null }, { reglas: { jefes_cristal: null }, fragua: { dificultad: null, difCfg: null }, preguntar: false }); avisar('Dificultad quitada', { deshacer: () => ed.deshacer() }); difMsg = ''; }
+    catch (e) { error = e.message; }
     guardandoEnt = false;
   }
   const baseEntMap = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
@@ -331,7 +319,8 @@
   const secHijo = $derived((SEC_HIJO[seccion] ?? []).filter(x => (hack?.hijo[x] ?? []).length));
   async function resetSeccion(ss, titulo) {
     const n = ss.reduce((t, x) => t + (hack?.hijo[x] ?? []).length, 0);
-    if (!await confirmar({ titulo: `¿Volver al original en ${titulo}?`, texto: `Se quitan ${n === 1 ? 'el cambio' : `los ${n} cambios`} de esta sección. Podrás deshacerlo justo después.`, si: 'Volver al original' })) return;
+    const conReceta = capasActivas.length > 0;
+    if (!await confirmar({ titulo: conReceta ? `¿Quitar los cambios a mano de ${titulo}?` : `¿Volver al original en ${titulo}?`, texto: `Se quitan ${n === 1 ? 'el cambio a mano' : `los ${n} cambios a mano`} de esta sección${conReceta ? '; queda como la deja la receta del hack' : ''}. Podrás deshacerlo justo después.`, si: conReceta ? 'Quitarlos' : 'Volver al original' })) return;
     editando = null; editandoZ = null;
     try { await ed.restaurarSecciones(ss); avisar(`${titulo}: vuelta al original`, { deshacer: () => ed.deshacer() }); } catch (e) { error = e.message; }
   }
@@ -352,6 +341,13 @@
   const limpia = $derived(esLimpia(hack?.base.manifiesto.lectura?.crc32));
   const nCambios = $derived(hack ? contarCambios(hack.hijo) : 0);
   const nSec = (...ss) => ss.reduce((n, x) => n + (hack?.hijo[x] ?? []).length, 0);
+  // v0.83: receta por capas y cambios a mano
+  const NOM_MANO = [['especies', 'Pokémon', 'Pokémon'], ['movimientos', 'movimiento', 'movimientos'], ['entrenadores', 'entrenador', 'entrenadores'], ['zonas', 'zona', 'zonas'], ['objetos_mapa', 'objeto del suelo', 'objetos del suelo'], ['tiendas', 'tienda', 'tiendas'], ['regalos', 'regalo', 'regalos'], ['objetos', 'objeto', 'objetos'], ['habilidades', 'habilidad', 'habilidades'], ['tipos', 'tipo', 'tipos']];
+  const manuales = $derived.by(() => {
+    const partes = NOM_MANO.map(([s, a, b]) => [nSec(s), a, b]).filter(([n]) => n);
+    return { n: partes.reduce((t, [n]) => t + n, 0), texto: partes.map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(', ') };
+  });
+  const capasActivas = $derived(hack ? [['regulacion', 'Regulación'], ['aleatorio', 'Aleatorio'], ['evo', 'Evoluciones'], ['dificultad', 'Dificultad']].filter(([k]) => hack.hijo.receta?.[k]).map(([, t]) => t) : []);
   const secciones = $derived(hack ? [
     { k: 'pokemon', t: 'Pokémon', d: 'Estadísticas, tipos, movimientos, evoluciones', ir: 'pokedex', c: nSec('especies') },
     { k: 'movimientos', t: 'Movimientos', d: 'Potencia, precisión, tipo, PP', ir: 'movimientos', c: nSec('movimientos') },
@@ -488,6 +484,11 @@
           {#if herramientas.some(x => x.k === 'nivel')}<button onclick={() => abrir('nivel')}><b>{resumen.nMejoras}</b><small>{resumen.nMejoras === 1 ? 'mejora' : 'mejoras'}</small></button>{/if}
           {#if herramientas.some(x => x.k === 'dificultad')}<button onclick={() => abrir('dificultad')}><b class="txt">{resumen.dificultad}</b><small>dificultad</small></button>{/if}
         </div>
+        <button class="receta-ini" onclick={() => abrir('receta')}>
+          <span class="t-ico"><Icono n="receta" tam={22} /></span>
+          <span class="r-txt"><b>Receta del hack</b><small>{capasActivas.length ? capasActivas.join(' → ') : 'Aún vacía: regulación, aleatorio, evoluciones y dificultad, siempre en ese orden'}{manuales.n ? ` · ${manuales.n} a mano` : ''}</small></span>
+          <span class="ir">Ver</span>
+        </button>
         <button class="gen-inicio" onclick={() => abrir('generar')}><Icono n="generar" tam={20} />Generar ROM y parche</button>
       </div>
       {#if avisos.length}
@@ -540,12 +541,12 @@
       </details>
       <p class="sub otro"><button class="enlace" onclick={() => elegir(hack.base.manifiesto.comparar_con ?? 'negro2-blanco2')}>Salir del hack</button> · <button class="enlace" onclick={() => abrir('cambios')}>Copias, duplicar y empezar de nuevo</button></p>
     {:else}
-      {@const info = [...secciones, ...herramientas, { k: 'generar', t: 'Generar ROM', d: '' }, { k: 'cambios', t: 'Cambios', d: '' }].find(x => x.k === seccion)}
+      {@const info = [...secciones, ...herramientas, { k: 'generar', t: 'Generar ROM', d: '' }, { k: 'cambios', t: 'Cambios', d: '' }, { k: 'receta', t: 'Receta del hack', d: '' }].find(x => x.k === seccion)}
       <button class="volver" onclick={() => (seccion = null)}><Icono n="volver" tam={18} grosor={2.2} />Secciones</button>
       {#key seccion}<div class="entra">
       <div class="sec-cab">
         <h2 class="sec-tit"><span class="t-ico"><Icono n={seccion} tam={24} /></span>{info?.t ?? ''}</h2>
-        {#if secHijo.length}<button class="reset-sec" onclick={() => resetSeccion(secHijo, info?.t ?? '')}><Icono n="original" tam={16} grosor={2} />Volver al original</button>{/if}
+        {#if secHijo.length}<button class="reset-sec" onclick={() => resetSeccion(secHijo, info?.t ?? '')}><Icono n="original" tam={16} grosor={2} />{capasActivas.length ? 'Quitar cambios a mano' : 'Volver al original'}</button>{/if}
       </div>
       {#key hack.hijo.manifiesto.id}
       {#if seccion === 'entrenadores'}
@@ -588,14 +589,14 @@
               {/if}
               {#if t.equipo}<button class="mini" onclick={() => (editando = editando === t.id ? null : t.id)} aria-expanded={editando === t.id}>{editando === t.id ? 'Cerrar' : 'Equipo'}</button>{/if}
             </div>
-            {#if editando === t.id && !pantalla.ancha}<EditorEquipo {t} {ix} orig={o} restaurar={() => ed.restaurar('entrenadores', t.id)} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/if}
+            {#if editando === t.id && !pantalla.ancha}<EditorEquipo {t} {ix} orig={o} restaurar={ed.modificado('entrenadores', t.id) ? () => ed.restaurar('entrenadores', t.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/if}
           </li>
         {:else}<li class="vacio-lista">Ningún entrenador coincide con la búsqueda.</li>{/each}
       </ul>
       {#if entAbierto}
         <aside class="panel-lado" aria-label="Equipo de {entAbierto.nombre}">
           <h3>{nombreCompleto(entAbierto)} <small>n.º {entAbierto.indice}</small></h3>
-          {#key entAbierto.id}<EditorEquipo t={entAbierto} {ix} orig={baseEnt.get(entAbierto.id)} restaurar={() => ed.restaurar('entrenadores', entAbierto.id)} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/key}
+          {#key entAbierto.id}<EditorEquipo t={entAbierto} {ix} orig={baseEnt.get(entAbierto.id)} restaurar={ed.modificado('entrenadores', entAbierto.id) ? () => ed.restaurar('entrenadores', entAbierto.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/key}
         </aside>
       {/if}
       </div>
@@ -620,14 +621,14 @@
                 <small class="resumen">{z.metodos.map(m => m.nombre.replace(/ \(.*$/, '')).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: {resumenZona(z)}</small></span>
               <button class="mini" onclick={() => (editandoZ = editandoZ === z.id ? null : z.id)} aria-expanded={editandoZ === z.id}>{editandoZ === z.id ? 'Cerrar' : 'Editar'}</button>
             </div>
-            {#if editandoZ === z.id && !pantalla.ancha}<EditorZona {z} {ix} orig={baseZona.get(z.id)} restaurar={() => ed.restaurar('zonas', z.id)} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/if}
+            {#if editandoZ === z.id && !pantalla.ancha}<EditorZona {z} {ix} orig={baseZona.get(z.id)} restaurar={ed.modificado('zonas', z.id) ? () => ed.restaurar('zonas', z.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/if}
           </li>
         {:else}<li class="vacio-lista">Ninguna zona coincide con la búsqueda.</li>{/each}
       </ul>
       {#if zonaAbierta}
         <aside class="panel-lado" aria-label="Pokémon salvajes de {zonaAbierta.nombre}">
           <h3>{zonaAbierta.nombre}</h3>
-          {#key zonaAbierta.id}<EditorZona z={zonaAbierta} {ix} orig={baseZona.get(zonaAbierta.id)} restaurar={() => ed.restaurar('zonas', zonaAbierta.id)} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/key}
+          {#key zonaAbierta.id}<EditorZona z={zonaAbierta} {ix} orig={baseZona.get(zonaAbierta.id)} restaurar={ed.modificado('zonas', zonaAbierta.id) ? () => ed.restaurar('zonas', zonaAbierta.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/key}
         </aside>
       {/if}
       </div>
@@ -639,6 +640,8 @@
         <ObjetosMapa {ix} {ed} {hack} parte="objetos" />
       {:else if seccion === 'regalos'}
         <Regalos {ix} {ed} {hack} titulo={false} />
+      {:else if seccion === 'receta'}
+        <Receta {ix} {ed} {hack} {abrir} disponibles={herramientas.map(x => x.k)} {manuales} nMejoras={resumen.nMejoras} />
       {:else if seccion === 'aleatorio'}
         <Aleatorio {ix} {ed} {hack} solo />
       {:else if seccion === 'dificultad'}
@@ -652,7 +655,7 @@
               <button role="radio" class="propio" aria-checked={difPerfil === `propio:${pr.id}`} class:on={difPerfil === `propio:${pr.id}`} onclick={() => perfil(`propio:${pr.id}`)} title="Perfil guardado por ti">{pr.nombre}</button>
             {/each}
           </div>
-          <p class="nota">Un perfil rellena todas las opciones de abajo; después puedes cambiar lo que quieras. Se aplica sobre los equipos actuales (por ejemplo, después del aleatorio); si la vuelves a aplicar sin tocar nada entre medias, no se acumula.</p>
+          <p class="nota">Un perfil rellena todas las opciones de abajo; después puedes cambiar lo que quieras. Forma parte de la receta del hack: se calcula desde el original después del aleatorio y las evoluciones, así que no se pierde ni se acumula.</p>
           <div class="dif-fila">
             <label>Subir niveles (%)<input type="number" min="0" max="300" step="5" bind:value={difPct} oninput={tocarDif} aria-label="Porcentaje de subida de nivel" /></label>
             <label class="chk"><input type="checkbox" bind:checked={difEvo} onchange={tocarDif} /> Evolucionar por nivel</label>
@@ -707,7 +710,7 @@
             </div>
             <p class="nota">Con la misma semilla y las mismas opciones sale siempre lo mismo.</p>
           {/if}
-          <div class="acciones"><button class="prim" disabled={guardandoEnt} onclick={aplicarDif}>Aplicar dificultad</button></div>
+          <div class="acciones"><button class="prim" disabled={guardandoEnt} onclick={aplicarDif}>{hack.hijo.receta?.dificultad ? 'Actualizar dificultad' : 'Aplicar dificultad'}</button>{#if hack.hijo.receta?.dificultad}<button class="sec" disabled={guardandoEnt} onclick={quitarDif}>Quitar dificultad</button>{/if}</div>
           {#if difPerfil === 'personal' || propioDe(difPerfil)}
             <div class="guardar-perfil">
               <label>Guardar como perfil<input type="text" maxlength="30" bind:value={nombrePerfil} placeholder="Por ejemplo, Nuzlocke duro" /></label>
@@ -815,7 +818,7 @@
       {:else if seccion === 'actualizar'}
         <Actualizar {ix} {ed} {hack} {importados} />
       {:else if seccion === 'cambios'}
-        <Cambios {hack} {ix} {ed} />
+        <Cambios {hack} {ix} {ed} irA={abrir} />
       {/if}
       {/key}
       </div>{/key}
@@ -842,6 +845,11 @@
   .progreso li.activo .pr-ico { border: 3px solid var(--red-suave); border-top-color: var(--red); animation: girar .8s linear infinite; }
   @keyframes girar { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .progreso li.activo .pr-ico { animation: none; } }
+  .receta-ini { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; margin: 10px 0 0; padding: 12px; border: 1.5px solid var(--line2); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; min-height: 60px; }
+  .receta-ini .r-txt { flex: 1; display: grid; gap: 2px; min-width: 0; }
+  .receta-ini small { color: var(--sub); font-size: 13px; }
+  .receta-ini .t-ico { color: var(--red); }
+  .receta-ini .ir { color: var(--red2); font-weight: 600; font-size: 14px; }
   .sec-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line2); background: var(--card); color: var(--ink); font: 600 14.5px var(--texto); cursor: pointer; }
   .sec-link :global(svg) { color: var(--red); }
   .sec-link:disabled { opacity: .5; cursor: default; }

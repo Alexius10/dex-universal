@@ -6,7 +6,7 @@
   import AvisoSprites from './components/AvisoSprites.svelte';
   import { onMount } from 'svelte';
   import { difEspecie, difMovimiento } from './lib/diferencias.js';
-  import { cargarResuelto, validar, indexar, listarImportados, guardarImportado, borrarImportado, olvidarCrudo, resolver, fijarEntidad, restaurarEntidad, fijarCelda, nuevoHijo, eliminarEntidad, restaurarEliminado, idLibre, aprendizajeDe, listarCopias, guardarCopia, borrarCopias } from './lib/datos.js';
+  import { capaDe, resumenReceta, cargarResuelto, validar, indexar, listarImportados, guardarImportado, borrarImportado, olvidarCrudo, resolver, fijarEntidad, restaurarEntidad, fijarCelda, nuevoHijo, eliminarEntidad, restaurarEliminado, idLibre, aprendizajeDe, listarCopias, guardarCopia, borrarCopias } from './lib/datos.js';
   import Pokedex from './components/Pokedex.svelte';
   import Especie from './components/Especie.svelte';
   import Movimientos from './components/Movimientos.svelte';
@@ -21,6 +21,8 @@
   import Dialogos from './components/Dialogos.svelte';
   import Ajustes from './components/Ajustes.svelte';
   import { pantalla } from './lib/pantalla.svelte.js';
+  import { confirmar } from './lib/dialogo.svelte.js';
+  import { choquesConReceta, quitarChoques } from './lib/receta.js';
   import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, generarPID, aplicarIdentidad, plantillaNueva } from './lib/sav/pk5.js';
 
   // v0.73: 5 pestañas; «Datos» agrupa Movimientos y Tipos. Ajustes se abre desde la cabecera
@@ -47,7 +49,8 @@
   };
   let indice = $state.raw([]), importados = $state.raw([]);
   let actual = $state(''), ix = $state.raw(null), validacion = $state.raw(null);
-  let edHijo = $state.raw(null), edBase = $state.raw(null);
+  // edCapa (v0.83): el juego base con la receta del hack aplicada; los cambios a mano se guardan como diferencias sobre ella
+  let edHijo = $state.raw(null), edBase = $state.raw(null), edCapa = $state.raw(null);
   let cargando = $state(true), error = $state(''), mensaje = $state('');
   let vista = $state('hack'), pila = $state([]);
   let mapa = $state.raw(null), sav = $state.raw(null);
@@ -75,8 +78,8 @@
       ix = await conReferencia(conJuegos(indexar(p))); actual = id; pila = [];
       pasado = []; futuro = [];
       const imp = importados.find(x => x.manifiesto.id === id);
-      if (imp?.manifiesto.extiende) { edHijo = imp; edBase = await cargarResuelto(imp.manifiesto.extiende, importados); }
-      else { edHijo = null; edBase = null; }
+      if (imp?.manifiesto.extiende) { edHijo = imp; edBase = await cargarResuelto(imp.manifiesto.extiende, importados); edCapa = await capaDe(edBase, imp, importados); }
+      else { edHijo = null; edBase = null; edCapa = null; }
       // Sprites: los del juego leído de una ROM (también para sus copias editables)
       let sid = id;
       for (let x = imp; x?.manifiesto.extiende; x = importados.find(y => y.manifiesto.id === x.manifiesto.extiende)) sid = x.manifiesto.extiende;
@@ -152,10 +155,11 @@
   let pasado = $state.raw([]), futuro = $state.raw([]);
   async function aplicar(nuevo, { historial = true } = {}) {
     const id = nuevo.manifiesto.id;
+    const capa = await capaDe(edBase, nuevo, importados);
     if (historial && edHijo && edHijo.manifiesto.id === id) { pasado = [...pasado.slice(-39), edHijo]; futuro = []; }
     importados = importados.map(p => (p.manifiesto.id === id ? nuevo : p));
-    olvidarCrudo(id); edHijo = nuevo;
-    const p = resolver(edBase, nuevo);
+    olvidarCrudo(id); edHijo = nuevo; edCapa = capa;
+    const p = resolver(capa, nuevo);
     validacion = validar(p); ix = await conReferencia(conJuegos(indexar(p)));
     try { await guardarImportado(nuevo); } catch { error = 'No se pudo guardar en este navegador; exporta el .json para no perder los cambios.'; }
   }
@@ -165,11 +169,11 @@
     deRom: !!edHijo && edBase?.manifiesto?.lectura != null,
     modificado: (s, id) => !!edHijo?.[s]?.some(e => e.id === id),
     nuevo: (s, id) => !!edHijo && !edBase?.[s]?.some(e => e.id === id) && !!edHijo[s]?.some(e => e.id === id),
-    guardar: (s, ent) => aplicar(fijarEntidad(edHijo, edBase, s, ent)),
-    guardarVarios: (s, lista, fragua = null) => { let h = edHijo; for (const ent of lista) h = fijarEntidad(h, edBase, s, ent); if (fragua) h = { ...h, fragua: { ...(h.fragua ?? {}), ...fragua } }; return aplicar(h); },
+    guardar: (s, ent) => aplicar(fijarEntidad(edHijo, edCapa, s, ent)),
+    guardarVarios: (s, lista, fragua = null) => { let h = edHijo; for (const ent of lista) h = fijarEntidad(h, edCapa, s, ent); if (fragua) h = { ...h, fragua: { ...(h.fragua ?? {}), ...fragua } }; return aplicar(h); },
     restaurar: (s, id) => aplicar(restaurarEntidad(edHijo, s, id)),
     // Guarda listas de varias secciones de una vez: { especies: [...], tiendas: [...] }
-    guardarMuchos: porSeccion => { let h = edHijo; for (const [s, lista] of Object.entries(porSeccion)) for (const ent of lista) h = fijarEntidad(h, edBase, s, ent); return aplicar(h); },
+    guardarMuchos: porSeccion => { let h = edHijo; for (const [s, lista] of Object.entries(porSeccion)) for (const ent of lista) h = fijarEntidad(h, edCapa, s, ent); return aplicar(h); },
     // División física/especial (Cristal): activa la regla y guarda las categorías dadas; al desactivar, quita también las categorías de los movimientos
     // Reglas propias del hack (v0.51: parches_cristal); valor null la quita
     fijarRegla: (clave, valor) => {
@@ -180,10 +184,33 @@
     },
     // Valor actual de una regla (del hack o, si no la cambia, del juego base), leído en el momento: no espera a que se recalcule ix
     regla: clave => structuredClone($state.snapshot(edHijo?.reglas?.[clave] ?? edBase?.reglas?.[clave] ?? null)),
+    // Receta por capas (v0.83). receta(): la actual. fijarReceta(cambios, extra): cambia capas (valor null la quita) y,
+    // en el mismo paso de deshacer, reglas y datos de Fragua. Si hay cambios a mano en campos que la nueva receta cambia,
+    // pregunta si quitarlos (si se dejan, siguen mandando y taparían la receta en esos campos).
+    receta: () => structuredClone($state.snapshot(edHijo?.receta ?? {})),
+    capa: (s, id) => edCapa?.[s]?.find(e => e.id === id) ?? null,
+    resumenReceta: () => resumenReceta(edBase, edHijo),
+    fijarReceta: async (cambios, { reglas = {}, fragua = null, datos = {}, preguntar = true } = {}) => {
+      let h = structuredClone($state.snapshot(edHijo));
+      const r = { ...(h.receta ?? {}) };
+      for (const [k, v] of Object.entries(cambios)) { if (v == null || v === false) delete r[k]; else r[k] = v; }
+      if (Object.keys(r).length) h.receta = r; else delete h.receta;
+      for (const [k, v] of Object.entries(reglas)) {
+        if (v == null) { if (h.reglas) { delete h.reglas[k]; if (!Object.keys(h.reglas).length) delete h.reglas; } }
+        else h.reglas = { ...(h.reglas ?? {}), [k]: v };
+      }
+      if (fragua) { h.fragua = { ...(h.fragua ?? {}) }; for (const [k, v] of Object.entries(fragua)) { if (v == null) delete h.fragua[k]; else h.fragua[k] = v; } if (!Object.keys(h.fragua).length) delete h.fragua; }
+      const nueva = await capaDe(edBase, h, importados);
+      for (const [s, lista] of Object.entries(datos)) for (const ent of lista) h = fijarEntidad(h, nueva, s, ent);
+      const choques = choquesConReceta(h, edCapa, nueva);
+      h = quitarChoques(h, choques, 'sobran');
+      if (choques.n && preguntar && await confirmar({ titulo: '¿Quitar los cambios a mano que tapan la receta?', texto: `Hay ${choques.n === 1 ? 'un cambio a mano' : `${choques.n} cambios a mano`} en lo mismo que cambia ahora la receta. Los cambios a mano mandan siempre: si los dejas, ahí no se verá la receta.`, lista: choques.lista, si: 'Quitarlos', no: 'Dejarlos' })) h = quitarChoques(h, choques);
+      return aplicar(h);
+    },
     // Hack rápido (v0.62): varias secciones y reglas en un solo paso de deshacer
     aplicarTodo: (porSeccion = {}, reglas = {}, fragua = null) => {
       let h = structuredClone(edHijo);
-      for (const [s, lista] of Object.entries(porSeccion)) for (const ent of lista) h = fijarEntidad(h, edBase, s, ent);
+      for (const [s, lista] of Object.entries(porSeccion)) for (const ent of lista) h = fijarEntidad(h, edCapa, s, ent);
       for (const [k, v] of Object.entries(reglas)) {
         if (v == null) { if (h.reglas) { delete h.reglas[k]; if (!Object.keys(h.reglas).length) delete h.reglas; } }
         else h.reglas = { ...(h.reglas ?? {}), [k]: v };
@@ -196,7 +223,7 @@
       let h = structuredClone(edHijo);
       if (valor == null) { if (h.reglas) { delete h.reglas[clave]; if (!Object.keys(h.reglas).length) delete h.reglas; } }
       else h.reglas = { ...(h.reglas ?? {}), [clave]: valor };
-      for (const [s, lista] of Object.entries(porSeccion)) for (const ent of lista) h = fijarEntidad(h, edBase, s, ent);
+      for (const [s, lista] of Object.entries(porSeccion)) for (const ent of lista) h = fijarEntidad(h, edCapa, s, ent);
       for (const [s, id] of restaurar) h = restaurarEntidad(h, s, id);
       if (fragua) h = { ...h, fragua: { ...(h.fragua ?? {}), ...fragua } };
       return aplicar(h);
@@ -209,7 +236,7 @@
         h.movimientos = (h.movimientos ?? []).map(({ categoria, ...r }) => r).filter(m => Object.keys(m).length > 1);
         if (!h.movimientos.length) delete h.movimientos;
       }
-      for (const ent of lista) h = fijarEntidad(h, edBase, 'movimientos', ent);
+      for (const ent of lista) h = fijarEntidad(h, edCapa, 'movimientos', ent);
       return aplicar(h);
     },
     restaurarSeccion: s => ed.restaurarSecciones([s]),
@@ -234,9 +261,9 @@
     duplicarHack: nombre => duplicarHack(nombre),
     exportar: () => descargarJSON(edHijo),
     original: (s, id) => edBase?.[s]?.find(e => e.id === id) ?? null,
-    celda: (a, d, v) => aplicar(fijarCelda(edHijo, edBase, a, d, v)),
+    celda: (a, d, v) => aplicar(fijarCelda(edHijo, edCapa, a, d, v)),
     celdaModificada: (a, d) => edHijo?.tabla_tipos?.[a]?.[d] !== undefined,
-    eliminar: async (s, id) => { await aplicar(eliminarEntidad(edHijo, edBase, s, id)); pila = pila.filter(x => x.id !== id); },
+    eliminar: async (s, id) => { await aplicar(eliminarEntidad(edHijo, edCapa, s, id)); pila = pila.filter(x => x.id !== id); },
     duplicar: (s, ent) => {
       const c = { ...structuredClone(ent), nombre: `${ent.nombre} (copia)` };
       if (s === 'especies') { const { heredado, ...ap } = aprendizajeDe(ix, ent); c.aprendizaje = structuredClone(ap); }
@@ -257,7 +284,7 @@
     const id = idLibre(ent.nombre.replace(/ \(copia\)$/, '-copia'), usados);
     const nueva = { ...ent, id };
     delete nueva.forma_de; delete nueva.tipo_forma; delete nueva.requiere_objeto; delete nueva.indice_juego; delete nueva.indice_personal; delete nueva.indice_forma;
-    await aplicar(fijarEntidad(edHijo, edBase, s, nueva));
+    await aplicar(fijarEntidad(edHijo, edCapa, s, nueva));
     abrir(s === 'especies' ? 'especie' : 'movimiento', id);
   }
   // Copia de seguridad del hack activo; si el navegador no deja guardarla, se sigue sin ella

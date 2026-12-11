@@ -1,8 +1,6 @@
 <script>
-  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
+  import { avisar } from '../lib/dialogo.svelte.js';
   // Aleatorio de salvajes, entrenadores, iniciales y regalos (parte de los datos originales; semilla reproducible)
-  import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales } from '../lib/aleatorio.js';
-  import { azarAprendizaje } from '../lib/aleatorioMovs.js';
   let { ix, ed, hack, solo = false } = $props();
 
   let salv = $state(true), ent = $state(true), reg = $state(true);
@@ -12,57 +10,36 @@
   let semilla = $state(Math.floor(Math.random() * 1e6)), msg = $state(''), error = $state(''), ocupado = $state(false);
   const hay = s => (hack.base[s] ?? []).length > 0;
 
+  // v0.83: el aleatorio es una capa de la receta (se calcula desde el original, antes de las evoluciones y la dificultad)
+  const previo = hack.hijo.receta?.aleatorio;
+  if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
   async function aplicar() {
     msg = ''; error = '';
     const sem = Number(semilla);
-    if (!Number.isInteger(sem) || sem < 0) { error = 'La semilla debe ser un número entero positivo.'; return; }
-    const secciones = [salv && hay('zonas') && 'zonas', ent && hay('entrenadores') && 'entrenadores', reg && hay('regalos') && 'regalos'].filter(Boolean);
-    if (!secciones.length && !movs) { error = 'Marca al menos una opción.'; return; }
-    const tocados = secciones.filter(s => JSON.stringify(ix.p[s] ?? []) !== JSON.stringify(hack.base[s] ?? []));
-    const nombres = { zonas: 'Pokémon salvajes', entrenadores: 'entrenadores', regalos: 'iniciales y regalos' };
-    if (tocados.length && !await confirmar({ titulo: '¿Sustituir tus cambios?', texto: 'El aleatorio parte del juego original y sustituye lo que hayas cambiado en estas secciones. Se guarda una copia antes.', lista: tocados.map(s => nombres[s]), si: 'Aplicar' })) return;
+    if (!Number.isInteger(sem) || sem < 0 || sem > 4294967295) { error = 'La semilla debe ser un número entero entre 0 y 4294967295.'; return; }
+    const a = { salv: salv && hay('zonas'), ent: ent && hay('entrenadores'), reg: reg && hay('regalos'), movs: !!movs, semilla: sem };
+    if (!a.salv && !a.ent && !a.reg && !a.movs) { error = 'Marca al menos una opción.'; return; }
+    if (a.movs) a.mo = { ...$state.snapshot(mo), umbral: Number(mo.umbral) || 0, pctStab: Number(mo.pctStab) || 0, pctEstado: Number(mo.pctEstado) || 0 };
     ocupado = true;
     try {
       await ed.copia('Antes del aleatorio');
-      // Todo en un solo paso de deshacer (v0.64)
-      const rnd = generador(sem), b = hack.base;
-      const p = $state.snapshot(ix.p);
-      const porSeccion = {};
-      let iniciales = null;
-      if (secciones.includes('regalos')) {
-        const r = azarRegalos(p, b.regalos, rnd);
-        iniciales = new Map(b.regalos.map((x, i) => [x, r[i]]).filter(([x]) => x.inicial).map(([x, n]) => [x.especie, n.especie]));
-        // Si los entrenadores no entran en el aleatorio, se ajusta igualmente al rival (desde los iniciales actuales)
-        const actuales = new Map((p.regalos ?? []).map(x => [x.id, x]));
-        const desdeActual = new Map(r.filter(x => x.inicial).map(x => [actuales.get(x.id)?.especie ?? x.especie, x.especie]));
-        porSeccion.regalos = r;
-        if (!secciones.includes('entrenadores')) { const rv = rivalConIniciales(p, p.entrenadores ?? [], desdeActual); if (rv.length) porSeccion.entrenadores = rv; }
-      }
-      if (secciones.includes('zonas')) porSeccion.zonas = azarSalvajes(p, b.zonas, rnd);
-      if (secciones.includes('entrenadores')) porSeccion.entrenadores = azarEntrenadores(p, b.entrenadores, rnd, { iniciales });
-      if (movs) {
-        // con su propia semilla derivada, para no cambiar lo que sale en el resto con la misma semilla
-        porSeccion.especies = azarAprendizaje(p, { ...$state.snapshot(mo), umbral: Number(mo.umbral) || 0, pctStab: Number(mo.pctStab) || 0, pctEstado: Number(mo.pctEstado) || 0 }, generador(sem ^ 0x5eed));
-      }
-      // Los entrenadores que cambia el aleatorio salen de la memoria de la dificultad: la próxima vez se parte de ellos
-      // (antes se tomaban por retocados a mano y la dificultad no los tocaba)
-      let fragua = null;
-      if (porSeccion.entrenadores) {
-        const mem = { ...($state.snapshot(hack.hijo.fragua?.dificultad) ?? {}) };
-        for (const t of porSeccion.entrenadores) delete mem[t.id];
-        fragua = { dificultad: mem };
-      }
-      await ed.aplicarTodo(porSeccion, {}, fragua);
-      avisar('Aleatorio aplicado', { deshacer: () => ed.deshacer() });
-      msg = `Hecho con la semilla ${sem}. Con la misma semilla y las mismas opciones sale lo mismo.`;
+      await ed.fijarReceta({ aleatorio: a });
+      avisar(previo ? 'Aleatorio actualizado' : 'Aleatorio aplicado', { deshacer: () => ed.deshacer() });
+      msg = `Hecho con la semilla ${sem}. Con la misma semilla y las mismas opciones sale lo mismo. La dificultad y las evoluciones de la receta se recalculan encima.`;
     } catch (e) { error = e.message; }
+    ocupado = false;
+  }
+  async function quitar() {
+    msg = ''; error = ''; ocupado = true;
+    try { await ed.fijarReceta({ aleatorio: null }, { preguntar: false }); avisar('Aleatorio quitado', { deshacer: () => ed.deshacer() }); }
+    catch (e) { error = e.message; }
     ocupado = false;
   }
 </script>
 
 <details class="azar" class:solo open={solo}>
   <summary>Aleatorio</summary>
-  <p class="nota">Cambia cada Pokémon por otro de fuerza parecida (estadísticas base totales ±10 %), sin legendarios.</p><details class="mas-info"><summary>Más información</summary><p>En los salvajes, dentro de cada zona la misma especie pasa siempre a la misma. Los líderes, el Alto Mando y el Campeón reciben Pokémon de su tipo; el rival lleva la línea del inicial nuevo. Parte del juego original: se aplica antes de la dificultad y de los retoques.</p></details>
+  <p class="nota">Cambia cada Pokémon por otro de fuerza parecida (estadísticas base totales ±10 %), sin legendarios.</p><details class="mas-info"><summary>Más información</summary><p>En los salvajes, dentro de cada zona la misma especie pasa siempre a la misma. Los líderes, el Alto Mando y el Campeón reciben Pokémon de su tipo; el rival lleva la línea del inicial nuevo. Forma parte de la receta: parte del original (tras la regulación actual, si la hay) y se aplica antes de las evoluciones, la dificultad y los retoques a mano.</p></details>
   <div class="opc">
     {#if hay('zonas')}<label class="chk"><input type="checkbox" bind:checked={salv} /> Pokémon salvajes</label>{/if}
     {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={ent} /> Entrenadores</label>{/if}
@@ -72,7 +49,7 @@
   {#if movs}
     <fieldset class="mov">
       <legend>Movimientos que aprenden</legend>
-      <p class="nota">Mismos niveles que ahora, con movimientos al azar. Las evoluciones no se tocan. Parte de los movimientos actuales (no del original): puedes aplicarlo después de «Regulación actual».</p>
+      <p class="nota">Mismos niveles que ahora, con movimientos al azar. Las evoluciones no se tocan. Parte de los movimientos tras la regulación actual de la receta, si la hay.</p>
       <label>Qué pueden aprender<select bind:value={mo.modo} aria-label="Modo del aleatorio de movimientos">
         <option value="estadisticas">Según sus estadísticas (físico, especial o ambos)</option>
         <option value="general">Cualquier movimiento</option>
@@ -93,7 +70,8 @@
   {/if}
   <div class="fila acciones">
     <label>Semilla<input type="number" min="0" bind:value={semilla} aria-label="Semilla del aleatorio" /></label>
-    <button class="prim" disabled={ocupado} onclick={aplicar}>Hacer aleatorio</button>
+    <button class="prim" disabled={ocupado} onclick={aplicar}>{hack.hijo.receta?.aleatorio ? 'Actualizar aleatorio' : 'Hacer aleatorio'}</button>
+    {#if hack.hijo.receta?.aleatorio}<button class="sec" disabled={ocupado} onclick={quitar}>Quitar aleatorio</button>{/if}
   </div>
   {#if error}<p class="error">{error}</p>{/if}
   {#if msg}<p class="ok">{msg}</p>{/if}

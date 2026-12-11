@@ -1,0 +1,153 @@
+// Receta por capas (v0.83, decisión del usuario del 11-12-2026). El hack guarda una receta (hijo.receta) que se aplica
+// SIEMPRE desde el juego base y en este orden fijo:
+//   1 Regulación actual   2 Aleatorio   3 Evoluciones sin intercambio   4 Dificultad   5 Mejoras del juego (sus datos)
+// El resultado («R») queda debajo de los cambios a mano, que son las entidades guardadas en hijo[sección] y ganan siempre.
+// Cambiar una capa recalcula las de después; nada depende del orden en que el usuario usó las herramientas.
+//
+// receta = {
+//   regulacion: { movs: { campos: [...] } | null, esp: { campos: [...], soloAnadir } | null } | null,
+//   aleatorio: { salv, ent, reg, movs, mo: { modo, umbral, pctStab, pctEstado, progresiva, stab1, sinFulminantes, mt }, semilla } | null,
+//   evo: true (propuesta automática) | { auto, cambios: [{ de, k, a, modo, nivel, piedra }] } | undefined,
+//   dificultad: { porcentaje, evolucionar, modo: 'tramos'|'sencillo'|'no', perfil, nombre, semilla, jefes } | null,
+// }
+// Las mejoras del juego siguen siendo reglas del hack (hijo.reglas.parches_cristal) con sus datos en la capa a mano.
+import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
+import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales } from './aleatorio.js';
+import { azarAprendizaje } from './aleatorioMovs.js';
+import { aplicarDificultad } from './dificultad.js';
+import { sinIntercambio } from './evoluciones.js';
+
+export const CAPAS = [
+  ['regulacion', 'Regulación actual'],
+  ['aleatorio', 'Aleatorio'],
+  ['evo', 'Evoluciones'],
+  ['dificultad', 'Dificultad'],
+];
+
+export const recetaVacia = r => !r || !(r.regulacion || r.aleatorio || r.evo || r.dificultad);
+export const necesitaFuentes = r => !!(r?.regulacion && (r.regulacion.movs || r.regulacion.esp));
+
+/**
+ * base: juego base (resuelto); receta; fuentes: datos recientes (solo si hay regulación); reglas: las del hack resuelto
+ * (para la categoría física/especial y las mejoras). Devuelve { R, resumen } con R = paquete base con la receta aplicada.
+ */
+export function calcularReceta(base, receta, fuentes, reglas = {}) {
+  const R = structuredClone(base);
+  const resumen = {};
+  const r = receta ?? {};
+  // 1 Regulación actual
+  if (r.regulacion && fuentes) {
+    const { movs, esp } = r.regulacion;
+    if (movs) {
+      const porMovimiento = (reglas.categoria_dano ?? R.reglas?.categoria_dano ?? 'por_tipo') !== 'por_tipo';
+      const campos = new Set((movs.campos ?? Object.keys(CAMPOS_MOV)).filter(k => (k !== 'categoria' || porMovimiento) && (k !== 'probabilidad' || base.manifiesto?.juego_base === 'cristal')));
+      const prop = proponerMovimientos(R, fuentes, { porMovimiento, probabilidad: base.manifiesto?.juego_base === 'cristal' })
+        .map(x => ({ ...x, cambios: x.cambios.filter(c => campos.has(c.campo)) })).filter(x => x.cambios.length);
+      const m = new Map(prop.map(x => [x.id, x]));
+      R.movimientos = R.movimientos.map(mv => (m.has(mv.id) ? aplicarMovimiento(mv, m.get(mv.id).cambios, campos) : mv));
+      resumen.regulacion = { movimientos: m.size };
+    }
+    if (esp) {
+      const campos = new Set(esp.campos ?? Object.keys(CAMPOS_ESP));
+      const mapa = new Map(R.especies.map(e => [e.id, e]));
+      const prop = proponerEspecies(R, fuentes).map(x => {
+        if (!esp.soloAnadir || !x.cambios.maquinas) return x;
+        const e = mapa.get(x.id), mq = x.cambios.maquinas;
+        return { ...x, cambios: { ...x.cambios, maquinas: mq.mas.length ? { maquinas: [...new Set([...mq.maquinas, ...(e.aprendizaje?.maquinas ?? [])])].sort(), tutor: [...new Set([...mq.tutor, ...(e.aprendizaje?.tutor ?? [])])].sort(), mas: mq.mas, menos: [] } : undefined } };
+      }).map(x => ({ ...x, cambios: Object.fromEntries(Object.entries(x.cambios).filter(([k, v]) => v && campos.has(k))) })).filter(x => Object.keys(x.cambios).length);
+      const m = new Map(prop.map(x => [x.id, x]));
+      R.especies = R.especies.map(e => (m.has(e.id) ? aplicarEspecie(e, m.get(e.id).cambios, campos) : e));
+      resumen.regulacion = { ...(resumen.regulacion ?? {}), especies: m.size };
+    }
+  }
+  // 2 Aleatorio (mismo orden y semilla que la herramienta Aleatorio de siempre)
+  if (r.aleatorio) {
+    const a = r.aleatorio, rnd = generador(a.semilla ?? 0), hecho = {};
+    let iniciales = null;
+    if (a.reg && (R.regalos ?? []).length) {
+      const nuevos = azarRegalos(R, R.regalos, rnd);
+      iniciales = new Map(R.regalos.map((x, i) => [x, nuevos[i]]).filter(([x]) => x.inicial).map(([x, n]) => [x.especie, n.especie]));
+      R.regalos = nuevos; hecho.regalos = nuevos.length;
+      if (!a.ent) R.entrenadores = R.entrenadores.map(t => rivalConIniciales(R, [t], iniciales)[0] ?? t);
+    }
+    if (a.salv && (R.zonas ?? []).length) { R.zonas = azarSalvajes(R, R.zonas, rnd); hecho.zonas = R.zonas.length; }
+    if (a.ent && (R.entrenadores ?? []).length) { R.entrenadores = azarEntrenadores(R, R.entrenadores, rnd, { iniciales }); hecho.entrenadores = R.entrenadores.filter(t => !t.sin_uso).length; }
+    if (a.movs) {
+      const mo = a.mo ?? { modo: 'estadisticas' };
+      const m = new Map(azarAprendizaje(R, mo, generador((a.semilla ?? 0) ^ 0x5eed)).map(e => [e.id, e]));
+      R.especies = R.especies.map(e => m.get(e.id) ?? e); hecho.aprendizaje = m.size;
+    }
+    resumen.aleatorio = { ...hecho, semilla: a.semilla };
+  }
+  // 3 Evoluciones sin intercambio (antes de la dificultad, que evoluciona por nivel)
+  if (r.evo) {
+    const auto = r.evo === true || r.evo.auto;
+    const m = new Map(auto ? sinIntercambio(R).map(e => [e.id, e]) : []);
+    // Elegidas una a una en «Evoluciones fáciles»: { de, k, a, modo: 'nivel'|'piedra', nivel, piedra }
+    for (const c of r.evo.cambios ?? []) {
+      const e = m.get(c.de) ?? structuredClone(R.especies.find(x => x.id === c.de));
+      if (!e?.evoluciones?.[c.k] || e.evoluciones[c.k].a !== c.a) continue;
+      e.evoluciones[c.k] = c.modo === 'nivel' ? { a: c.a, metodo: 'subir_nivel', condiciones: { nivel_minimo: Number(c.nivel) } } : { a: c.a, metodo: 'usar_objeto', condiciones: { objeto: c.piedra } };
+      m.set(c.de, e);
+    }
+    R.especies = R.especies.map(e => m.get(e.id) ?? e);
+    resumen.evo = { especies: m.size };
+  }
+  // 4 Dificultad
+  const d = r.dificultad;
+  if (d && (R.entrenadores ?? []).length && (d.porcentaje || d.modo !== 'no')) {
+    const jefes = d.modo === 'tramos' ? d.jefes : d.modo === 'sencillo';
+    const antes = R.entrenadores;
+    R.entrenadores = aplicarDificultad(R, antes, { porcentaje: Number(d.porcentaje) || 0, evolucionar: d.evolucionar !== false, jefes, semilla: d.semilla ?? 1 });
+    if (base.manifiesto?.juego_base === 'cristal' && d.modo === 'tramos' && (d.jefes?.ia || d.jefes?.curas)) R.reglas = { ...(R.reglas ?? {}), jefes_cristal: { ia: !!d.jefes.ia, curas: !!d.jefes.curas } };
+    resumen.dificultad = { entrenadores: R.entrenadores.filter((t, i) => JSON.stringify(t) !== JSON.stringify(antes[i])).length, nombre: d.nombre };
+  }
+  return { R, resumen };
+}
+
+const NOMBRE_SEC = { especies: 'Pokémon', movimientos: 'Movimientos', entrenadores: 'Entrenadores', zonas: 'Pokémon salvajes', regalos: 'Iniciales y regalos' };
+/** Cambios a mano (hijo[s]) en campos que cambian al pasar de la capa «antes» a «despues». */
+export function choquesConReceta(hijo, antes, despues) {
+  const out = { n: 0, lista: [], campos: {}, sobran: {} };
+  if (!antes || !despues || antes === despues) return out;
+  for (const s of Object.keys(NOMBRE_SEC)) {
+    const man = hijo[s] ?? [];
+    if (!man.length) continue;
+    const A = new Map((antes[s] ?? []).map(e => [e.id, e])), D = new Map((despues[s] ?? []).map(e => [e.id, e]));
+    let n = 0;
+    for (const e of man) {
+      const a = A.get(e.id), d = D.get(e.id);
+      if (!a || !d || a === d) continue;
+      const f = Object.keys(e).filter(k => k !== 'id' && JSON.stringify(a[k]) !== JSON.stringify(d[k]));
+      // Lo que a mano ya queda igual que con la nueva receta sobra: se quita sin preguntar
+      const igual = f.filter(k => JSON.stringify(mezclar(d[k], e[k])) === JSON.stringify(d[k]));
+      if (igual.length) (out.sobran[s] ??= {})[e.id] = igual;
+      const c = f.filter(k => !igual.includes(k));
+      if (c.length) { (out.campos[s] ??= {})[e.id] = c; n++; }
+    }
+    if (n) { out.n += n; out.lista.push(`${NOMBRE_SEC[s]}: ${n}`); }
+  }
+  return out;
+}
+const esObj = v => v && typeof v === 'object' && !Array.isArray(v);
+function mezclar(a, b) {
+  if (!esObj(a) || !esObj(b) || !Object.keys(b).length) return b;
+  const o = { ...a };
+  for (const [k, v] of Object.entries(b)) o[k] = esObj(v) && esObj(o[k]) && Object.keys(v).length ? mezclar(o[k], v) : v;
+  return o;
+}
+/** Quita de los cambios a mano los campos de choques[cual] ('campos' = los que chocan, 'sobran' = los ya iguales). */
+export function quitarChoques(hijo, choques, cual = 'campos') {
+  const h = structuredClone(hijo);
+  for (const [s, ids] of Object.entries(choques[cual])) {
+    h[s] = (h[s] ?? []).map(e => {
+      const f = ids[e.id];
+      if (!f) return e;
+      const x = { ...e };
+      for (const k of f) delete x[k];
+      return x;
+    }).filter(e => Object.keys(e).length > 1);
+    if (!h[s].length) delete h[s];
+  }
+  return h;
+}

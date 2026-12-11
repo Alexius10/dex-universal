@@ -1,3 +1,5 @@
+import { calcularReceta, recetaVacia, necesitaFuentes } from './receta.js';
+import { cargarFuentes } from './actualizar.js';
 // Carga, herencia y validación de paquetes (formato v0.4)
 
 export const SECCIONES = ['tipos', 'especies', 'movimientos', 'habilidades', 'naturalezas', 'objetos', 'maquinas', 'entrenadores', 'zonas', 'objetos_mapa', 'tiendas', 'regalos'];
@@ -136,7 +138,35 @@ export async function cargarResuelto(id, importados, cadena = []) {
     o.tabla_tipos = o.tabla_tipos ?? {};
     return o;
   }
-  return resolver(await cargarResuelto(base, importados, [...cadena, id]), p);
+  const b = await cargarResuelto(base, importados, [...cadena, id]);
+  return resolver(await capaDe(b, p, importados), p);
+}
+
+// ---------- receta por capas (v0.83)
+// Paquete base con la receta del hack aplicada (capa «R»); sin receta, el propio base. Se guarda en caché por base y receta.
+const cacheCapa = new WeakMap();
+let fuentesRecientes = null;
+export async function capaDe(base, hijo, importados) {
+  const r = hijo?.receta;
+  if (!base || recetaVacia(r)) return base;
+  const reglas = combinar(base.reglas, hijo.reglas);
+  const clave = JSON.stringify([r, reglas.categoria_dano ?? null]);
+  let m = cacheCapa.get(base);
+  if (!m) cacheCapa.set(base, (m = new Map()));
+  if (!m.has(clave)) {
+    let fuentes = null;
+    if (necesitaFuentes(r)) fuentes = await (fuentesRecientes ??= cargarFuentes(id => cargarResuelto(id, importados)).catch(e => { fuentesRecientes = null; throw e; }));
+    m.set(clave, calcularReceta(base, r, fuentes, reglas));
+    if (m.size > 6) m.delete(m.keys().next().value);
+  }
+  return m.get(clave).R;
+}
+/** Qué hace cada capa de la receta (cifras), si ya se ha calculado. */
+export function resumenReceta(base, hijo) {
+  const r = hijo?.receta;
+  if (!base || recetaVacia(r)) return {};
+  const reglas = combinar(base.reglas, hijo.reglas);
+  return cacheCapa.get(base)?.get(JSON.stringify([r, reglas.categoria_dano ?? null]))?.resumen ?? {};
 }
 
 // ---------- validación
@@ -249,6 +279,7 @@ export function contarCambios(hijo) {
   for (const f of Object.values(hijo.tabla_tipos ?? {})) n += Object.keys(f).length;
   for (const l of Object.values(hijo.eliminar ?? {})) n += l.length;
   n += Object.keys(hijo.reglas ?? {}).length;
+  n += Object.values(hijo.receta ?? {}).filter(Boolean).length;
   return n;
 }
 

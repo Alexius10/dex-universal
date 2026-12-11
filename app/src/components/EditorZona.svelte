@@ -4,7 +4,7 @@
   import ElegirPokemon from './ElegirPokemon.svelte';
   import Paso from './Paso.svelte';
   import Icono from './Icono.svelte';
-  let { z, ix, guardar, cerrar, orig = null, restaurar = null } = $props();
+  let { z, ix, guardar, cerrar, orig = null, restaurar = null, txtRestaurar = 'Volver al original' } = $props();
 
   const copia = $state.snapshot(z);
   const elegibles = especiesJuego(ix);
@@ -34,7 +34,7 @@
   const tocado = $derived(JSON.stringify($state.snapshot(filas)) !== JSON.stringify(inicio));
   function deshacer() { filas = structuredClone(inicio); error = ''; }
   // Si la zona comparte ranuras de pesca con otra, restaurar solo una las dejaría distintas: no se ofrece
-  const distinto = $derived(!!orig && !z.metodos.some(x => x.nombre.includes('compartido')) && JSON.stringify(orig.metodos) !== JSON.stringify(z.metodos));
+  const distinto = $derived(!z.metodos.some(x => x.nombre.includes('compartido')));
   // «antes» de cada ranura respecto al juego original
   function antes(j) {
     const r = orig?.metodos?.find(x => x.clave === m.clave)?.ranuras?.[j];
@@ -98,7 +98,7 @@
   <div class="acciones">
     <button type="button" onclick={rellenar}>Poner el primero en todas</button>
     {#if tocado}<button type="button" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}
-    {#if distinto && restaurar}<button type="button" onclick={() => { restaurar(); cerrar(); }}><Icono n="original" tam={18} />Volver al original</button>{/if}
+    {#if distinto && restaurar}<button type="button" onclick={() => { restaurar(); cerrar(); }}><Icono n="original" tam={18} />{txtRestaurar}</button>{/if}
     <button type="button" onclick={cerrar}>Cancelar</button>
     <button class="prim" disabled={guardando}>Guardar zona</button>
   </div>

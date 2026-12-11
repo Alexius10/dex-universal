@@ -9,7 +9,7 @@ export function resumenHack(hack, reglas) {
   if (jc.ia) mejoras.push('IA de los jefes');
   if (jc.curas) mejoras.push('Más curas de los jefes');
   if (reglas.categoria_dano === 'por_movimiento' && hack.base.manifiesto.juego_base === 'cristal') mejoras.push('Físico/especial por movimiento');
-  const dc = hack.hijo.fragua?.difCfg;
+  const dc = hack.hijo.receta?.dificultad ?? hack.hijo.fragua?.difCfg;
   const dificultad = dc ? (PERF[dc.perfil] ?? ((dc.perfil?.startsWith('propio:') && dc.nombre) || 'Personalizada')) : 'Original';
   const topes = pc.limite ? (Object.keys(pc.topes ?? {}).length ? 'Personalizados' : 'Automáticos') : null;
   return { mejoras, nMejoras, dificultad, jefesTramos: !!dc?.jefes, topes };
