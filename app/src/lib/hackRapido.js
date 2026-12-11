@@ -1,7 +1,7 @@
 // Hack rápido (v0.62): todo en una pantalla, para quien quiere jugar ya. Parte del juego original en las secciones que
 // toca y lo calcula todo junto (un solo paso de deshacer):
 //  1 Regulación actual (movimientos y/o Pokémon)
-//  2 Aleatorio (salvajes, entrenadores, iniciales y regalos, movimientos que aprenden)
+//  2 Aleatorio (salvajes, entrenadores, iniciales y regalos, movimientos que aprenden) y evolución sin intercambio (v0.75)
 //  3 Dificultad (perfil), sobre los equipos del paso 2 o los del original
 //  4 Mejoras del juego (Cristal) y su colocación del Repelente
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
@@ -9,10 +9,11 @@ import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConInicial
 import { azarAprendizaje } from './aleatorioMovs.js';
 import { aplicarDificultad, PERFILES, hashTexto } from './dificultad.js';
 import { datosRepelente, datosBotiquin } from './mejoras.js';
+import { sinIntercambio } from './evoluciones.js';
 
 /**
  * p: paquete actual del hack (resuelto); base: juego base; fuentes: datos recientes (o null si no se actualiza);
- * o: { regMov, regEsp, salv, ent, reg, movs, perfil, semilla, mejoras: { limite, caramelo, repelente, correr, mt, texto, obediencia, botiquin, mo } }
+ * o: { regMov, regEsp, salv, ent, reg, movs, evo, perfil, semilla, mejoras: { limite, caramelo, repelente, correr, mt, texto, obediencia, botiquin, mo } }
  * Devuelve { porSeccion, reglas, fragua, resumen }
  */
 export function calcularHackRapido(p0, base, fuentes, o) {
@@ -20,6 +21,9 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   const resumen = [];
   const original = (s, id) => (base[s] ?? []).find(x => x.id === id);
   const toca = new Set();
+  // v0.75: los Pokémon también parten del original si se tocan (antes el aleatorio de movimientos partía de los actuales),
+  // para que las mismas opciones den siempre el mismo hack
+  if (o.regEsp || o.movs || o.evo) { p.especies = structuredClone(base.especies); toca.add('especies'); }
   // 1 Regulación actual: desde el original
   if (fuentes && (o.regMov || o.regEsp)) {
     if (o.regMov) {
@@ -32,7 +36,6 @@ export function calcularHackRapido(p0, base, fuentes, o) {
       toca.add('movimientos');
     }
     if (o.regEsp) {
-      p.especies = structuredClone(base.especies);
       const prop = new Map(proponerEspecies(p, fuentes).map(x => [x.id, x]));
       const todos = new Set(Object.keys(CAMPOS_ESP));
       p.especies = p.especies.map(e => (prop.has(e.id) ? aplicarEspecie(e, prop.get(e.id).cambios, todos) : e));
@@ -59,6 +62,11 @@ export function calcularHackRapido(p0, base, fuentes, o) {
     p.especies = p.especies.map(e => m.get(e.id) ?? e);
     toca.add('especies');
     resumen.push('Aleatorio: movimientos que aprenden (según sus estadísticas)');
+  }
+  // Evolución sin intercambio (propuesta de lib/evoluciones.js: nivel o piedra). Antes de la dificultad, que evoluciona por nivel
+  if (o.evo) {
+    const cambiadas = new Map(sinIntercambio(p).map(e => [e.id, e]));
+    if (cambiadas.size) { p.especies = p.especies.map(e => cambiadas.get(e.id) ?? e); resumen.push(`Evolución sin intercambio: ${cambiadas.size} Pokémon`); }
   }
   // 3 Dificultad
   const pf = PERFILES[o.perfil];

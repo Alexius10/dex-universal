@@ -7,7 +7,7 @@
   import { PERFILES } from '../lib/dificultad.js';
   let { ix, ed, hack, importados, irA } = $props();
 
-  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, reg: false, movs: false, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: { limite: true, caramelo: true, repelente: true, correr: true, mt: true, texto: true, obediencia: true, botiquin: true, mo: true } });
+  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, reg: false, movs: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: { limite: true, caramelo: true, repelente: true, correr: true, mt: true, texto: true, obediencia: true, botiquin: true, mo: true } });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   const hay = s => (hack.base[s] ?? []).length > 0;
   const NOMBRES = { movimientos: 'Movimientos', especies: 'Pokémon', zonas: 'Pokémon salvajes', entrenadores: 'Entrenadores', regalos: 'Iniciales y regalos', objetos_mapa: 'Objetos del suelo', tiendas: 'Tiendas' };
@@ -48,7 +48,13 @@
 </fieldset>
 
 <fieldset class="hr-paso">
-  <legend>3. Dificultad</legend>
+  <legend>3. Evoluciones</legend>
+  <label class="chk"><input type="checkbox" bind:checked={o.evo} /> Evolución sin intercambio</label>
+  <p class="nota">Los Pokémon que evolucionan por intercambio lo hacen a un nivel o con una piedra (por ejemplo, Kadabra a nivel 37 y Slowpoke con Piedra Agua). Se pueden cambiar después en Evoluciones.</p>
+</fieldset>
+
+<fieldset class="hr-paso">
+  <legend>4. Dificultad</legend>
   <div class="perfiles" role="radiogroup" aria-label="Perfil de dificultad">
     {#each Object.entries(PERFILES) as [k, pf] (k)}
       <button role="radio" aria-checked={o.perfil === k} class:on={o.perfil === k} onclick={() => (o.perfil = k)}>{pf.nombre}</button>
@@ -59,7 +65,7 @@
 
 {#if hack.base.manifiesto.juego_base === 'cristal'}
   <fieldset class="hr-paso">
-    <legend>4. Mejoras del juego</legend>
+    <legend>5. Mejoras del juego</legend>
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.limite} /> Límite de nivel (topes automáticos)</label>
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.caramelo} /> Caramelo Raro infinito</label>
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.repelente} /> Repelente infinito</label>
