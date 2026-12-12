@@ -6,6 +6,7 @@
 import { leerSalvajes2, escribirSalvajes2, localizar2, nombresLugares } from './salvajes2.js';
 import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js';
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
+import { leerEncuentros2 } from './encuentros2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
 import { localizarMochila2, escribirMochila2, localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2, localizarAtributos2, leerJefes2, escribirJefes2, localizarTexto2, leerTexto2, escribirTexto2, localizarObediencia2, leerObediencia2, escribirObediencia2, localizarBotiquin2, leerBotiquin2, escribirBotiquin2, localizarMO2, leerMO2, escribirMO2 } from './mejoras2.js';
@@ -344,6 +345,9 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   // Iniciales y regalos (solo Cristal)
   let regalos = [];
   if (cristal) { try { regalos = leerRegalos2(d, { especie: idEsp, objeto: idObjX }); } catch (e) { avisos.push(`No se pudieron leer los regalos: ${e.message}`); } }
+  // Combates fijos, errantes, Casino, Concurso e intercambios (v0.85, solo lectura; Cristal)
+  let encuentros = [];
+  if (cristal) { try { encuentros = leerEncuentros2(d, { especie: idEsp }, b => texto(b, 0, car, 11)); } catch (e) { avisos.push(`No se pudieron leer los encuentros fijos: ${e.message}`); } }
   // Entrenadores (por ahora, solo Cristal)
   let entrenadores = [], espacioEnt = null, espacioBanco = null;
   if (familiaGB(g).fam === 'cristal') {
@@ -363,7 +367,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
     paquete: {
       manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, lectura: espacioEnt ? { espacio_entrenadores: espacioEnt, espacio_entrenadores_banco: espacioBanco } : {}, notas: avisos.join(' ') },
       reglas, tipos, tabla_tipos: structuredClone(oficial.tabla_tipos ?? {}),
-      especies, movimientos, habilidades: [], entrenadores, naturalezas: [], objetos, zonas, objetos_mapa, tiendas, regalos,
+      especies, movimientos, habilidades: [], entrenadores, naturalezas: [], objetos, zonas, objetos_mapa, tiendas, regalos, encuentros,
       maquinas: maquinas.filter(m => m.movimiento), tutores_gb: tutores,
       indices_juego: { especies: indicesEsp, movimientos: Object.fromEntries(movimientos.map(m => [Object.entries(mapa.movimientos).find(([, v]) => v === m.id)?.[0], m.id])), objetos: { ...mapa.objetos, ...objExtra } },
     },
