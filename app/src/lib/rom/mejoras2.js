@@ -211,42 +211,64 @@ export function escribirMO2(d, loc, poner, reservar) {
 // _ResetWRAM (partida nueva) vacía las listas con InitList (xor a / ld [hli],a / dec a / ld [hl],a / ret): la llamada de
 // los objetos clave (ld hl, wNumKeyItems / call InitList) pasa a una rutina nueva del mismo banco que deja la lista con
 // los objetos dados: n.º, objetos, 0xFF. Cristal ES: banco 1, 0x5C24, wNumKeyItems = D8BC.
+// v0.82-v0.84: objetos en la mochila al empezar partida nueva. _ResetWRAM llama seguido a «ld hl, X / call InitList» para
+// el bolsillo de objetos (wNumItems), el de objetos clave (wNumKeyItems), Poké Balls y PC. Cada llamada de los dos primeros
+// puede pasar a «call rutina / nop×3», con una rutina que deja la lista hecha: n, objetos (con cantidad en el de objetos), 0xFF.
+function rutinaBolsillo(d, t, conCantidad) {
+  // ld hl,ram / ld a,n / ld [hl+],a / (ld a,x / ld [hl+],a)… / ld a,ff / ld [hl],a / ret
+  if (t <= 0 || d[t] !== 0x21 || d[t + 3] !== 0x3e || d[t + 5] !== 0x22) return null;
+  const n = d[t + 4], ya = [];
+  let q = t + 6;
+  for (let k = 0; k < n; k++) {
+    if (d[q] !== 0x3e || d[q + 2] !== 0x22) return null;
+    if (conCantidad) { if (d[q + 3] !== 0x3e || d[q + 5] !== 0x22) return null; ya.push([d[q + 1], d[q + 4]]); q += 6; }
+    else { ya.push(d[q + 1]); q += 3; }
+  }
+  if (d[q] !== 0x3e || d[q + 1] !== 0xff || d[q + 2] !== 0x77 || d[q + 3] !== 0xc9) return null;
+  return { ram: d[t + 1] | (d[t + 2] << 8), ya };
+}
 export function localizarMochila2(d) {
   const il = todos(d, [0xaf, 0x22, 0x3d, 0x77, 0xc9]);
   for (const i of il) {
     const b = i >> 14, a = dir(i);
-    // 6 llamadas seguidas «ld hl, X / call InitList» (equipo, caja, objetos, clave, Poké Balls, PC): la de clave es la 4.ª
-    const sitios = todos(d, [0xcd, a & 255, a >> 8], b * BANCO, (b + 1) * BANCO).map(c => c - 3).filter(o => d[o] === 0x21);
-    const seguidas = sitios.filter(o => sitios.includes(o + 6) || sitios.includes(o - 6));
-    if (seguidas.length < 4) continue;
-    const ini = seguidas.find(o => sitios.includes(o + 6) && sitios.includes(o + 12) && sitios.includes(o + 18));
-    if (ini == null) continue;
-    const clave = ini + 6, ram = d[clave + 1] | (d[clave + 2] << 8);
-    return { sitio: clave, ram, parcheado: false };
-  }
-  // ya parcheada: «call X / nop nop nop» donde X empieza por «ld hl, ram»
-  for (let o = BANCO; o < 2 * BANCO - 6; o++) {
-    if (d[o] === 0xcd && d[o + 3] === 0 && d[o + 4] === 0 && d[o + 5] === 0 && d[o - 6] === 0x21 && d[o + 6] === 0x21) {
-      const t = BANCO * (o >> 14) + (d[o + 1] | (d[o + 2] << 8)) - 0x4000;
-      if (t > 0 && d[t] === 0x21 && d[t + 3] === 0x3e && d[t + 5] === 0x22) {
-        const n = d[t + 4], ya = [];
-        for (let k = 0; k < n; k++) { if (d[t + 6 + k * 3] !== 0x3e) return null; ya.push(d[t + 7 + k * 3]); }
-        return { sitio: o, ram: d[t + 1] | (d[t + 2] << 8), parcheado: true, ya };
+    // Entradas: original «21 lo hi cd IL» o ya parcheada «cd X 00 00 00» (X = rutina de arriba)
+    const entrada = o => {
+      if (d[o] === 0x21 && d[o + 3] === 0xcd && d[o + 4] === (a & 255) && d[o + 5] === a >> 8) return { ram: d[o + 1] | (d[o + 2] << 8), ya: [], parcheado: false };
+      if (d[o] === 0xcd && d[o + 3] === 0 && d[o + 4] === 0 && d[o + 5] === 0) {
+        const t = b * BANCO + (d[o + 1] | (d[o + 2] << 8)) - (b ? 0x4000 : 0);
+        return { t };
       }
+      return null;
+    };
+    for (let o = b * BANCO; o < (b + 1) * BANCO - 24; o++) {
+      const e = [0, 6, 12, 18].map(k => entrada(o + k));
+      if (e.some(x => !x) || e.every(x => x.t != null)) continue;
+      // objetos (con cantidad) y clave; Poké Balls y PC deben seguir originales
+      if (e[2].t != null || e[3].t != null) continue;
+      const obj = e[0].t != null ? rutinaBolsillo(d, e[0].t, true) : e[0], cla = e[1].t != null ? rutinaBolsillo(d, e[1].t, false) : e[1];
+      if (!obj || !cla) continue;
+      return { objetos: { sitio: o, ram: obj.ram, ya: obj.ya }, clave: { sitio: o + 6, ram: cla.ram, ya: cla.ya } };
     }
   }
   return null;
 }
-/** Devuelve los objetos que se han añadido (vacío si ya estaban) */
-export function escribirMochila2(d, loc, objetos0, poner, reservar) {
-  const ya = loc.ya ?? [];
-  if (objetos0.every(x => ya.includes(x))) return [];
-  const objetos = [...ya, ...objetos0.filter(x => !ya.includes(x))];
-  const r = [0x21, loc.ram & 255, loc.ram >> 8, 0x3e, objetos.length, 0x22];
-  for (const x of objetos) r.push(0x3e, x, 0x22);
-  r.push(0x3e, 0xff, 0x77, 0xc9);
-  const p = reservar(loc.sitio >> 14, r.length), a = dir(p);
-  poner(p, r);
-  poner(loc.sitio, [0xcd, a & 255, a >> 8, 0, 0, 0]);
-  return objetos0.filter(x => !ya.includes(x));
+/** quiero = { clave: [id], objetos: [[id, cantidad]] }. Devuelve los ids añadidos (vacío si ya estaban). */
+export function escribirMochila2(d, loc, quiero, poner, reservar) {
+  const nuevos = [];
+  const hacer = (bol, lista, conCantidad) => {
+    const ya = bol.ya, ids = ya.map(x => (conCantidad ? x[0] : x));
+    const faltan = lista.filter(x => !ids.includes(conCantidad ? x[0] : x));
+    if (!faltan.length) return;
+    const todos_ = [...ya, ...faltan];
+    const r = [0x21, bol.ram & 255, bol.ram >> 8, 0x3e, todos_.length, 0x22];
+    for (const x of todos_) { if (conCantidad) r.push(0x3e, x[0], 0x22, 0x3e, x[1], 0x22); else r.push(0x3e, x, 0x22); }
+    r.push(0x3e, 0xff, 0x77, 0xc9);
+    const p = reservar(bol.sitio >> 14, r.length), a = dir(p);
+    poner(p, r);
+    poner(bol.sitio, [0xcd, a & 255, a >> 8, 0, 0, 0]);
+    nuevos.push(...faltan.map(x => (conCantidad ? x[0] : x)));
+  };
+  hacer(loc.clave, quiero.clave ?? [], false);
+  hacer(loc.objetos, quiero.objetos ?? [], true);
+  return nuevos;
 }

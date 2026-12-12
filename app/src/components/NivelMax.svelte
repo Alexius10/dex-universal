@@ -99,7 +99,7 @@
   <label class="op"><input type="checkbox" checked={!!cfg.limite} disabled={!!enBase.limite} onchange={e => poner({ limite: e.currentTarget.checked })} />
     <span><b>Límite de nivel</b><small>{enBase.limite ? 'La ROM base ya lo lleva: solo se pueden cambiar los topes.' : 'Topes por gimnasios, rival, Team Rocket y Alto Mando.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.caramelo} disabled={!!enBase.caramelo} onchange={e => poner({ caramelo: e.currentTarget.checked })} />
-    <span><b>Caramelo Raro infinito</b><small>No se gasta al usarlo. Con el límite activado solo sube hasta el tope.</small></span></label>
+    <span><b>Caramelo Raro infinito</b><small>Uno en la mochila desde el principio, que no se gasta al usarlo. Con el límite activado solo sube hasta el tope.</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />
     <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : 'El Repelente pasa a objeto clave: se usa una vez para activarlo y otra para quitarlo (se puede registrar en SELECT). Dejan de salir los salvajes de menos nivel que tu primer Pokémon, salvo Raikou y Entei. Está en la mochila desde el principio de la partida.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.correr} disabled={!!enBase.correr} onchange={e => poner({ correr: e.currentTarget.checked })} />

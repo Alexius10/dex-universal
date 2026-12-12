@@ -636,12 +636,14 @@ export function escribirGB(buffer, base, editado) {
         cambios.push(`Botiquín (Centro Pokémon portátil): objeto clave que cura a todo el equipo fuera de combate, sin gastarse${ok ? '' : ' (no se pudo cambiar su nombre en la ROM)'}`);
       }
     } else if (pb?.botiquin && pc && !pc.botiquin) noAplicados.push('Botiquín: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
-    // v0.82: el Repelente infinito y el Botiquín, en el bolsillo de objetos clave al empezar partida nueva
-    if (familiaGB(g).fam === 'cristal' && (pc?.repelente || pc?.botiquin)) {
+    // v0.82: el Repelente infinito y el Botiquín, en el bolsillo de objetos clave al empezar partida nueva;
+    // v0.84: el Caramelo Raro infinito, en el bolsillo de objetos (1 basta: no se gasta)
+    if (familiaGB(g).fam === 'cristal' && (pc?.repelente || pc?.botiquin || pc?.caramelo)) {
       const lm = localizarMochila2(d);
-      const quiero = [...(pc.repelente ? [0x14] : []), ...(pc.botiquin ? [BOTIQUIN_IDX] : [])];
+      const quiero = { clave: [...(pc.repelente ? [0x14] : []), ...(pc.botiquin ? [BOTIQUIN_IDX] : [])], objetos: pc.caramelo ? [[0x20, 1]] : [] };
+      const NOM = { 0x14: 'Repelente', [BOTIQUIN_IDX]: 'Botiquín', 0x20: 'Caramelo Raro' };
       if (!lm) noAplicados.push('Objetos en la mochila al empezar: no se reconoce el código de partida nueva (¿no es una copia limpia de Cristal?). Tendrás que conseguirlos en el juego.');
-      else { const n = escribirMochila2(d, lm, quiero, poner, reservar); if (n.length) cambios.push(`Partida nueva: ${n.map(x => (x === 0x14 ? 'Repelente' : 'Botiquín')).join(' y ')} ya en el bolsillo de objetos clave (hay que empezar partida nueva)`); }
+      else { const n = escribirMochila2(d, lm, quiero, poner, reservar); if (n.length) cambios.push(`Partida nueva: ${n.map(x => NOM[x]).join(', ').replace(/, ([^,]*)$/, ' y $1')} ya en la mochila (hay que empezar partida nueva)`); }
     }
     // IA y curas de los jefes (v0.60)
     {
