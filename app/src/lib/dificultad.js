@@ -113,6 +113,9 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     // v0.59: configuración por tramos (objeto); `true` es el refuerzo sencillo de antes
     if (jefes && typeof jefes === 'object') return reforzarJefe(p, t, jefes, semilla, aux);
     if (!jefes || !esJefe(t)) return t;
+    // v0.86: sin Pokémon repetidos (los que salen al evolucionar o ya traía el original)
+    const antes = t.equipo.map(m => m.especie);
+    sinRepetir(t, aux, azar(semilla ^ ((t.indice ?? 0) * 104729 + 17)), false);
     // Pokémon extra del tipo principal
     if (t.equipo.length < 6) {
       const cuenta = new Map();
@@ -130,7 +133,7 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     }
     // Movimientos elegidos para todo el equipo
     t.con_movimientos = true;
-    t.equipo.forEach((m, i) => { m.movimientos = mejoresMovimientos(esp.get(m.especie), m.nivel, movs, t0.con_movimientos ? t0.equipo[i]?.movimientos ?? [] : []); });
+    t.equipo.forEach((m, i) => { m.movimientos = mejoresMovimientos(esp.get(m.especie), m.nivel, movs, t0.con_movimientos && antes[i] === m.especie ? t0.equipo[i]?.movimientos ?? [] : []); });
     t.n_pokemon = t.equipo.length;
     return t;
   });
@@ -262,6 +265,41 @@ export function objetosJefe(equipo, esp, movs, modo, ids) {
  * Refuerza un jefe (Cristal). `cfg` = { movimientos, mt, tramos: [{ pokemon, potMin, potMax, objetos }] }.
  * Devuelve una copia del entrenador o el mismo si no es jefe.
  */
+/** v0.86: cambia los Pokémon repetidos del equipo (se queda el de más nivel) y devuelve elegir(nivel) para añadir más sin
+ *  repetir: primero de su tipo principal (o de tipos nuevos si es variado) sin pasar de un 15 % más de fuerza que su mejor
+ *  Pokémon; si no quedan, de cualquier tipo con ese tope; y, si tampoco, el más flojo de los posibles. */
+function sinRepetir(t, aux, rnd, variado) {
+  const { esp, evolucionada, minNivel, candidatos, total } = aux;
+  const cuenta = new Map();
+  for (const m of t.equipo) for (const ty of esp.get(m.especie)?.tipos ?? []) cuenta.set(ty, (cuenta.get(ty) ?? 0) + 1);
+  const tipo = [...cuenta].sort((a, b) => b[1] - a[1] || (a[0] === 'normal') - (b[0] === 'normal'))[0]?.[0];
+  const tope = Math.max(...t.equipo.map(m => total(esp.get(m.especie) ?? {}))) * 1.15;
+  const nivelMax = Math.max(...t.equipo.map(m => m.nivel));
+  const usados = new Set();
+  const tiposUsados = new Set(t.equipo.flatMap(m => esp.get(m.especie)?.tipos ?? []));
+  const elegir = nivel => {
+    const base = candidatos.filter(e => !usados.has(e.id) && minNivel(e.id) <= nivel && evolucionada(e.id, nivel) === e.id);
+    const pasos = [base.filter(e => total(e) <= tope && (variado || e.tipos.includes(tipo))), base.filter(e => total(e) <= tope), base];
+    const k = pasos.findIndex(x => x.length);
+    if (k < 0) return null;
+    let lista = pasos[k];
+    if (variado) { const otros = lista.filter(e => !e.tipos.some(x => tiposUsados.has(x))); if (otros.length) lista = otros; }
+    // entre los más fuertes de los posibles, al azar (sin tope, entre los más flojos para no pasarse)
+    const orden = [...lista].sort((a, b) => (k === 2 ? total(a) - total(b) : total(b) - total(a)) || a.numero - b.numero).slice(0, 6);
+    const e = orden[Math.floor(rnd() * orden.length)];
+    usados.add(e.id); for (const x of e.tipos) tiposUsados.add(x);
+    return e.id;
+  };
+  const orden = t.equipo.map((m, i) => i).sort((a, b) => t.equipo[b].nivel - t.equipo[a].nivel || a - b);
+  const cambiar = [];
+  for (const i of orden) { const sp = t.equipo[i].especie; if (usados.has(sp)) cambiar.push(i); else usados.add(sp); }
+  for (const i of cambiar) {
+    const id = elegir(t.equipo[i].nivel);
+    if (id) t.equipo[i] = { ...t.equipo[i], especie: id, objeto: null, movimientos: null };
+  }
+  return { elegir, nivelMax };
+}
+
 export function reforzarJefe(p, t0, cfg, semilla, aux) {
   const k = tramoJefe(t0);
   if (k == null || !t0.equipo?.length) return t0;
@@ -277,37 +315,23 @@ export function reforzarJefe(p, t0, cfg, semilla, aux) {
     const min = Math.min(...t.equipo.map(m => m.nivel));
     t.equipo.splice(t.equipo.findIndex(m => m.nivel === min), 1);
   }
-  if (t.equipo.length < n) {
-    const cuenta = new Map();
-    for (const m of t.equipo) for (const ty of esp.get(m.especie)?.tipos ?? []) cuenta.set(ty, (cuenta.get(ty) ?? 0) + 1);
-    const tipo = [...cuenta].sort((a, b) => b[1] - a[1] || (a[0] === 'normal') - (b[0] === 'normal'))[0]?.[0];
+  // v0.86 (petición del usuario): en los jefes no se repite ningún Pokémon. Se completa con los de su tipo sin repetir;
+  // si no quedan, con otros de cualquier tipo; y los repetidos que ya traiga el equipo se cambian (salvo el de más nivel).
+  {
     const variado = t0.jefe !== undefined ? !!t0.jefe?.variado : VARIADOS.has(t0.crudo.clase);
-    const tope = Math.max(...t.equipo.map(m => total(esp.get(m.especie)))) * 1.15;
-    const nivelMax = Math.max(...t.equipo.map(m => m.nivel));
-    const nivel = Math.max(2, nivelMax - 2);
-    const usados = new Set(t.equipo.map(m => m.especie));
-    const tiposUsados = new Set(t.equipo.flatMap(m => esp.get(m.especie)?.tipos ?? []));
-    const nuevos = [];
-    while (t.equipo.length + nuevos.length < n) {
-      const ok = candidatos.filter(e => !usados.has(e.id) && total(e) <= tope && minNivel(e.id) <= nivel && evolucionada(e.id, nivel) === e.id && (variado ? true : e.tipos.includes(tipo)));
-      if (!ok.length) {
-        // No quedan especies nuevas posibles (pocos de su tipo): se repite una de su equipo, sin contar el as
-        const rep = t.equipo.filter(m => m.nivel < nivelMax);
-        if (!rep.length) break;
-        nuevos.push({ especie: rep[Math.floor(rnd() * rep.length)].especie, nivel, objeto: null, movimientos: null });
-        continue;
+    const { elegir, nivelMax } = sinRepetir(t, aux, rnd, variado);
+    if (t.equipo.length < n) {
+      const nivel = Math.max(2, nivelMax - 2);
+      const nuevos = [];
+      while (t.equipo.length + nuevos.length < n) {
+        const id = elegir(nivel);
+        if (!id) break; // sin especies posibles: mejor un Pokémon menos que uno repetido
+        nuevos.push({ especie: id, nivel, objeto: null, movimientos: null });
       }
-      let lista = ok;
-      if (variado) { const otros = ok.filter(e => !e.tipos.some(x => tiposUsados.has(x))); if (otros.length) lista = otros; }
-      // entre los más fuertes de los posibles, al azar
-      const fuertes = [...lista].sort((a, b) => total(b) - total(a)).slice(0, 6);
-      const e = fuertes[Math.floor(rnd() * fuertes.length)];
-      usados.add(e.id); for (const x of e.tipos) tiposUsados.add(x);
-      nuevos.push({ especie: e.id, nivel, objeto: null, movimientos: null });
+      // los nuevos van antes del as (el de más nivel, último)
+      const iAs = t.equipo.findIndex(m => m.nivel === nivelMax);
+      t.equipo.splice(iAs, 0, ...nuevos);
     }
-    // los nuevos van antes del as (el de más nivel, último)
-    const iAs = t.equipo.findIndex(m => m.nivel === nivelMax);
-    t.equipo.splice(iAs, 0, ...nuevos);
   }
   // Movimientos
   const original = cfg.movimientos === 'originales';

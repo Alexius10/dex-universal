@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v0.86', 'Jefes sin Pokémon repetidos: al subir la dificultad o hacer aleatorio, los líderes, el Alto Mando, el rival y los ejecutivos completan su equipo con Pokémon de su tipo sin repetir y, si no quedan, con otros de cualquier tipo.'],
   ['v0.85', 'Cristal: la Pokédex del hack ya cuenta los combates fijos (Sudowoodo, Lapras, Suicune, Lugia, Ho-Oh…), Raikou y Entei, los premios del Casino, el Concurso de Bichos y los intercambios con personajes. Celebi sale como evento no disponible.'],
   ['v0.84', 'Cristal: con el Caramelo Raro infinito, tienes uno en la mochila desde el principio de la partida, como el Repelente y el Botiquín.'],
   ['v0.83', 'Receta del hack: regulación, aleatorio, evoluciones y dificultad se aplican siempre en ese orden desde el original. Cambiar el aleatorio ya no borra la dificultad, y tus cambios a mano se ven aparte.'],
