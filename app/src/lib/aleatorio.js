@@ -7,7 +7,7 @@
 //   entrenadores con el mismo nombre (el rival, por ejemplo) usan el mismo cambio en todos sus combates.
 //   Si también cambian los iniciales, el rival lleva la línea del inicial nuevo que corresponda.
 // Todo parte de los datos originales y usa una semilla: con la misma semilla sale lo mismo.
-import { LEGENDARIOS, mejoresMovimientos, esJefe } from './dificultad.js';
+import { LEGENDARIOS, mejoresMovimientos } from './dificultad.js';
 
 /** Generador con semilla (mulberry32) */
 export function generador(semilla) {
@@ -84,9 +84,10 @@ export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null } = {}
       for (const m of t.equipo) for (const ty of ctx.esp.get(m.especie)?.tipos ?? []) cuenta.set(ty, (cuenta.get(ty) ?? 0) + 1);
       tipo = [...cuenta].sort((a, b) => b[1] - a[1] || (a[0] === 'normal') - (b[0] === 'normal'))[0]?.[0] ?? null;
     }
-    // v0.86: en los jefes, ningún Pokémon repetido (también si el original repetía): cada repetición tiene su propia
+    // v0.86: en los equipos, ningún Pokémon repetido (también si el original repetía): cada repetición tiene su propia
     // sustitución y no puede coincidir con otro del equipo
-    const jefe = esJefe(t), enEquipo = new Set(), vistos = new Map();
+    // v0.87: también en los entrenadores normales
+    const jefe = true, enEquipo = new Set(), vistos = new Map();
     for (const m of t.equipo) {
       const l = lineas.find(([s]) => s.has(m.especie));
       if (l) m.especie = evolucionada(ctx, l[1], m.nivel);

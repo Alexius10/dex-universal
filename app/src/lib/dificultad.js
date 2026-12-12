@@ -110,12 +110,19 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
       m.nivel = subir(m.nivel);
       if (evolucionar) m.especie = evolucionada(m.especie, m.nivel);
     }
-    // v0.59: configuración por tramos (objeto); `true` es el refuerzo sencillo de antes
-    if (jefes && typeof jefes === 'object') return reforzarJefe(p, t, jefes, semilla, aux);
-    if (!jefes || !esJefe(t)) return t;
-    // v0.86: sin Pokémon repetidos (los que salen al evolucionar o ya traía el original)
+    // v0.86/v0.87 (petición del usuario): ningún equipo con Pokémon repetidos, tampoco los entrenadores normales (los que
+    // salen al evolucionar o ya traía el original). Se cambia la especie de los repetidos (se queda el de más nivel).
     const antes = t.equipo.map(m => m.especie);
-    sinRepetir(t, aux, azar(semilla ^ ((t.indice ?? 0) * 104729 + 17)), false);
+    const variado = t.jefe !== undefined ? !!t.jefe?.variado : VARIADOS.has(t.crudo?.clase);
+    sinRepetir(t, aux, azar(semilla ^ ((t.indice ?? t.crudo?.n ?? 0) * 104729 + (t.crudo?.clase ?? 0) * 7919 + 17)), variado);
+    // v0.59: configuración por tramos (objeto); `true` es el refuerzo sencillo de antes
+    if (jefes && typeof jefes === 'object' && tramoJefe(t) != null) return reforzarJefe(p, t, jefes, semilla, aux);
+    if (!jefes || !esJefe(t) || typeof jefes === 'object') {
+      // Los que cambiaron de especie necesitan movimientos propios si el entrenador los lleva
+      if (t.con_movimientos) t.equipo.forEach((m, i) => { if (antes[i] !== m.especie) m.movimientos = mejoresMovimientos(esp.get(m.especie), m.nivel, movs, []); });
+      t.n_pokemon = t.equipo.length;
+      return t;
+    }
     // Pokémon extra del tipo principal
     if (t.equipo.length < 6) {
       const cuenta = new Map();
