@@ -133,3 +133,34 @@ export function rivalConIniciales(p, entrenadores, iniciales) {
     return t;
   });
 }
+
+/** v0.90: combates fijos, errantes, premios del Casino e intercambios con personajes (el Concurso no). Decisión del usuario:
+ *  los legendarios se cambian entre ellos (sin repetir); el resto, por uno de fuerza parecida. En los intercambios, lo que
+ *  piden sale de los Pokémon que se pueden conseguir (conseguible(id)), para que el intercambio sea posible. */
+export function azarEncuentros(p, encuentros, rnd, { conseguible = null } = {}) {
+  const ctx = preparar(p);
+  const leg = p.especies.filter(e => !e.forma_de && LEGENDARIOS.has(e.numero)).map(e => e.id);
+  const libres = [...leg];
+  const usados = new Set();
+  return (encuentros ?? []).map(x0 => {
+    const x = structuredClone(x0);
+    if (x.tipo === 'concurso') return x;
+    if (x.legendario || LEGENDARIOS.has(ctx.esp.get(x.especie)?.numero)) {
+      const c = libres.filter(id => id !== x.especie);
+      const id = (c.length ? c : libres)[Math.floor(rnd() * (c.length || libres.length))];
+      if (id) { libres.splice(libres.indexOf(id), 1); x.especie = id; }
+      return x;
+    }
+    if (x.tipo === 'intercambio') {
+      x.especie = parecida(ctx, x.especie, rnd, { evitar: usados });
+      const ctxP = conseguible ? { ...ctx, pool: ctx.pool.filter(e => conseguible(e.id)) } : ctx;
+      x.pide = parecida(ctxP, x.pide, rnd, { evitar: new Set([x.especie]) });
+      if (x.pide === x.especie) x.pide = x0.pide;
+      usados.add(x.especie);
+      return x;
+    }
+    x.especie = parecida(ctx, x.especie, rnd, { evitar: usados });
+    usados.add(x.especie);
+    return x;
+  });
+}

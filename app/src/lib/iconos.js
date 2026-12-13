@@ -9,6 +9,7 @@ export const ICONOS = {
   salvajes: '<path d="M3 21c2-5 2-9 1-13"/><path d="M8 21c0-6 2-10 5-14"/><path d="M13 21c0-4 1-7 4-10"/><path d="M18 21c0-3 1-5 3-7"/>',
   objetos: '<path d="M6 8h12l-1 12H7z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M9 13h6"/>',
   tienda: '<path d="M4 9h16l-1-5H5z"/><path d="M5 9v11h14V9"/><path d="M10 20v-6h4v6"/>',
+  encuentros: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2M12 20v2"/>',
   regalos: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18"/><path d="M12 9v12"/><path d="M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 .5 6-1.5S14 5 12 9z"/>',
   aleatorio: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="16" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
   dificultad: '<path d="m4 20 5-6 4 3 7-9"/><path d="M15 8h5v5"/>',

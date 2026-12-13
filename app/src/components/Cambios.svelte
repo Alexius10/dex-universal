@@ -10,7 +10,7 @@
   const SECC = [
     ['especies', 'Pokémon', 'pokemon'], ['movimientos', 'Movimientos', 'movimientos'], ['entrenadores', 'Entrenadores', 'entrenadores'],
     ['zonas', 'Pokémon salvajes', 'salvajes'], ['objetos_mapa', 'Objetos del suelo', 'objetos'], ['tiendas', 'Tiendas', 'tienda'],
-    ['regalos', 'Iniciales y regalos', 'regalos'], ['habilidades', 'Habilidades', 'efectos'], ['objetos', 'Objetos', 'objetos'],
+    ['regalos', 'Iniciales y regalos', 'regalos'], ['encuentros', 'Combates fijos y premios', 'encuentros'], ['habilidades', 'Habilidades', 'efectos'], ['objetos', 'Objetos', 'objetos'],
     ['tipos', 'Tipos', 'tipos'], ['naturalezas', 'Naturalezas', 'efectos'], ['maquinas', 'Máquinas', 'efectos'],
   ];
   const nEsp = id => ix.especies.get(id)?.nombre ?? id;
@@ -69,6 +69,9 @@
     } else if (s === 'regalos') {
       ['especie', 'nivel', 'objeto'].forEach(usar);
       out.push(`${nEsp(b.especie)} nv. ${b.nivel} → ${nEsp(c.especie)} nv. ${c.nivel}${b.objeto !== c.objeto ? ` (objeto: ${flecha(obj(b.objeto), obj(c.objeto))})` : ''}`);
+    } else if (s === 'encuentros') {
+      ['especie', 'nivel', 'pide'].forEach(usar);
+      out.push(c.tipo === 'intercambio' ? `Piden ${nEsp(b.pide)} y dan ${nEsp(b.especie)} → piden ${nEsp(c.pide)} y dan ${nEsp(c.especie)}` : `${nEsp(b.especie)} nv. ${b.nivel} → ${nEsp(c.especie)} nv. ${c.nivel}`);
     }
     usar('crudo');
     if (k.size) out.push(`Otros datos (${[...k].join(', ')})`);
@@ -79,6 +82,7 @@
     if (!x) return '';
     if (s === 'objetos_mapa') return `${x.lugar}${x.oculto ? ' (oculto)' : ''}`;
     if (s === 'entrenadores') return `${x.nombre}${x.indice != null ? ` n.º ${x.indice}` : ''}`;
+    if (s === 'encuentros') return x.lugar ? x.lugar[0].toUpperCase() + x.lugar.slice(1) : x.id;
     return x.nombre ?? x.id;
   }
 
@@ -100,7 +104,7 @@
     const j = a => a.filter(Boolean).join(' · ');
     return [
       r.regulacion && { k: 'regulacion', ir: 'actualizar', t: 'Regulación actual', d: j([pl(c.regulacion?.movimientos, 'movimiento', 'movimientos'), pl(c.regulacion?.especies, 'Pokémon', 'Pokémon')]) || 'Activa' },
-      r.aleatorio && { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', extra: `Semilla ${r.aleatorio.semilla}`, d: j([r.aleatorio.salv && pl(c.aleatorio?.zonas, 'zona', 'zonas'), r.aleatorio.ent && pl(c.aleatorio?.entrenadores, 'entrenador', 'entrenadores'), r.aleatorio.reg && 'iniciales y regalos', r.aleatorio.movs && 'movimientos que aprenden', `semilla ${r.aleatorio.semilla}`]) },
+      r.aleatorio && { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', extra: `Semilla ${r.aleatorio.semilla}`, d: j([r.aleatorio.salv && pl(c.aleatorio?.zonas, 'zona', 'zonas'), r.aleatorio.ent && pl(c.aleatorio?.entrenadores, 'entrenador', 'entrenadores'), r.aleatorio.reg && 'iniciales y regalos', r.aleatorio.enc && 'combates fijos, Casino e intercambios', r.aleatorio.movs && 'movimientos que aprenden', `semilla ${r.aleatorio.semilla}`]) },
       r.evo && { k: 'evo', ir: 'evoluciones', t: 'Evoluciones', d: pl(c.evo?.especies, 'Pokémon', 'Pokémon') || 'Activa' },
       r.dificultad && { k: 'dificultad', ir: 'dificultad', t: 'Dificultad', extra: r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado', d: j([pl(c.dificultad?.entrenadores, 'entrenador cambiado', 'entrenadores cambiados'), r.dificultad.porcentaje ? `niveles +${r.dificultad.porcentaje} %` : '', ix.reglas.jefes_cristal?.ia && 'IA más lista', ix.reglas.jefes_cristal?.curas && 'más curas', r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado']) },
     ].filter(Boolean);

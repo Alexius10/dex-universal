@@ -3,7 +3,7 @@
   // Aleatorio de salvajes, entrenadores, iniciales y regalos (parte de los datos originales; semilla reproducible)
   let { ix, ed, hack, solo = false } = $props();
 
-  let salv = $state(true), ent = $state(true), reg = $state(true);
+  let salv = $state(true), ent = $state(true), reg = $state(true), enc = $state(true);
   // v0.61: movimientos que aprenden
   let movs = $state(false), mo = $state({ modo: 'estadisticas', umbral: 15, progresiva: true, stab1: true, pctStab: 30, pctEstado: 20, sinFulminantes: true, mt: false });
   const porTipo = $derived((ix.reglas.categoria_dano ?? 'por_tipo') === 'por_tipo');
@@ -12,13 +12,13 @@
 
   // v0.83: el aleatorio es una capa de la receta (se calcula desde el original, antes de las evoluciones y la dificultad)
   const previo = hack.hijo.receta?.aleatorio;
-  if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
+  if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; enc = !!previo.enc; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
   async function aplicar() {
     msg = ''; error = '';
     const sem = Number(semilla);
     if (!Number.isInteger(sem) || sem < 0 || sem > 4294967295) { error = 'La semilla debe ser un número entero entre 0 y 4294967295.'; return; }
-    const a = { salv: salv && hay('zonas'), ent: ent && hay('entrenadores'), reg: reg && hay('regalos'), movs: !!movs, semilla: sem };
-    if (!a.salv && !a.ent && !a.reg && !a.movs) { error = 'Marca al menos una opción.'; return; }
+    const a = { salv: salv && hay('zonas'), ent: ent && hay('entrenadores'), reg: reg && hay('regalos'), enc: enc && hay('encuentros'), movs: !!movs, semilla: sem };
+    if (!a.salv && !a.ent && !a.reg && !a.enc && !a.movs) { error = 'Marca al menos una opción.'; return; }
     if (a.movs) a.mo = { ...$state.snapshot(mo), umbral: Number(mo.umbral) || 0, pctStab: Number(mo.pctStab) || 0, pctEstado: Number(mo.pctEstado) || 0 };
     ocupado = true;
     try {
@@ -44,6 +44,7 @@
     {#if hay('zonas')}<label class="chk"><input type="checkbox" bind:checked={salv} /> Pokémon salvajes</label>{/if}
     {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={ent} /> Entrenadores</label>{/if}
     {#if hay('regalos')}<label class="chk"><input type="checkbox" bind:checked={reg} /> Iniciales y regalos</label>{/if}
+    {#if hay('encuentros')}<label class="chk"><input type="checkbox" bind:checked={enc} /> Combates fijos, Casino e intercambios <small>(los legendarios, entre ellos)</small></label>{/if}
     <label class="chk"><input type="checkbox" bind:checked={movs} /> Movimientos que aprenden</label>
   </div>
   {#if movs}

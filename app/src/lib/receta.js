@@ -6,13 +6,14 @@
 //
 // receta = {
 //   regulacion: { movs: { campos: [...] } | null, esp: { campos: [...], soloAnadir } | null } | null,
-//   aleatorio: { salv, ent, reg, movs, mo: { modo, umbral, pctStab, pctEstado, progresiva, stab1, sinFulminantes, mt }, semilla } | null,
+//   aleatorio: { salv, ent, reg, enc, movs, mo: { modo, umbral, pctStab, pctEstado, progresiva, stab1, sinFulminantes, mt }, semilla } | null,
 //   evo: true (propuesta automática) | { auto, cambios: [{ de, k, a, modo, nivel, piedra }] } | undefined,
 //   dificultad: { porcentaje, evolucionar, modo: 'tramos'|'sencillo'|'no', perfil, nombre, semilla, jefes } | null,
 // }
 // Las mejoras del juego siguen siendo reglas del hack (hijo.reglas.parches_cristal) con sus datos en la capa a mano.
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
-import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales } from './aleatorio.js';
+import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros } from './aleatorio.js';
+import { obtenibles, viaPrincipal } from './obtenibles.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
 import { aplicarDificultad } from './dificultad.js';
 import { sinIntercambio } from './evoluciones.js';
@@ -72,6 +73,12 @@ export function calcularReceta(base, receta, fuentes, reglas = {}) {
     }
     if (a.salv && (R.zonas ?? []).length) { R.zonas = azarSalvajes(R, R.zonas, rnd); hecho.zonas = R.zonas.length; }
     if (a.ent && (R.entrenadores ?? []).length) { R.entrenadores = azarEntrenadores(R, R.entrenadores, rnd, { iniciales }); hecho.entrenadores = R.entrenadores.filter(t => !t.sin_uso).length; }
+    // v0.90: combates fijos, errantes, Casino e intercambios (con su propia semilla derivada, para no cambiar lo demás)
+    if (a.enc && (R.encuentros ?? []).length) {
+      const ob = obtenibles(R), ok = id => { const v = ob.get(id); return !!v && !['intercambio', 'evento', 'sin_datos'].includes(viaPrincipal(v)); };
+      R.encuentros = azarEncuentros(R, R.encuentros, generador((a.semilla ?? 0) ^ 0xe4c0), { conseguible: ok });
+      hecho.encuentros = R.encuentros.filter(x => x.tipo !== 'concurso').length;
+    }
     if (a.movs) {
       const mo = a.mo ?? { modo: 'estadisticas' };
       const m = new Map(azarAprendizaje(R, mo, generador((a.semilla ?? 0) ^ 0x5eed)).map(e => [e.id, e]));
@@ -105,7 +112,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}) {
   return { R, resumen };
 }
 
-const NOMBRE_SEC = { especies: 'Pokémon', movimientos: 'Movimientos', entrenadores: 'Entrenadores', zonas: 'Pokémon salvajes', regalos: 'Iniciales y regalos' };
+const NOMBRE_SEC = { especies: 'Pokémon', movimientos: 'Movimientos', entrenadores: 'Entrenadores', zonas: 'Pokémon salvajes', regalos: 'Iniciales y regalos', encuentros: 'Combates fijos y premios' };
 /** Cambios a mano (hijo[s]) en campos que cambian al pasar de la capa «antes» a «despues». */
 export function choquesConReceta(hijo, antes, despues) {
   const out = { n: 0, lista: [], campos: {}, sobran: {} };

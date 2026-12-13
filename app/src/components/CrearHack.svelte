@@ -24,6 +24,7 @@
   import Regalos from './Regalos.svelte';
   import Aleatorio from './Aleatorio.svelte';
   import Receta from './Receta.svelte';
+  import Encuentros from './Encuentros.svelte';
   import { guardarSprites } from '../lib/sprites.svelte.js';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
@@ -316,7 +317,7 @@
   // ---- Secciones del editor (v0.40): una pantalla de inicio con teselas y cada sección en su propia vista
   let seccion = $state(null);
   // Qué secciones del hack corresponden a cada pantalla (para «Volver al original» de la pantalla entera)
-  const SEC_HIJO = { entrenadores: ['entrenadores'], salvajes: ['zonas'], objetos: ['objetos_mapa', 'tiendas'], regalos: ['regalos'] };
+  const SEC_HIJO = { entrenadores: ['entrenadores'], salvajes: ['zonas'], objetos: ['objetos_mapa', 'tiendas'], regalos: ['regalos'], encuentros: ['encuentros'] };
   const secHijo = $derived((SEC_HIJO[seccion] ?? []).filter(x => (hack?.hijo[x] ?? []).length));
   async function resetSeccion(ss, titulo) {
     const n = ss.reduce((t, x) => t + (hack?.hijo[x] ?? []).length, 0);
@@ -343,7 +344,7 @@
   const nCambios = $derived(hack ? contarCambios(hack.hijo) : 0);
   const nSec = (...ss) => ss.reduce((n, x) => n + (hack?.hijo[x] ?? []).length, 0);
   // v0.83: receta por capas y cambios a mano
-  const NOM_MANO = [['especies', 'Pokémon', 'Pokémon'], ['movimientos', 'movimiento', 'movimientos'], ['entrenadores', 'entrenador', 'entrenadores'], ['zonas', 'zona', 'zonas'], ['objetos_mapa', 'objeto del suelo', 'objetos del suelo'], ['tiendas', 'tienda', 'tiendas'], ['regalos', 'regalo', 'regalos'], ['objetos', 'objeto', 'objetos'], ['habilidades', 'habilidad', 'habilidades'], ['tipos', 'tipo', 'tipos']];
+  const NOM_MANO = [['especies', 'Pokémon', 'Pokémon'], ['movimientos', 'movimiento', 'movimientos'], ['entrenadores', 'entrenador', 'entrenadores'], ['zonas', 'zona', 'zonas'], ['objetos_mapa', 'objeto del suelo', 'objetos del suelo'], ['tiendas', 'tienda', 'tiendas'], ['regalos', 'regalo', 'regalos'], ['encuentros', 'combate fijo o premio', 'combates fijos o premios'], ['objetos', 'objeto', 'objetos'], ['habilidades', 'habilidad', 'habilidades'], ['tipos', 'tipo', 'tipos']];
   const manuales = $derived.by(() => {
     const partes = NOM_MANO.map(([s, a, b]) => [nSec(s), a, b]).filter(([n]) => n);
     return { n: partes.reduce((t, [n]) => t + n, 0), texto: partes.map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(', ') };
@@ -356,6 +357,7 @@
     ...(zonas.length ? [{ k: 'salvajes', t: 'Pokémon salvajes', d: `${zonas.length} zonas`, c: nSec('zonas') }] : []),
     ...((ix.p.objetos_mapa ?? []).length || (ix.p.tiendas ?? []).length ? [{ k: 'objetos', t: 'Objetos y tiendas', d: `${(ix.p.objetos_mapa ?? []).length} objetos · ${(ix.p.tiendas ?? []).length} tiendas`, c: nSec('objetos_mapa', 'tiendas') }] : []),
     ...((ix.p.regalos ?? []).length ? [{ k: 'regalos', t: 'Iniciales y regalos', d: `${(ix.p.regalos ?? []).length} Pokémon`, c: nSec('regalos') }] : []),
+    ...((ix.p.encuentros ?? []).some(x => x.tipo !== 'concurso') ? [{ k: 'encuentros', t: 'Combates fijos y premios', d: `${(ix.p.encuentros ?? []).filter(x => x.tipo !== 'concurso').length} Pokémon`, c: nSec('encuentros') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
     ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: 'Regulación, aleatorio, dificultad y mejoras en una pantalla' }, { k: 'jefes', t: 'Resumen de jefes', d: 'Todos los jefes en orden de partida' }] : []),
@@ -641,6 +643,8 @@
         <ObjetosMapa {ix} {ed} {hack} parte="objetos" />
       {:else if seccion === 'regalos'}
         <Regalos {ix} {ed} {hack} titulo={false} />
+      {:else if seccion === 'encuentros'}
+        <Encuentros {ix} {ed} {hack} />
       {:else if seccion === 'receta'}
         <Receta {ix} {ed} {hack} {abrir} disponibles={herramientas.map(x => x.k)} {manuales} nMejoras={resumen.nMejoras} />
       {:else if seccion === 'aleatorio'}

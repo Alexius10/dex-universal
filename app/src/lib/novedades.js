@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v0.90', 'Cristal: nueva sección «Combates fijos y premios» para cambiar Sudowoodo, Lapras, Snorlax, los legendarios, Raikou y Entei, los premios del Casino y los intercambios con personajes. También en el Aleatorio (los legendarios se cambian entre ellos).'],
   ['v0.89', 'Cristal: nueva mejora «Celebi (GS Ball)». La GS Ball está en la mochila desde el principio; se la enseñas a Kurt y, cuando te la devuelve, puedes ir a por Celebi al santuario del Encinar.'],
   ['v0.88', 'Revisión completa. Arreglo: el perfil Normal de dificultad no se guardaba en la receta y por eso no quitaba los repetidos; ahora deja los niveles del original, sin evolucionar, pero sin Pokémon repetidos.'],
   ['v0.87', 'Ningún entrenador con Pokémon repetidos: al aplicar la dificultad (también Normal) o el aleatorio, los repetidos se cambian por otros parecidos, preferiblemente de su tipo.'],

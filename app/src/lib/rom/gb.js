@@ -6,7 +6,7 @@
 import { leerSalvajes2, escribirSalvajes2, localizar2, nombresLugares } from './salvajes2.js';
 import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js';
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
-import { leerEncuentros2 } from './encuentros2.js';
+import { leerEncuentros2, localizarEncuentros2, escribirEncuentros2 } from './encuentros2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
 import { localizarMochila2, escribirMochila2, localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2, localizarAtributos2, leerJefes2, escribirJefes2, localizarTexto2, leerTexto2, escribirTexto2, localizarObediencia2, leerObediencia2, escribirObediencia2, localizarBotiquin2, leerBotiquin2, escribirBotiquin2, localizarMO2, leerMO2, escribirMO2 } from './mejoras2.js';
@@ -348,7 +348,8 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   if (cristal) { try { regalos = leerRegalos2(d, { especie: idEsp, objeto: idObjX }); } catch (e) { avisos.push(`No se pudieron leer los regalos: ${e.message}`); } }
   // Combates fijos, errantes, Casino, Concurso e intercambios (v0.85, solo lectura; Cristal)
   let encuentros = [];
-  if (cristal) { try { encuentros = leerEncuentros2(d, { especie: idEsp }, b => texto(b, 0, car, 11)); } catch (e) { avisos.push(`No se pudieron leer los encuentros fijos: ${e.message}`); } }
+  const nomBytes = sp => { const q = o.nombresEsp + (sp - 1) * 10, b = []; for (let k = 0; k < 10 && d[q + k] !== 0x50; k++) b.push(d[q + k]); return b; };
+  if (cristal) { try { encuentros = leerEncuentros2(d, { especie: idEsp }, b => texto(b, 0, car, 11), nomBytes); } catch (e) { avisos.push(`No se pudieron leer los encuentros fijos: ${e.message}`); } }
   // Entrenadores (por ahora, solo Cristal)
   let entrenadores = [], espacioEnt = null, espacioBanco = null;
   if (familiaGB(g).fam === 'cristal') {
@@ -410,6 +411,9 @@ export function escribirGB(buffer, base, editado) {
   const iEsp = inv(base.indices_juego.especies), iMov = inv(base.indices_juego.movimientos), iObj = inv(base.indices_juego.objetos);
   const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const bEsp = new Map(base.especies.map(e => [e.id, e])), bMov = new Map(base.movimientos.map(m => [m.id, m]));
+  // v0.90: posiciones de los encuentros fijos, antes de cambiar nada (el menú del Casino se busca por el nombre actual)
+  const nomBytes = sp => { const q = o.nombresEsp + (sp - 1) * 10, b = []; for (let k = 0; k < 10 && d[q + k] !== 0x50; k++) b.push(d[q + k]); return b; };
+  const locEnc = familiaGB(g).fam === 'cristal' && !igual(editado.encuentros ?? [], base.encuentros ?? []) ? localizarEncuentros2(d, nomBytes) : null;
   const ix = (m, k, que) => { const v = m.get(k); if (v == null) throw new Error(`${que} «${k}» no existe en este juego`); return v; };
   // Espacio libre por banco: el tramo final de ceros o 0xFF
   const libre = new Map(), libreIni = new Map();
@@ -716,6 +720,11 @@ export function escribirGB(buffer, base, editado) {
     if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los regalos de este juego todavía no se escriben en la ROM.');
     else { const r = escribirRegalos2(d, poner, base.regalos, editado.regalos, { ixEsp: id => bEsp.get(id)?.numero, ixObj: id => iObj.get(id), reservar }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
   }
+  // Combates fijos, errantes, Casino e intercambios (v0.90)
+  if (locEnc) {
+    const r = escribirEncuentros2(d, poner, base.encuentros, editado.encuentros, { lista: locEnc, ixEsp: id => bEsp.get(id)?.numero, reservar, nombreBytes: nomBytes, hembras: n => { const e = (editado.especies ?? base.especies).find(x => x.numero === n); return e?.ratio_hembra ?? null; } });
+    cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+  } else if (!igual(editado.encuentros ?? [], base.encuentros ?? [])) noAplicados.push('Los encuentros fijos de este juego todavía no se escriben en la ROM.');
   // Objetos del suelo y tiendas
   if (!igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) || !igual(editado.tiendas ?? [], base.tiendas ?? [])) {
     if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los objetos del suelo y las tiendas de este juego todavía no se escriben en la ROM.');
