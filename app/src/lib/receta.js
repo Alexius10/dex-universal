@@ -95,7 +95,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}) {
   }
   // 4 Dificultad
   const d = r.dificultad;
-  if (d && (R.entrenadores ?? []).length && (d.porcentaje || d.modo !== 'no')) {
+  if (d && (R.entrenadores ?? []).length) { // v0.87: también con 0 % y sin jefes (quita los repetidos)
     const jefes = d.modo === 'tramos' ? d.jefes : d.modo === 'sencillo';
     const antes = R.entrenadores;
     R.entrenadores = aplicarDificultad(R, antes, { porcentaje: Number(d.porcentaje) || 0, evolucionar: d.evolucionar !== false, jefes, semilla: d.semilla ?? 1 });

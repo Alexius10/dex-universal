@@ -76,14 +76,14 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   // Memoria de la dificultad (como la herramienta Dificultad): el equipo de partida y la huella del resultado, para que al
   // volver a aplicar la dificultad se parta de antes de ella y no se acumule
   let memoria = null;
-  if (pf && (pf.porcentaje || pf.jefes) && entrenadores.length) {
+  if (pf && entrenadores.length) {
     const antes = entrenadores;
     entrenadores = aplicarDificultad(p, entrenadores, { porcentaje: pf.porcentaje, evolucionar: pf.evolucionar ?? true, jefes: pf.jefes, semilla: o.semilla });
     memoria = Object.fromEntries(entrenadores.map((t, i) => [t.id, { h: hashTexto(JSON.stringify(t)), o: antes[i] }]));
     reglaJefes = pf.jefes?.ia || pf.jefes?.curas ? { ia: !!pf.jefes.ia, curas: !!pf.jefes.curas } : null;
     resumen.push(`Dificultad: ${pf.nombre}`);
   }
-  if (o.ent || o.reg || (pf && (pf.porcentaje || pf.jefes))) { p.entrenadores = entrenadores; toca.add('entrenadores'); }
+  if (o.ent || o.reg || pf) { p.entrenadores = entrenadores; toca.add('entrenadores'); }
   // 4 Mejoras del juego
   const reglas = {};
   if (reglaJefes !== undefined) reglas.jefes_cristal = reglaJefes;
@@ -155,7 +155,7 @@ export function recetaDeRapido(o) {
     evo: o.evo ? true : null,
     dificultad: null,
   };
-  if (pf && (pf.porcentaje || pf.jefes)) {
+  if (pf) { // v0.87: también Normal (mismos niveles, sin repetidos)
     const modo = pr ? pf.modo : pf.jefes ? (typeof pf.jefes === 'object' ? 'tramos' : 'sencillo') : 'no';
     r.dificultad = { porcentaje: pf.porcentaje, evolucionar: pf.evolucionar ?? true, modo, perfil: o.perfil, nombre: pr?.nombre, semilla: o.semilla, jefes: typeof pf.jefes === 'object' ? pf.jefes : null };
   }

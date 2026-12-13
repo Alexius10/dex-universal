@@ -225,6 +225,7 @@
     }
     const p = PERFILES[k];
     difPct = p.porcentaje;
+    difEvo = p.evolucionar ?? true;
     if (p.jefes) { difModo = 'tramos'; difJ = structuredClone(p.jefes); } else difModo = 'no';
   }
   // v0.76: perfiles propios (guardados en este dispositivo)
@@ -262,7 +263,7 @@
       if (jefesCfg) for (const tr of jefesCfg.tramos) { tr.potMin = Math.max(0, Number(tr.potMin) || 0); tr.potMax = Math.max(0, Number(tr.potMax) || 0); tr.pokemon = Number(tr.pokemon) || 0; }
       const semilla = Math.max(0, Math.floor(Number(difSemilla) || 0));
       const cfg = { porcentaje: pct, evolucionar: !!difEvo, modo: difModo, perfil: difPerfil, nombre: propioDe(difPerfil)?.nombre, semilla, jefes: jefesCfg };
-      const sinNada = !pct && difModo === 'no';
+      const sinNada = false; // v0.87: con 0 % y sin jefes sigue quitando los repetidos
       await ed.copia('Antes de aplicar la dificultad');
       await ed.fijarReceta({ dificultad: sinNada ? null : cfg }, { reglas: { jefes_cristal: null }, fragua: { dificultad: null, difCfg: null } });
       try { localStorage.removeItem(`fragua-dificultad-${hack.hijo.manifiesto.id}`); } catch { /* no disponible */ }

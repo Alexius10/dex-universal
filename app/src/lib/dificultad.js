@@ -183,7 +183,7 @@ const ESTADO_ESP = [...DORMIR, 'glare', 'thunder-wave', 'stun-spore', 'amnesia',
 const PESO = { 'hyper-beam': 0.6, 'solar-beam': 0.55, 'sky-attack': 0.5, 'skull-bash': 0.5, 'razor-wind': 0.5, dig: 0.85, fly: 0.85, thrash: 0.9, outrage: 0.9, 'petal-dance': 0.9, rollout: 0.4, 'fury-cutter': 0.4, 'ice-ball': 0.4, 'hyper-fang': 1, present: 0, magnitude: 0.7 };
 
 export const PERFILES = {
-  normal: { nombre: 'Normal', porcentaje: 0, jefes: null },
+  normal: { nombre: 'Normal', porcentaje: 0, evolucionar: false, jefes: null }, // v0.87: como el original, pero sin repetidos
   dificil: { nombre: 'Difícil', porcentaje: 15, jefes: { movimientos: 'logicos', mt: true, ia: true, curas: true, tramos: [{ pokemon: 4, potMin: 0, potMax: 80, objetos: 'bayas' }, { pokemon: 5, potMin: 50, potMax: 0, objetos: 'competitivos' }, { pokemon: 6, potMin: 60, potMax: 0, objetos: 'competitivos' }] } },
   muy_dificil: { nombre: 'Muy difícil', porcentaje: 30, jefes: { movimientos: 'logicos', mt: true, ia: true, curas: true, tramos: [{ pokemon: 6, potMin: 0, potMax: 80, objetos: 'competitivos' }, { pokemon: 6, potMin: 60, potMax: 0, objetos: 'competitivos' }, { pokemon: 6, potMin: 70, potMax: 0, objetos: 'competitivos' }] } },
 };
