@@ -137,6 +137,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
         toca.add('objetos_mapa'); toca.add('objetos');
       }
     }
+    if (p0.reglas?.parches_cristal?.gsball) pc.gsball = true; // no es opción del Hack rápido: se conserva
     reglas.parches_cristal = pc;
     resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr con B', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Centro Pokémon portátil', mj.mo && 'MO sin enseñarlas'].filter(Boolean).join(', ')}`);
   }

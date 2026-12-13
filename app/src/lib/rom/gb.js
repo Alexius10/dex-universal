@@ -238,11 +238,12 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
     const jf = leerJefes2(d);
     if (jf) { reglas.jefes_cristal = jf; avisos.push(`Esta ROM ya lleva ${[jf.ia && 'la IA mejorada de los jefes', jf.curas && 'más curas para los jefes'].filter(Boolean).join(' y ')}.`); }
     const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d), cor = leerCorrer2(d), mt = leerMT2(d), tx = leerTexto2(d), ob = leerObediencia2(d), bt = leerBotiquin2(d), mo = leerMO2(d);
-    if (nm || car || rep || cor || mt || tx || ob || bt || mo) {
+    const gs = !!localizarMochila2(d)?.clave.ya.includes(0x73); // v0.89: GS Ball en la mochila al empezar
+    if (nm || car || rep || cor || mt || tx || ob || bt || mo || gs) {
       const topes = {};
       for (const h of nm?.hitos ?? []) { const x = HITOS_CRISTAL.find(y => y.tipo === h.tipo && y.numero === h.numero); if (x) topes[x.id] = h.tope; }
-      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}), ...(tx ? { texto: true } : {}), ...(ob ? { obediencia: true } : {}), ...(bt ? { botiquin: true } : {}), ...(mo ? { mo: true } : {}) };
-      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables', tx && 'el texto rápido por defecto', ob && 'la obediencia total', bt && 'el Botiquín (Centro Pokémon portátil)', mo && 'las MO sin enseñarlas'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
+      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}), ...(tx ? { texto: true } : {}), ...(ob ? { obediencia: true } : {}), ...(bt ? { botiquin: true } : {}), ...(mo ? { mo: true } : {}), ...(gs ? { gsball: true } : {}) };
+      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables', tx && 'el texto rápido por defecto', ob && 'la obediencia total', bt && 'el Botiquín (Centro Pokémon portátil)', mo && 'las MO sin enseñarlas', gs && 'la GS Ball en la mochila (Celebi)'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
     }
   }
   if (divEsp) {
@@ -642,10 +643,10 @@ export function escribirGB(buffer, base, editado) {
     } else if (pb?.botiquin && pc && !pc.botiquin) noAplicados.push('Botiquín: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
     // v0.82: el Repelente infinito y el Botiquín, en el bolsillo de objetos clave al empezar partida nueva;
     // v0.84: el Caramelo Raro infinito, en el bolsillo de objetos (1 basta: no se gasta)
-    if (familiaGB(g).fam === 'cristal' && (pc?.repelente || pc?.botiquin || pc?.caramelo)) {
+    if (familiaGB(g).fam === 'cristal' && (pc?.repelente || pc?.botiquin || pc?.caramelo || pc?.gsball)) {
       const lm = localizarMochila2(d);
-      const quiero = { clave: [...(pc.repelente ? [0x14] : []), ...(pc.botiquin ? [BOTIQUIN_IDX] : [])], objetos: pc.caramelo ? [[0x20, 1]] : [] };
-      const NOM = { 0x14: 'Repelente', [BOTIQUIN_IDX]: 'Botiquín', 0x20: 'Caramelo Raro' };
+      const quiero = { clave: [...(pc.repelente ? [0x14] : []), ...(pc.botiquin ? [BOTIQUIN_IDX] : []), ...(pc.gsball ? [0x73] : [])], objetos: pc.caramelo ? [[0x20, 1]] : [] };
+      const NOM = { 0x14: 'Repelente', [BOTIQUIN_IDX]: 'Botiquín', 0x20: 'Caramelo Raro', 0x73: 'GS Ball' };
       if (!lm) noAplicados.push('Objetos en la mochila al empezar: no se reconoce el código de partida nueva (¿no es una copia limpia de Cristal?). Tendrás que conseguirlos en el juego.');
       else { const n = escribirMochila2(d, lm, quiero, poner, reservar); if (n.length) cambios.push(`Partida nueva: ${n.map(x => NOM[x]).join(', ').replace(/, ([^,]*)$/, ' y $1')} ya en la mochila (hay que empezar partida nueva)`); }
     }

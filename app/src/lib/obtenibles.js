@@ -18,7 +18,8 @@ export function obtenibles(p) {
   for (const r of p.encuentros ?? []) {
     const x = res.get(r.especie);
     if (!x) continue;
-    if (r.tipo === 'evento') x.evento.push(r.lugar);
+    if (r.tipo === 'evento' && r.id === 'cr-evento-celebi' && p.reglas?.parches_cristal?.gsball) x.otro.push(`Combate fijo: Santuario del Encinar con la GS Ball de la mochila (antes, dásela a Kurt) (nivel ${r.nivel})`);
+    else if (r.tipo === 'evento') x.evento.push(r.lugar);
     else if (r.tipo === 'intercambio') tratos.push(r);
     else x.otro.push(`${TIPO[r.tipo] ?? 'Encuentro'}: ${r.lugar}${r.nivel ? ` (nivel ${r.nivel})` : ''}`);
   }

@@ -23,7 +23,8 @@
     if (!nuevo.obediencia) delete nuevo.obediencia;
     if (!nuevo.botiquin) delete nuevo.botiquin;
     if (!nuevo.mo) delete nuevo.mo;
-    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !nuevo.obediencia && !nuevo.botiquin && !nuevo.mo && !Object.keys(nuevo.topes).length && nuevo.final == null;
+    if (!nuevo.gsball) delete nuevo.gsball;
+    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !nuevo.obediencia && !nuevo.botiquin && !nuevo.mo && !nuevo.gsball && !Object.keys(nuevo.topes).length && nuevo.final == null;
     try { await ed.reglaYDatos('parches_cristal', vacio ? null : nuevo, datos, restaurar); return true; } catch (e) { error = e.message; return false; }
   }
 
@@ -114,6 +115,8 @@
     <span><b>Centro Pokémon portátil</b><small>{enBase.botiquin ? 'La ROM base ya lo lleva.' : 'Un objeto clave nuevo, el Botiquín: al usarlo fuera de combate cura a todo el equipo, sin gastarse (se puede registrar en SELECT). Está en la mochila desde el principio de la partida.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.mo} disabled={!!enBase.mo} onchange={e => poner({ mo: e.currentTarget.checked })} />
     <span><b>MO sin enseñarlas</b><small>{enBase.mo ? 'La ROM base ya lo lleva.' : 'Corte, Surf, Fuerza, Remolino, Cascada, Golpe Roca y Golpe Cabeza se usan en el mapa si algún Pokémon del equipo puede aprenderlos, aunque no los sepa (con su medalla, como siempre). Vuelo y Destello hay que enseñarlos.'}</small></span></label>
+  <label class="op"><input type="checkbox" checked={!!cfg.gsball} disabled={!!enBase.gsball} onchange={e => poner({ gsball: e.currentTarget.checked })} />
+    <span><b>Celebi (GS Ball)</b><small>{enBase.gsball ? 'La ROM base ya lo lleva.' : 'La GS Ball, que en este cartucho solo daba un evento ya imposible, está en la mochila desde el principio. Cuando Kurt te haga las Poké Balls, enséñasela: se la queda un día y, al devolvértela, puedes ir con ella al santuario del Encinar a por Celebi (nivel 30).'}</small></span></label>
 </div>
 {#if cfg.caramelo && !cfg.limite}<p class="aviso-c"><Icono n="aviso" tam={16} grosor={2.2} />Sin el límite, el Caramelo Raro infinito permite subir a nivel 100 desde el principio.</p>{/if}
 
