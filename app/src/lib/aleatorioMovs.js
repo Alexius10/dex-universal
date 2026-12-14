@@ -84,3 +84,44 @@ export function azarAprendizaje(p, opc, rnd) {
 }
 
 function barajar(a, rnd) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/** v0.96 (petición del usuario): qué enseña cada MT, al azar. Las MO no cambian (hacen falta para avanzar). Cada MT de
+ *  ataque pasa a otro ataque y cada MT de estado a otro de estado, sin repetir ni coincidir con una MO. Decisión del
+ *  usuario sobre quién la aprende: «según el Pokémon»: los que ya podían aprender ese movimiento (por nivel, MT, tutor o
+ *  huevo), los de su tipo y, si es de tipo Normal, casi todos (los que podían usar al menos 4 MT). Devuelve
+ *  { maquinas, especies } (especies: solo las que cambian, con su lista de MT nueva). */
+// MT que también se usan fuera de combate (romper rocas, árboles, atraer salvajes): no cambian
+const CAMPO = new Set(['rock-smash', 'headbutt', 'sweet-scent']);
+export function azarMT(p, rnd) {
+  const tms = (p.maquinas ?? []).filter(m => /^tm/.test(m.id) && m.movimiento);
+  const hms = new Set((p.maquinas ?? []).filter(m => !/^tm/.test(m.id)).map(m => m.movimiento));
+  const viejos = new Set(tms.map(m => m.movimiento));
+  const NO = new Set(['struggle', 'sketch', 'splash', 'transform', 'mimic', 'metronome', 'mirror-move']);
+  const movs = new Map((p.movimientos ?? []).map(m => [m.id, m]));
+  const dano = m => (m?.potencia ?? 0) > 1;
+  // los de tutor (en Cristal, Lanzallamas, Rayo y Rayo Hielo) tampoco: comparten la compatibilidad de otra forma
+  const tutor = new Set((p.especies ?? []).flatMap(e => e.aprendizaje?.tutor ?? []));
+  const pool = [...movs.values()].filter(m => !NO.has(m.id) && !CAMPO.has(m.id) && !hms.has(m.id) && !tutor.has(m.id) && !FULMINANTES.has(m.id) && m.tipo);
+  const usados = new Set();
+  const nuevas = (p.maquinas ?? []).map(m => {
+    if (!/^tm/.test(m.id) || !m.movimiento || CAMPO.has(m.movimiento)) return m;
+    const quiere = dano(movs.get(m.movimiento));
+    const c = pool.filter(x => dano(x) === quiere && !usados.has(x.id));
+    if (!c.length) return m;
+    const x = c[Math.floor(rnd() * c.length)];
+    usados.add(x.id);
+    return { ...m, movimiento: x.id };
+  });
+  const nuevosTM = nuevas.filter(m => /^tm/.test(m.id)).map(m => m.movimiento);
+  const especies = [];
+  for (const e of p.especies ?? []) {
+    const a = e.aprendizaje ?? {};
+    const antes = a.maquinas ?? [];
+    const nTM = antes.filter(x => viejos.has(x)).length;
+    const sabe = new Set([...(a.nivel ?? []).map(x => x[1]), ...antes, ...(a.tutor ?? []), ...(a.huevo ?? [])]);
+    const puede = id => { const m = movs.get(id); return sabe.has(id) || (nTM >= 2 && e.tipos?.includes(m.tipo)) || (nTM >= 4 && m.tipo === 'normal'); };
+    const lista = [...new Set([...antes.filter(x => !viejos.has(x)), ...nuevosTM.filter(puede)])].sort();
+    if (lista.join() !== [...antes].sort().join()) especies.push({ ...e, aprendizaje: { ...a, maquinas: lista } });
+  }
+  return { maquinas: nuevas, especies };
+}

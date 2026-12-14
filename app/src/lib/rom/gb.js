@@ -123,10 +123,14 @@ export function abrirGB(d) {
     o.nombresEsp = buscarLista(d, car, [[1, 'RHYDON'], [3, 'NIDORAN♂'], [4, 'CLEFAIRY'], [5, 'SPEAROW'], [6, 'VOLTORB'], [7, 'NIDOKING'], [8, 'SLOWBRO']], 10);
     o.movs = tablaMovs(d, 6);
     o.mt = buscar(d, [5, 13, 14, 18, 25, 92, 32, 34]);
+    // v0.96: si se cambió qué enseñan las MT, por las MO que van detrás (Corte, Vuelo, Surf, Fuerza, Destello)
+    if (o.mt == null || o.mt < 0) { const h = buscar(d, [15, 19, 57, 70, 148]); if (h != null && h >= 50) o.mt = h - 50; }
   } else {
     o.nombresEsp = buscarLista(d, car, [[1, 'BULBASAUR'], [2, 'IVYSAUR'], [3, 'VENUSAUR'], [7, 'SQUIRTLE'], [8, 'WARTORTLE'], [9, 'BLASTOISE'], [10, 'CATERPIE']], 10);
     o.movs = tablaMovs(d, 7);
     o.mt = buscar(d, [223, 29, 174, 205, 46]);
+    // v0.96: si se cambió qué enseñan las MT, por las MO que van detrás (Corte, Vuelo, Surf, Fuerza, Destello, Torbellino, Cascada)
+    if (o.mt == null || o.mt < 0) { const h = buscar(d, [15, 19, 57, 70, 148, 250, 127]); if (h != null && h >= 50) o.mt = h - 50; }
     // Movimientos huevo de Bulbasaur (Pantalla de Luz, Cabezazo, Velo Sagrado, Viento Cortante, Danza Pétalo)
     const h = buscar(d, [113, 130, 219, 13, 80, 0xff]);
     o.huevo = -1;
@@ -427,6 +431,19 @@ export function escribirGB(buffer, base, editado) {
 
   // Evoluciones y movimientos por nivel de Cristal: si algún bloque no cabe en su sitio, se reescriben todos seguidos desde el
   // principio de la zona (así se aprovecha el hueco que dejan los que encogen y el espacio libre del final del banco)
+  // v0.96: qué enseña cada MT (las MO no se tocan). La compatibilidad de cada especie se escribe con la lista nueva.
+  const mtsCambian = !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
+  const listaMaq = mtsCambian ? editado.maquinas : base.maquinas;
+  if (mtsCambian) {
+    let n = 0;
+    for (const m of editado.maquinas) {
+      const b0 = base.maquinas.find(x => x.id === m.id);
+      if (!b0 || b0.movimiento === m.movimiento) continue;
+      if (!/^tm/.test(m.id) || !(b0.bit < 50)) { noAplicados.push(`${m.nombre}: las MO no se pueden cambiar.`); continue; }
+      try { poner(o.mt + b0.bit, [ix(iMov, m.movimiento, 'El movimiento')]); n++; } catch (e) { noAplicados.push(`${m.nombre}: ${e.message}.`); }
+    }
+    if (n) cambios.push(`MT: ${n} enseñan otro movimiento`);
+  }
   const reempaquetar = gen === 2 && familiaGB(g).fam === 'cristal';
   const bloquesEvo = [], hechosEsp = new Map();
   for (const e of editado.especies) {
@@ -462,12 +479,12 @@ export function escribirGB(buffer, base, editado) {
       // MT/MO y tutores
       const bits = gen === 1 ? [20, 7] : [24, 8];
       const mq = x => [...(x.aprendizaje?.maquinas ?? [])].sort().join() + '|' + [...(x.aprendizaje?.tutor ?? [])].sort().join();
-      if (mq(e) !== mq(o0)) {
+      if (mq(e) !== mq(o0) || mtsCambian) {
         const quiere = new Set([...(e.aprendizaje.maquinas ?? []), ...(e.aprendizaje.tutor ?? [])]);
-        const lista = [...base.maquinas, ...(base.tutores_gb ?? [])];
+        const lista = [...listaMaq.map(m => ({ ...m, bit: base.maquinas.find(x => x.id === m.id)?.bit ?? m.bit })), ...(base.tutores_gb ?? [])];
         for (const m of quiere) if (!lista.some(x => x.movimiento === m)) throw new Error(`${m} no se enseña con ninguna MT, MO ni tutor de este juego`);
         for (const m of lista) { const by = bits[0] + (m.bit >> 3), bt = 1 << (m.bit & 7); if (quiere.has(m.movimiento)) st[by] |= bt; else st[by] &= ~bt; }
-        hechos.push('compatibilidad con MT');
+        if (mq(e) !== mq(o0)) hechos.push('compatibilidad con MT');
       }
       // Evoluciones y movimientos por nivel (mismo bloque)
       const nivelCambia = !igual(e.aprendizaje?.nivel ?? [], o0.aprendizaje?.nivel ?? []);
