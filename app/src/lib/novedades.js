@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v0.98', 'Rojo Fuego: Resumen de jefes con la gráfica de dificultad. Rival (con sus tres variantes según tu inicial), líderes, Giovanni, Alto Mando y la revancha del Alto Mando, en el orden habitual de la partida.'],
   ['v0.97', 'Cristal: recordador de movimientos en Mejoras del juego (y en el Hack rápido). Es un objeto clave nuevo, la Memoria, que está en la mochila desde el principio: eliges un Pokémon del equipo y uno de los movimientos por nivel que ya podría saber y no sabe. Puede ser gratis, costar dinero o costar un objeto (Perla, Pepita…); solo se cobra si aprende el movimiento.'],
   ['v0.96', 'Cristal: nueva casilla del Aleatorio «Qué enseña cada MT». Las MO y las MT que se usan fuera de combate (Golpe Roca, Golpe Cabeza, Dulce Aroma) no cambian; la nueva la aprenden los de su tipo, los que ya sabían ese movimiento y, si es Normal, casi todos.'],
   ['v0.95', 'Aleatorio: modos para los salvajes (por zona, global 1 a 1 o todo al azar) y la casilla «Que se puedan conseguir todos»; modos para los iniciales (fuerza parecida, que evolucionen dos veces, Planta/Fuego/Agua o todo al azar); en Cristal se asegura que haya Pokémon para Corte, Surf, Fuerza, Torbellino y Cascada; y puedes guardar tus configuraciones con un nombre.'],

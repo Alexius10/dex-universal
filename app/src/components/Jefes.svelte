@@ -1,13 +1,14 @@
 <script>
-  // Resumen de jefes (v0.69, Cristal): todos los jefes en orden de partida para revisar el equilibrio de un vistazo.
+  // Resumen de jefes (v0.69, Cristal; v0.98, Rojo Fuego): todos los jefes en orden de partida para revisar el equilibrio de un vistazo.
   import Sprite from './Sprite.svelte';
   import { sprites } from '../lib/sprites.svelte.js';
   import { resumenJefes, inicialRival } from '../lib/jefes.js';
-  import { TRAMOS } from '../lib/dificultad.js';
+  import { tramosDe } from '../lib/dificultad.js';
   import GraficaDificultad from './GraficaDificultad.svelte';
   let { ix, irA, base = null } = $props();
 
   let variante = $state(1);
+  const TRAMOS = $derived(tramosDe(ix.p.manifiesto?.juego_base));
   const lista = $derived(resumenJefes(ix.p, variante));
   const esp = $derived(new Map(ix.p.especies.map(e => [e.id, e])));
   const nom = $derived(new Map([...ix.p.movimientos, ...(ix.p.objetos ?? [])].map(x => [x.id, x.nombre])));

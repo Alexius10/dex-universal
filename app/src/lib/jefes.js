@@ -35,6 +35,32 @@ const GRUPO = [
 ];
 const HITO_DE = { 'cr-ent-11-1': 'will', 'cr-ent-15-1': 'koga', 'cr-ent-13-1': 'bruno', 'cr-ent-14-1': 'karen', 'cr-ent-16-1': 'lance' };
 
+// v0.98: Rojo Fuego / Verde Hoja. Los combates del rival van de tres en tres (según el inicial del jugador), en el mismo
+// orden en todos. Koga, Sabrina y Blaine se pueden hacer en otro orden; se ponen en el más habitual.
+const f = n => `entrenador-${n}`;
+const rivalF = n => v => [f(n + v - 1)];
+export const ORDEN_FRLG = [
+  { lugar: 'Pueblo Paleta (Laboratorio del Prof. Oak)', ids: rivalF(326) },
+  { lugar: 'Ruta 22', ids: rivalF(329) },
+  { lugar: 'Gimnasio de Ciudad Plateada', ids: () => [f(414)] },
+  { lugar: 'Puente Pepita', ids: rivalF(332) },
+  { lugar: 'Gimnasio de Ciudad Celeste', ids: () => [f(415)] },
+  { lugar: 'S.S. Anne', ids: rivalF(426) },
+  { lugar: 'Gimnasio de Ciudad Carmín', ids: () => [f(416)] },
+  { lugar: 'Torre Pokémon', ids: rivalF(429) },
+  { lugar: 'Gimnasio de Ciudad Azulona', ids: () => [f(417)] },
+  { lugar: 'Ciudad Azulona (Team Rocket)', ids: () => [f(348)] },
+  { lugar: 'Silph S.A.', ids: v => [f(432 + v - 1), f(349)] },
+  { lugar: 'Gimnasio de Ciudad Fucsia', ids: () => [f(418)] },
+  { lugar: 'Gimnasio de Ciudad Azafrán', ids: () => [f(420)] },
+  { lugar: 'Gimnasio de Isla Canela', ids: () => [f(419)] },
+  { lugar: 'Gimnasio de Ciudad Verde', ids: () => [f(350)] },
+  { lugar: 'Ruta 22 (antes de la Liga)', ids: rivalF(435) },
+  { lugar: 'Alto Mando', ids: v => [f(410), f(411), f(412), f(413), f(438 + v - 1)] },
+  { lugar: 'Alto Mando (revancha)', ids: v => [f(735), f(736), f(737), f(738), f(739 + v - 1)] },
+];
+const esFR = p => ['frlg'].includes(p.manifiesto?.juego_base);
+
 /**
  * p: paquete del hack; variante: 1-3 (inicial del jugador para el rival).
  * Devuelve [{ lugar, entrenadores: [{ t, tramo, tope }] }]
@@ -47,6 +73,13 @@ export function resumenJefes(p, variante = 1) {
   const maxNv = id => Math.max(0, ...(E.get(id)?.equipo ?? []).map(m => m.nivel ?? 0));
   const rango = (ids, id) => [...ids].sort((a, b) => maxNv(a) - maxNv(b)).indexOf(id);
   const out = [];
+  if (esFR(p)) {
+    for (const b of ORDEN_FRLG) {
+      const ents = b.ids(variante).map(id => E.get(id)).filter(t => t?.equipo?.length).map(t => ({ t, tramo: t.jefe?.tramo ?? null, tope: null }));
+      if (ents.length) out.push({ lugar: b.lugar, entrenadores: ents });
+    }
+    return out;
+  }
   for (const b of ORDEN_JEFES) {
     const ents = [];
     for (const id of b.ids(variante)) {
@@ -65,6 +98,6 @@ export function resumenJefes(p, variante = 1) {
 
 /** Nombre del inicial con el que el rival sale en la variante v (su primer combate) */
 export function inicialRival(p, v) {
-  const t = (p.entrenadores ?? []).find(x => x.id === rival(1, v));
+  const t = (p.entrenadores ?? []).find(x => x.id === (esFR(p) ? f(326 + v - 1) : rival(1, v)));
   return t?.equipo?.at(-1)?.especie ?? null;
 }

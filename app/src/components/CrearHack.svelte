@@ -360,7 +360,8 @@
     ...((ix.p.encuentros ?? []).some(x => x.tipo !== 'concurso') ? [{ k: 'encuentros', t: 'Combates fijos y premios', d: `${(ix.p.encuentros ?? []).filter(x => x.tipo !== 'concurso').length} Pokémon`, c: nSec('encuentros') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
-    ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: 'Regulación, aleatorio, dificultad y mejoras en una pantalla' }, { k: 'jefes', t: 'Resumen de jefes', d: 'Todos los jefes en orden de partida' }] : []),
+    ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: 'Regulación, aleatorio, dificultad y mejoras en una pantalla' }] : []),
+    ...(['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Todos los jefes en orden de partida' }] : []),
     ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Rutas, jefes, objetos y tiendas' }] : []),
     ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué se puede conseguir y cómo' }] : []),
     { k: 'plantillas', t: 'Plantillas', d: 'Nuzlocke en un toque' },
