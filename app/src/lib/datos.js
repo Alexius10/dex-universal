@@ -150,13 +150,15 @@ export async function capaDe(base, hijo, importados) {
   const r = hijo?.receta;
   if (!base || recetaVacia(r)) return base;
   const reglas = combinar(base.reglas, hijo.reglas);
-  const clave = JSON.stringify([r, reglas.categoria_dano ?? null]);
+  // v0.91: el aleatorio y la dificultad ven los Pokémon, movimientos, tipos y reglas con los cambios a mano
+  const mano = r.aleatorio || r.dificultad ? { manifiesto: hijo.manifiesto, reglas: hijo.reglas ?? {}, especies: hijo.especies ?? [], movimientos: hijo.movimientos ?? [], tipos: hijo.tipos ?? [] } : null;
+  const clave = JSON.stringify([r, reglas.categoria_dano ?? null, mano && [mano.reglas, mano.especies, mano.movimientos, mano.tipos]]);
   let m = cacheCapa.get(base);
   if (!m) cacheCapa.set(base, (m = new Map()));
   if (!m.has(clave)) {
     let fuentes = null;
     if (necesitaFuentes(r)) fuentes = await (fuentesRecientes ??= cargarFuentes(id => cargarResuelto(id, importados)).catch(e => { fuentesRecientes = null; throw e; }));
-    m.set(clave, calcularReceta(base, r, fuentes, reglas));
+    m.set(clave, calcularReceta(base, r, fuentes, reglas, mano ? R => resolver(R, mano) : null));
     if (m.size > 6) m.delete(m.keys().next().value);
   }
   return m.get(clave).R;
@@ -166,7 +168,8 @@ export function resumenReceta(base, hijo) {
   const r = hijo?.receta;
   if (!base || recetaVacia(r)) return {};
   const reglas = combinar(base.reglas, hijo.reglas);
-  return cacheCapa.get(base)?.get(JSON.stringify([r, reglas.categoria_dano ?? null]))?.resumen ?? {};
+  const mano = r.aleatorio || r.dificultad ? [hijo.reglas ?? {}, hijo.especies ?? [], hijo.movimientos ?? [], hijo.tipos ?? []] : null;
+  return cacheCapa.get(base)?.get(JSON.stringify([r, reglas.categoria_dano ?? null, mano]))?.resumen ?? {};
 }
 
 // ---------- validación

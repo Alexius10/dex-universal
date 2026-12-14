@@ -32,8 +32,11 @@ export const necesitaFuentes = r => !!(r?.regulacion && (r.regulacion.movs || r.
  * base: juego base (resuelto); receta; fuentes: datos recientes (solo si hay regulación); reglas: las del hack resuelto
  * (para la categoría física/especial y las mejoras). Devuelve { R, resumen } con R = paquete base con la receta aplicada.
  */
-export function calcularReceta(base, receta, fuentes, reglas = {}) {
+export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null) {
   const R = structuredClone(base);
+  // v0.91: el aleatorio y la dificultad deciden con los Pokémon, movimientos y reglas del hack tal como quedan con los
+  // cambios a mano (por ejemplo, la división física/especial); lo que calculan se guarda en R, que no lleva esos cambios.
+  const V = () => (vista ? vista(R) : R);
   const resumen = {};
   const r = receta ?? {};
   // 1 Regulación actual
@@ -64,25 +67,33 @@ export function calcularReceta(base, receta, fuentes, reglas = {}) {
   // 2 Aleatorio (mismo orden y semilla que la herramienta Aleatorio de siempre)
   if (r.aleatorio) {
     const a = r.aleatorio, rnd = generador(a.semilla ?? 0), hecho = {};
+    // v0.91: con v = 2 cada parte tiene su propia semilla (a.semillas[parte] o la general mezclada), para poder volver a
+    // sortear solo una parte. Sin v (hacks anteriores y Hack rápido), lo de siempre: una sola secuencia para regalos,
+    // salvajes y entrenadores. Combates fijos y aprendizaje ya iban aparte y salen igual en los dos modos.
+    const MEZCLA = { reg: 0x1e6a, salv: 0x5a17, ent: 0xe7e5, enc: 0xe4c0, movs: 0x5eed };
+    const sem = k => (a.semillas?.[k] ?? ((a.semilla ?? 0) ^ MEZCLA[k])) >>> 0;
+    const gen = k => (a.v === 2 ? generador(sem(k)) : rnd);
+    let v = V();
     let iniciales = null;
     if (a.reg && (R.regalos ?? []).length) {
-      const nuevos = azarRegalos(R, R.regalos, rnd);
+      const nuevos = azarRegalos(v, R.regalos, gen('reg'));
       iniciales = new Map(R.regalos.map((x, i) => [x, nuevos[i]]).filter(([x]) => x.inicial).map(([x, n]) => [x.especie, n.especie]));
       R.regalos = nuevos; hecho.regalos = nuevos.length;
-      if (!a.ent) R.entrenadores = R.entrenadores.map(t => rivalConIniciales(R, [t], iniciales)[0] ?? t);
+      if (!a.ent) R.entrenadores = R.entrenadores.map(t => rivalConIniciales(v, [t], iniciales)[0] ?? t);
     }
-    if (a.salv && (R.zonas ?? []).length) { R.zonas = azarSalvajes(R, R.zonas, rnd); hecho.zonas = R.zonas.length; }
-    if (a.ent && (R.entrenadores ?? []).length) { R.entrenadores = azarEntrenadores(R, R.entrenadores, rnd, { iniciales }); hecho.entrenadores = R.entrenadores.filter(t => !t.sin_uso).length; }
+    if (a.salv && (R.zonas ?? []).length) { R.zonas = azarSalvajes(v, R.zonas, gen('salv')); hecho.zonas = R.zonas.length; }
+    if (a.ent && (R.entrenadores ?? []).length) { R.entrenadores = azarEntrenadores(v, R.entrenadores, gen('ent'), { iniciales }); hecho.entrenadores = R.entrenadores.filter(t => !t.sin_uso).length; }
     // v0.90: combates fijos, errantes, Casino e intercambios (con su propia semilla derivada, para no cambiar lo demás)
     if (a.enc && (R.encuentros ?? []).length) {
-      const ob = obtenibles(R), ok = id => { const v = ob.get(id); return !!v && !['intercambio', 'evento', 'sin_datos'].includes(viaPrincipal(v)); };
-      R.encuentros = azarEncuentros(R, R.encuentros, generador((a.semilla ?? 0) ^ 0xe4c0), { conseguible: ok });
+      v = V(); const ob = obtenibles(v), ok = id => { const v = ob.get(id); return !!v && !['intercambio', 'evento', 'sin_datos'].includes(viaPrincipal(v)); };
+      R.encuentros = azarEncuentros(v, R.encuentros, generador(sem('enc')), { conseguible: ok });
       hecho.encuentros = R.encuentros.filter(x => x.tipo !== 'concurso').length;
     }
     if (a.movs) {
       const mo = a.mo ?? { modo: 'estadisticas' };
-      const m = new Map(azarAprendizaje(R, mo, generador((a.semilla ?? 0) ^ 0x5eed)).map(e => [e.id, e]));
-      R.especies = R.especies.map(e => m.get(e.id) ?? e); hecho.aprendizaje = m.size;
+      const m = new Map(azarAprendizaje(V(), mo, generador(sem('movs'))).map(e => [e.id, e]));
+      // solo el aprendizaje: lo demás de la especie (con sus cambios a mano) no pasa a R
+      R.especies = R.especies.map(e => (m.has(e.id) ? { ...e, aprendizaje: m.get(e.id).aprendizaje } : e)); hecho.aprendizaje = m.size;
     }
     resumen.aleatorio = { ...hecho, semilla: a.semilla };
   }
@@ -105,7 +116,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}) {
   if (d && (R.entrenadores ?? []).length) { // v0.87: también con 0 % y sin jefes (quita los repetidos)
     const jefes = d.modo === 'tramos' ? d.jefes : d.modo === 'sencillo';
     const antes = R.entrenadores;
-    R.entrenadores = aplicarDificultad(R, antes, { porcentaje: Number(d.porcentaje) || 0, evolucionar: d.evolucionar !== false, jefes, semilla: d.semilla ?? 1 });
+    R.entrenadores = aplicarDificultad(V(), antes, { porcentaje: Number(d.porcentaje) || 0, evolucionar: d.evolucionar !== false, jefes, semilla: d.semilla ?? 1 });
     if (base.manifiesto?.juego_base === 'cristal' && d.modo === 'tramos' && (d.jefes?.ia || d.jefes?.curas)) R.reglas = { ...(R.reglas ?? {}), jefes_cristal: { ia: !!d.jefes.ia, curas: !!d.jefes.curas } };
     resumen.dificultad = { entrenadores: R.entrenadores.filter((t, i) => JSON.stringify(t) !== JSON.stringify(antes[i])).length, nombre: d.nombre };
   }

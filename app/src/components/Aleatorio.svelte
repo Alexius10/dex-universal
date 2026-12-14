@@ -13,19 +13,32 @@
   // v0.83: el aleatorio es una capa de la receta (se calcula desde el original, antes de las evoluciones y la dificultad)
   const previo = hack.hijo.receta?.aleatorio;
   if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; enc = !!previo.enc; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
-  async function aplicar() {
+  // v0.91: «Sortear otra vez» da semilla nueva solo a lo marcado; lo no marcado queda como estaba (si el aleatorio se
+  // hizo antes de la v0.91 todo usa una sola secuencia, y la primera vez cambia también lo demás)
+  const PARTES = { salv: 'Pokémon salvajes', ent: 'Entrenadores', reg: 'Iniciales y regalos', enc: 'Combates fijos, Casino e intercambios', movs: 'Movimientos que aprenden' };
+  async function aplicar(resortear = null) {
     msg = ''; error = '';
     const sem = Number(semilla);
     if (!Number.isInteger(sem) || sem < 0 || sem > 4294967295) { error = 'La semilla debe ser un número entero entre 0 y 4294967295.'; return; }
     const a = { salv: salv && hay('zonas'), ent: ent && hay('entrenadores'), reg: reg && hay('regalos'), enc: enc && hay('encuentros'), movs: !!movs, semilla: sem };
     if (!a.salv && !a.ent && !a.reg && !a.enc && !a.movs) { error = 'Marca al menos una opción.'; return; }
     if (a.movs) a.mo = { ...$state.snapshot(mo), umbral: Number(mo.umbral) || 0, pctStab: Number(mo.pctStab) || 0, pctEstado: Number(mo.pctEstado) || 0 };
+    const actual = hack.hijo.receta?.aleatorio;
+    // Sortear otra vez una parte: el resto de opciones, como están en la receta (no como estén marcadas ahora)
+    if (resortear && actual) { for (const k of ['salv', 'ent', 'reg', 'enc', 'movs', 'mo', 'semilla']) { if (actual[k] !== undefined) a[k] = structuredClone($state.snapshot(actual[k])); else delete a[k]; } }
+    const antiguo = actual && actual.v !== 2;
+    if (!actual || !antiguo || resortear) {
+      a.v = 2;
+      a.semillas = { ...(actual?.v === 2 && actual.semilla === a.semilla ? actual.semillas ?? {} : {}) };
+      if (resortear) a.semillas[resortear] = Math.floor(Math.random() * 4294967295);
+      if (!Object.keys(a.semillas).length) delete a.semillas;
+    }
     ocupado = true;
     try {
       await ed.copia('Antes del aleatorio');
       await ed.fijarReceta({ aleatorio: a });
-      avisar(previo ? 'Aleatorio actualizado' : 'Aleatorio aplicado', { deshacer: () => ed.deshacer() });
-      msg = `Hecho con la semilla ${sem}. Con la misma semilla y las mismas opciones sale lo mismo. La dificultad y las evoluciones de la receta se recalculan encima.`;
+      avisar(resortear ? `${PARTES[resortear]}: sorteado otra vez` : previo ? 'Aleatorio actualizado' : 'Aleatorio aplicado', { deshacer: () => ed.deshacer() });
+      msg = resortear ? `Sorteado otra vez: ${PARTES[resortear].toLowerCase()}${antiguo ? ' (como el aleatorio era de una versión anterior, esta vez cambia también lo demás)' : ''}. Lo demás se queda igual. La dificultad y las evoluciones de la receta se recalculan encima.` : `Hecho con la semilla ${sem}. Con la misma semilla y las mismas opciones sale lo mismo; para que salgan otros Pokémon, usa «Sortear otra vez». La dificultad y las evoluciones de la receta se recalculan encima.`;
     } catch (e) { error = e.message; }
     ocupado = false;
   }
@@ -71,14 +84,23 @@
   {/if}
   <div class="fila acciones">
     <label>Semilla<input type="number" min="0" bind:value={semilla} aria-label="Semilla del aleatorio" /></label>
-    <button class="prim" disabled={ocupado} onclick={aplicar}>{hack.hijo.receta?.aleatorio ? 'Actualizar aleatorio' : 'Hacer aleatorio'}</button>
+    <button class="prim" disabled={ocupado} onclick={() => aplicar(null)}>{hack.hijo.receta?.aleatorio ? 'Actualizar aleatorio' : 'Hacer aleatorio'}</button>
+
     {#if hack.hijo.receta?.aleatorio}<button class="sec" disabled={ocupado} onclick={quitar}>Quitar aleatorio</button>{/if}
   </div>
+  {#if hack.hijo.receta?.aleatorio}
+    {@const ra = hack.hijo.receta.aleatorio}
+    <div class="resortear"><span>Sortear otra vez solo:</span>
+      {#each Object.keys(PARTES).filter(k => ra[k]) as k (k)}<button class="sec" disabled={ocupado} onclick={() => aplicar(k)}>{PARTES[k]}</button>{/each}
+    </div>
+  {/if}
   {#if error}<p class="error">{error}</p>{/if}
   {#if msg}<p class="ok">{msg}</p>{/if}
 </details>
 
 <style>
+  .resortear { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .resortear span { font-size: 14px; color: var(--sub); }
   .azar.solo { border: 0; background: none; padding: 0; margin: 0; }
   .azar.solo > summary { display: none; }
   .azar { margin: 10px 0 4px; border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px; background: var(--card2); }

@@ -6,7 +6,7 @@
   // Pokémon iniciales y regalos (Cristal). Al cambiar un inicial se puede ajustar también al rival, que lleva
   // el inicial que tiene ventaja sobre el tuyo: sus Pokémon de la línea antigua pasan a la línea nueva, con la
   // evolución que corresponda a su nivel.
-  import { mejoresMovimientos } from '../lib/dificultad.js';
+  import { mejoresMovimientos, movsDe } from '../lib/dificultad.js';
   let { ix, ed, hack, titulo = true } = $props();
 
   const uid = Math.random().toString(36).slice(2);
@@ -50,7 +50,7 @@
       await ed.guardar('regalos', nuevo);
       let n = 0;
       if (x.inicial && rival && esp !== x.especie) {
-        const vieja = linea(x.especie), movs = new Map(ix.p.movimientos.map(m => [m.id, m]));
+        const vieja = linea(x.especie), movs = movsDe(ix.p);
         const cambiados = [];
         for (const t of ix.p.entrenadores ?? []) {
           if (!/^Rival\b/.test(t.nombre) || !t.equipo?.some(m => vieja.has(m.especie))) continue;

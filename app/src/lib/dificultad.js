@@ -1,3 +1,4 @@
+import { categoriaEfectiva, rolEspecie } from './aleatorioMovs.js';
 // Dificultad automática para los entrenadores de un hack (decisiones del usuario, 03-12-2026):
 // - Niveles: se suben un porcentaje elegible (redondeo al entero más cercano, máximo 100).
 // - Evoluciones: si con el nivel nuevo un Pokémon ya habría evolucionado subiendo de nivel, se evoluciona
@@ -49,11 +50,45 @@ function nivelesMinimos(especies) {
 }
 
 /** Los 4 mejores movimientos que aprende por nivel hasta `nivel`: hasta 3 de daño (mejor de tipos distintos) y 1 de estado */
+/** v0.91: movimientos con su categoría efectiva en el hack (`cat`: fisico/especial/estado), según la división física/especial */
+export function movsDe(p) {
+  const pm = (p.reglas?.categoria_dano ?? 'por_tipo') !== 'por_tipo';
+  const ct = new Map((p.tipos ?? []).map(t => [t.id, t.categoria]));
+  return new Map((p.movimientos ?? []).map(m => [m.id, { ...m, cat: categoriaEfectiva(m, pm, ct) }]));
+}
+// v0.91 (petición del usuario): un Pokémon físico (Ataque > At. Esp. + 15 %) solo lleva ataques físicos, uno especial solo
+// especiales; los mixtos, de los dos. Los de estado, siempre. Si no tiene ninguno de su categoría, se permiten los demás.
+const encaja = (e, m) => !m?.cat || m.cat === 'estado' || (e?.stats ? ((r => r === 'mixto' || r === m.cat)(rolEspecie(e, 15))) : true);
+const deSuCategoria = (e, ids, movs) => { const f = ids.filter(id => encaja(e, movs.get(id))); return f.length ? f : ids; };
+
+/** v0.91: cambia los ataques de la otra categoría (un físico con ataques especiales o al revés) por otros de la suya que
+ *  pueda aprender (por nivel, MT, MO o tutor); si no hay ninguno, se quedan. Los de estado no se tocan. */
+function ajustarCategoria(t, { esp, movs }) {
+  for (const m of t.equipo) {
+    const e = esp.get(m.especie);
+    if (!e?.stats || !m.movimientos?.length) continue;
+    const rol = rolEspecie(e, 15);
+    if (rol === 'mixto') continue;
+    const malo = id => { const x = movs.get(id); return x && x.cat !== 'estado' && x.cat !== rol; };
+    if (!m.movimientos.some(malo)) continue;
+    const valor = id => { const x = movs.get(id); return (x.potencia ?? 0) * ((x.precision ?? 100) / 100) * (e.tipos.includes(x.tipo) ? 1.5 : 1); };
+    const libres = aprendibles(e, m.nivel, movs, true).filter(id => { const x = movs.get(id); return x.cat === rol && !m.movimientos.includes(id) && !MO_MAPA.has(id); }).sort((a, b) => valor(b) - valor(a));
+    m.movimientos = m.movimientos.map(id => (malo(id) && libres.length ? libres.shift() : id));
+  }
+  return t;
+}
+
 export function mejoresMovimientos(e, nivel, movs, propios = []) {
   // Candidatos: lo que aprende por nivel y los movimientos que ya llevaba (MT de los líderes, por ejemplo)
   const aprende = [...new Set([...(e?.aprendizaje?.nivel ?? []).filter(([n]) => n <= nivel).map(([, m]) => m), ...propios])].filter(m => movs.has(m) && !EVITAR.has(m));
   const valor = id => { const m = movs.get(id); return (m.potencia ?? 0) * ((m.precision ?? 100) / 100) * (e.tipos.includes(m.tipo) ? 1.5 : 1); };
-  const dano = aprende.filter(id => (movs.get(id).potencia ?? 0) > 1).sort((a, b) => valor(b) - valor(a));
+  let dano = deSuCategoria(e, aprende.filter(id => (movs.get(id).potencia ?? 0) > 1), movs);
+  // si por nivel no tiene ataques de su categoría, se buscan entre sus MT, MO y tutores
+  if (dano.length && !dano.some(id => encaja(e, movs.get(id)) && movs.get(id).cat !== 'estado') && movs.get(dano[0])?.cat) {
+    const mt = [...(e?.aprendizaje?.maquinas ?? []), ...(e?.aprendizaje?.tutor ?? [])].filter(id => movs.has(id) && !EVITAR.has(id) && !MO_MAPA.has(id) && (movs.get(id).potencia ?? 0) > 1 && encaja(e, movs.get(id)));
+    if (mt.length) dano = mt;
+  }
+  dano = dano.sort((a, b) => valor(b) - valor(a));
   const estado = aprende.filter(id => !((movs.get(id).potencia ?? 0) > 1));
   const elegidos = [];
   const tipos = new Set();
@@ -74,7 +109,7 @@ export function mejoresMovimientos(e, nivel, movs, propios = []) {
  */
 export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true, semilla = 1 }) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
-  const movs = new Map(p.movimientos.map(m => [m.id, m]));
+  const movs = movsDe(p);
   const evos = evosNivel(p.especies);
   const minNivel = nivelesMinimos(p.especies);
   const subir = n => Math.min(100, Math.max(1, Math.round(n * (1 + porcentaje / 100))));
@@ -103,7 +138,7 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
   const total = e => Object.values(e?.stats ?? {}).reduce((s, x) => s + x, 0);
 
   const aux = { esp, movs, evolucionada, minNivel, candidatos, total, ids: new Set((p.objetos ?? []).map(o => o.id)) };
-  return base.map(t0 => {
+  const out = base.map(t0 => {
     const t = structuredClone(t0);
     if (!t.equipo?.length || t.sin_uso) return t;
     for (const m of t.equipo) {
@@ -144,6 +179,8 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     t.n_pokemon = t.equipo.length;
     return t;
   });
+  // v0.91: los ataques de cada Pokémon, de su categoría (con la división física/especial del hack si la tiene)
+  return out.map(t => (t.con_movimientos && !t.sin_uso ? ajustarCategoria(t, aux) : t));
 }
 
 // ---------- Jefes ampliados (v0.59, decisiones del usuario del 09-12-2026)
@@ -205,14 +242,14 @@ function aprendibles(e, nivel, movs, mt, propios = []) {
 export function movimientosJefe(e, nivel, movs, { modo = 'logicos', mt = true, potMin = 0, potMax = 0 } = {}, rnd = Math.random, propios = []) {
   const pool = aprendibles(e, nivel, movs, mt, propios);
   const pot = id => movs.get(id).potencia ?? 0;
-  const danoTodos = pool.filter(id => pot(id) > 1);
+  const danoTodos = deSuCategoria(e, pool.filter(id => pot(id) > 1), movs);
   let dano = danoTodos.filter(id => pot(id) >= potMin && (!potMax || pot(id) <= potMax));
   if (!dano.length) dano = danoTodos.filter(id => !potMax || pot(id) <= potMax);
   if (!dano.length) dano = danoTodos;
   const estado = pool.filter(id => pot(id) <= 1 && movs.get(id).categoria !== 'fisico' && movs.get(id).categoria !== 'especial');
   const stab = id => e.tipos.includes(movs.get(id).tipo);
   const valor = id => pot(id) * ((movs.get(id).precision ?? 100) / 100) * (stab(id) ? 1.5 : 1) * (PESO[id] ?? 1);
-  const fisico = (e?.stats?.ataque ?? 0) >= (e?.stats?.at_esp ?? 0);
+  const fisico = (e?.stats?.ataque ?? 0) >= (e?.stats?.at_esp ?? 0); // para elegir el de estado útil
   // Maldición solo para los que no son de tipo Fantasma (en ellos resta PS)
   // (y solo para los lentos: baja la Velocidad)
   const ESTADO_BUENO = (fisico ? ESTADO_FIS : ESTADO_ESP).filter(id => id !== 'curse' || (!e.tipos.includes('ghost') && (e?.stats?.velocidad ?? 100) < 70));

@@ -7,7 +7,7 @@
 //   entrenadores con el mismo nombre (el rival, por ejemplo) usan el mismo cambio en todos sus combates.
 //   Si también cambian los iniciales, el rival lleva la línea del inicial nuevo que corresponda.
 // Todo parte de los datos originales y usa una semilla: con la misma semilla sale lo mismo.
-import { LEGENDARIOS, mejoresMovimientos } from './dificultad.js';
+import { LEGENDARIOS, mejoresMovimientos, movsDe } from './dificultad.js';
 
 /** Generador con semilla (mulberry32) */
 export function generador(semilla) {
@@ -69,7 +69,7 @@ const JEFE_TIPO = /^(Líder|Alto Mando|Campeón|Campeona)\b/;
 /** Entrenadores; `iniciales`: Map especie original -> especie nueva (si también se cambian) */
 export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null } = {}) {
   const ctx = preparar(p);
-  const movs = new Map(p.movimientos.map(m => [m.id, m]));
+  const movs = movsDe(p);
   const porNombre = new Map();
   // Línea de cada inicial original -> inicial nuevo
   const lineas = iniciales ? [...iniciales].map(([de, a]) => [linea(ctx, de), a]) : [];
@@ -120,7 +120,7 @@ export function azarRegalos(p, regalos, rnd) {
 /** Solo el rival: sus Pokémon de la línea de cada inicial antiguo pasan a la línea del nuevo (según su nivel) */
 export function rivalConIniciales(p, entrenadores, iniciales) {
   const ctx = preparar(p);
-  const movs = new Map(p.movimientos.map(m => [m.id, m]));
+  const movs = movsDe(p);
   const lineas = [...iniciales].filter(([de, a]) => de !== a).map(([de, a]) => [linea(ctx, de), a]);
   return entrenadores.filter(t => /^Rival\b/.test(t.nombre) && t.equipo?.some(m => lineas.some(([s]) => s.has(m.especie)))).map(t0 => {
     const t = structuredClone(t0);
