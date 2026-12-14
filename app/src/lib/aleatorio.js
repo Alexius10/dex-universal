@@ -87,7 +87,7 @@ export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null } = {}
     // v0.86: en los equipos, ningún Pokémon repetido (también si el original repetía): cada repetición tiene su propia
     // sustitución y no puede coincidir con otro del equipo
     // v0.87: también en los entrenadores normales
-    const jefe = true, enEquipo = new Set(), vistos = new Map();
+    const jefe = true, enEquipo = new Set(), vistos = new Map(), estadoEquipo = new Set();
     for (const m of t.equipo) {
       const l = lineas.find(([s]) => s.has(m.especie));
       if (l) m.especie = evolucionada(ctx, l[1], m.nivel);
@@ -100,7 +100,7 @@ export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null } = {}
       }
       else { if (!mapa.has(m.especie)) mapa.set(m.especie, parecida(ctx, m.especie, rnd, { tipo })); m.especie = mapa.get(m.especie); }
       enEquipo.add(m.especie);
-      if (t.con_movimientos) m.movimientos = mejoresMovimientos(ctx.esp.get(m.especie), m.nivel, movs);
+      if (t.con_movimientos) m.movimientos = mejoresMovimientos(ctx.esp.get(m.especie), m.nivel, movs, [], { enEquipo: estadoEquipo });
     }
     return t;
   });

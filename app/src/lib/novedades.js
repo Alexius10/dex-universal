@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v0.92', 'Menos movimientos de estado en los entrenadores: más o menos la mitad de sus Pokémon lleva uno, nunca se repite dentro del mismo equipo y Tóxico sale mucho menos (como mucho uno por equipo).'],
   ['v0.91', 'Los entrenadores eligen ataques de su categoría: un Pokémon físico, ataques físicos y de estado; uno especial, especiales y de estado (con la división física/especial si la usas). El aleatorio y la dificultad tienen en cuenta tus cambios a mano. Nuevo «Sortear otra vez solo…» en el Aleatorio.'],
   ['v0.90', 'Cristal: nueva sección «Combates fijos y premios» para cambiar Sudowoodo, Lapras, Snorlax, los legendarios, Raikou y Entei, los premios del Casino y los intercambios con personajes. También en el Aleatorio (los legendarios se cambian entre ellos).'],
   ['v0.89', 'Cristal: nueva mejora «Celebi (GS Ball)». La GS Ball está en la mochila desde el principio; se la enseñas a Kurt y, cuando te la devuelve, puedes ir a por Celebi al santuario del Encinar.'],

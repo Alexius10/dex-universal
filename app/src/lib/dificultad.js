@@ -78,7 +78,24 @@ function ajustarCategoria(t, { esp, movs }) {
   return t;
 }
 
-export function mejoresMovimientos(e, nivel, movs, propios = []) {
+// v0.92 (petición del usuario): no todos llevan un movimiento de estado y no se repiten en el equipo. Más o menos la
+// mitad de los Pokémon lleva uno (más si tiene pocos ataques), ninguno se repite dentro de un mismo equipo y Tóxico
+// sale mucho menos que los demás (casi todos lo aprenden por MT y acababa en medio Alto Mando).
+const PESO_ESTADO = { toxic: 0.25, 'double-team': 0.8, 'confuse-ray': 0.8 };
+function elegirEstado(opciones, nDano, rnd, enEquipo) {
+  const c = opciones.filter(id => !enEquipo?.has(id));
+  if (!c.length) return null;
+  const prob = nDano >= 3 ? 0.45 : nDano === 2 ? 0.75 : 1;
+  if (rnd() >= prob) return null;
+  const tot = c.reduce((t, id) => t + (PESO_ESTADO[id] ?? 1), 0);
+  let x = rnd() * tot;
+  for (const id of c) { x -= PESO_ESTADO[id] ?? 1; if (x < 0) return id; }
+  return c[c.length - 1];
+}
+// Azar determinista para quien no lo trae (misma especie y nivel → mismo resultado)
+const azarDe = (e, nivel) => azar([...(e?.id ?? '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, nivel * 2654435761 >>> 0));
+
+export function mejoresMovimientos(e, nivel, movs, propios = [], { rnd = null, enEquipo = null } = {}) {
   // Candidatos: lo que aprende por nivel y los movimientos que ya llevaba (MT de los líderes, por ejemplo)
   const aprende = [...new Set([...(e?.aprendizaje?.nivel ?? []).filter(([n]) => n <= nivel).map(([, m]) => m), ...propios])].filter(m => movs.has(m) && !EVITAR.has(m));
   const valor = id => { const m = movs.get(id); return (m.potencia ?? 0) * ((m.precision ?? 100) / 100) * (e.tipos.includes(m.tipo) ? 1.5 : 1); };
@@ -94,10 +111,12 @@ export function mejoresMovimientos(e, nivel, movs, propios = []) {
   const tipos = new Set();
   for (const id of dano) if (elegidos.length < 3 && !tipos.has(movs.get(id).tipo)) { elegidos.push(id); tipos.add(movs.get(id).tipo); }
   for (const id of dano) if (elegidos.length < 3 && !elegidos.includes(id)) elegidos.push(id);
-  // El de estado: el último que aprende (suele ser el mejor de su línea)
-  if (estado.length) elegidos.push(estado[estado.length - 1]);
+  // De estado: no siempre, sin repetir en el equipo (v0.92); entre los últimos que aprende (suelen ser los mejores)
+  const s = elegirEstado(estado.slice(-3), dano.length, rnd ?? azarDe(e, nivel), enEquipo);
+  if (s) { elegidos.push(s); enEquipo?.add(s); }
   for (const id of dano) if (elegidos.length < 4 && !elegidos.includes(id)) elegidos.push(id);
-  for (const id of [...estado].reverse()) if (elegidos.length < 4 && !elegidos.includes(id)) elegidos.push(id);
+  // solo si no tiene ataques suficientes, más de estado
+  for (const id of [...estado].reverse()) if (elegidos.length < Math.min(4, 1 + dano.length) && !elegidos.includes(id) && !enEquipo?.has(id)) { elegidos.push(id); enEquipo?.add(id); }
   if (!elegidos.length) return [...propios, ...(e?.aprendizaje?.nivel ?? []).map(([, m]) => m)].filter(m => movs.has(m)).slice(0, 1);
   return elegidos.slice(0, 4);
 }
@@ -154,7 +173,7 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     if (jefes && typeof jefes === 'object' && tramoJefe(t) != null) return reforzarJefe(p, t, jefes, semilla, aux);
     if (!jefes || !esJefe(t) || typeof jefes === 'object') {
       // Los que cambiaron de especie necesitan movimientos propios si el entrenador los lleva
-      if (t.con_movimientos) t.equipo.forEach((m, i) => { if (antes[i] !== m.especie) m.movimientos = mejoresMovimientos(esp.get(m.especie), m.nivel, movs, []); });
+      if (t.con_movimientos) { const enEquipo = new Set(t.equipo.flatMap((m, i) => (antes[i] === m.especie ? m.movimientos ?? [] : []))); t.equipo.forEach((m, i) => { if (antes[i] !== m.especie) m.movimientos = mejoresMovimientos(esp.get(m.especie), m.nivel, movs, [], { enEquipo }); }); }
       t.n_pokemon = t.equipo.length;
       return t;
     }
@@ -175,7 +194,7 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     }
     // Movimientos elegidos para todo el equipo
     t.con_movimientos = true;
-    t.equipo.forEach((m, i) => { m.movimientos = mejoresMovimientos(esp.get(m.especie), m.nivel, movs, t0.con_movimientos && antes[i] === m.especie ? t0.equipo[i]?.movimientos ?? [] : []); });
+    { const enEquipo = new Set(); t.equipo.forEach((m, i) => { m.movimientos = mejoresMovimientos(esp.get(m.especie), m.nivel, movs, t0.con_movimientos && antes[i] === m.especie ? t0.equipo[i]?.movimientos ?? [] : [], { enEquipo }); }); }
     t.n_pokemon = t.equipo.length;
     return t;
   });
@@ -239,7 +258,7 @@ function aprendibles(e, nivel, movs, mt, propios = []) {
 }
 
 /** 4 movimientos para un Pokémon de jefe según el tramo */
-export function movimientosJefe(e, nivel, movs, { modo = 'logicos', mt = true, potMin = 0, potMax = 0 } = {}, rnd = Math.random, propios = []) {
+export function movimientosJefe(e, nivel, movs, { modo = 'logicos', mt = true, potMin = 0, potMax = 0 } = {}, rnd = Math.random, propios = [], enEquipo = null) {
   const pool = aprendibles(e, nivel, movs, mt, propios);
   const pot = id => movs.get(id).potencia ?? 0;
   const danoTodos = deSuCategoria(e, pool.filter(id => pot(id) > 1), movs);
@@ -259,7 +278,8 @@ export function movimientosJefe(e, nivel, movs, { modo = 'logicos', mt = true, p
     const st = d.find(stab);
     if (st) { elegidos.push(st); tipos.add(movs.get(st).tipo); }
     for (const id of d) if (elegidos.length < 3 && !elegidos.includes(id)) elegidos.push(id);
-    if (s.length && (elegidos.length < 3 || rnd() < 0.5)) elegidos.push(s[0]);
+    const se = s.find(id => !enEquipo?.has(id));
+    if (se && (elegidos.length < 3 || rnd() < 0.4)) { elegidos.push(se); enEquipo?.add(se); }
     for (const id of [...d, ...s]) if (elegidos.length < 4 && !elegidos.includes(id)) elegidos.push(id);
   } else {
     // Para cada hueco, entre los ataques casi tan buenos como el mejor (88 % o más) se elige al azar: así no llevan todos lo mismo
@@ -272,10 +292,11 @@ export function movimientosJefe(e, nivel, movs, { modo = 'logicos', mt = true, p
       elegidos.push(id); tipos.add(movs.get(id).tipo);
     }
     // un movimiento de estado solo si es de los útiles; si no, otro ataque
-    const utiles = ESTADO_BUENO.filter(id => estado.includes(id)).slice(0, 3);
-    const s = utiles.length ? utiles[Math.floor(rnd() * utiles.length)] : null;
-    if (s) elegidos.push(s);
-    for (const id of [...d, ...estado]) if (elegidos.length < 4 && !elegidos.includes(id)) elegidos.push(id);
+    const utiles = ESTADO_BUENO.filter(id => estado.includes(id));
+    const s = elegirEstado(utiles, elegidos.length, rnd, enEquipo);
+    if (s) { elegidos.push(s); enEquipo?.add(s); }
+    for (const id of d) if (elegidos.length < 4 && !elegidos.includes(id)) elegidos.push(id);
+    for (const id of estado) if (elegidos.length < 4 && !elegidos.includes(id) && !enEquipo?.has(id) && elegidos.length < 1 + d.length) { elegidos.push(id); enEquipo?.add(id); }
   }
   return elegidos.length ? elegidos.slice(0, 4) : pool.slice(0, 1);
 }
@@ -381,10 +402,11 @@ export function reforzarJefe(p, t0, cfg, semilla, aux) {
   const original = cfg.movimientos === 'originales';
   if (!original || t0.con_movimientos || t.equipo.some(m => !t0.equipo.some(o => o.especie === m.especie))) {
     t.con_movimientos = true;
+    const enEquipo = new Set();
     t.equipo.forEach(m => {
       const j = t0.equipo.findIndex(o => o.especie === m.especie);
       const tenia = j >= 0 && t0.con_movimientos ? t0.equipo[j].movimientos ?? [] : [];
-      m.movimientos = original && tenia.length ? tenia : movimientosJefe(esp.get(m.especie), m.nivel, movs, { modo: original ? 'logicos' : cfg.movimientos, mt: cfg.mt, potMin: tr.potMin, potMax: tr.potMax }, rnd, j >= 0 ? propios[j] ?? [] : []);
+      m.movimientos = original && tenia.length ? tenia : movimientosJefe(esp.get(m.especie), m.nivel, movs, { modo: original ? 'logicos' : cfg.movimientos, mt: cfg.mt, potMin: tr.potMin, potMax: tr.potMax }, rnd, j >= 0 ? propios[j] ?? [] : [], enEquipo);
     });
   }
   // Objetos
