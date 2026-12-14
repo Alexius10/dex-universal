@@ -13,7 +13,7 @@ import { sinIntercambio } from './evoluciones.js';
 
 /**
  * p: paquete actual del hack (resuelto); base: juego base; fuentes: datos recientes (o null si no se actualiza);
- * o: { regMov, regEsp, salv, ent, reg, movs, evo, perfil, semilla, mejoras: { limite, caramelo, repelente, correr, mt, texto, obediencia, botiquin, mo } }
+ * o: { regMov, regEsp, salv, ent, reg, movs, evo, perfil, semilla, mejoras: { limite, caramelo, repelente, correr, mt, texto, obediencia, botiquin, mo, recordador } }
  * Devuelve { porSeccion, reglas, fragua, resumen }
  */
 export function calcularHackRapido(p0, base, fuentes, o) {
@@ -125,6 +125,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
     if (mj.texto) pc.texto = true;
     if (mj.obediencia) pc.obediencia = true;
     if (mj.mo) pc.mo = true;
+    if (mj.recordador) pc.recordador = p0.reglas?.parches_cristal?.recordador ?? { tipo: 'gratis' }; // v0.97
     if (mj.botiquin) {
       p.objetos_mapa = p.objetos_mapa ?? structuredClone(base.objetos_mapa ?? []);
       if (!toca.has('objetos_mapa')) p.objetos_mapa = structuredClone(base.objetos_mapa ?? []);
@@ -139,7 +140,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
     }
     if (p0.reglas?.parches_cristal?.gsball) pc.gsball = true; // no es opción del Hack rápido: se conserva
     reglas.parches_cristal = pc;
-    resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr con B', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Centro Pokémon portátil', mj.mo && 'MO sin enseñarlas'].filter(Boolean).join(', ')}`);
+    resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr con B', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Centro Pokémon portátil', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos'].filter(Boolean).join(', ')}`);
   }
   if (quitarMejoras) reglas.parches_cristal = null;
   const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));

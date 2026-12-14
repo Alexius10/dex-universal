@@ -11,6 +11,7 @@ import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
 import { localizarMochila2, escribirMochila2, localizarCorrer2, leerCorrer2, escribirCorrer2, localizarMT2, leerMT2, escribirMT2, localizarAtributos2, leerJefes2, escribirJefes2, localizarTexto2, leerTexto2, escribirTexto2, localizarObediencia2, leerObediencia2, escribirObediencia2, localizarBotiquin2, leerBotiquin2, escribirBotiquin2, localizarMO2, leerMO2, escribirMO2 } from './mejoras2.js';
 import { localizarRepelente2, leerRepelente2, escribirRepelente2 } from './repelente2.js';
+import { localizarRecordador2, leerRecordador2, escribirRecordador2, RECORDADOR_IDX } from './recordador2.js';
 import { localizarNivelMax2, leerNivelMax2, escribirNivelMax2, carameloInfinito2 } from './nivelmax2.js';
 import { calcularHitos, HITOS_CRISTAL } from '../nivelmax.js';
 
@@ -30,6 +31,10 @@ function tablaCar(gen) {
 }
 const texto = (d, o, car, max = 30) => { let s = ''; for (let i = o; i < o + max && d[i] !== 0x50; i++) { if (d[i] === 0x54) s += 'POKé'; else s += car.get(d[i]) ?? ''; } return s; };
 const BOTIQUIN_IDX = 0x19;
+// Textos en castellano de Cristal (v0.97): letras, acentos y signos de la versión española. \n = línea 2, \v = sigue
+const ES_TXT = new Map([[' ', 0x7f], ['á', 0xcf], ['é', 0xea], ['í', 0xd1], ['ó', 0xd4], ['ú', 0xd5], ['ñ', 0xd2], ['ü', 0xc5], ['Á', 0xbf], ['É', 0xc7], ['Í', 0xc9], ['Ó', 0xcc], ['Ú', 0xce], ['Ñ', 0xca],
+  ['¿', 0xe4], ['¡', 0xe5], ['¥', 0xf0], ['.', 0xe8], [',', 0xf4], ['?', 0xe6], ['!', 0xe7], ['-', 0xe3], ['(', 0x9a], [')', 0x9b], [':', 0x9c], ['\n', 0x4f], ['\v', 0x55]]);
+const textoES = s => [0x00, ...[...s].map(c => ES_TXT.get(c) ?? (/[A-Z]/.test(c) ? 0x80 + c.charCodeAt(0) - 65 : /[a-z]/.test(c) ? 0xa0 + c.charCodeAt(0) - 97 : /[0-9]/.test(c) ? 0xf6 + +c : 0x7f))];
 const codificar = (s, car) => { const inv = new Map([...car].map(([k, v]) => [v, k])); return [...s].map(c => inv.get(c) ?? 0x7f); };
 // Nombre para la ROM (v0.47): en mayúsculas, como los originales; error si lleva letras que el juego no tiene o es muy largo
 function nombreROM(nombre, car, max) {
@@ -243,11 +248,12 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
     if (jf) { reglas.jefes_cristal = jf; avisos.push(`Esta ROM ya lleva ${[jf.ia && 'la IA mejorada de los jefes', jf.curas && 'más curas para los jefes'].filter(Boolean).join(' y ')}.`); }
     const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d), cor = leerCorrer2(d), mt = leerMT2(d), tx = leerTexto2(d), ob = leerObediencia2(d), bt = leerBotiquin2(d), mo = leerMO2(d);
     const gs = !!localizarMochila2(d)?.clave.ya.includes(0x73); // v0.89: GS Ball en la mochila al empezar
-    if (nm || car || rep || cor || mt || tx || ob || bt || mo || gs) {
+    const rc = leerRecordador2(d); // v0.97
+    if (nm || car || rep || cor || mt || tx || ob || bt || mo || gs || rc) {
       const topes = {};
       for (const h of nm?.hitos ?? []) { const x = HITOS_CRISTAL.find(y => y.tipo === h.tipo && y.numero === h.numero); if (x) topes[x.id] = h.tope; }
-      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}), ...(tx ? { texto: true } : {}), ...(ob ? { obediencia: true } : {}), ...(bt ? { botiquin: true } : {}), ...(mo ? { mo: true } : {}), ...(gs ? { gsball: true } : {}) };
-      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables', tx && 'el texto rápido por defecto', ob && 'la obediencia total', bt && 'el Botiquín (Centro Pokémon portátil)', mo && 'las MO sin enseñarlas', gs && 'la GS Ball en la mochila (Celebi)'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
+      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}), ...(tx ? { texto: true } : {}), ...(ob ? { obediencia: true } : {}), ...(bt ? { botiquin: true } : {}), ...(mo ? { mo: true } : {}), ...(gs ? { gsball: true } : {}), ...(rc ? { recordador: rc } : {}) };
+      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables', tx && 'el texto rápido por defecto', ob && 'la obediencia total', bt && 'el Botiquín (Centro Pokémon portátil)', mo && 'las MO sin enseñarlas', gs && 'la GS Ball en la mochila (Celebi)', rc && 'el recordador de movimientos'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
     }
   }
   if (divEsp) {
@@ -327,6 +333,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   const attrs = cristal ? atributosObjetos2(d) : null;
   const objExtra = {};
   const idObjX = k => idObj(k) ?? (cristal && nombresObj[k - 1] && nombresObj[k - 1] !== '?????' ? (objExtra[k] = `objeto-cristal-${k}`) : null);
+  { const rc = reglas.parches_cristal?.recordador; if (rc?.tipo === 'objeto' && typeof rc.objeto === 'number') rc.objeto = idObjX(rc.objeto) ?? null; }
   nombresObj.forEach((n, k) => { const idO = idObjX(k + 1); if (idO && n && n !== '?????' && !objetos.some(x => x.id === idO)) objetos.push({ id: idO, nombre: propio(n), categoria: oficial.objetos?.find(x => x.id === idO)?.categoria ?? null, descripcion: oficial.objetos?.find(x => x.id === idO)?.descripcion ?? '', ...(attrs?.get(k + 1) ?? {}) }); });
   avisos.push(`${gen}.ª generación: la tabla de tipos, los efectos y las descripciones se toman del juego oficial.`);
   // Pokémon salvajes (por ahora, solo Cristal: es el único comprobado). En los nombres de lugar, 0x1F es un salto de línea.
@@ -662,12 +669,48 @@ export function escribirGB(buffer, base, editado) {
         cambios.push(`Botiquín (Centro Pokémon portátil): objeto clave que cura a todo el equipo fuera de combate, sin gastarse${ok ? '' : ' (no se pudo cambiar su nombre en la ROM)'}`);
       }
     } else if (pb?.botiquin && pc && !pc.botiquin) noAplicados.push('Botiquín: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
+    // Recordador de movimientos (v0.97): objeto 0x2D → objeto clave «MEMORIA»; coste opcional (gratis, dinero u objeto)
+    if (pc?.recordador && !pb?.recordador) {
+      const lr = familiaGB(g).fam === 'cristal' ? localizarRecordador2(d) : null;
+      const rc = pc.recordador;
+      if (familiaGB(g).fam !== 'cristal') noAplicados.push('Recordador de movimientos: por ahora solo en Cristal.');
+      else if (!lr) noAplicados.push('Recordador de movimientos: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
+      else {
+        const tipo = rc.tipo === 'dinero' || rc.tipo === 'objeto' ? rc.tipo : 'gratis';
+        const objIx = tipo === 'objeto' ? iObj.get(rc.objeto) : null;
+        const nomObj = tipo === 'objeto' ? (base.objetos.find(x => x.id === rc.objeto)?.nombre ?? '').toUpperCase() : '';
+        if (tipo === 'objeto' && (objIx == null || !nomObj)) noAplicados.push('Recordador de movimientos: el objeto elegido como pago no existe en este juego.');
+        else {
+          const cant = Math.max(1, Math.min(999999, Math.round(+rc.cantidad || 500)));
+          const T = textoES;
+          const nada = [0x01, 0x73, 0xd0, ...T('\nno tiene nada que\vrecordar.'), 0x58];
+          const desc = [...T('Vuelve a enseñar\vun movimiento.').slice(1).map(x => (x === 0x55 ? 0x4e : x)), 0x50];
+          const que = [...T('¿Qué movimiento\nquieres recordar?'), 0x57];
+          const coste = tipo === 'dinero' ? [...T(`Recordar un\nmovimiento cuesta\v${cant}¥.`), 0x58] : [...T(`Recordar un\nmovimiento cuesta\v1 ${nomObj}.`), 0x58];
+          const falta = tipo === 'dinero' ? [...T('No tienes dinero\nsuficiente.'), 0x58] : [...T(`No tienes\n${nomObj}.`), 0x58];
+          // nombre del objeto en la lista de nombres (sitio de TERU-SAMA, rellenado con espacios)
+          let ok = o.nombresObj >= 0;
+          if (ok) {
+            let q = o.nombresObj;
+            for (let k = 0; k < RECORDADOR_IDX - 1; k++) { while (d[q] !== 0x50) q++; q++; }
+            let e = q; while (d[e] !== 0x50) e++;
+            const nuevo = codificar('MEMORIA', car);
+            if (nuevo.length <= e - q) poner(q, [...nuevo, ...Array(e - q - nuevo.length).fill(0x7f)]); else ok = false;
+          }
+          try {
+            escribirRecordador2(d, lr, tipo === 'dinero' ? { tipo, cantidad: cant } : tipo === 'objeto' ? { tipo, objeto: objIx } : { tipo }, { nada, que, coste, falta, desc }, poner, reservar);
+            cambios.push(`Recordador de movimientos: objeto clave «MEMORIA» que enseña de nuevo un movimiento por nivel (${tipo === 'dinero' ? `${cant} ¥ cada vez` : tipo === 'objeto' ? `cuesta 1 ${base.objetos.find(x => x.id === rc.objeto)?.nombre}` : 'gratis'})${ok ? '' : ' (no se pudo cambiar su nombre en la ROM)'}`);
+          } catch (e) { noAplicados.push(`Recordador de movimientos: ${e.message}.`); }
+        }
+      }
+    } else if (pb?.recordador && pc && !pc.recordador) noAplicados.push('Recordador de movimientos: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
+    else if (pb?.recordador && pc?.recordador && JSON.stringify(pb.recordador) !== JSON.stringify(pc.recordador)) noAplicados.push('Recordador de movimientos: la ROM base ya lo lleva con otro coste y no se puede cambiar.');
     // v0.82: el Repelente infinito y el Botiquín, en el bolsillo de objetos clave al empezar partida nueva;
     // v0.84: el Caramelo Raro infinito, en el bolsillo de objetos (1 basta: no se gasta)
-    if (familiaGB(g).fam === 'cristal' && (pc?.repelente || pc?.botiquin || pc?.caramelo || pc?.gsball)) {
+    if (familiaGB(g).fam === 'cristal' && (pc?.repelente || pc?.botiquin || pc?.caramelo || pc?.gsball || pc?.recordador)) {
       const lm = localizarMochila2(d);
-      const quiero = { clave: [...(pc.repelente ? [0x14] : []), ...(pc.botiquin ? [BOTIQUIN_IDX] : []), ...(pc.gsball ? [0x73] : [])], objetos: pc.caramelo ? [[0x20, 1]] : [] };
-      const NOM = { 0x14: 'Repelente', [BOTIQUIN_IDX]: 'Botiquín', 0x20: 'Caramelo Raro', 0x73: 'GS Ball' };
+      const quiero = { clave: [...(pc.repelente ? [0x14] : []), ...(pc.botiquin ? [BOTIQUIN_IDX] : []), ...(pc.gsball ? [0x73] : []), ...(pc.recordador && (localizarRecordador2(d)?.parcheado) ? [RECORDADOR_IDX] : [])], objetos: pc.caramelo ? [[0x20, 1]] : [] };
+      const NOM = { 0x14: 'Repelente', [BOTIQUIN_IDX]: 'Botiquín', 0x20: 'Caramelo Raro', 0x73: 'GS Ball', [RECORDADOR_IDX]: 'Memoria (recordador)' };
       if (!lm) noAplicados.push('Objetos en la mochila al empezar: no se reconoce el código de partida nueva (¿no es una copia limpia de Cristal?). Tendrás que conseguirlos en el juego.');
       else { const n = escribirMochila2(d, lm, quiero, poner, reservar); if (n.length) cambios.push(`Partida nueva: ${n.map(x => NOM[x]).join(', ').replace(/, ([^,]*)$/, ' y $1')} ya en la mochila (hay que empezar partida nueva)`); }
     }

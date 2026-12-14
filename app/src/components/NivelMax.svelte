@@ -24,7 +24,8 @@
     if (!nuevo.botiquin) delete nuevo.botiquin;
     if (!nuevo.mo) delete nuevo.mo;
     if (!nuevo.gsball) delete nuevo.gsball;
-    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !nuevo.obediencia && !nuevo.botiquin && !nuevo.mo && !nuevo.gsball && !Object.keys(nuevo.topes).length && nuevo.final == null;
+    if (!nuevo.recordador) delete nuevo.recordador;
+    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !nuevo.obediencia && !nuevo.botiquin && !nuevo.mo && !nuevo.gsball && !nuevo.recordador && !Object.keys(nuevo.topes).length && nuevo.final == null;
     try { await ed.reglaYDatos('parches_cristal', vacio ? null : nuevo, datos, restaurar); return true; } catch (e) { error = e.message; return false; }
   }
 
@@ -73,6 +74,22 @@
     }
   }
 
+  // Recordador de movimientos (v0.97): coste a elegir (gratis, dinero u objeto); se cobra solo si aprende el movimiento
+  const PAGOS = ['pearl', 'big-pearl', 'nugget', 'tiny-mushroom', 'big-mushroom', 'stardust', 'star-piece'];
+  const pagos = $derived(PAGOS.map(id => ix.p.objetos?.find(o => o.id === id)).filter(Boolean));
+  const rec = $derived(cfg.recordador ?? null);
+  function recordador(cambio) {
+    const actual = rec ?? { tipo: 'gratis' };
+    let n = cambio === false ? null : { ...actual, ...cambio };
+    if (n) {
+      if (n.tipo === 'dinero') n = { tipo: 'dinero', cantidad: Math.max(1, Math.min(99999, Math.round(Number(n.cantidad) || 500))) };
+      else if (n.tipo === 'objeto') n = { tipo: 'objeto', objeto: pagos.some(o => o.id === n.objeto) ? n.objeto : pagos[0]?.id };
+      else n = { tipo: 'gratis' };
+      if (n.tipo === 'objeto' && !n.objeto) { error = 'No hay objetos de pago en este juego.'; return; }
+    }
+    poner({ recordador: n });
+  }
+
   // Dos modos (v0.56): automático (topes = nivel más alto del equipo de cada combate, no se editan) o personalizado
   // (se guardan todos los topes y ya no cambian solos)
   const personal = $derived(Object.keys(cfg.topes ?? {}).length > 0 || cfg.final != null);
@@ -115,6 +132,18 @@
     <span><b>Centro Pokémon portátil</b><small>{enBase.botiquin ? 'La ROM base ya lo lleva.' : 'Un objeto clave nuevo, el Botiquín: al usarlo fuera de combate cura a todo el equipo, sin gastarse (se puede registrar en SELECT). Está en la mochila desde el principio de la partida.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.mo} disabled={!!enBase.mo} onchange={e => poner({ mo: e.currentTarget.checked })} />
     <span><b>MO sin enseñarlas</b><small>{enBase.mo ? 'La ROM base ya lo lleva.' : 'Corte, Surf, Fuerza, Remolino, Cascada, Golpe Roca y Golpe Cabeza se usan en el mapa si algún Pokémon del equipo puede aprenderlos, aunque no los sepa (con su medalla, como siempre). Vuelo y Destello hay que enseñarlos.'}</small></span></label>
+  <label class="op"><input type="checkbox" checked={!!cfg.recordador} disabled={!!enBase.recordador} onchange={e => recordador(e.currentTarget.checked ? {} : false)} />
+    <span><b>Recordador de movimientos</b><small>{enBase.recordador ? 'La ROM base ya lo lleva.' : 'Un objeto clave nuevo, la Memoria: al usarlo eliges un Pokémon del equipo y uno de los movimientos que ya podría haber aprendido por nivel y no sabe. Está en la mochila desde el principio de la partida.'}</small></span></label>
+  {#if cfg.recordador && !enBase.recordador}
+    <div class="rec-coste" role="radiogroup" aria-label="Coste del recordador">
+      <label><input type="radio" name="rec-coste" checked={rec.tipo === 'gratis'} onchange={() => recordador({ tipo: 'gratis' })} /> Gratis</label>
+      <label><input type="radio" name="rec-coste" checked={rec.tipo === 'dinero'} onchange={() => recordador({ tipo: 'dinero', cantidad: rec.cantidad ?? 500 })} /> Dinero</label>
+      {#if rec.tipo === 'dinero'}<label class="num">¥ por movimiento <input type="number" min="1" max="99999" step="100" inputmode="numeric" value={rec.cantidad} onchange={e => recordador({ tipo: 'dinero', cantidad: e.currentTarget.value })} /></label>{/if}
+      {#if pagos.length}<label><input type="radio" name="rec-coste" checked={rec.tipo === 'objeto'} onchange={() => recordador({ tipo: 'objeto', objeto: rec.objeto ?? pagos[0].id })} /> Un objeto</label>{/if}
+      {#if rec.tipo === 'objeto'}<label class="num">Objeto <select value={rec.objeto} onchange={e => recordador({ tipo: 'objeto', objeto: e.currentTarget.value })}>{#each pagos as o (o.id)}<option value={o.id}>{o.nombre}</option>{/each}</select></label>{/if}
+      <small>Solo se cobra si el Pokémon aprende el movimiento.</small>
+    </div>
+  {/if}
   <label class="op"><input type="checkbox" checked={!!cfg.gsball} disabled={!!enBase.gsball} onchange={e => poner({ gsball: e.currentTarget.checked })} />
     <span><b>Celebi (GS Ball)</b><small>{enBase.gsball ? 'La ROM base ya lo lleva.' : 'La GS Ball, que en este cartucho solo daba un evento ya imposible, está en la mochila desde el principio. Cuando Kurt te haga las Poké Balls, enséñasela: se la queda un día y, al devolvértela, puedes ir con ella al santuario del Encinar a por Celebi (nivel 30).'}</small></span></label>
 </div>
@@ -180,4 +209,8 @@
   .modos button small { color: var(--sub); font-size: 12.5px; line-height: 1.35; font-weight: 400; }
   .modos button.on { border-color: var(--red); background: var(--hundido); box-shadow: inset 0 0 0 1px var(--red); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .rec-coste { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: -4px 0 8px 34px; font-size: 0.92em; }
+  .rec-coste label { display: inline-flex; gap: 6px; align-items: center; }
+  .rec-coste input[type='number'] { width: 7em; }
+  .rec-coste small { flex-basis: 100%; opacity: 0.75; }
 </style>

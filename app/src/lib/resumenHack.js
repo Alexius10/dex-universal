@@ -1,5 +1,5 @@
 // Resumen corto del hack para el inicio y la pantalla Generar (v0.72)
-const MEJ = [['limite', 'Límite de nivel'], ['caramelo', 'Caramelo Raro infinito'], ['repelente', 'Repelente infinito'], ['correr', 'Correr con B'], ['mt', 'MT reutilizables'], ['texto', 'Texto rápido'], ['obediencia', 'Obediencia total'], ['botiquin', 'Botiquín'], ['mo', 'MO sin enseñarlas'], ['gsball', 'Celebi (GS Ball)']];
+const MEJ = [['limite', 'Límite de nivel'], ['caramelo', 'Caramelo Raro infinito'], ['repelente', 'Repelente infinito'], ['correr', 'Correr con B'], ['mt', 'MT reutilizables'], ['texto', 'Texto rápido'], ['obediencia', 'Obediencia total'], ['botiquin', 'Botiquín'], ['mo', 'MO sin enseñarlas'], ['gsball', 'Celebi (GS Ball)'], ['recordador', 'Recordador de movimientos']];
 const PERF = { normal: 'Normal', dificil: 'Difícil', muy_dificil: 'Muy difícil', personal: 'Personalizada' };
 
 export function resumenHack(hack, reglas) {

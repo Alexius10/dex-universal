@@ -8,6 +8,8 @@ const MEJORAS = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'ob
 const PERFILES = ['normal', 'dificil', 'muy_dificil', 'propio'];
 // v0.94: opciones nuevas, en los bits siguientes (los códigos anteriores las tienen a 0)
 const EXTRA = ['libre'];
+// v0.97: mejoras nuevas, detrás de las opciones nuevas
+const MEJORAS2 = ['recordador'];
 const JUEGOS = { cristal: 'C' };
 
 const b64 = t => btoa(unescape(encodeURIComponent(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -37,6 +39,7 @@ export function crearCodigo(juego, o, propio = null) {
   CASILLAS.forEach((k, i) => { if (o[k]) bits |= 1 << i; });
   MEJORAS.forEach((k, i) => { if (o.mejoras?.[k]) bits |= 1 << (CASILLAS.length + i); });
   EXTRA.forEach((k, i) => { if (o[k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + i); });
+  MEJORAS2.forEach((k, i) => { if (o.mejoras?.[k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + i); });
   const pf = o.perfil?.startsWith('propio:') ? 3 : PERFILES.indexOf(o.perfil);
   if (pf < 0) throw new Error('Perfil de dificultad desconocido.');
   const partes = ['FR1', j, bits.toString(36), String(pf), (o.semilla >>> 0).toString(36)];
@@ -64,6 +67,7 @@ export function leerCodigo(texto) {
   CASILLAS.forEach((k, i) => { o[k] = !!(bits & (1 << i)); });
   MEJORAS.forEach((k, i) => { o.mejoras[k] = !!(bits & (1 << (CASILLAS.length + i))); });
   EXTRA.forEach((k, i) => { o[k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + i))); });
+  MEJORAS2.forEach((k, i) => { o.mejoras[k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + i))); });
   let propio = null;
   if (pf === 3) {
     try { const t = p.slice(5, -1).join('-'); const x = t.startsWith('P') ? leerPropioCorto(t) : JSON.parse(deb64(t)); propio = { nombre: String(x.n).slice(0, 30), cfg: x.c }; }

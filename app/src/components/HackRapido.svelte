@@ -9,7 +9,7 @@
   import { crearCodigo, leerCodigo } from '../lib/codigoRapido.js';
   let { ix, ed, hack, importados, irA } = $props();
 
-  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, libre: false, reg: false, movs: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: { limite: true, caramelo: true, repelente: true, correr: true, mt: true, texto: true, obediencia: true, botiquin: true, mo: true } });
+  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, libre: false, reg: false, movs: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: { limite: true, caramelo: true, repelente: true, correr: true, mt: true, texto: true, obediencia: true, botiquin: true, mo: true, recordador: true } });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
   let propioCodigo = $state(null), textoCodigo = $state(''), errCodigo = $state(''), codigo = $state(hack.hijo.fragua?.codigoRapido ?? ''), copiado = $state(false);
@@ -124,6 +124,7 @@
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.texto} /> Texto rápido por defecto</label>
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.obediencia} /> Obediencia total</label>
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.botiquin} /> Centro Pokémon portátil (Botiquín)</label>
+    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.recordador} /> Recordador de movimientos (gratis)</label>
     <label class="chk"><input type="checkbox" bind:checked={o.mejoras.mo} /> MO sin enseñarlas (salvo Vuelo y Destello)</label>
   </fieldset>
 {/if}
