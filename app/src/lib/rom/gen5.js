@@ -2,6 +2,7 @@
 // 4.ª: HeartGold/SoulSilver. 5.ª: Negro/Blanco, Negro 2/Blanco 2.
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
+import { leerRegalos3 } from './regalos3.js';
 import { extraerSprites5 } from './sprites5.js';
 import { extraerSprites3 } from './sprites3.js';
 import { extraerSprites2 } from './sprites2.js';
@@ -706,6 +707,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     }
   } catch { avisos.push('No se pudieron leer los Pokémon salvajes.'); }
 
+  // ---- Iniciales y regalos de Rojo Fuego (v0.99)
+  let regalos = null;
+  if (gba && fam === 'frlg') {
+    try { const r = leerRegalos3(gba.datos, { especie: esp, objeto: obj }); if (r.length) regalos = r; } catch { avisos.push('No se pudieron leer los regalos.'); }
+  }
+
   // ---- sprites (solo para este dispositivo)
   let sprites = null;
   if (F.gen === 5) try { sprites = extraerSprites5(narc(await rom.archivo('a/0/0/4')), fam, paraSprites); } catch { sprites = null; }
@@ -724,7 +731,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam,
         lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}), ...(salvajes3 >= 0 ? { salvajes3 } : {}) }, notas: avisos.join(' ') },
       reglas: { ...structuredClone(oficial.reglas), habilidades: true },
-      tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas,
+      tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas, ...(regalos ? { regalos } : {}),
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),
       indices_juego,
     },

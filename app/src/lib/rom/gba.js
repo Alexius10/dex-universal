@@ -39,6 +39,7 @@ export function texto3(d, o, max = 400) {
   return s;
 }
 const codificar = s => Uint8Array.from([...s].map(c => INV3.get(c) ?? 0));
+export const codificarTexto3 = s => [...codificar(s)];
 
 function buscar(d, patron, desde = 0, paso = 1) {
   const n = patron.length;
@@ -267,6 +268,7 @@ export function almacenGBA(g, tmCompat) {
       if (esPtr(ptr) && bytes.length <= largoViejo) { poner(ptr - PTR, bytes); return ptr; }
       const q = reservar(bytes.length); poner(q, bytes); return q + PTR;
     },
+    reservar,
     resultado: () => ({ rom: d, paginas }),
     datos: d,
     poner,

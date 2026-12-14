@@ -6,7 +6,8 @@
 import { narc } from './nds.js';
 import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { FAMILIAS } from './gen5.js';
-import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3 } from './gba.js';
+import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
+import { escribirRegalos3 } from './regalos3.js';
 import { escribirGB } from './gb.js';
 import { escribirEquipo, leerEquipo, tamMiembro } from './equipos.js';
 import { escribirZona5, escribirZona4 } from './zonas.js';
@@ -286,6 +287,19 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`${z.nombre}: ${err.message}.`); }
   }
   if (encs) A.guardar(F.encuentros, encs);
+
+  // ---- Iniciales y regalos de Rojo Fuego (v0.99)
+  if (g3 && !igual(editado.regalos ?? [], base.regalos ?? [])) {
+    if (base.manifiesto.juego_base !== 'frlg') noAplicados.push('Los iniciales y regalos de este juego todavía no se escriben.');
+    else {
+      const espN = new Map((editado.especies ?? []).map(e => [e.id, e])), tipN = new Map((editado.tipos ?? base.tipos ?? []).map(t => [t.id, t.nombre]));
+      const r = escribirRegalos3(A.datos, A.poner, base.regalos, editado.regalos, {
+        ixEsp: id => iEsp.get(id), ixObj: id => iObj.get(id), reservar: A.reservar, codificar: codificarTexto3,
+        nombre: id => (espN.get(id)?.nombre ?? id).toUpperCase(), tipo: id => (tipN.get(espN.get(id)?.tipos?.[0]) ?? '').toUpperCase(),
+      });
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    }
+  }
 
   // ---- Otras secciones que aún no se escriben
   const otras = [['habilidades', 'habilidades'], ['objetos', 'objetos'], ['tipos', 'tipos']];
