@@ -48,13 +48,25 @@ function linea(ctx, id) {
   return out;
 }
 
-/** Salvajes: por zona, la misma especie a la misma nueva. Los huecos de día/noche compartidos se igualan. */
-export function azarSalvajes(p, zonas, rnd) {
+/** Salvajes. modo (v0.95, petición del usuario): 'zona' (por defecto: en cada zona, la misma especie pasa siempre a la
+ *  misma nueva), 'global' (cada especie pasa a la misma nueva en todo el juego, sin repetir destino mientras se pueda) o
+ *  'hueco' (cada hueco por su cuenta, sin repetir especie dentro del mismo método). Siempre con fuerza parecida.
+ *  Los huecos de día/noche compartidos se igualan. */
+export function azarSalvajes(p, zonas, rnd, { modo = 'zona' } = {}) {
   const ctx = preparar(p);
+  const global = new Map(), destinos = new Set();
   const out = zonas.map(z => {
     const mapa = new Map();
-    const nueva = id => { if (!id) return id; if (!mapa.has(id)) mapa.set(id, parecida(ctx, id, rnd)); return mapa.get(id); };
-    return { ...structuredClone(z), metodos: z.metodos.map(m => ({ ...structuredClone(m), ranuras: m.ranuras.map(r => ({ ...r, especie: nueva(r.especie), crudo: { forma: 0, ...(r.crudo?.ranura != null ? { ranura: r.crudo.ranura } : {}) } })) })) };
+    const nueva = id => {
+      if (!id) return id;
+      if (modo === 'global') { if (!global.has(id)) { const n = parecida(ctx, id, rnd, { evitar: destinos }); global.set(id, n); destinos.add(n); } return global.get(id); }
+      if (!mapa.has(id)) mapa.set(id, parecida(ctx, id, rnd)); return mapa.get(id);
+    };
+    return { ...structuredClone(z), metodos: z.metodos.map(m => {
+      const enMetodo = new Set();
+      const pon = id => { if (modo !== 'hueco' || !id) return nueva(id); const n = parecida(ctx, id, rnd, { evitar: enMetodo }); enMetodo.add(n); return n; };
+      return { ...structuredClone(m), ranuras: m.ranuras.map(r => ({ ...r, especie: pon(r.especie), crudo: { forma: 0, ...(r.crudo?.ranura != null ? { ranura: r.crudo.ranura } : {}) } })) };
+    }) };
   });
   // Huecos de pesca que comparten varias zonas: todas con el valor de la primera
   const hueco = new Map();
@@ -108,12 +120,30 @@ export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null, libre
   });
 }
 
-/** Iniciales (tres distintos) y regalos */
-export function azarRegalos(p, regalos, rnd) {
+/** Iniciales (tres distintos) y regalos. modoIni (v0.95, petición del usuario) para los iniciales: 'parecida' (por
+ *  defecto: fuerza parecida), 'tres_fases' (Pokémon básicos que evolucionan dos veces), 'trio' (uno de Planta, uno de
+ *  Fuego y uno de Agua, en el hueco del inicial de ese tipo; básicos que evolucionan dos veces si los hay) o 'libre'
+ *  (cualquiera, sin legendarios). Los demás regalos, siempre por fuerza parecida. */
+export function azarRegalos(p, regalos, rnd, { modoIni = 'parecida' } = {}) {
   const ctx = preparar(p);
   const usados = new Set();
+  const previas = new Set(p.especies.flatMap(e => (e.evoluciones ?? []).map(x => x.a)));
+  const fases = id => { let n = 1, cola = [[id, 1]]; while (cola.length) { const [x, k] = cola.pop(); n = Math.max(n, k); for (const v of ctx.esp.get(x)?.evoluciones ?? []) if (ctx.esp.has(v.a) && k < 4) cola.push([v.a, k + 1]); } return n; };
+  const basicos = ctx.pool.filter(e => !previas.has(e.id));
+  const al = l => l[Math.floor(rnd() * l.length)];
+  const deTipo = tipo => { const c = basicos.filter(e => !usados.has(e.id) && e.tipos.includes(tipo)); const t3 = c.filter(e => fases(e.id) >= 3); return (t3.length ? t3 : c); };
+  const nuevoInicial = x => {
+    if (modoIni === 'libre') return al(ctx.pool.filter(e => !usados.has(e.id))).id;
+    if (modoIni === 'tres_fases') { const c = basicos.filter(e => !usados.has(e.id) && fases(e.id) >= 3); if (c.length) return al(c).id; }
+    if (modoIni === 'trio') {
+      const t = ['grass', 'fire', 'water'].find(k => ctx.esp.get(x.especie)?.tipos.includes(k));
+      const c = t ? deTipo(t) : basicos.filter(e => !usados.has(e.id) && fases(e.id) >= 3);
+      if (c.length) return al(c).id;
+    }
+    return parecida(ctx, x.especie, rnd, { evitar: usados });
+  };
   return regalos.map(x => {
-    const n = parecida(ctx, x.especie, rnd, { evitar: x.inicial ? usados : new Set() });
+    const n = x.inicial ? nuevoInicial(x) : parecida(ctx, x.especie, rnd, { evitar: new Set() });
     if (x.inicial) usados.add(n);
     return { ...structuredClone(x), especie: n };
   });
@@ -165,4 +195,68 @@ export function azarEncuentros(p, encuentros, rnd, { conseguible = null } = {}) 
     usados.add(x.especie);
     return x;
   });
+}
+
+/** v0.95: «Que se puedan conseguir todos». faltan: especies (forma base de su línea) que no se pueden conseguir. Cada una
+ *  ocupa un hueco de salvaje cuya especie salga en al menos otro hueco del juego, eligiendo la de fuerza más parecida.
+ *  No toca los huecos de pesca compartidos. Devuelve { zonas, puestas, sinSitio }. */
+export function cubrirTodos(p, zonas, faltan, rnd) {
+  const ctx = preparar(p);
+  const out = structuredClone(zonas);
+  const cuenta = new Map();
+  const huecos = [];
+  for (const z of out) for (const m of z.metodos) { if (m.hueco_hora != null) continue; for (const r of m.ranuras) if (r.especie) { cuenta.set(r.especie, (cuenta.get(r.especie) ?? 0) + 1); huecos.push({ m, r }); } }
+  for (const z of out) for (const m of z.metodos) if (m.hueco_hora != null) for (const r of m.ranuras) if (r.especie) cuenta.set(r.especie, (cuenta.get(r.especie) ?? 0) + 1);
+  const puestas = [], sinSitio = [];
+  for (const id of barajarA(faltan, rnd)) {
+    const t = total(ctx.esp.get(id));
+    let mejor = null, dif = Infinity;
+    for (const h of huecos) {
+      if ((cuenta.get(h.r.especie) ?? 0) < 2 || h.m.ranuras.some(r => r.especie === id)) continue;
+      const d = Math.abs(total(ctx.esp.get(h.r.especie)) - t);
+      if (d < dif) { dif = d; mejor = h; }
+    }
+    if (!mejor) { sinSitio.push(id); continue; }
+    cuenta.set(mejor.r.especie, cuenta.get(mejor.r.especie) - 1);
+    mejor.r.especie = id; cuenta.set(id, 1);
+    huecos.splice(huecos.indexOf(mejor), 1);
+    puestas.push(id);
+  }
+  return { zonas: out, puestas, sinSitio };
+}
+const barajarA = (a, rnd) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** Especies del grupo de azar (sin legendarios ni, en Cristal, Unown) */
+export const especiesAzar = p => preparar(p).pool.map(e => e.id);
+
+/** v0.95 (decisión del usuario: arreglo automático). MO necesarias para avanzar en Cristal y nivel aproximado al que hacen
+ *  falta (el de los salvajes que hay a esa altura del juego). Si no hay ningún Pokémon que la aprenda entre los salvajes
+ *  de hasta ese nivel ni entre los regalos, se cambia un hueco de salvaje de ese nivel por uno de fuerza parecida que sí
+ *  la aprenda (si su especie sale en otro hueco del juego, para no dejarla imposible). Fuerza no es MO en Cristal: es la
+ *  MO04 y hace falta para la Ruta de Hielo. Vuelo y Destello no hacen falta para avanzar. */
+export const MO_NECESARIAS = { cristal: [['cut', 'Corte', 12], ['surf', 'Surf', 19], ['strength', 'Fuerza', 23], ['whirlpool', 'Torbellino', 26], ['waterfall', 'Cascada', 32]] }; // nivel máximo de los salvajes de las zonas a las que se llega antes de necesitarla (aproximado)
+export function asegurarMO(p, zonas, regalos, rnd, necesarias) {
+  const ctx = preparar(p);
+  const out = structuredClone(zonas);
+  const aprende = (id, mo) => { const a = ctx.esp.get(id)?.aprendizaje ?? {}; return (a.maquinas ?? []).includes(mo) || (a.tutor ?? []).includes(mo); };
+  const cuenta = new Map();
+  for (const z of out) for (const m of z.metodos) for (const r of m.ranuras) if (r.especie) cuenta.set(r.especie, (cuenta.get(r.especie) ?? 0) + 1);
+  const puestos = [], sinArreglo = [];
+  for (const [mo, nombre, nivel] of necesarias) {
+    const hay = out.some(z => z.metodos.some(m => m.ranuras.some(r => r.especie && (r.nivel_max ?? r.nivel_min ?? 99) <= nivel && aprende(r.especie, mo))))
+      || (regalos ?? []).some(g => (g.nivel ?? 99) <= nivel && aprende(g.especie, mo));
+    if (hay) continue;
+    const huecos = [];
+    for (const z of out) for (const m of z.metodos) { if (m.hueco_hora != null) continue; for (const r of m.ranuras) if (r.especie && (r.nivel_max ?? 99) <= nivel && (cuenta.get(r.especie) ?? 0) >= 2) huecos.push({ z, r }); }
+    const c = ctx.pool.filter(e => aprende(e.id, mo));
+    if (!huecos.length || !c.length) { sinArreglo.push(nombre); continue; }
+    // el hueco de más nivel posible (más cerca de cuando hace falta), al azar entre los de ese nivel
+    const top = Math.max(...huecos.map(h => h.r.nivel_max ?? 0));
+    const h = (l => l[Math.floor(rnd() * l.length)])(huecos.filter(x => (x.r.nivel_max ?? 0) === top));
+    const t0 = total(ctx.esp.get(h.r.especie));
+    const n = [...c].sort((a, b) => Math.abs(total(a) - t0) - Math.abs(total(b) - t0)).slice(0, 4)[Math.floor(rnd() * Math.min(4, c.length))];
+    cuenta.set(h.r.especie, cuenta.get(h.r.especie) - 1); cuenta.set(n.id, (cuenta.get(n.id) ?? 0) + 1);
+    h.r.especie = n.id;
+    puestos.push({ mo: nombre, especie: n.id, zona: h.z.nombre });
+  }
+  return { zonas: out, puestos, sinArreglo };
 }

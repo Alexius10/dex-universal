@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v0.95', 'Aleatorio: modos para los salvajes (por zona, global 1 a 1 o todo al azar) y la casilla «Que se puedan conseguir todos»; modos para los iniciales (fuerza parecida, que evolucionen dos veces, Planta/Fuego/Agua o todo al azar); en Cristal se asegura que haya Pokémon para Corte, Surf, Fuerza, Torbellino y Cascada; y puedes guardar tus configuraciones con un nombre.'],
   ['v0.94', 'Hack rápido: al marcar Entrenadores también puedes elegir «Jefes con su tipo» o «Todo al azar». Va en el código del Hack rápido; los códigos anteriores siguen valiendo.'],
   ['v0.93', 'Aleatorio de entrenadores con dos modos: «Jefes con su tipo» (como hasta ahora) o «Todo al azar», donde también los líderes y el Alto Mando reciben Pokémon de cualquier tipo. En los dos, sin repetidos, con fuerza parecida y ataques de su categoría.'],
   ['v0.92', 'Menos movimientos de estado en los entrenadores: más o menos la mitad de sus Pokémon lleva uno, nunca se repite dentro del mismo equipo y Tóxico sale mucho menos (como mucho uno por equipo).'],

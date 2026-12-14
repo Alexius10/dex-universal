@@ -1,9 +1,11 @@
 <script>
+  import { configsAzar, guardarConfigAzar, borrarConfigAzar } from '../lib/perfilesAleatorio.svelte.js';
+  import { confirmar } from '../lib/dialogo.svelte.js';
   import { avisar } from '../lib/dialogo.svelte.js';
   // Aleatorio de salvajes, entrenadores, iniciales y regalos (parte de los datos originales; semilla reproducible)
   let { ix, ed, hack, solo = false } = $props();
 
-  let salv = $state(true), ent = $state(true), reg = $state(true), enc = $state(true), libre = $state(false);
+  let salv = $state(true), ent = $state(true), reg = $state(true), enc = $state(true), libre = $state(false), modoSalv = $state('zona'), todos = $state(false), modoIni = $state('parecida');
   // v0.61: movimientos que aprenden
   let movs = $state(false), mo = $state({ modo: 'estadisticas', umbral: 15, progresiva: true, stab1: true, pctStab: 30, pctEstado: 20, sinFulminantes: true, mt: false });
   const porTipo = $derived((ix.reglas.categoria_dano ?? 'por_tipo') === 'por_tipo');
@@ -12,7 +14,7 @@
 
   // v0.83: el aleatorio es una capa de la receta (se calcula desde el original, antes de las evoluciones y la dificultad)
   const previo = hack.hijo.receta?.aleatorio;
-  if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; enc = !!previo.enc; libre = !!previo.libre; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
+  if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; enc = !!previo.enc; libre = !!previo.libre; modoSalv = previo.modoSalv ?? 'zona'; todos = !!previo.todos; modoIni = previo.modoIni ?? 'parecida'; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
   // v0.91: «Sortear otra vez» da semilla nueva solo a lo marcado; lo no marcado queda como estaba (si el aleatorio se
   // hizo antes de la v0.91 todo usa una sola secuencia, y la primera vez cambia también lo demás)
   const PARTES = { salv: 'Pokémon salvajes', ent: 'Entrenadores', reg: 'Iniciales y regalos', enc: 'Combates fijos, Casino e intercambios', movs: 'Movimientos que aprenden' };
@@ -22,11 +24,14 @@
     if (!Number.isInteger(sem) || sem < 0 || sem > 4294967295) { error = 'La semilla debe ser un número entero entre 0 y 4294967295.'; return; }
     const a = { salv: salv && hay('zonas'), ent: ent && hay('entrenadores'), reg: reg && hay('regalos'), enc: enc && hay('encuentros'), movs: !!movs, semilla: sem };
     if (a.ent && libre) a.libre = true;
+    if (a.salv && modoSalv !== 'zona') a.modoSalv = modoSalv;
+    if (a.salv && todos) a.todos = true;
+    if (a.reg && modoIni !== 'parecida') a.modoIni = modoIni;
     if (!a.salv && !a.ent && !a.reg && !a.enc && !a.movs) { error = 'Marca al menos una opción.'; return; }
     if (a.movs) a.mo = { ...$state.snapshot(mo), umbral: Number(mo.umbral) || 0, pctStab: Number(mo.pctStab) || 0, pctEstado: Number(mo.pctEstado) || 0 };
     const actual = hack.hijo.receta?.aleatorio;
     // Sortear otra vez una parte: el resto de opciones, como están en la receta (no como estén marcadas ahora)
-    if (resortear && actual) { for (const k of ['salv', 'ent', 'libre', 'reg', 'enc', 'movs', 'mo', 'semilla']) { if (actual[k] !== undefined) a[k] = structuredClone($state.snapshot(actual[k])); else delete a[k]; } }
+    if (resortear && actual) { for (const k of ['salv', 'modoSalv', 'todos', 'ent', 'libre', 'reg', 'modoIni', 'enc', 'movs', 'mo', 'semilla']) { if (actual[k] !== undefined) a[k] = structuredClone($state.snapshot(actual[k])); else delete a[k]; } }
     const antiguo = actual && actual.v !== 2;
     if (!actual || !antiguo || resortear) {
       a.v = 2;
@@ -43,6 +48,20 @@
     } catch (e) { error = e.message; }
     ocupado = false;
   }
+  // v0.95: configuraciones guardadas
+  let nombreCfg = $state(''), msgCfg = $state('');
+  function cargarCfg(x) {
+    const c = x.cfg;
+    salv = !!c.salv; modoSalv = c.modoSalv ?? 'zona'; todos = !!c.todos; ent = !!c.ent; libre = !!c.libre; reg = !!c.reg; modoIni = c.modoIni ?? 'parecida'; enc = c.enc !== undefined ? !!c.enc : enc; movs = !!c.movs;
+    if (c.mo) mo = { ...mo, ...c.mo };
+    msgCfg = `Cargada «${x.nombre}». Pulsa ${hack.hijo.receta?.aleatorio ? '«Actualizar aleatorio»' : '«Hacer aleatorio»'} para aplicarla.`;
+  }
+  function guardarCfg() {
+    msgCfg = '';
+    try { guardarConfigAzar(nombreCfg, { salv, modoSalv, todos, ent, libre, reg, modoIni, enc, movs, mo: $state.snapshot(mo) }); msgCfg = `Guardada «${nombreCfg.trim()}» en este dispositivo.`; nombreCfg = ''; }
+    catch (e) { msgCfg = e.message; }
+  }
+  async function borrarCfg(x) { if (await confirmar({ titulo: `¿Borrar «${x.nombre}»?`, texto: 'Se borra solo la configuración guardada; tus hacks no cambian.', si: 'Borrar', peligro: true })) borrarConfigAzar(x.id); }
   async function quitar() {
     msg = ''; error = ''; ocupado = true;
     try { await ed.fijarReceta({ aleatorio: null }, { preguntar: false }); avisar('Aleatorio quitado', { deshacer: () => ed.deshacer() }); }
@@ -54,15 +73,34 @@
 <details class="azar" class:solo open={solo}>
   <summary>Aleatorio</summary>
   <p class="nota">Cambia cada Pokémon por otro de fuerza parecida (estadísticas base totales ±10 %), sin legendarios.</p><details class="mas-info"><summary>Más información</summary><p>En los salvajes, dentro de cada zona la misma especie pasa siempre a la misma. Los líderes, el Alto Mando y el Campeón reciben Pokémon de su tipo; el rival lleva la línea del inicial nuevo. Forma parte de la receta: parte del original (tras la regulación actual, si la hay) y se aplica antes de las evoluciones, la dificultad y los retoques a mano.</p></details>
+  {#if configsAzar.lista.length}
+    <div class="cfgs"><span>Mis configuraciones:</span>
+      {#each configsAzar.lista as x (x.id)}<span class="cfg"><button class="sec" onclick={() => cargarCfg(x)}>{x.nombre}</button><button class="enlace" aria-label="Borrar {x.nombre}" onclick={() => borrarCfg(x)}>×</button></span>{/each}
+    </div>
+  {/if}
   <div class="opc">
-    {#if hay('zonas')}<label class="chk"><input type="checkbox" bind:checked={salv} /> Pokémon salvajes</label>{/if}
+    {#if hay('zonas')}<label class="chk"><input type="checkbox" bind:checked={salv} /> Pokémon salvajes</label>
+      {#if salv}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambian los salvajes">
+        <label class="chk"><input type="radio" name="modo-salv" checked={modoSalv === 'zona'} onchange={() => (modoSalv = 'zona')} /> Por zona <small>(en cada zona, una especie pasa siempre a la misma)</small></label>
+        <label class="chk"><input type="radio" name="modo-salv" checked={modoSalv === 'global'} onchange={() => (modoSalv = 'global')} /> Global 1 a 1 <small>(cada especie pasa a la misma en todo el juego)</small></label>
+        <label class="chk"><input type="radio" name="modo-salv" checked={modoSalv === 'hueco'} onchange={() => (modoSalv = 'hueco')} /> Todo al azar <small>(cada hueco por su cuenta: más variedad)</small></label>
+        <label class="chk"><input type="checkbox" bind:checked={todos} /> Que se puedan conseguir todos <small>(los que no salgan por ningún sitio entran como salvajes; sin legendarios)</small></label>
+      </div>{/if}
+    {/if}
     {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={ent} /> Entrenadores</label>
       {#if ent}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambian los jefes">
         <label class="chk"><input type="radio" name="modo-ent" checked={!libre} onchange={() => (libre = false)} /> Jefes con su tipo <small>(líderes y Alto Mando siguen siendo de su tipo; si no quedan, se completa con otros)</small></label>
         <label class="chk"><input type="radio" name="modo-ent" checked={libre} onchange={() => (libre = true)} /> Todo al azar <small>(también los jefes: Pegaso puede no llevar ningún Volador)</small></label>
       </div>{/if}
     {/if}
-    {#if hay('regalos')}<label class="chk"><input type="checkbox" bind:checked={reg} /> Iniciales y regalos</label>{/if}
+    {#if hay('regalos')}<label class="chk"><input type="checkbox" bind:checked={reg} /> Iniciales y regalos</label>
+      {#if reg && (hack.base.regalos ?? []).some(x => x.inicial)}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambian los iniciales">
+        <label class="chk"><input type="radio" name="modo-ini" checked={modoIni === 'parecida'} onchange={() => (modoIni = 'parecida')} /> Iniciales de fuerza parecida</label>
+        <label class="chk"><input type="radio" name="modo-ini" checked={modoIni === 'tres_fases'} onchange={() => (modoIni = 'tres_fases')} /> Que evolucionen dos veces <small>(como los iniciales de siempre)</small></label>
+        <label class="chk"><input type="radio" name="modo-ini" checked={modoIni === 'trio'} onchange={() => (modoIni = 'trio')} /> Planta, Fuego y Agua al azar <small>(que evolucionen dos veces, si hay)</small></label>
+        <label class="chk"><input type="radio" name="modo-ini" checked={modoIni === 'libre'} onchange={() => (modoIni = 'libre')} /> Todo al azar <small>(cualquiera, también evolucionados; sin legendarios)</small></label>
+      </div>{/if}
+    {/if}
     {#if hay('encuentros')}<label class="chk"><input type="checkbox" bind:checked={enc} /> Combates fijos, Casino e intercambios <small>(los legendarios, entre ellos)</small></label>{/if}
     <label class="chk"><input type="checkbox" bind:checked={movs} /> Movimientos que aprenden</label>
   </div>
@@ -100,11 +138,19 @@
       {#each Object.keys(PARTES).filter(k => ra[k]) as k (k)}<button class="sec" disabled={ocupado} onclick={() => aplicar(k)}>{PARTES[k]}</button>{/each}
     </div>
   {/if}
+  <div class="guardar-cfg"><input type="text" maxlength="30" placeholder="Nombre (por ejemplo, Nuzlocke caótico)" bind:value={nombreCfg} aria-label="Nombre de la configuración" /><button class="sec" onclick={guardarCfg}>Guardar estas opciones</button></div>
+  {#if msgCfg}<p class="nota">{msgCfg}</p>{/if}
   {#if error}<p class="error">{error}</p>{/if}
   {#if msg}<p class="ok">{msg}</p>{/if}
 </details>
 
 <style>
+  .cfgs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .cfgs > span:first-child { font-size: 14px; color: var(--sub); }
+  .cfg { display: inline-flex; align-items: center; gap: 2px; }
+  .cfg .enlace { min-width: 32px; min-height: 40px; font-size: 18px; }
+  .guardar-cfg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .guardar-cfg input { flex: 1 1 200px; min-height: 44px; }
   .modo-ent { margin: 2px 0 6px 26px; display: grid; gap: 4px; }
   .resortear { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
   .resortear span { font-size: 14px; color: var(--sub); }

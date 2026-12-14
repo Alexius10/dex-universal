@@ -6,13 +6,13 @@
 //
 // receta = {
 //   regulacion: { movs: { campos: [...] } | null, esp: { campos: [...], soloAnadir } | null } | null,
-//   aleatorio: { salv, ent, libre (jefes sin mantener su tipo), reg, enc, movs, mo: { modo, umbral, pctStab, pctEstado, progresiva, stab1, sinFulminantes, mt }, semilla } | null,
+//   aleatorio: { salv, modoSalv ('zona'|'global'|'hueco'), todos, ent, libre (jefes sin mantener su tipo), reg, modoIni ('parecida'|'tres_fases'|'trio'|'libre'), enc, movs, mo: { modo, umbral, pctStab, pctEstado, progresiva, stab1, sinFulminantes, mt }, semilla } | null,
 //   evo: true (propuesta automática) | { auto, cambios: [{ de, k, a, modo, nivel, piedra }] } | undefined,
 //   dificultad: { porcentaje, evolucionar, modo: 'tramos'|'sencillo'|'no', perfil, nombre, semilla, jefes } | null,
 // }
 // Las mejoras del juego siguen siendo reglas del hack (hijo.reglas.parches_cristal) con sus datos en la capa a mano.
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
-import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros } from './aleatorio.js';
+import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS } from './aleatorio.js';
 import { obtenibles, viaPrincipal } from './obtenibles.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
 import { aplicarDificultad } from './dificultad.js';
@@ -76,12 +76,12 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     let v = V();
     let iniciales = null;
     if (a.reg && (R.regalos ?? []).length) {
-      const nuevos = azarRegalos(v, R.regalos, gen('reg'));
+      const nuevos = azarRegalos(v, R.regalos, gen('reg'), { modoIni: a.modoIni ?? 'parecida' });
       iniciales = new Map(R.regalos.map((x, i) => [x, nuevos[i]]).filter(([x]) => x.inicial).map(([x, n]) => [x.especie, n.especie]));
       R.regalos = nuevos; hecho.regalos = nuevos.length;
       if (!a.ent) R.entrenadores = R.entrenadores.map(t => rivalConIniciales(v, [t], iniciales)[0] ?? t);
     }
-    if (a.salv && (R.zonas ?? []).length) { R.zonas = azarSalvajes(v, R.zonas, gen('salv')); hecho.zonas = R.zonas.length; }
+    if (a.salv && (R.zonas ?? []).length) { R.zonas = azarSalvajes(v, R.zonas, gen('salv'), { modo: a.modoSalv ?? 'zona' }); hecho.zonas = R.zonas.length; }
     if (a.ent && (R.entrenadores ?? []).length) { R.entrenadores = azarEntrenadores(v, R.entrenadores, gen('ent'), { iniciales, libre: !!a.libre }); hecho.entrenadores = R.entrenadores.filter(t => !t.sin_uso).length; }
     // v0.90: combates fijos, errantes, Casino e intercambios (con su propia semilla derivada, para no cambiar lo demás)
     if (a.enc && (R.encuentros ?? []).length) {
@@ -89,11 +89,26 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
       R.encuentros = azarEncuentros(v, R.encuentros, generador(sem('enc')), { conseguible: ok });
       hecho.encuentros = R.encuentros.filter(x => x.tipo !== 'concurso').length;
     }
+    // v0.95: «Que se puedan conseguir todos»: los que no salen por ningún sitio entran en huecos de salvaje
+    if (a.salv && a.todos && (R.zonas ?? []).length) {
+      v = V();
+      const ob = obtenibles(v), OK = new Set(['salvaje', 'regalo', 'otro', 'evolucion', 'cria']);
+      const previas = new Set(v.especies.flatMap(e => (e.evoluciones ?? []).map(x => x.a)));
+      const faltan = especiesAzar(v).filter(id => { const x = ob.get(id); return x && !OK.has(viaPrincipal(x)) && !previas.has(id); });
+      const c = cubrirTodos(v, R.zonas, faltan, generador(sem('salv') ^ 0x7070));
+      R.zonas = c.zonas; hecho.cubiertos = c.puestas.length; if (c.sinSitio.length) hecho.sinSitio = c.sinSitio;
+    }
     if (a.movs) {
       const mo = a.mo ?? { modo: 'estadisticas' };
       const m = new Map(azarAprendizaje(V(), mo, generador(sem('movs'))).map(e => [e.id, e]));
       // solo el aprendizaje: lo demás de la especie (con sus cambios a mano) no pasa a R
       R.especies = R.especies.map(e => (m.has(e.id) ? { ...e, aprendizaje: m.get(e.id).aprendizaje } : e)); hecho.aprendizaje = m.size;
+    }
+    // v0.95: que haya Pokémon para las MO necesarias a tiempo (salvo con la mejora «MO sin enseñarlas»)
+    const necesarias = MO_NECESARIAS[base.manifiesto?.juego_base];
+    if (a.salv && necesarias && !reglas.parches_cristal?.mo && (R.zonas ?? []).length) {
+      const x = asegurarMO(V(), R.zonas, R.regalos, generador(sem('salv') ^ 0x4d4f), necesarias);
+      R.zonas = x.zonas; if (x.puestos.length) hecho.mo = x.puestos; if (x.sinArreglo.length) hecho.moSinArreglo = x.sinArreglo;
     }
     resumen.aleatorio = { ...hecho, semilla: a.semilla };
   }
