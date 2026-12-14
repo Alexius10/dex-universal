@@ -17,7 +17,7 @@
       d: r.regulacion ? [cifras.regulacion?.movimientos != null && pl(cifras.regulacion.movimientos, 'movimiento', 'movimientos'), cifras.regulacion?.especies != null && pl(cifras.regulacion.especies, 'Pokémon', 'Pokémon')].filter(Boolean).join(' · ') || [r.regulacion.movs && 'Movimientos', r.regulacion.esp && 'Pokémon'].filter(Boolean).join(' y ') : '' },
     { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', vacia: 'Salvajes, entrenadores, iniciales y movimientos que aprenden.',
       on: !!r.aleatorio, estado: r.aleatorio ? 'Activo' : '',
-      d: r.aleatorio ? `${[r.aleatorio.salv && 'salvajes', r.aleatorio.ent && 'entrenadores', r.aleatorio.reg && 'iniciales y regalos', r.aleatorio.enc && 'combates fijos, Casino e intercambios', r.aleatorio.movs && 'movimientos que aprenden'].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase())}. Semilla ${r.aleatorio.semilla}.` : '' },
+      d: r.aleatorio ? `${[r.aleatorio.salv && 'salvajes', r.aleatorio.ent && (r.aleatorio.libre ? 'entrenadores (todo al azar)' : 'entrenadores'), r.aleatorio.reg && 'iniciales y regalos', r.aleatorio.enc && 'combates fijos, Casino e intercambios', r.aleatorio.movs && 'movimientos que aprenden'].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase())}. Semilla ${r.aleatorio.semilla}.` : '' },
     { k: 'evo', ir: 'evoluciones', t: 'Evoluciones', vacia: 'Quita las evoluciones por intercambio.',
       on: !!r.evo, estado: r.evo ? 'Activa' : '',
       d: r.evo ? [(r.evo === true || r.evo.auto) && 'Sin intercambio: a nivel o con piedra', r.evo.cambios?.length && pl(r.evo.cambios.length, 'evolución elegida a mano', 'evoluciones elegidas a mano'), cifras.evo && pl(cifras.evo.especies, 'Pokémon cambiado', 'Pokémon cambiados')].filter(Boolean).join(' · ') : '' },

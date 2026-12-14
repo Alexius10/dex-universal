@@ -3,7 +3,7 @@
   // Aleatorio de salvajes, entrenadores, iniciales y regalos (parte de los datos originales; semilla reproducible)
   let { ix, ed, hack, solo = false } = $props();
 
-  let salv = $state(true), ent = $state(true), reg = $state(true), enc = $state(true);
+  let salv = $state(true), ent = $state(true), reg = $state(true), enc = $state(true), libre = $state(false);
   // v0.61: movimientos que aprenden
   let movs = $state(false), mo = $state({ modo: 'estadisticas', umbral: 15, progresiva: true, stab1: true, pctStab: 30, pctEstado: 20, sinFulminantes: true, mt: false });
   const porTipo = $derived((ix.reglas.categoria_dano ?? 'por_tipo') === 'por_tipo');
@@ -12,7 +12,7 @@
 
   // v0.83: el aleatorio es una capa de la receta (se calcula desde el original, antes de las evoluciones y la dificultad)
   const previo = hack.hijo.receta?.aleatorio;
-  if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; enc = !!previo.enc; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
+  if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; enc = !!previo.enc; libre = !!previo.libre; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
   // v0.91: «Sortear otra vez» da semilla nueva solo a lo marcado; lo no marcado queda como estaba (si el aleatorio se
   // hizo antes de la v0.91 todo usa una sola secuencia, y la primera vez cambia también lo demás)
   const PARTES = { salv: 'Pokémon salvajes', ent: 'Entrenadores', reg: 'Iniciales y regalos', enc: 'Combates fijos, Casino e intercambios', movs: 'Movimientos que aprenden' };
@@ -21,11 +21,12 @@
     const sem = Number(semilla);
     if (!Number.isInteger(sem) || sem < 0 || sem > 4294967295) { error = 'La semilla debe ser un número entero entre 0 y 4294967295.'; return; }
     const a = { salv: salv && hay('zonas'), ent: ent && hay('entrenadores'), reg: reg && hay('regalos'), enc: enc && hay('encuentros'), movs: !!movs, semilla: sem };
+    if (a.ent && libre) a.libre = true;
     if (!a.salv && !a.ent && !a.reg && !a.enc && !a.movs) { error = 'Marca al menos una opción.'; return; }
     if (a.movs) a.mo = { ...$state.snapshot(mo), umbral: Number(mo.umbral) || 0, pctStab: Number(mo.pctStab) || 0, pctEstado: Number(mo.pctEstado) || 0 };
     const actual = hack.hijo.receta?.aleatorio;
     // Sortear otra vez una parte: el resto de opciones, como están en la receta (no como estén marcadas ahora)
-    if (resortear && actual) { for (const k of ['salv', 'ent', 'reg', 'enc', 'movs', 'mo', 'semilla']) { if (actual[k] !== undefined) a[k] = structuredClone($state.snapshot(actual[k])); else delete a[k]; } }
+    if (resortear && actual) { for (const k of ['salv', 'ent', 'libre', 'reg', 'enc', 'movs', 'mo', 'semilla']) { if (actual[k] !== undefined) a[k] = structuredClone($state.snapshot(actual[k])); else delete a[k]; } }
     const antiguo = actual && actual.v !== 2;
     if (!actual || !antiguo || resortear) {
       a.v = 2;
@@ -55,7 +56,12 @@
   <p class="nota">Cambia cada Pokémon por otro de fuerza parecida (estadísticas base totales ±10 %), sin legendarios.</p><details class="mas-info"><summary>Más información</summary><p>En los salvajes, dentro de cada zona la misma especie pasa siempre a la misma. Los líderes, el Alto Mando y el Campeón reciben Pokémon de su tipo; el rival lleva la línea del inicial nuevo. Forma parte de la receta: parte del original (tras la regulación actual, si la hay) y se aplica antes de las evoluciones, la dificultad y los retoques a mano.</p></details>
   <div class="opc">
     {#if hay('zonas')}<label class="chk"><input type="checkbox" bind:checked={salv} /> Pokémon salvajes</label>{/if}
-    {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={ent} /> Entrenadores</label>{/if}
+    {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={ent} /> Entrenadores</label>
+      {#if ent}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambian los jefes">
+        <label class="chk"><input type="radio" name="modo-ent" checked={!libre} onchange={() => (libre = false)} /> Jefes con su tipo <small>(líderes y Alto Mando siguen siendo de su tipo; si no quedan, se completa con otros)</small></label>
+        <label class="chk"><input type="radio" name="modo-ent" checked={libre} onchange={() => (libre = true)} /> Todo al azar <small>(también los jefes: Pegaso puede no llevar ningún Volador)</small></label>
+      </div>{/if}
+    {/if}
     {#if hay('regalos')}<label class="chk"><input type="checkbox" bind:checked={reg} /> Iniciales y regalos</label>{/if}
     {#if hay('encuentros')}<label class="chk"><input type="checkbox" bind:checked={enc} /> Combates fijos, Casino e intercambios <small>(los legendarios, entre ellos)</small></label>{/if}
     <label class="chk"><input type="checkbox" bind:checked={movs} /> Movimientos que aprenden</label>
@@ -99,6 +105,7 @@
 </details>
 
 <style>
+  .modo-ent { margin: 2px 0 6px 26px; display: grid; gap: 4px; }
   .resortear { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
   .resortear span { font-size: 14px; color: var(--sub); }
   .azar.solo { border: 0; background: none; padding: 0; margin: 0; }

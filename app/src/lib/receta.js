@@ -6,7 +6,7 @@
 //
 // receta = {
 //   regulacion: { movs: { campos: [...] } | null, esp: { campos: [...], soloAnadir } | null } | null,
-//   aleatorio: { salv, ent, reg, enc, movs, mo: { modo, umbral, pctStab, pctEstado, progresiva, stab1, sinFulminantes, mt }, semilla } | null,
+//   aleatorio: { salv, ent, libre (jefes sin mantener su tipo), reg, enc, movs, mo: { modo, umbral, pctStab, pctEstado, progresiva, stab1, sinFulminantes, mt }, semilla } | null,
 //   evo: true (propuesta automática) | { auto, cambios: [{ de, k, a, modo, nivel, piedra }] } | undefined,
 //   dificultad: { porcentaje, evolucionar, modo: 'tramos'|'sencillo'|'no', perfil, nombre, semilla, jefes } | null,
 // }
@@ -82,7 +82,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
       if (!a.ent) R.entrenadores = R.entrenadores.map(t => rivalConIniciales(v, [t], iniciales)[0] ?? t);
     }
     if (a.salv && (R.zonas ?? []).length) { R.zonas = azarSalvajes(v, R.zonas, gen('salv')); hecho.zonas = R.zonas.length; }
-    if (a.ent && (R.entrenadores ?? []).length) { R.entrenadores = azarEntrenadores(v, R.entrenadores, gen('ent'), { iniciales }); hecho.entrenadores = R.entrenadores.filter(t => !t.sin_uso).length; }
+    if (a.ent && (R.entrenadores ?? []).length) { R.entrenadores = azarEntrenadores(v, R.entrenadores, gen('ent'), { iniciales, libre: !!a.libre }); hecho.entrenadores = R.entrenadores.filter(t => !t.sin_uso).length; }
     // v0.90: combates fijos, errantes, Casino e intercambios (con su propia semilla derivada, para no cambiar lo demás)
     if (a.enc && (R.encuentros ?? []).length) {
       v = V(); const ob = obtenibles(v), ok = id => { const v = ob.get(id); return !!v && !['intercambio', 'evento', 'sin_datos'].includes(viaPrincipal(v)); };
@@ -116,7 +116,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
   if (d && (R.entrenadores ?? []).length) { // v0.87: también con 0 % y sin jefes (quita los repetidos)
     const jefes = d.modo === 'tramos' ? d.jefes : d.modo === 'sencillo';
     const antes = R.entrenadores;
-    R.entrenadores = aplicarDificultad(V(), antes, { porcentaje: Number(d.porcentaje) || 0, evolucionar: d.evolucionar !== false, jefes, semilla: d.semilla ?? 1 });
+    R.entrenadores = aplicarDificultad(V(), antes, { porcentaje: Number(d.porcentaje) || 0, evolucionar: d.evolucionar !== false, jefes, semilla: d.semilla ?? 1, libre: !!(r.aleatorio?.ent && r.aleatorio.libre) });
     if (base.manifiesto?.juego_base === 'cristal' && d.modo === 'tramos' && (d.jefes?.ia || d.jefes?.curas)) R.reglas = { ...(R.reglas ?? {}), jefes_cristal: { ia: !!d.jefes.ia, curas: !!d.jefes.curas } };
     resumen.dificultad = { entrenadores: R.entrenadores.filter((t, i) => JSON.stringify(t) !== JSON.stringify(antes[i])).length, nombre: d.nombre };
   }

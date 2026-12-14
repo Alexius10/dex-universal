@@ -126,7 +126,7 @@ export function mejoresMovimientos(e, nivel, movs, propios = [], { rnd = null, e
  * `p`: paquete del juego (especies, movimientos); `base`: entrenadores del juego original.
  * Devuelve la lista completa de entrenadores (copias), con los mismos ids.
  */
-export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true, semilla = 1 }) {
+export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true, semilla = 1, libre = false }) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
   const movs = movsDe(p);
   const evos = evosNivel(p.especies);
@@ -167,10 +167,10 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     // v0.86/v0.87 (petición del usuario): ningún equipo con Pokémon repetidos, tampoco los entrenadores normales (los que
     // salen al evolucionar o ya traía el original). Se cambia la especie de los repetidos (se queda el de más nivel).
     const antes = t.equipo.map(m => m.especie);
-    const variado = t.jefe !== undefined ? !!t.jefe?.variado : VARIADOS.has(t.crudo?.clase);
+    const variado = libre || (t.jefe !== undefined ? !!t.jefe?.variado : VARIADOS.has(t.crudo?.clase));
     sinRepetir(t, aux, azar(semilla ^ ((t.indice ?? t.crudo?.n ?? 0) * 104729 + (t.crudo?.clase ?? 0) * 7919 + 17)), variado);
     // v0.59: configuración por tramos (objeto); `true` es el refuerzo sencillo de antes
-    if (jefes && typeof jefes === 'object' && tramoJefe(t) != null) return reforzarJefe(p, t, jefes, semilla, aux);
+    if (jefes && typeof jefes === 'object' && tramoJefe(t) != null) return reforzarJefe(p, t, jefes, semilla, { ...aux, libre });
     if (!jefes || !esJefe(t) || typeof jefes === 'object') {
       // Los que cambiaron de especie necesitan movimientos propios si el entrenador los lleva
       if (t.con_movimientos) { const enEquipo = new Set(t.equipo.flatMap((m, i) => (antes[i] === m.especie ? m.movimientos ?? [] : []))); t.equipo.forEach((m, i) => { if (antes[i] !== m.especie) m.movimientos = mejoresMovimientos(esp.get(m.especie), m.nivel, movs, [], { enEquipo }); }); }
@@ -188,7 +188,7 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
       const nivel = Math.max(...t.equipo.map(m => m.nivel));
       const usados = new Set(t.equipo.map(m => m.especie));
       const extra = candidatos
-        .filter(e => e.tipos.includes(tipo) && !usados.has(e.id) && total(e) <= tope && minNivel(e.id) <= nivel && evolucionada(e.id, nivel) === e.id)
+        .filter(e => (libre || e.tipos.includes(tipo)) && !usados.has(e.id) && total(e) <= tope && minNivel(e.id) <= nivel && evolucionada(e.id, nivel) === e.id)
         .sort((a, b) => total(b) - total(a) || a.numero - b.numero)[0];
       if (extra) t.equipo.push({ especie: extra.id, nivel, objeto: null, movimientos: null });
     }
@@ -383,7 +383,7 @@ export function reforzarJefe(p, t0, cfg, semilla, aux) {
   // v0.86 (petición del usuario): en los jefes no se repite ningún Pokémon. Se completa con los de su tipo sin repetir;
   // si no quedan, con otros de cualquier tipo; y los repetidos que ya traiga el equipo se cambian (salvo el de más nivel).
   {
-    const variado = t0.jefe !== undefined ? !!t0.jefe?.variado : VARIADOS.has(t0.crudo.clase);
+    const variado = aux.libre || (t0.jefe !== undefined ? !!t0.jefe?.variado : VARIADOS.has(t0.crudo.clase));
     const { elegir, nivelMax } = sinRepetir(t, aux, rnd, variado);
     if (t.equipo.length < n) {
       const nivel = Math.max(2, nivelMax - 2);

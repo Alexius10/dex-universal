@@ -67,7 +67,9 @@ export function azarSalvajes(p, zonas, rnd) {
 
 const JEFE_TIPO = /^(Líder|Alto Mando|Campeón|Campeona)\b/;
 /** Entrenadores; `iniciales`: Map especie original -> especie nueva (si también se cambian) */
-export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null } = {}) {
+// v0.93: `libre` (petición del usuario): todo al azar, también los jefes (sin mantener su tipo); sigue sin repetir y
+// con fuerza parecida
+export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null, libre = false } = {}) {
   const ctx = preparar(p);
   const movs = movsDe(p);
   const porNombre = new Map();
@@ -79,7 +81,7 @@ export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null } = {}
     if (!porNombre.has(t.nombre)) porNombre.set(t.nombre, new Map());
     const mapa = porNombre.get(t.nombre);
     let tipo = null;
-    if (JEFE_TIPO.test(t.nombre)) {
+    if (!libre && JEFE_TIPO.test(t.nombre)) {
       const cuenta = new Map();
       for (const m of t.equipo) for (const ty of ctx.esp.get(m.especie)?.tipos ?? []) cuenta.set(ty, (cuenta.get(ty) ?? 0) + 1);
       tipo = [...cuenta].sort((a, b) => b[1] - a[1] || (a[0] === 'normal') - (b[0] === 'normal'))[0]?.[0] ?? null;
