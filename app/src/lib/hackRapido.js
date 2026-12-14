@@ -55,7 +55,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
     resumen.push('Aleatorio: iniciales y regalos');
   }
   if (o.salv && (base.zonas ?? []).length) { p.zonas = azarSalvajes(p, base.zonas, rnd); toca.add('zonas'); resumen.push('Aleatorio: Pokémon salvajes'); }
-  if (o.ent && entrenadores.length) { entrenadores = azarEntrenadores(p, base.entrenadores, rnd, { iniciales: o._iniciales ?? null }); resumen.push('Aleatorio: entrenadores'); }
+  if (o.ent && entrenadores.length) { entrenadores = azarEntrenadores(p, base.entrenadores, rnd, { iniciales: o._iniciales ?? null, libre: !!o.libre }); resumen.push(o.libre ? 'Aleatorio: entrenadores (todo al azar)' : 'Aleatorio: entrenadores'); }
   if (o.movs) {
     const r = azarAprendizaje(p, { modo: 'estadisticas' }, generador(o.semilla ^ 0x5eed));
     const m = new Map(r.map(e => [e.id, e]));
@@ -78,7 +78,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   let memoria = null;
   if (pf && entrenadores.length) {
     const antes = entrenadores;
-    entrenadores = aplicarDificultad(p, entrenadores, { porcentaje: pf.porcentaje, evolucionar: pf.evolucionar ?? true, jefes: pf.jefes, semilla: o.semilla });
+    entrenadores = aplicarDificultad(p, entrenadores, { porcentaje: pf.porcentaje, evolucionar: pf.evolucionar ?? true, jefes: pf.jefes, semilla: o.semilla, libre: !!(o.ent && o.libre) });
     memoria = Object.fromEntries(entrenadores.map((t, i) => [t.id, { h: hashTexto(JSON.stringify(t)), o: antes[i] }]));
     reglaJefes = pf.jefes?.ia || pf.jefes?.curas ? { ia: !!pf.jefes.ia, curas: !!pf.jefes.curas } : null;
     resumen.push(`Dificultad: ${pf.nombre}`);
@@ -152,7 +152,7 @@ export function recetaDeRapido(o) {
   const pf = pr ? { nombre: pr.nombre, porcentaje: pr.cfg.porcentaje, evolucionar: pr.cfg.evolucionar, modo: pr.cfg.modo, jefes: pr.cfg.modo === 'tramos' ? pr.cfg.jefes : null } : PERFILES[o.perfil];
   const r = {
     regulacion: o.regMov || o.regEsp ? { movs: o.regMov ? { campos: null } : null, esp: o.regEsp ? { campos: null } : null } : null,
-    aleatorio: o.salv || o.ent || o.reg || o.movs ? { salv: !!o.salv, ent: !!o.ent, reg: !!o.reg, movs: !!o.movs, mo: { modo: 'estadisticas' }, semilla: o.semilla } : null,
+    aleatorio: o.salv || o.ent || o.reg || o.movs ? { salv: !!o.salv, ent: !!o.ent, ...(o.ent && o.libre ? { libre: true } : {}), reg: !!o.reg, movs: !!o.movs, mo: { modo: 'estadisticas' }, semilla: o.semilla } : null,
     evo: o.evo ? true : null,
     dificultad: null,
   };

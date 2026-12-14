@@ -9,7 +9,7 @@
   import { crearCodigo, leerCodigo } from '../lib/codigoRapido.js';
   let { ix, ed, hack, importados, irA } = $props();
 
-  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, reg: false, movs: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: { limite: true, caramelo: true, repelente: true, correr: true, mt: true, texto: true, obediencia: true, botiquin: true, mo: true } });
+  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, libre: false, reg: false, movs: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: { limite: true, caramelo: true, repelente: true, correr: true, mt: true, texto: true, obediencia: true, botiquin: true, mo: true } });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
   let propioCodigo = $state(null), textoCodigo = $state(''), errCodigo = $state(''), codigo = $state(hack.hijo.fragua?.codigoRapido ?? ''), copiado = $state(false);
@@ -82,7 +82,12 @@
 <fieldset class="hr-paso">
   <legend>2. Aleatorio</legend>
   {#if hay('zonas')}<label class="chk"><input type="checkbox" bind:checked={o.salv} /> Pokémon salvajes</label>{/if}
-  {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={o.ent} /> Entrenadores</label>{/if}
+  {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={o.ent} /> Entrenadores</label>
+    {#if o.ent}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambian los jefes">
+      <label class="chk"><input type="radio" name="hr-modo-ent" checked={!o.libre} onchange={() => (o.libre = false)} /> Jefes con su tipo</label>
+      <label class="chk"><input type="radio" name="hr-modo-ent" checked={o.libre} onchange={() => (o.libre = true)} /> Todo al azar <small>(también líderes y Alto Mando)</small></label>
+    </div>{/if}
+  {/if}
   {#if hay('regalos')}<label class="chk"><input type="checkbox" bind:checked={o.reg} /> Iniciales y regalos</label>{/if}
   <label class="chk"><input type="checkbox" bind:checked={o.movs} /> Movimientos que aprenden (según sus estadísticas)</label>
 </fieldset>
@@ -145,6 +150,7 @@
 {/if}
 
 <style>
+  .modo-ent { margin: 2px 0 6px 26px; display: grid; gap: 4px; }
   .hr-paso { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px 12px; margin: 10px 0; display: grid; gap: 4px; background: var(--card); }
   .hr-paso legend { font-weight: 700; padding: 0 4px; }
   .chk { align-items: flex-start; line-height: 1.35; min-height: 36px; }
