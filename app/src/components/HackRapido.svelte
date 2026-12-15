@@ -74,28 +74,27 @@
 {/if}
 
 <fieldset class="hr-paso">
-  <legend>1. Regulación actual</legend>
-  <label class="chk"><input type="checkbox" bind:checked={o.regMov} /> Movimientos como en los juegos recientes</label>
-  <label class="chk"><input type="checkbox" bind:checked={o.regEsp} /> Pokémon como en los juegos recientes (estadísticas, tipos, movimientos y MT)</label>
+  <legend>1. Como en los juegos recientes</legend>
+  <label class="chk ex"><input type="checkbox" bind:checked={o.regMov} /><span>Movimientos<small class="exp">Potencia, precisión, PP y tipo de cada movimiento como en los juegos más recientes. Ej.: Lanzallamas pasa de 95 a 90 de potencia.</small></span></label>
+  <label class="chk ex"><input type="checkbox" bind:checked={o.regEsp} /><span>Pokémon<small class="exp">Estadísticas, tipos, movimientos que aprenden y MT como en los juegos más recientes. Ej.: Butterfree tiene más Ataque Especial.</small></span></label>
 </fieldset>
 
 <fieldset class="hr-paso">
   <legend>2. Aleatorio</legend>
-  {#if hay('zonas')}<label class="chk"><input type="checkbox" bind:checked={o.salv} /> Pokémon salvajes</label>{/if}
-  {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={o.ent} /> Entrenadores</label>
+  {#if hay('zonas')}<label class="chk ex"><input type="checkbox" bind:checked={o.salv} /><span>Pokémon salvajes<small class="exp">Dentro de cada zona, un Pokémon cambia siempre por el mismo. Ej.: en una ruta todos los Pidgey son Zubat.</small></span></label>{/if}
+  {#if hay('entrenadores')}<label class="chk ex"><input type="checkbox" bind:checked={o.ent} /><span>Entrenadores<small class="exp">Otros Pokémon de fuerza parecida, sin repetir ninguno en el mismo equipo. Para los jefes:</small></span></label>
     {#if o.ent}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambian los jefes">
-      <label class="chk"><input type="radio" name="hr-modo-ent" checked={!o.libre} onchange={() => (o.libre = false)} /> Jefes con su tipo</label>
-      <label class="chk"><input type="radio" name="hr-modo-ent" checked={o.libre} onchange={() => (o.libre = true)} /> Todo al azar <small>(también líderes y Alto Mando)</small></label>
+      <label class="chk ex"><input type="radio" name="hr-modo-ent" checked={!o.libre} onchange={() => (o.libre = false)} /><span>Jefes con su tipo<small class="exp">Ej.: el líder de tipo Volador sigue llevando Voladores.</small></span></label>
+      <label class="chk ex"><input type="radio" name="hr-modo-ent" checked={o.libre} onchange={() => (o.libre = true)} /><span>Jefes también al azar<small class="exp">Ej.: el líder de tipo Volador puede no llevar ninguno.</small></span></label>
     </div>{/if}
   {/if}
-  {#if hay('regalos')}<label class="chk"><input type="checkbox" bind:checked={o.reg} /> Iniciales y regalos</label>{/if}
-  <label class="chk"><input type="checkbox" bind:checked={o.movs} /> Movimientos que aprenden (según sus estadísticas)</label>
+  {#if hay('regalos')}<label class="chk ex"><input type="checkbox" bind:checked={o.reg} /><span>Iniciales y regalos<small class="exp">Los iniciales y los Pokémon que te regalan cambian por otros de fuerza parecida.</small></span></label>{/if}
+  <label class="chk ex"><input type="checkbox" bind:checked={o.movs} /><span>Movimientos que aprenden<small class="exp">Al subir de nivel aprenden otros movimientos: físicos si atacan más con Ataque, especiales si atacan más con Ataque Especial.</small></span></label>
 </fieldset>
 
 <fieldset class="hr-paso">
   <legend>3. Evoluciones</legend>
-  <label class="chk"><input type="checkbox" bind:checked={o.evo} /> Evolución sin intercambio</label>
-  <p class="nota">Los Pokémon que evolucionan por intercambio lo hacen a un nivel o con una piedra (por ejemplo, Kadabra a nivel 37 y Slowpoke con Piedra Agua). Se pueden cambiar después en Evoluciones.</p>
+  <label class="chk ex"><input type="checkbox" bind:checked={o.evo} /><span>Evolución sin intercambio<small class="exp">Los que evolucionan al intercambiarlos lo hacen subiendo de nivel o con una piedra. Ej.: Kadabra a nivel 37. Se puede cambiar después en Evoluciones.</small></span></label>
 </fieldset>
 
 <fieldset class="hr-paso">
@@ -110,22 +109,22 @@
     {/each}
   </div>
   {#if o.perfil === 'propio:codigo' && propioCodigo}<p class="nota">Perfil del código: {describir(propioCodigo.cfg)}. <button class="link" onclick={guardarDelCodigo}>Guardarlo en mis perfiles</button></p>{:else}
-  <p class="nota">{propioDe(o.perfil) ? `Tu perfil: ${describir(propioDe(o.perfil).cfg)}.` : o.perfil === 'normal' ? 'Los entrenadores quedan con sus niveles originales (o como salgan del aleatorio), pero sin Pokémon repetidos.' : o.perfil === 'dificil' ? 'Niveles +15 %. Jefes con 4, 5 y 6 Pokémon según el tramo, buenos movimientos, objetos, IA más lista y curas.' : 'Niveles +30 %. Jefes con 6 Pokémon, buenos movimientos, objetos competitivos, IA más lista y curas.'} Los detalles se cambian luego en Dificultad.</p>{/if}
+  <p class="nota">{propioDe(o.perfil) ? `Tu perfil: ${describir(propioDe(o.perfil).cfg)}.` : o.perfil === 'normal' ? 'Mismos niveles que el juego original; solo se quitan los Pokémon repetidos de cada equipo.' : o.perfil === 'dificil' ? 'Niveles un 15 % más altos. Los jefes llevan más Pokémon cuanto más avanzas (4, 5 y 6), mejores ataques y objetos, piensan mejor y usan más pociones.' : 'Niveles un 30 % más altos. Los jefes llevan 6 Pokémon, mejores ataques y objetos de combate, piensan mejor y usan más pociones.'} Los detalles se cambian luego en Dificultad.</p>{/if}
 </fieldset>
 
 {#if hack.base.manifiesto.juego_base === 'cristal'}
   <fieldset class="hr-paso">
     <legend>5. Mejoras del juego</legend>
-    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.limite} /> Límite de nivel (topes automáticos)</label>
-    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.caramelo} /> Caramelo Raro infinito</label>
-    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.repelente} /> Repelente infinito</label>
-    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.correr} /> Correr con B</label>
-    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.mt} /> MT reutilizables</label>
-    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.texto} /> Texto rápido por defecto</label>
-    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.obediencia} /> Obediencia total</label>
-    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.botiquin} /> Centro Pokémon portátil (Botiquín)</label>
-    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.recordador} /> Recordador de movimientos (gratis)</label>
-    <label class="chk"><input type="checkbox" bind:checked={o.mejoras.mo} /> MO sin enseñarlas (salvo Vuelo y Destello)</label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.limite} /><span>Límite de nivel<small class="exp">Tus Pokémon no pasan del nivel del próximo jefe hasta que le ganes.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.caramelo} /><span>Caramelo Raro infinito<small class="exp">Uno en la mochila desde el principio que no se gasta.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.repelente} /><span>Repelente infinito<small class="exp">Se activa y se quita a voluntad: no salen salvajes de menos nivel que tu primer Pokémon.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.correr} /><span>Correr con B<small class="exp">Manteniendo B se anda a la velocidad de la bici.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mt} /><span>MT reutilizables<small class="exp">Enseñar una MT no la gasta.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.texto} /><span>Texto rápido por defecto<small class="exp">Las partidas nuevas empiezan con el texto en Rápido.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.obediencia} /><span>Obediencia total<small class="exp">Los Pokémon intercambiados te obedecen aunque te falten medallas.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.botiquin} /><span>Centro Pokémon portátil<small class="exp">Un objeto que cura a todo el equipo fuera de combate, sin gastarse.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.recordador} /><span>Recordador de movimientos<small class="exp">Un objeto para volver a enseñar movimientos que ya podría saber por nivel. Gratis.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mo} /><span>MO sin enseñarlas<small class="exp">Corte, Surf, Fuerza… se usan si algún Pokémon del equipo puede aprenderlas, aunque no las sepa. Vuelo y Destello, no.</small></span></label>
   </fieldset>
 {/if}
 
@@ -133,6 +132,7 @@
   <label>Semilla<input type="number" min="0" bind:value={o.semilla} aria-label="Semilla del hack rápido" /></label>
   <div class="acciones"><button class="prim" disabled={ocupado} onclick={aplicar}>{ocupado ? 'Aplicando…' : 'Aplicar todo'}</button></div>
 </div>
+<p class="nota">La semilla es el número que decide el sorteo: con la misma semilla y las mismas opciones sale el mismo hack.</p>
 
 {#if error}<p class="error">{error}</p>{/if}
 {#if hecho}

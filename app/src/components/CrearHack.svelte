@@ -661,17 +661,18 @@
               <button role="radio" class="propio" aria-checked={difPerfil === `propio:${pr.id}`} class:on={difPerfil === `propio:${pr.id}`} onclick={() => perfil(`propio:${pr.id}`)} title="Perfil guardado por ti">{pr.nombre}</button>
             {/each}
           </div>
-          <p class="nota">Un perfil rellena todas las opciones de abajo; después puedes cambiar lo que quieras. Forma parte de la receta del hack: se calcula desde el original después del aleatorio y las evoluciones, así que no se pierde ni se acumula.</p>
+          <p class="nota">{difPerfil === 'normal' ? 'Normal: mismos niveles que el juego original; solo se quitan los Pokémon repetidos de cada equipo.' : difPerfil === 'dificil' ? 'Difícil: niveles un 15 % más altos y jefes más fuertes (más Pokémon cuanto más avanzas, mejores ataques y objetos).' : difPerfil === 'muy_dificil' ? 'Muy difícil: niveles un 30 % más altos y jefes con 6 Pokémon, mejores ataques y objetos de combate.' : difPerfil === 'personal' ? 'Personalizado: eliges tú cada opción.' : 'Tu perfil guardado.'} El perfil rellena las opciones de abajo y luego puedes cambiar lo que quieras.</p><details class="mas-info"><summary>Más información</summary><p>Puedes aplicarla las veces que quieras: siempre se calcula desde el juego original (después del aleatorio y las evoluciones, si los hay), así que no se acumula. Los cambios que hagas tú a mano en un entrenador se respetan.</p></details>
           <div class="dif-fila">
             <label>Subir niveles (%)<input type="number" min="0" max="300" step="5" bind:value={difPct} oninput={tocarDif} aria-label="Porcentaje de subida de nivel" /></label>
-            <label class="chk"><input type="checkbox" bind:checked={difEvo} onchange={tocarDif} /> Evolucionar por nivel</label>
+            <label class="chk ex"><input type="checkbox" bind:checked={difEvo} onchange={tocarDif} /><span>Evolucionar por nivel<small class="exp">Si con el nivel nuevo ya le tocaría evolucionar, aparece evolucionado. Ej.: un Pidgey de nivel 20 pasa a ser Pidgeotto.</small></span></label>
           </div>
+          <p class="nota">Subir niveles: a todos los entrenadores. Ej.: con 20 %, un Pokémon de nivel 10 pasa a nivel 12.</p>
           <h4>Jefes</h4>
-          <p class="nota">Líderes, rival, Alto Mando, Lance, Rojo y ejecutivos Rocket.</p>
+          <p class="nota">{esCristal ? 'Líderes, rival, Alto Mando, Lance, Rojo y ejecutivos del Team Rocket.' : 'Líderes, rival, Giovanni y Alto Mando.'}</p>
           <div class="dif-fila">
             <label>Qué hacer<select bind:value={difModo} onchange={tocarDif} aria-label="Refuerzo de los jefes">
-              <option value="tramos">Reforzar por tramos de la partida</option>
-              <option value="sencillo">Refuerzo sencillo (un Pokémon más y mejores movimientos)</option>
+              <option value="tramos">Por etapas: más fuertes cuanto más avanzas</option>
+              <option value="sencillo">Sencillo: un Pokémon más y mejores ataques</option>
               <option value="no">Solo subir niveles</option>
             </select></label>
           </div>
@@ -682,12 +683,12 @@
                 <option value="aleatorios">Aleatorios entre los que pueden aprender</option>
                 <option value="originales">Los originales</option>
               </select></label>
-              <label class="chk"><input type="checkbox" bind:checked={difJ.mt} onchange={tocarDif} /> Incluir MT y tutores</label>
+              <label class="chk ex"><input type="checkbox" bind:checked={difJ.mt} onchange={tocarDif} /><span>Incluir MT y tutores<small class="exp">También pueden llevar ataques que solo se aprenden con MT o con un tutor.</small></span></label>
             </div>
             <div class="dif-fila col">
               {#if esCristal}
-              <label class="chk"><input type="checkbox" bind:checked={difJ.ia} onchange={tocarDif} /> IA más lista: tiene en cuenta los tipos y no usa movimientos de estado con pocos PS</label>
-              <label class="chk"><input type="checkbox" bind:checked={difJ.curas} onchange={tocarDif} /> Más curas en combate: Superpoción; Hiperpoción y Cura Total; Restaurar Todo y Máxima Poción (según el tramo)</label>
+              <label class="chk ex"><input type="checkbox" bind:checked={difJ.ia} onchange={tocarDif} /><span>Jefes que piensan mejor<small class="exp">Eligen ataques eficaces según los tipos y no pierden turnos con ataques de estado cuando les quedan pocos PS.</small></span></label>
+              <label class="chk ex"><input type="checkbox" bind:checked={difJ.curas} onchange={tocarDif} /><span>Más curas en combate<small class="exp">Usan más pociones, y mejores cuanto más avanzas: de Superpoción a Restaurar Todo.</small></span></label>
               {/if}
             </div>
             <div class="tramos">
@@ -702,19 +703,19 @@
                     <option value="original">Los originales</option>
                     <option value="ninguno">Ninguno</option>
                     <option value="bayas">Bayas</option>
-                    <option value="competitivos">Competitivos</option>
+                    <option value="competitivos">De combate (Restos, Cinta Focus…)</option>
                   </select></label>
                   <label>Potencia mínima<input type="number" min="0" max="250" step="5" bind:value={tr.potMin} oninput={tocarDif} aria-label="Potencia mínima: {TRAMOS[k]}" /></label>
                   <label>Potencia máxima<input type="number" min="0" max="250" step="5" bind:value={tr.potMax} oninput={tocarDif} aria-label="Potencia máxima: {TRAMOS[k]}" placeholder="Sin límite" /></label>
                 </fieldset>
               {/each}
             </div>
-            <p class="nota">Potencia: se aplica a sus ataques de daño (los de estado no cuentan); 0 en la máxima es sin límite.</p><details class="mas-info"><summary>Más información</summary><p>Si no hay ataques en ese margen, se usan los más cercanos. Pokémon nuevos: de su tipo para líderes y Alto Mando; variados para el rival, los ejecutivos y Rojo; sin legendarios. Objetos competitivos: Restos para el as y, para el resto, potenciadores de tipo, Garra Rápida, Periscopio, Polvo Brillo, Cinta Focus…</p></details>
+            <p class="nota">Pokémon: cuántos lleva como mínimo cada jefe. Potencia: la fuerza de sus ataques de daño; en el juego original, Placaje tiene 35 y Lanzallamas, 95. Ej.: con mínima 60 no llevan ataques flojos como Placaje. 0 en la máxima es sin límite.</p><details class="mas-info"><summary>Más información</summary><p>Si no hay ataques en ese margen, se usan los más cercanos. Pokémon nuevos: de su tipo para líderes y Alto Mando; variados para el rival, los ejecutivos y Rojo; sin legendarios. Objetos competitivos: Restos para el as y, para el resto, potenciadores de tipo, Garra Rápida, Periscopio, Polvo Brillo, Cinta Focus…</p></details>
             <div class="dif-fila">
               <label>Semilla<input type="number" min="0" step="1" bind:value={difSemilla} aria-label="Semilla de la dificultad" /></label>
               <button class="sec" onclick={() => { difSemilla = Math.floor(Math.random() * 1e6); }}>Otra semilla</button>
             </div>
-            <p class="nota">Con la misma semilla y las mismas opciones sale siempre lo mismo.</p>
+            <p class="nota">La semilla es el número que decide el sorteo (qué Pokémon nuevos y qué ataques). Con la misma semilla y las mismas opciones sale siempre lo mismo.</p>
           {/if}
           <div class="acciones"><button class="prim" disabled={guardandoEnt} onclick={aplicarDif}>{hack.hijo.receta?.dificultad ? 'Actualizar dificultad' : 'Aplicar dificultad'}</button>{#if hack.hijo.receta?.dificultad}<button class="sec" disabled={guardandoEnt} onclick={quitarDif}>Quitar dificultad</button>{/if}</div>
           {#if difPerfil === 'personal' || propioDe(difPerfil)}

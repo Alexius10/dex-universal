@@ -115,7 +115,7 @@
 
 <div class="opciones">
   <label class="op"><input type="checkbox" checked={!!cfg.limite} disabled={!!enBase.limite} onchange={e => poner({ limite: e.currentTarget.checked })} />
-    <span><b>Límite de nivel</b><small>{enBase.limite ? 'La ROM base ya lo lleva: solo se pueden cambiar los topes.' : 'Topes por gimnasios, rival, Team Rocket y Alto Mando.'}</small></span></label>
+    <span><b>Límite de nivel</b><small>{enBase.limite ? 'La ROM base ya lo lleva: solo se pueden cambiar los topes.' : 'Tus Pokémon no pueden subir del nivel del próximo jefe (líder, rival, Team Rocket o Alto Mando) hasta que le ganes. Los topes se ven y se cambian abajo.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.caramelo} disabled={!!enBase.caramelo} onchange={e => poner({ caramelo: e.currentTarget.checked })} />
     <span><b>Caramelo Raro infinito</b><small>Uno en la mochila desde el principio, que no se gasta al usarlo. Con el límite activado solo sube hasta el tope.</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />

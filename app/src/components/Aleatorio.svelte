@@ -73,59 +73,60 @@
 
 <details class="azar" class:solo open={solo}>
   <summary>Aleatorio</summary>
-  <p class="nota">Cambia cada Pokémon por otro de fuerza parecida (estadísticas base totales ±10 %), sin legendarios.</p><details class="mas-info"><summary>Más información</summary><p>En los salvajes, dentro de cada zona la misma especie pasa siempre a la misma. Los líderes, el Alto Mando y el Campeón reciben Pokémon de su tipo; el rival lleva la línea del inicial nuevo. Forma parte de la receta: parte del original (tras la regulación actual, si la hay) y se aplica antes de las evoluciones, la dificultad y los retoques a mano.</p></details>
+  <p class="nota">Cambia los Pokémon del juego por otros de fuerza parecida, sin legendarios. Elige qué partes cambian.</p><details class="mas-info"><summary>Más información</summary><p>«Fuerza parecida» quiere decir que la suma de sus estadísticas base no se aleja más de un 10 %: un Pidgey no pasa a ser un Tyranitar. El rival lleva la evolución que toque del inicial nuevo. Se puede combinar con la dificultad y con tus cambios a mano: los cambios que hagas tú a mano siempre se respetan.</p></details>
   {#if configsAzar.lista.length}
     <div class="cfgs"><span>Mis configuraciones:</span>
       {#each configsAzar.lista as x (x.id)}<span class="cfg"><button class="sec" onclick={() => cargarCfg(x)}>{x.nombre}</button><button class="enlace" aria-label="Borrar {x.nombre}" onclick={() => borrarCfg(x)}>×</button></span>{/each}
     </div>
   {/if}
   <div class="opc">
-    {#if hay('zonas')}<label class="chk"><input type="checkbox" bind:checked={salv} /> Pokémon salvajes</label>
+    {#if hay('zonas')}<label class="chk ex"><input type="checkbox" bind:checked={salv} /><span>Pokémon salvajes<small class="exp">Los que salen en la hierba, las cuevas, el agua… Elige cómo se reparten:</small></span></label>
       {#if salv}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambian los salvajes">
-        <label class="chk"><input type="radio" name="modo-salv" checked={modoSalv === 'zona'} onchange={() => (modoSalv = 'zona')} /> Por zona <small>(en cada zona, una especie pasa siempre a la misma)</small></label>
-        <label class="chk"><input type="radio" name="modo-salv" checked={modoSalv === 'global'} onchange={() => (modoSalv = 'global')} /> Global 1 a 1 <small>(cada especie pasa a la misma en todo el juego)</small></label>
-        <label class="chk"><input type="radio" name="modo-salv" checked={modoSalv === 'hueco'} onchange={() => (modoSalv = 'hueco')} /> Todo al azar <small>(cada hueco por su cuenta: más variedad)</small></label>
-        <label class="chk"><input type="checkbox" bind:checked={todos} /> Que se puedan conseguir todos <small>(los que no salgan por ningún sitio entran como salvajes; sin legendarios)</small></label>
+        <label class="chk ex"><input type="radio" name="modo-salv" checked={modoSalv === 'zona'} onchange={() => (modoSalv = 'zona')} /><span>Por zona<small class="exp">Dentro de cada zona, un Pokémon cambia siempre por el mismo. Ej.: en una ruta todos los Pidgey son Zubat; en la siguiente pueden ser otro.</small></span></label>
+        <label class="chk ex"><input type="radio" name="modo-salv" checked={modoSalv === 'global'} onchange={() => (modoSalv = 'global')} /><span>Igual en todo el juego<small class="exp">Un Pokémon cambia siempre por el mismo. Ej.: todos los Pidgey del juego pasan a ser Zubat.</small></span></label>
+        <label class="chk ex"><input type="radio" name="modo-salv" checked={modoSalv === 'hueco'} onchange={() => (modoSalv = 'hueco')} /><span>Cada aparición por separado<small class="exp">La que más variedad da. Ej.: en la misma ruta, un Pidgey puede ser Zubat y otro, Geodude.</small></span></label>
+        <label class="chk ex"><input type="checkbox" bind:checked={todos} /><span>Que se puedan conseguir todos<small class="exp">Los Pokémon que no salen en ningún sitio del juego se añaden como salvajes en alguna zona. Los legendarios, no.</small></span></label>
       </div>{/if}
     {/if}
-    {#if hay('entrenadores')}<label class="chk"><input type="checkbox" bind:checked={ent} /> Entrenadores</label>
+    {#if hay('entrenadores')}<label class="chk ex"><input type="checkbox" bind:checked={ent} /><span>Entrenadores<small class="exp">Todos llevan otros Pokémon de fuerza parecida, sin repetir ninguno en el mismo equipo. Para los jefes:</small></span></label>
       {#if ent}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambian los jefes">
-        <label class="chk"><input type="radio" name="modo-ent" checked={!libre} onchange={() => (libre = false)} /> Jefes con su tipo <small>(líderes y Alto Mando siguen siendo de su tipo; si no quedan, se completa con otros)</small></label>
-        <label class="chk"><input type="radio" name="modo-ent" checked={libre} onchange={() => (libre = true)} /> Todo al azar <small>(también los jefes: Pegaso puede no llevar ningún Volador)</small></label>
+        <label class="chk ex"><input type="radio" name="modo-ent" checked={!libre} onchange={() => (libre = false)} /><span>Jefes con su tipo<small class="exp">Líderes y Alto Mando siguen llevando Pokémon de su tipo. Ej.: el líder de tipo Volador sigue llevando Voladores.</small></span></label>
+        <label class="chk ex"><input type="radio" name="modo-ent" checked={libre} onchange={() => (libre = true)} /><span>Jefes también al azar<small class="exp">Los jefes pueden llevar cualquier Pokémon. Ej.: el líder de tipo Volador puede no llevar ninguno.</small></span></label>
       </div>{/if}
     {/if}
-    {#if hay('regalos')}<label class="chk"><input type="checkbox" bind:checked={reg} /> Iniciales y regalos</label>
+    {#if hay('regalos')}<label class="chk ex"><input type="checkbox" bind:checked={reg} /><span>Iniciales y regalos<small class="exp">Los iniciales y los Pokémon que te regalan (Eevee, los fósiles…) cambian por otros de fuerza parecida. Para los iniciales:</small></span></label>
       {#if reg && (hack.base.regalos ?? []).some(x => x.inicial)}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambian los iniciales">
-        <label class="chk"><input type="radio" name="modo-ini" checked={modoIni === 'parecida'} onchange={() => (modoIni = 'parecida')} /> Iniciales de fuerza parecida</label>
-        <label class="chk"><input type="radio" name="modo-ini" checked={modoIni === 'tres_fases'} onchange={() => (modoIni = 'tres_fases')} /> Que evolucionen dos veces <small>(como los iniciales de siempre)</small></label>
-        <label class="chk"><input type="radio" name="modo-ini" checked={modoIni === 'trio'} onchange={() => (modoIni = 'trio')} /> Planta, Fuego y Agua al azar <small>(que evolucionen dos veces, si hay)</small></label>
-        <label class="chk"><input type="radio" name="modo-ini" checked={modoIni === 'libre'} onchange={() => (modoIni = 'libre')} /> Todo al azar <small>(cualquiera, también evolucionados; sin legendarios)</small></label>
+        <label class="chk ex"><input type="radio" name="modo-ini" checked={modoIni === 'parecida'} onchange={() => (modoIni = 'parecida')} /><span>De fuerza parecida<small class="exp">Cada inicial cambia por un Pokémon de fuerza parecida, de cualquier tipo.</small></span></label>
+        <label class="chk ex"><input type="radio" name="modo-ini" checked={modoIni === 'tres_fases'} onchange={() => (modoIni = 'tres_fases')} /><span>Que evolucionen dos veces<small class="exp">Pokémon sin evolucionar con dos evoluciones, como los iniciales de siempre. Ej.: Mareep, Dratini o Larvitar.</small></span></label>
+        <label class="chk ex"><input type="radio" name="modo-ini" checked={modoIni === 'trio'} onchange={() => (modoIni = 'trio')} /><span>Planta, Fuego y Agua al azar<small class="exp">Uno de cada tipo, en el sitio del inicial de ese tipo. Si hay, que evolucionen dos veces. Ej.: Oddish, Growlithe y Poliwag.</small></span></label>
+        <label class="chk ex"><input type="radio" name="modo-ini" checked={modoIni === 'libre'} onchange={() => (modoIni = 'libre')} /><span>Cualquiera<small class="exp">Cualquier Pokémon, también ya evolucionados. Ej.: puedes empezar con un Gyarados. Los legendarios, no.</small></span></label>
       </div>{/if}
     {/if}
-    {#if hay('maquinas') && hack.base.manifiesto?.juego_base === 'cristal'}<label class="chk"><input type="checkbox" bind:checked={mts} /> Qué enseña cada MT <small>(las MO no; la aprenden los de su tipo, los que ya sabían ese movimiento y, si es Normal, casi todos)</small></label>{/if}
-    {#if hay('encuentros')}<label class="chk"><input type="checkbox" bind:checked={enc} /> Combates fijos, Casino e intercambios <small>(los legendarios, entre ellos)</small></label>{/if}
-    <label class="chk"><input type="checkbox" bind:checked={movs} /> Movimientos que aprenden</label>
+    {#if hay('maquinas') && hack.base.manifiesto?.juego_base === 'cristal'}<label class="chk ex"><input type="checkbox" bind:checked={mts} /><span>Qué enseña cada MT<small class="exp">Cada MT enseña otro movimiento: una de ataque, otro ataque; una de estado, otro de estado. Lo aprenden los de su tipo y los que ya lo sabían (si es Normal, casi todos). Las MO no cambian.</small></span></label>{/if}
+    {#if hay('encuentros')}<label class="chk ex"><input type="checkbox" bind:checked={enc} /><span>Combates fijos, Casino e intercambios<small class="exp">Los Pokémon de los combates fijos (Snorlax, los legendarios…), los premios del Casino y los de los intercambios. Los legendarios solo cambian por otros legendarios.</small></span></label>{/if}
+    <label class="chk ex"><input type="checkbox" bind:checked={movs} /><span>Movimientos que aprenden<small class="exp">Lo que aprende cada Pokémon al subir de nivel cambia por otros movimientos al azar.</small></span></label>
   </div>
   {#if movs}
     <fieldset class="mov">
       <legend>Movimientos que aprenden</legend>
-      <p class="nota">Mismos niveles que ahora, con movimientos al azar. Las evoluciones no se tocan. Parte de los movimientos tras la regulación actual de la receta, si la hay.</p>
+      <p class="nota">Aprenden a los mismos niveles que ahora, pero otros movimientos. No cambia cómo evolucionan.</p>
       <label>Qué pueden aprender<select bind:value={mo.modo} aria-label="Modo del aleatorio de movimientos">
         <option value="estadisticas">Según sus estadísticas (físico, especial o ambos)</option>
         <option value="general">Cualquier movimiento</option>
       </select></label>
       {#if mo.modo === 'estadisticas'}
         <label>Diferencia para ser físico o especial (%)<input type="number" min="0" max="100" step="5" bind:value={mo.umbral} aria-label="Umbral físico/especial" /></label>
-        <p class="nota">Si su Ataque supera al Ataque Especial en más de ese porcentaje, solo ataques físicos y de estado; al revés, especiales y de estado; si están parejos, de todo.{porTipo ? ' Ojo: en este hack la categoría la decide el tipo (activa Físico/Especial para usar la de cada movimiento).' : ''}</p>
+        <p class="nota">Ej.: con 15 %, si su Ataque es más de un 15 % mayor que su Ataque Especial, solo aprende ataques físicos (y de estado); al revés, solo especiales. Si están parejos, de todo.{porTipo ? ' Ojo: en este hack la categoría la decide el tipo (activa Físico/Especial para usar la de cada movimiento).' : ''}</p>
       {/if}
       <div class="dos">
         <label>Del propio tipo (%)<input type="number" min="0" max="100" step="5" bind:value={mo.pctStab} aria-label="Porcentaje del propio tipo" /></label>
         <label>De estado (%)<input type="number" min="0" max="80" step="5" bind:value={mo.pctEstado} aria-label="Porcentaje de estado" /></label>
       </div>
-      <label class="chk"><input type="checkbox" bind:checked={mo.progresiva} /> Potencia progresiva: ataques flojos a nivel bajo y fuertes a nivel alto</label>
-      <label class="chk"><input type="checkbox" bind:checked={mo.stab1} /> Un ataque de su tipo desde el primer nivel</label>
-      <label class="chk"><input type="checkbox" bind:checked={mo.sinFulminantes} /> Sin fulminantes (Fisura, Guillotina, Perforador, Frío Polar)</label>
-      <label class="chk"><input type="checkbox" bind:checked={mo.mt} /> MT aleatorias (la misma cantidad que tenía; las MO no cambian)</label>
+      <p class="nota">Del propio tipo: cuántos de sus movimientos son de su mismo tipo. Ej.: con 40 %, unos 4 de cada 10 de un Charmander son de Fuego. De estado: cuántos no hacen daño, como Gruñido o Somnífero.</p>
+      <label class="chk ex"><input type="checkbox" bind:checked={mo.progresiva} /><span>Potencia progresiva<small class="exp">Ataques flojos a nivel bajo y fuertes a nivel alto, como en el juego original.</small></span></label>
+      <label class="chk ex"><input type="checkbox" bind:checked={mo.stab1} /><span>Un ataque de su tipo desde el principio<small class="exp">Ej.: un Pokémon de Fuego empieza sabiendo un ataque de Fuego.</small></span></label>
+      <label class="chk ex"><input type="checkbox" bind:checked={mo.sinFulminantes} /><span>Sin ataques fulminantes<small class="exp">Fuera Fisura, Guillotina, Perforador y Frío Polar, que debilitan de un golpe.</small></span></label>
+      <label class="chk ex"><input type="checkbox" bind:checked={mo.mt} /><span>Qué MT puede aprender cada uno<small class="exp">Cada Pokémon puede aprender otras MT al azar, tantas como antes. Las MO no cambian.</small></span></label>
     </fieldset>
   {/if}
   <div class="fila acciones">
@@ -134,11 +135,13 @@
 
     {#if hack.hijo.receta?.aleatorio}<button class="sec" disabled={ocupado} onclick={quitar}>Quitar aleatorio</button>{/if}
   </div>
+  <p class="nota">La semilla es el número que decide el sorteo: con la misma semilla y las mismas opciones sale lo mismo.</p>
   {#if hack.hijo.receta?.aleatorio}
     {@const ra = hack.hijo.receta.aleatorio}
     <div class="resortear"><span>Sortear otra vez solo:</span>
       {#each Object.keys(PARTES).filter(k => ra[k]) as k (k)}<button class="sec" disabled={ocupado} onclick={() => aplicar(k)}>{PARTES[k]}</button>{/each}
     </div>
+    <p class="nota">Vuelve a sortear solo esa parte; lo demás se queda como está.</p>
   {/if}
   <div class="guardar-cfg"><input type="text" maxlength="30" placeholder="Nombre (por ejemplo, Nuzlocke caótico)" bind:value={nombreCfg} aria-label="Nombre de la configuración" /><button class="sec" onclick={guardarCfg}>Guardar estas opciones</button></div>
   {#if msgCfg}<p class="nota">{msgCfg}</p>{/if}
