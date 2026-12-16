@@ -8,6 +8,7 @@ import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
+import { escribirObjetos3 } from './objetos3.js';
 import { escribirGB } from './gb.js';
 import { escribirEquipo, leerEquipo, tamMiembro } from './equipos.js';
 import { escribirZona5, escribirZona4 } from './zonas.js';
@@ -299,6 +300,12 @@ export function escribirGen5(buffer, base, editado) {
       });
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     }
+  }
+
+  // ---- Objetos del suelo y tiendas (v1.03)
+  if (g3 && (!igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) || !igual(editado.tiendas ?? [], base.tiendas ?? []))) {
+    if (!['frlg', 'e'].includes(base.manifiesto.juego_base)) noAplicados.push('Los objetos del suelo y las tiendas de este juego todavía no se escriben.');
+    else { const r = escribirObjetos3(A.datos, A.poner, base, editado, { ixObj: id => iObj.get(id), reservar: A.reservar }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
   }
 
   // ---- Otras secciones que aún no se escriben

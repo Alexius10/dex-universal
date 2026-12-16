@@ -1,6 +1,6 @@
 <script>
   import { confirmar, avisar } from '../lib/dialogo.svelte.js';
-  // Objetos del suelo (visibles y ocultos) y tiendas de un hack de Cristal, con las ayudas de Nuzlocke y el aleatorio
+  // Objetos del suelo (visibles y ocultos) y tiendas de un hack de Cristal, Rojo Fuego o Esmeralda, con las ayudas de Nuzlocke y el aleatorio
   import { azarSuelo, quitarRevivir, ballsPrimeraTienda, REVIVIR } from '../lib/objetosAzar.js';
   import { MAX_TIENDA } from '../lib/rom/objetos2.js';
   let { ix, ed, hack, parte = 'todo' } = $props();
@@ -18,6 +18,8 @@
   const nRevSuelo = $derived(suelo.filter(x => REVIVIR.has(x.objeto)).length);
   const nRevTienda = $derived(tiendas.filter(t => t.objetos.some(i => REVIVIR.has(i))).length);
   const ballsYa = $derived(!!tiendas[0]?.objetos.includes('poke-ball'));
+  const esCristal = $derived(ix.p.manifiesto?.juego_base === 'cristal');
+  const primera = $derived(tiendas[0]?.nombre ?? 'la primera tienda');
 
   let busca = $state(''), soloCambios = $state(false), sinRev = $state(true), error = $state(''), msg = $state(''), ocupado = $state(false);
   const lista = $derived.by(() => {
@@ -43,7 +45,7 @@
     await guardar('objetos_mapa', r.suelo, suelo); await guardar('tiendas', r.tiendas, tiendas);
     return `Quitados: ${enSuelo} del suelo (cambiados por otros de valor parecido) y de ${enTiendas} tiendas.`;
   });
-  const balls = () => hacer(async () => { await guardar('tiendas', ballsPrimeraTienda($state.snapshot(tiendas), MAX_TIENDA), tiendas); return 'La tienda de Ciudad Cerezo vende Poké Balls desde el principio.'; });
+  const balls = () => hacer(async () => { await guardar('tiendas', ballsPrimeraTienda($state.snapshot(tiendas), MAX_TIENDA), tiendas); return `La tienda de ${primera} vende Poké Balls desde el principio.`; });
   const azar = () => hacer(async () => {
     const tocados = suelo.filter(x => baseSuelo.get(x.id)?.objeto !== x.objeto).length;
     if (tocados && !await confirmar({ titulo: '¿Sustituir los objetos del suelo cambiados?', texto: `Has cambiado ${tocados} objetos del suelo. El aleatorio parte de los originales y los sustituye.`, si: 'Sustituir' })) return '';
@@ -85,7 +87,7 @@
     <button disabled={ocupado || (!nRevSuelo && !nRevTienda)} onclick={quitarRev}>Quitar</button>
   </div>
   <div class="ayuda">
-    <p><b>Poké Balls desde el principio</b> <small>La tienda de Ciudad Cerezo las vende antes de tener la Pokédex.</small></p>
+    <p><b>Poké Balls desde el principio</b> <small>{esCristal ? 'La tienda de Ciudad Cerezo las vende antes de tener la Pokédex.' : `La tienda de ${primera} las vende desde que abre.`}</small></p>
     <button disabled={ocupado || ballsYa} onclick={balls}>{ballsYa ? 'Hecho' : 'Activar'}</button>
   </div>
   <div class="ayuda">
@@ -139,7 +141,7 @@
       </li>
     {/each}
   </ul>
-  <p class="nota">Como mucho {MAX_TIENDA} objetos por tienda. Algunas tiendas cambian durante la historia (Ciudad Cerezo con y sin Pokédex, Pueblo Caoba con y sin el Team Rocket) y la 5.ª planta de Trigal según el día.</p>
+  <p class="nota">Como mucho {MAX_TIENDA} objetos por tienda.{esCristal ? ' Algunas tiendas cambian durante la historia (Ciudad Cerezo con y sin Pokédex, Pueblo Caoba con y sin el Team Rocket) y la 5.ª planta de Trigal según el día.' : ' Si una ciudad tiene varias tiendas (por ejemplo, las plantas del centro comercial), se numeran en el orden en que están en el juego.'}</p>
 </div>
 {/if}
 {/if}

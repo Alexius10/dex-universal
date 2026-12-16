@@ -3,6 +3,7 @@
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
 import { leerRegalos3 } from './regalos3.js';
+import { leerObjetos3, atributosObjetos3 } from './objetos3.js';
 import { extraerSprites5 } from './sprites5.js';
 import { extraerSprites3 } from './sprites3.js';
 import { extraerSprites2 } from './sprites2.js';
@@ -574,11 +575,14 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   const catOficial = new Map(oficial.objetos.map(o => [o.id, o.categoria]));
   const objetos = [], objVistos = new Set();
+  let attr3 = null; // v1.03: precio y bolsillo de cada objeto en 3.ª gen (para el aleatorio de objetos y el Nuzlocke)
+  if (gba) try { attr3 = atributosObjetos3(gba.datos); } catch { attr3 = null; }
   for (let n = 1; n < nObj.length; n++) {
     const ident = idObjArr[n];
     if (!ident || !nObj[n] || nObj[n] === '???' || objVistos.has(ident.id)) continue;
     objVistos.add(ident.id);
-    objetos.push({ id: ident.id, nombre: nObj[n], categoria: catOficial.get(ident.id) ?? null, descripcion: limpio(dObj[n]), descripcion_de: null, descripcion_cambio: false });
+    const at = attr3?.get(n);
+    objetos.push({ id: ident.id, nombre: nObj[n], categoria: catOficial.get(ident.id) ?? null, descripcion: limpio(dObj[n]), descripcion_de: null, descripcion_cambio: false, ...(at ? { precio: at.precio, bolsillo: at.bolsillo } : {}) });
   }
 
   // ---- índices internos (para leer y escribir partidas de este juego)
@@ -713,6 +717,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     try { const r = leerRegalos3(gba.datos, { especie: esp, objeto: obj }); if (r.length) regalos = r; } catch { avisos.push('No se pudieron leer los regalos.'); }
   }
 
+  // ---- Objetos del suelo y tiendas de Rojo Fuego y Esmeralda (v1.03)
+  let objetos_mapa = null, tiendas = null;
+  if (gba && (fam === 'frlg' || fam === 'e')) {
+    try { const r = leerObjetos3(gba.datos, { objeto: obj, prefijo: fam === 'e' ? 'em' : 'fr' }); if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa; if (r.tiendas.length) tiendas = r.tiendas; avisos.push(...r.avisos); } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
+  }
+
   // ---- sprites (solo para este dispositivo)
   let sprites = null;
   if (F.gen === 5) try { sprites = extraerSprites5(narc(await rom.archivo('a/0/0/4')), fam, paraSprites); } catch { sprites = null; }
@@ -731,7 +741,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam,
         lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}), ...(salvajes3 >= 0 ? { salvajes3 } : {}) }, notas: avisos.join(' ') },
       reglas: { ...structuredClone(oficial.reglas), habilidades: true },
-      tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas, ...(regalos ? { regalos } : {}),
+      tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas, ...(regalos ? { regalos } : {}), ...(objetos_mapa ? { objetos_mapa } : {}), ...(tiendas ? { tiendas } : {}),
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),
       indices_juego,
     },
