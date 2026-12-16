@@ -3,6 +3,7 @@
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
 import { leerRegalos3 } from './regalos3.js';
+import { leerEncuentros3, etiquetar as etiquetarEnc3 } from './encuentros3.js';
 import { leerObjetos3, atributosObjetos3 } from './objetos3.js';
 import { extraerSprites5 } from './sprites5.js';
 import { extraerSprites3 } from './sprites3.js';
@@ -724,6 +725,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     try { const r = leerRegalos3(gba.datos, { especie: esp, objeto: obj }); if (r.length) regalos = r; } catch { avisos.push('No se pudieron leer los regalos.'); }
   }
 
+  // ---- Combates fijos de Rojo Fuego / Verde Hoja (v1.10)
+  let encuentros3 = null;
+  if (gba && fam === 'frlg') {
+    try { const r = leerEncuentros3(gba.datos, esp); if (r.length) encuentros3 = etiquetarEnc3(r); } catch { avisos.push('No se pudieron leer los combates fijos.'); }
+  }
+
   // ---- Objetos del suelo y tiendas de Rojo Fuego y Esmeralda (v1.03)
   let objetos_mapa = null, tiendas = null;
   if (gba && (fam === 'frlg' || fam === 'e')) {
@@ -748,7 +755,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam, codigo_juego: rom.codigo ?? null, // v1.08: BPRS, BPGS…
         lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}), ...(salvajes3 >= 0 ? { salvajes3 } : {}) }, notas: avisos.join(' ') },
       reglas: { ...structuredClone(oficial.reglas), habilidades: true },
-      tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas, ...(regalos ? { regalos } : {}), ...(objetos_mapa ? { objetos_mapa } : {}), ...(tiendas ? { tiendas } : {}),
+      tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas, ...(regalos ? { regalos } : {}), ...(encuentros3 ? { encuentros: encuentros3 } : {}), ...(objetos_mapa ? { objetos_mapa } : {}), ...(tiendas ? { tiendas } : {}),
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),
       indices_juego,
     },

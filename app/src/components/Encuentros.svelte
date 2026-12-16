@@ -46,6 +46,7 @@
   }
 </script>
 
+{#if hack.base.manifiesto.juego_base === 'frlg'}<p class="nota">Se cambia el Pokémon y su nivel; el dibujo del mapa sigue siendo el original (verás un Snorlax dormido aunque luches contra otro). Lugia, Ho-Oh y Deoxys están en islas a las que solo se llega con los tickets de evento.</p>{/if}
 {#each GRUPOS as [tipo, nombre] (tipo)}
   {@const grupo = todos.filter(x => x.tipo === tipo)}
   {#if grupo.length}

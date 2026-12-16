@@ -8,6 +8,7 @@ import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
+import { escribirEncuentros3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
 import { escribirGB } from './gb.js';
 import { escribirEquipo, leerEquipo, tamMiembro } from './equipos.js';
@@ -331,6 +332,12 @@ export function escribirGen5(buffer, base, editado) {
       });
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     }
+  }
+
+  // ---- Combates fijos de Rojo Fuego / Verde Hoja (v1.10)
+  if (g3 && base.manifiesto.juego_base === 'frlg' && !igual(editado.encuentros ?? [], base.encuentros ?? [])) {
+    const r = escribirEncuentros3(A.datos, base.encuentros, editado.encuentros, id => iEsp.get(id));
+    cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
   }
 
   // ---- Objetos del suelo y tiendas (v1.03)
