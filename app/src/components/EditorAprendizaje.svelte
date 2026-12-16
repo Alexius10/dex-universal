@@ -17,7 +17,7 @@
 
   function anadir(k) {
     const id = resolverId(nuevo[k]);
-    if (!id) return (error = `"${nuevo[k]}" no es un movimiento de este paquete.`);
+    if (!id) return (error = `"${nuevo[k]}" no es un movimiento de este juego.`);
     error = '';
     if (!listas[k].some(t => resolverId(t) === id)) listas[k] = [...listas[k], nom(id)];
     nuevo[k] = '';
@@ -28,7 +28,7 @@
     for (const [i, f] of nivel.entries()) {
       const lv = Number(f.lv), id = resolverId(f.txt);
       if (!Number.isInteger(lv) || lv < 0 || lv > 100) return (error = `Fila ${i + 1}: el nivel debe ser un entero entre 0 y 100 (0 = al evolucionar).`);
-      if (!id) return (error = `Fila ${i + 1}: "${f.txt}" no es un movimiento de este paquete.`);
+      if (!id) return (error = `Fila ${i + 1}: "${f.txt}" no es un movimiento de este juego.`);
       out.nivel.push([lv, id]);
     }
     out.nivel.sort((a, b) => a[0] - b[0]);

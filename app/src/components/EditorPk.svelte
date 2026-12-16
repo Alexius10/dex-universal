@@ -96,7 +96,7 @@
   <div class="fila2">
     <label>Especie <input list="dl-especies" bind:value={especieTxt} /></label>
     {#if umbral !== 255 && umbral !== 0 && umbral !== 254}<label>Género <select bind:value={genero}><option value="macho">Macho</option><option value="hembra">Hembra</option></select></label>{/if}
-    <label class="chk"><input type="checkbox" bind:checked={variocolor} /> Variocolor</label>
+    <label class="chk"><input type="checkbox" bind:checked={variocolor} /> Variocolor <small class="sub">(de otro color, como los shiny)</small></label>
   </div>
   {#if eSel && eSel.id !== e.id}<p class="nota">Al cambiar de especie se recalculan la experiencia (según su ritmo de crecimiento), el género, la habilidad y las estadísticas. Los movimientos se conservan: revísalos.</p>{/if}
   <datalist id="dl-movs-pk">{#each opcionesMov as o}<option value={o}></option>{/each}</datalist>
@@ -116,6 +116,7 @@
   <label class="chk"><input type="checkbox" bind:checked={soloAprendibles} /> Solo aprendibles en este hack</label>
   <div class="fila2">{#each movs as _, i}<label>Movimiento {i + 1} <input list="dl-movs-pk" bind:value={movs[i]} /></label>{/each}</div>
   <h3>IV y EV <small class="sub">(EV total: {totalEV} / 510)</small></h3>
+  <p class="sub">IV: el talento natural en cada estadística, de 0 a 31 (31 es lo mejor). EV: lo que ha entrenado combatiendo; hasta 255 en cada estadística y 510 en total. Ej.: 252 en Velocidad lo hace bastante más rápido a nivel 100.</p>
   <div class="acciones"><button type="button" onclick={() => ORDEN.forEach(s => (iv[s] = 31))}>IV a 31</button><button type="button" onclick={() => ORDEN.forEach(s => (ev[s] = 0))}>EV a 0</button></div>
   <div class="scroll">
     <table class="movs ivev">

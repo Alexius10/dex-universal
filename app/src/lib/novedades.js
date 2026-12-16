@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v1.02', 'Explicaciones en el editor de partidas: qué son los IV y los EV y qué es Variocolor. Los avisos ya no hablan de «paquete», sino de los datos del juego cargado.'],
   ['v1.01', 'Más explicaciones claras: las descripciones de cada sección de crear hacks, En bloque (captura, huevos y niveles con ejemplos), Físico/Especial y la receta. «Regulación actual» pasa a llamarse «Como en los juegos recientes».'],
   ['v1.00', 'Explicaciones más claras en el Aleatorio, el Hack rápido, la Dificultad y las Mejoras del juego: una frase corta y, donde ayuda, un ejemplo. Algunas opciones cambian de nombre para entenderse mejor (por ejemplo, «Global 1 a 1» ahora es «Igual en todo el juego»).'],
   ['v0.99', 'Rojo Fuego: Iniciales y regalos. Los tres iniciales, el Magikarp del vendedor, Eevee, Lapras, Hitmonlee y Hitmonchan, los tres fósiles y el Huevo de Togepi: especie, nivel y objeto. También en el Aleatorio. Al cambiar un inicial se puede cambiar también al rival, y los textos de la elección del inicial y del Dojo Karate nombran al Pokémon nuevo. Los hacks de Rojo Fuego hechos antes piden la ROM original una vez para leerlos.'],

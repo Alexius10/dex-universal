@@ -31,7 +31,7 @@
       <p class="sub"><button class="enlace" onclick={() => abrir('especie', e.id)}>{e.nombre}</button> · {pk.hembra ? 'Hembra' : pk.sinGenero ? 'Sin género' : 'Macho'}{pk.huevo ? ' · Huevo' : ''}</p>
       <div class="tipos">{#each e.tipos as t}<TipoBadge {ix} id={t} />{/each}</div>
       {#if ix.difEsp?.get(e.id)?.tipos}<p class="cambio">Tipo cambiado en este juego · oficial: <span class="tipos">{#each ix.difEsp.get(e.id).tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span></p>{/if}
-    {:else}<p class="error">La especie {pk.especie}{pk.forma ? ` (forma ${pk.forma})` : ''} no está en el paquete activo.</p>{/if}
+    {:else}<p class="error">La especie {pk.especie}{pk.forma ? ` (forma ${pk.forma})` : ''} no está en los datos del juego cargado.</p>{/if}
     {#if e && !pk.huevo}
       <div class="edbar"><button class="peq" onclick={() => (editando = !editando)}>{editando ? 'Cerrar editor' : 'Editar'}</button></div>
       {#if editando}{#key pk.pid + '-' + pk.exp}<EditorPk {ix} {mapa} {pk} {e} guardar={c => { editar(pk, e, c); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
@@ -43,7 +43,7 @@
     <div><h3>Nivel</h3><p>{nivel ?? '—'} <small class="sub">({pk.exp.toLocaleString('es')} exp.)</small></p></div>
     <div><h3>Naturaleza</h3><p>{nombreDe(ix.naturalezas, natId)}{#if nat.sube}{' '}<small class="sub">(+{STAT_NOMBRE[nat.sube]}, −{STAT_NOMBRE[nat.baja]})</small>{/if}</p></div>
     <div><h3>Habilidad</h3><p>{nombreDe(ix.habilidades, habId)}{#if pk.habOculta}{' '}<em>(oculta)</em>{/if}</p>
-      {#if !habOk}<p class="nota aviso">Esta especie no tiene esa habilidad en el paquete activo.</p>{/if}</div>
+      {#if !habOk}<p class="nota aviso">Esta especie no tiene esa habilidad en los datos del juego cargado.</p>{/if}</div>
     <div><h3>Objeto</h3><p>{pk.objeto ? nombreDe(ix.objetos, objId) : 'Ninguno'}</p></div>
     <div><h3>Entrenador original</h3><p>{pk.entrenador} <small class="sub">(ID {pk.tid})</small></p></div>
     <div><h3>Amistad</h3><p>{pk.amistad}</p></div>
@@ -80,8 +80,8 @@
       </table>
     </div>
     {#if calc && pk.statsGuardados}
-      {#if orden.every(s => calc[s] === pk.statsGuardados[s])}<p class="sub">Las estadísticas calculadas con los datos del paquete coinciden con las de la partida.</p>
-      {:else}<p class="nota aviso">Las estadísticas calculadas no coinciden con las de la partida: el paquete activo probablemente no corresponde a la ROM con la que se jugó esta partida.</p>{/if}
+      {#if orden.every(s => calc[s] === pk.statsGuardados[s])}<p class="sub">Las estadísticas calculadas coinciden con las de la partida.</p>
+      {:else}<p class="nota aviso">Las estadísticas calculadas no coinciden con las de la partida: probablemente los datos cargados no son de la ROM con la que se jugó. Carga esa ROM en Partida.</p>{/if}
     {/if}
   </section>
 </article>

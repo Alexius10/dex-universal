@@ -67,7 +67,7 @@
       <label>Habilidad 2 <select bind:value={h[1]}><option value="">—</option>{#each habs as a}<option value={a.id}>{a.nombre}</option>{/each}</select></label>
       {#if conOculta}<label>Oculta <select bind:value={ho}><option value="">—</option>{#each habs as a}<option value={a.id}>{a.nombre}</option>{/each}</select></label>{/if}
     </div>
-    <p class="sub">Solo se ofrecen habilidades que ya existen en el paquete.</p>
+    <p class="sub">Solo se ofrecen habilidades que ya existen en este juego.</p>
   {/if}
   {#if error}<p class="error">{error}</p>{/if}
   <div class="acciones"><button type="submit" class="prim">Guardar</button>{#if tocado}<button type="button" class="con-ico" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}<button type="button" onclick={cerrar}>Cancelar</button></div>

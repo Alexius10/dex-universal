@@ -68,6 +68,6 @@
         <p class="formas">{#each l as a}<button class="enlace" onclick={() => abrir('especie', a.especie)}>{nombreDe(ix.especies, a.especie)}{#if k === 'nivel'}{' '}<small>{a.nivel === 0 ? 'evo.' : 'nv. ' + a.nivel}</small>{/if}</button>{/each}</p>
       {/if}
     {/each}
-    {#if !Object.values(quien).some(l => l.length)}<p class="sub">Ningún Pokémon de este paquete lo aprende.</p>{/if}
+    {#if !Object.values(quien).some(l => l.length)}<p class="sub">Ningún Pokémon de este juego lo aprende.</p>{/if}
   </section>
 </article>
