@@ -69,6 +69,14 @@
     </div>
     <p class="sub">Solo se ofrecen habilidades que ya existen en este juego.</p>
   {/if}
+  {#if f.objetos_salvaje}
+    {@const objs = [...(ix.p.objetos ?? [])].filter(o => o.bolsillo !== 'clave').sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))}
+    <div class="fila2">
+      <label>Objeto que lleva (50 %) <select bind:value={f.objetos_salvaje.comun}><option value={null}>—</option>{#each objs as o}<option value={o.id}>{o.nombre}</option>{/each}</select></label>
+      <label>Objeto raro (5 %) <select bind:value={f.objetos_salvaje.raro}><option value={null}>—</option>{#each objs as o}<option value={o.id}>{o.nombre}</option>{/each}</select></label>
+    </div>
+    <p class="sub">Lo que puede llevar cuando lo encuentras salvaje. Ej.: Pikachu con Bola Luminosa. Si pones el mismo objeto en los dos, lo lleva siempre.</p>
+  {/if}
   {#if error}<p class="error">{error}</p>{/if}
   <div class="acciones"><button type="submit" class="prim">Guardar</button>{#if tocado}<button type="button" class="con-ico" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}<button type="button" onclick={cerrar}>Cancelar</button></div>
 </form>

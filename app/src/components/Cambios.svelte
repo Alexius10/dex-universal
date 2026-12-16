@@ -36,6 +36,7 @@
       if (usar('aprendizaje')) out.push('Movimientos que aprende');
       if (usar('habilidades')) out.push('Habilidades');
       if (usar('ratio_captura')) out.push(`Captura: ${flecha(b.ratio_captura, c.ratio_captura)}`);
+      if (usar('objetos_salvaje')) out.push(`Lleva en estado salvaje: ${obj(c.objetos_salvaje?.comun)} (50 %), ${obj(c.objetos_salvaje?.raro)} (5 %)`);
       if (usar('ciclos_huevo')) out.push(`Huevo: ${flecha(b.ciclos_huevo, c.ciclos_huevo)} ciclos`);
     } else if (s === 'movimientos') {
       if (usar('tipo')) out.push(`Tipo: ${flecha(nTipo(b.tipo), nTipo(c.tipo))}`);
@@ -52,6 +53,8 @@
         out.push(a === z ? 'Objetos o movimientos del equipo' : `${a} → ${z}`);
       }
       if (usar('combate')) out.push(`Combate: ${flecha(b.combate, c.combate)}`);
+      if (usar('curas')) out.push(`Objetos en combate: ${(c.curas ?? []).length ? (c.curas ?? []).map(x => nObj.get(x) ?? x).join(', ') : 'ninguno'}`);
+      if (usar('ia')) out.push(((c.ia ?? 0) & 7) === 7 ? 'Piensa como un líder' : 'IA normal');
     } else if (s === 'zonas') {
       usar('metodos');
       const cam = [];
@@ -104,7 +107,7 @@
     const j = a => a.filter(Boolean).join(' · ');
     return [
       r.regulacion && { k: 'regulacion', ir: 'actualizar', t: 'Como en los juegos recientes', d: j([pl(c.regulacion?.movimientos, 'movimiento', 'movimientos'), pl(c.regulacion?.especies, 'Pokémon', 'Pokémon')]) || 'Activa' },
-      r.aleatorio && { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', extra: `Semilla ${r.aleatorio.semilla}`, d: j([r.aleatorio.salv && `${pl(c.aleatorio?.zonas, 'zona', 'zonas')}${(r.aleatorio.modoSalv === 'global' ? ' (global 1 a 1)' : r.aleatorio.modoSalv === 'hueco' ? ' (todo al azar)' : '')}${c.aleatorio?.cubiertos ? `, ${c.aleatorio.cubiertos} añadidos para conseguirlos todos` : ''}`, r.aleatorio.ent && `${pl(c.aleatorio?.entrenadores, 'entrenador', 'entrenadores')}${r.aleatorio.libre ? ' (todo al azar)' : ''}`, r.aleatorio.reg && `iniciales y regalos${(r.aleatorio.modoIni === 'tres_fases' ? ' (que evolucionen dos veces)' : r.aleatorio.modoIni === 'trio' ? ' (Planta, Fuego y Agua)' : r.aleatorio.modoIni === 'libre' ? ' (todo al azar)' : '')}`, r.aleatorio.enc && 'combates fijos, Casino e intercambios', r.aleatorio.mts && 'qué enseña cada MT', r.aleatorio.movs && 'movimientos que aprenden', ...(c.aleatorio?.mo ?? []).map(x => `${nEsp(x.especie)} en ${x.zona} para ${x.mo}`), c.aleatorio?.moSinArreglo?.length && `sin Pokémon para ${c.aleatorio.moSinArreglo.join(', ')}`, `semilla ${r.aleatorio.semilla}`]) },
+      r.aleatorio && { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', extra: `Semilla ${r.aleatorio.semilla}`, d: j([r.aleatorio.salv && `${pl(c.aleatorio?.zonas, 'zona', 'zonas')}${(r.aleatorio.modoSalv === 'global' ? ' (igual en todo el juego)' : r.aleatorio.modoSalv === 'hueco' ? ' (todo al azar)' : '')}${c.aleatorio?.cubiertos ? `, ${c.aleatorio.cubiertos} añadidos para conseguirlos todos` : ''}`, r.aleatorio.ent && `${pl(c.aleatorio?.entrenadores, 'entrenador', 'entrenadores')}${r.aleatorio.libre ? ' (todo al azar)' : ''}`, r.aleatorio.reg && `iniciales y regalos${(r.aleatorio.modoIni === 'tres_fases' ? ' (que evolucionen dos veces)' : r.aleatorio.modoIni === 'trio' ? ' (Planta, Fuego y Agua)' : r.aleatorio.modoIni === 'libre' ? ' (todo al azar)' : '')}`, r.aleatorio.enc && 'combates fijos, Casino e intercambios', r.aleatorio.mts && 'qué enseña cada MT', r.aleatorio.hab && `habilidades${c.aleatorio?.habilidades ? ` (${c.aleatorio.habilidades} Pokémon)` : ''}`, r.aleatorio.objs && 'objetos de los salvajes', r.aleatorio.movs && 'movimientos que aprenden', ...(c.aleatorio?.mo ?? []).map(x => `${nEsp(x.especie)} en ${x.zona} para ${x.mo}`), c.aleatorio?.moSinArreglo?.length && `sin Pokémon para ${c.aleatorio.moSinArreglo.join(', ')}`, `semilla ${r.aleatorio.semilla}`]) },
       r.evo && { k: 'evo', ir: 'evoluciones', t: 'Evoluciones', d: pl(c.evo?.especies, 'Pokémon', 'Pokémon') || 'Activa' },
       r.dificultad && { k: 'dificultad', ir: 'dificultad', t: 'Dificultad', extra: r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado', d: j([pl(c.dificultad?.entrenadores, 'entrenador cambiado', 'entrenadores cambiados'), r.dificultad.porcentaje ? `niveles +${r.dificultad.porcentaje} %` : '', ix.reglas.jefes_cristal?.ia && 'IA más lista', ix.reglas.jefes_cristal?.curas && 'más curas', r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado']) },
     ].filter(Boolean);

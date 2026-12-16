@@ -69,7 +69,7 @@
   </div>
   <details class="caja">
     <summary>Candidatos: {sinUso.length} Pokémon que no aparecen en el juego</summary>
-    <p class="nota">No están en salvajes, entrenadores ni regalos y no son evolución de otro. Muchos solo se consiguen por intercambio o eventos.</p>
+    <p class="nota">No están en salvajes, entrenadores ni regalos y no son evolución de otro. Muchos solo se consiguen por intercambio o eventos.{ix.p.manifiesto?.juego_base === 'frlg' ? ' En Rojo Fuego y Verde Hoja casi todos los de Hoenn están aquí: no salen en ninguna parte del juego.' : ''}</p>
     <div class="cands">{#each sinUso as e (e.id)}<button class="cand" onclick={() => (txtEsp = e.nombre)}>{e.nombre}</button>{/each}</div>
   </details>
   <div class="nota-caja">

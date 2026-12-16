@@ -10,7 +10,7 @@
   let { ix, ed, hack, importados, irA } = $props();
 
   const esCristal = hack.base.manifiesto.juego_base === 'cristal';
-  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, libre: false, reg: false, movs: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador'].map(k => [k, esCristal])) });
+  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, libre: false, reg: false, movs: false, hab: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador'].map(k => [k, esCristal])) });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
   let propioCodigo = $state(null), textoCodigo = $state(''), errCodigo = $state(''), codigo = $state(hack.hijo.fragua?.codigoRapido ?? ''), copiado = $state(false);
@@ -88,6 +88,7 @@
     </div>{/if}
   {/if}
   {#if hay('regalos')}<label class="chk ex"><input type="checkbox" bind:checked={o.reg} /><span>Iniciales y regalos<small class="exp">Los iniciales y los Pokémon que te regalan cambian por otros de fuerza parecida.</small></span></label>{/if}
+  {#if (hack.base.habilidades ?? []).length}<label class="chk ex"><input type="checkbox" bind:checked={o.hab} /><span>Habilidades<small class="exp">Cada familia recibe habilidades nuevas al azar y las conserva al evolucionar. Ej.: Charmander y Charizard con Levitación.</small></span></label>{/if}
   <label class="chk ex"><input type="checkbox" bind:checked={o.movs} /><span>Movimientos que aprenden<small class="exp">Al subir de nivel aprenden otros movimientos: físicos si atacan más con Ataque, especiales si atacan más con Ataque Especial.</small></span></label>
 </fieldset>
 
@@ -108,7 +109,7 @@
     {/each}
   </div>
   {#if o.perfil === 'propio:codigo' && propioCodigo}<p class="nota">Perfil del código: {describir(propioCodigo.cfg)}. <button class="link" onclick={guardarDelCodigo}>Guardarlo en mis perfiles</button></p>{:else}
-  <p class="nota">{propioDe(o.perfil) ? `Tu perfil: ${describir(propioDe(o.perfil).cfg)}.` : o.perfil === 'normal' ? 'Mismos niveles que el juego original; solo se quitan los Pokémon repetidos de cada equipo.' : o.perfil === 'dificil' ? `Niveles un 15 % más altos. Los jefes llevan más Pokémon cuanto más avanzas (4, 5 y 6) y mejores ataques y objetos${esCristal ? ', piensan mejor y usan más pociones' : ''}.` : `Niveles un 30 % más altos. Los jefes llevan 6 Pokémon y mejores ataques y objetos de combate${esCristal ? ', piensan mejor y usan más pociones' : ''}.`} Los detalles se cambian luego en Dificultad.</p>{/if}
+  <p class="nota">{propioDe(o.perfil) ? `Tu perfil: ${describir(propioDe(o.perfil).cfg)}.` : o.perfil === 'normal' ? 'Mismos niveles que el juego original; solo se quitan los Pokémon repetidos de cada equipo.' : o.perfil === 'dificil' ? `Niveles un 15 % más altos. Los jefes llevan más Pokémon cuanto más avanzas (4, 5 y 6) y mejores ataques y objetos, piensan mejor y usan más pociones.` : `Niveles un 30 % más altos. Los jefes llevan 6 Pokémon y mejores ataques y objetos de combate, piensan mejor y usan más pociones.`} Los detalles se cambian luego en Dificultad.</p>{/if}
 </fieldset>
 
 {#if hack.base.manifiesto.juego_base === 'cristal'}

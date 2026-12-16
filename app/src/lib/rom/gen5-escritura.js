@@ -33,7 +33,8 @@ export function escribirGen5(buffer, base, editado) {
   const g4 = F.gen <= 4, g3 = F.gen === 3, rutaEnt = F.entrenadores;
   // Almacén: listas de registros por clave y forma de devolverlas a la ROM (NARC en DS, tablas en GBA)
   let A;
-  if (g3) A = almacenGBA(abrirGBA(new Uint8Array(buffer)), base.manifiesto.lectura?.tmCompat ?? -1);
+  const G3 = g3 ? abrirGBA(new Uint8Array(buffer)) : null;
+  if (g3) A = almacenGBA(G3, base.manifiesto.lectura?.tmCompat ?? -1);
   else {
     const R = romEditable(buffer), crudos = {};
     A = {
@@ -73,6 +74,11 @@ export function escribirGen5(buffer, base, editado) {
         hechos.push('tipos');
       }
       if (e.ratio_captura !== o.ratio_captura) { if (!(e.ratio_captura >= 0 && e.ratio_captura <= 255)) throw new Error('ratio de captura fuera de rango (0-255)'); p[8] = e.ratio_captura; hechos.push('ratio de captura'); }
+      if (g3 && o.objetos_salvaje && !igual(e.objetos_salvaje ?? null, o.objetos_salvaje)) { // v1.06
+        const os = e.objetos_salvaje ?? {};
+        const v1 = os.comun ? idx(iObj, os.comun, 'El objeto') : 0, v2 = os.raro ? idx(iObj, os.raro, 'El objeto') : 0;
+        p[12] = v1 & 255; p[13] = v1 >> 8; p[14] = v2 & 255; p[15] = v2 >> 8; hechos.push('objetos que lleva');
+      }
       if (e.ratio_hembra !== o.ratio_hembra) {
         const r = e.ratio_hembra;
         const k = r == null ? 255 : Object.entries(GENERO).find(([, v]) => v === r)?.[0] ?? Math.min(253, Math.max(1, Math.round(r * 254)));
@@ -149,9 +155,20 @@ export function escribirGen5(buffer, base, editado) {
       }
     } catch (err) { noAplicados.push(`${e.nombre}: ${err.message}.`); continue; }
     if (hechos.length) { tocado.add('personal'); cambios.push(`${e.nombre}: ${hechos.join(', ')}`); }
-    if (e.nombre !== o.nombre) noAplicados.push(`${e.nombre}: el cambio de nombre todavía no se escribe en la ROM.`);
+    if (e.nombre !== o.nombre) {
+      if (g3 && G3.o.nombresEsp >= 0) { try { nombre3(G3.o.nombresEsp, 11, idx(iEsp, e.id, 'El Pokémon'), e.nombre); cambios.push(`${o.nombre} → ${e.nombre}: nombre`); } catch (err) { noAplicados.push(`${e.nombre}: ${err.message}.`); } }
+      else noAplicados.push(`${e.nombre}: el cambio de nombre todavía no se escribe en la ROM.`);
+    }
   }
   for (const o of base.especies) if (!editado.especies.some(e => e.id === o.id)) noAplicados.push(`${o.nombre}: eliminar Pokémon no se aplica a la ROM (sigue en el juego).`);
+
+  // v1.06: en 3.ª gen el nombre se escribe en su tabla (11 bytes por especie, 13 por movimiento; 0xFF al final)
+  function nombre3(ini, tam, k, nombre) {
+    const b = codificarTexto3(nombre);
+    if (!nombre.trim() || b.length > tam - 1) throw new Error(`el nombre debe tener entre 1 y ${tam - 1} letras`);
+    if ([...nombre].some(c => b[[...nombre].indexOf(c)] === 0 && c !== ' ')) throw new Error('el nombre tiene letras que el juego no puede escribir');
+    A.poner(ini + k * tam, [...b, ...Array(tam - b.length).fill(0xff)]);
+  }
 
   // ---- Movimientos
   for (const m of editado.movimientos) {
@@ -169,10 +186,13 @@ export function escribirGen5(buffer, base, editado) {
       if (m.potencia !== o.potencia) { if (m.potencia != null && !(m.potencia >= 1 && m.potencia <= 255)) throw new Error('potencia fuera de rango (1-255)'); d[O.pot] = m.potencia ?? 0; hechos.push('potencia'); }
       if (m.precision !== o.precision) { if (m.precision != null && !(m.precision >= 1 && m.precision <= 100)) throw new Error('precisión fuera de rango (1-100)'); d[O.prec] = m.precision ?? (g4 ? 0 : 101); hechos.push('precisión'); }
       if (m.pp !== o.pp) { if (!(m.pp >= 1 && m.pp <= 64)) throw new Error('PP fuera de rango (1-64)'); d[O.pp] = m.pp; hechos.push('PP'); }
+      // v1.06: probabilidad del efecto en 3.ª gen (byte 5), solo si la ROM ya tenía una (efectos con probabilidad)
+      if (g3 && m.efecto?.probabilidad !== o.efecto?.probabilidad && typeof o.efecto?.probabilidad === 'number' && d[5] > 0) { const pr = m.efecto?.probabilidad; if (!(pr >= 1 && pr <= 100)) throw new Error('probabilidad del efecto fuera de rango (1-100)'); d[5] = pr; hechos.push('probabilidad del efecto'); }
       if (m.prioridad !== o.prioridad) { if (!(m.prioridad >= -7 && m.prioridad <= 7)) throw new Error('prioridad fuera de rango (-7 a 7)'); d[O.prio] = m.prioridad & 255; hechos.push('prioridad'); }
     } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
-    if (!igual(m.efecto ?? null, o.efecto ?? null)) noAplicados.push(`${m.nombre}: el efecto secundario todavía no se escribe en la ROM.`);
-    if (m.nombre !== o.nombre || m.descripcion !== o.descripcion) noAplicados.push(`${m.nombre}: el nombre y la descripción todavía no se escriben en la ROM.`);
+    if (!igual(m.efecto ?? null, o.efecto ?? null) && !(g3 && hechos.includes('probabilidad del efecto') && igual({ ...m.efecto, probabilidad: 0 }, { ...o.efecto, probabilidad: 0 }))) noAplicados.push(`${m.nombre}: el efecto secundario todavía no se escribe en la ROM.`);
+    if (g3 && m.nombre !== o.nombre && G3.o.nombresMov >= 0) { try { nombre3(G3.o.nombresMov, 13, idx(iMov, m.id, 'El movimiento'), m.nombre); cambios.push(`${o.nombre} → ${m.nombre}: nombre`); } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); } }
+    if ((!g3 && m.nombre !== o.nombre) || m.descripcion !== o.descripcion) noAplicados.push(`${m.nombre}: ${g3 ? 'la descripción todavía no se escribe' : 'el nombre y la descripción todavía no se escriben'} en la ROM.`);
     if (hechos.length) { tocado.add('mov'); cambios.push(`${m.nombre}: ${hechos.join(', ')}`); }
   }
 
@@ -224,6 +244,17 @@ export function escribirGen5(buffer, base, editado) {
         rec[0] = (rec[0] & ~3) | band;
         nuevoN = miembros.length;
         cambios.push(`${t.nombre} (n.º ${o.indice}): equipo`);
+      } catch (err) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): ${err.message}.`); }
+    }
+    if (g3 && o.ia != null && (t.ia !== o.ia || !igual(t.curas ?? [], o.curas ?? []))) { // v1.06
+      try {
+        if ((t.curas ?? []).length > 4) throw new Error('como mucho 4 objetos de curación');
+        const its = [0, 1, 2, 3].map(k => (t.curas?.[k] ? idx(iObj, t.curas[k], 'El objeto') : 0));
+        datosEnt ??= { lista: A.lista(rutaEnt) };
+        const rec = datosEnt.lista[o.indice];
+        its.forEach((v, k) => { rec[16 + 2 * k] = v & 255; rec[17 + 2 * k] = v >> 8; });
+        const ia = (t.ia ?? o.ia) >>> 0; rec[28] = ia & 255; rec[29] = (ia >>> 8) & 255; rec[30] = (ia >>> 16) & 255; rec[31] = ia >>> 24;
+        cambios.push(`${t.nombre} (n.º ${o.indice}): ${t.ia !== o.ia ? 'IA' : ''}${t.ia !== o.ia && !igual(t.curas ?? [], o.curas ?? []) ? ' y ' : ''}${!igual(t.curas ?? [], o.curas ?? []) ? 'objetos de curación' : ''}`);
       } catch (err) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): ${err.message}.`); }
     }
     if (t.combate === o.combate) continue;

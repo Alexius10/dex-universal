@@ -415,7 +415,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         // Sin división física/especial: como en los datos oficiales de 3.ª gen, solo «estado» para los que no hacen daño
         id: ident.id, nombre: nMov[n] || ident.id, tipo: tp, categoria: m[1] === 0 ? 'estado' : null,
         potencia: m[1] > 1 ? m[1] : null, precision: prec === 0 || prec > 100 ? null : prec, pp: m[4], prioridad: (m[7] << 24) >> 24,
-        efecto: ofi ? structuredClone(ofi.efecto ?? null) : null,
+        // v1.06: la probabilidad del efecto sí se lee de la ROM (byte 5) si el efecto oficial la tiene
+        efecto: ofi?.efecto ? { ...structuredClone(ofi.efecto), ...(typeof ofi.efecto.probabilidad === 'number' && m[5] > 0 ? { probabilidad: m[5] } : {}) } : null,
         descripcion: ofi?.descripcion ?? '', descripcion_de: null, descripcion_cambio: false,
         ...(ident.oficial ? {} : { nuevo_hack: true }),
       });
@@ -556,6 +557,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         indice_juego: n, indice_personal: idx,
       };
       if (!ident.oficial) ent.nuevo_hack = true;
+      // v1.06: objetos que lleva en estado salvaje (3.ª gen: común 50 %, raro 5 %; bytes 12-15)
+      if (F.gen === 3) { const o1 = u16(p, 12), o2 = u16(p, 14); ent.objetos_salvaje = { comun: o1 ? obj(o1) : null, raro: o2 ? obj(o2) : null }; }
       if (f > 0) Object.assign(ent, { forma_de: ident.id, tipo_forma: 'alternativa', requiere_objeto: null, indice_forma: f });
       if (MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
       especies.push(ent);
@@ -635,6 +638,10 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
             };
           });
         }
+      }
+      if (vista) { // v1.06: IA (aiFlags) y objetos de curación (4) de cada entrenador
+        ent.ia = (d[28] | (d[29] << 8) | (d[30] << 16) | (d[31] << 24)) >>> 0;
+        ent.curas = [0, 1, 2, 3].map(k => d[16 + 2 * k] | (d[17 + 2 * k] << 8)).filter(Boolean).map(k => obj(k)).filter(Boolean);
       }
       if (vista) {
         // v0.80: clase del entrenador y marca de jefe (líderes, Alto Mando, Campeón, rival, jefe del Team Rocket)

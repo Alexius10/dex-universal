@@ -99,6 +99,7 @@
     {/if}
     <div><h3>Crecimiento</h3><p class:cambiado={!!dif?.crecimiento}>{CRECIMIENTO[e.crecimiento] ?? e.crecimiento}</p>{#if dif?.crecimiento}<p class="cambio">Oficial: {CRECIMIENTO[dif.crecimiento]}</p>{/if}</div>
     <div><h3>Ratio de captura</h3><p class:cambiado={dif?.ratio_captura !== undefined}>{e.ratio_captura}</p>{#if dif?.ratio_captura !== undefined}<p class="cambio">Oficial: {dif.ratio_captura}</p>{/if}</div>
+    {#if e.objetos_salvaje && (e.objetos_salvaje.comun || e.objetos_salvaje.raro)}<div><h3>Lleva en estado salvaje</h3><p>{[e.objetos_salvaje.comun && `${ix.objetos.get(e.objetos_salvaje.comun)?.nombre ?? e.objetos_salvaje.comun} (50 %)`, e.objetos_salvaje.raro && `${ix.objetos.get(e.objetos_salvaje.raro)?.nombre ?? e.objetos_salvaje.raro} (5 %)`].filter(Boolean).join(', ')}</p></div>{/if}
     {#if ix.reglas.genero}<div><h3>Género</h3><p>{e.ratio_hembra == null ? 'Sin género' : `${+(e.ratio_hembra * 100).toFixed(1)} % hembra`}</p></div>{/if}
   </section>
 

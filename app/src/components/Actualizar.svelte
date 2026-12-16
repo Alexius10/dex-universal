@@ -8,12 +8,13 @@
 
   const porMovimiento = $derived(ix.reglas.categoria_dano !== 'por_tipo');
   const esCristal = $derived(hack.base.manifiesto.juego_base === 'cristal');
+  const conProb = $derived(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base)); // v1.06
   let fuentes = $state.raw(null), cargando = $state(false), error = $state(''), msg = $state('');
   let campos = $state(Object.fromEntries(Object.keys(CAMPOS_MOV).map(k => [k, true])));
   let verLista = $state(false);
 
-  const propuesta = $derived(fuentes ? proponerMovimientos(ix.p, fuentes, { porMovimiento, probabilidad: esCristal }) : []);
-  const elegidos = $derived(new Set(Object.keys(campos).filter(k => campos[k] && (k !== 'categoria' || porMovimiento) && (k !== 'probabilidad' || esCristal))));
+  const propuesta = $derived(fuentes ? proponerMovimientos(ix.p, fuentes, { porMovimiento, probabilidad: conProb }) : []);
+  const elegidos = $derived(new Set(Object.keys(campos).filter(k => campos[k] && (k !== 'categoria' || porMovimiento) && (k !== 'probabilidad' || conProb))));
   const utiles = $derived(propuesta.map(x => ({ ...x, cambios: x.cambios.filter(c => elegidos.has(c.campo)) })).filter(x => x.cambios.length));
   const porCampo = $derived(Object.fromEntries(Object.keys(CAMPOS_MOV).map(k => [k, propuesta.filter(x => x.cambios.some(c => c.campo === k)).length])));
 
@@ -85,8 +86,8 @@
     <fieldset class="campos">
       <legend>Qué actualizar</legend>
       {#each Object.entries(CAMPOS_MOV) as [k, t] (k)}
-        {@const off = (k === 'categoria' && !porMovimiento) || (k === 'probabilidad' && !esCristal)}
-        <label class:off><input type="checkbox" bind:checked={campos[k]} disabled={off} /> {t} <small>{k === 'probabilidad' && !esCristal ? 'en este juego aún no se puede guardar' : off ? (esCristal ? 'activa antes Físico/Especial' : 'este juego la decide el tipo') : `${porCampo[k]} cambian`}</small></label>
+        {@const off = (k === 'categoria' && !porMovimiento) || (k === 'probabilidad' && !conProb)}
+        <label class:off><input type="checkbox" bind:checked={campos[k]} disabled={off} /> {t} <small>{k === 'probabilidad' && !conProb ? 'en este juego aún no se puede guardar' : off ? (esCristal ? 'activa antes Físico/Especial' : 'este juego la decide el tipo') : `${porCampo[k]} cambian`}</small></label>
       {/each}
     </fieldset>
     <p class="resumen"><b>{utiles.length}</b> movimiento{utiles.length === 1 ? '' : 's'} cambia{utiles.length === 1 ? '' : 'n'} con lo elegido.</p>

@@ -12,7 +12,7 @@
 // }
 // Las mejoras del juego siguen siendo reglas del hack (hijo.reglas.parches_cristal) con sus datos en la capa a mano.
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
-import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS } from './aleatorio.js';
+import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS, azarHabilidades, azarObjetosSalvaje } from './aleatorio.js';
 import { obtenibles, viaPrincipal } from './obtenibles.js';
 import { azarAprendizaje, azarMT } from './aleatorioMovs.js';
 import { aplicarDificultad } from './dificultad.js';
@@ -44,8 +44,8 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     const { movs, esp } = r.regulacion;
     if (movs) {
       const porMovimiento = (reglas.categoria_dano ?? R.reglas?.categoria_dano ?? 'por_tipo') !== 'por_tipo';
-      const campos = new Set((movs.campos ?? Object.keys(CAMPOS_MOV)).filter(k => (k !== 'categoria' || porMovimiento) && (k !== 'probabilidad' || base.manifiesto?.juego_base === 'cristal')));
-      const prop = proponerMovimientos(R, fuentes, { porMovimiento, probabilidad: base.manifiesto?.juego_base === 'cristal' })
+      const campos = new Set((movs.campos ?? Object.keys(CAMPOS_MOV)).filter(k => (k !== 'categoria' || porMovimiento) && (k !== 'probabilidad' || ['cristal', 'frlg', 'e'].includes(base.manifiesto?.juego_base))));
+      const prop = proponerMovimientos(R, fuentes, { porMovimiento, probabilidad: ['cristal', 'frlg', 'e'].includes(base.manifiesto?.juego_base) })
         .map(x => ({ ...x, cambios: x.cambios.filter(c => campos.has(c.campo)) })).filter(x => x.cambios.length);
       const m = new Map(prop.map(x => [x.id, x]));
       R.movimientos = R.movimientos.map(mv => (m.has(mv.id) ? aplicarMovimiento(mv, m.get(mv.id).cambios, campos) : mv));
@@ -70,7 +70,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     // v0.91: con v = 2 cada parte tiene su propia semilla (a.semillas[parte] o la general mezclada), para poder volver a
     // sortear solo una parte. Sin v (hacks anteriores y Hack rápido), lo de siempre: una sola secuencia para regalos,
     // salvajes y entrenadores. Combates fijos y aprendizaje ya iban aparte y salen igual en los dos modos.
-    const MEZCLA = { reg: 0x1e6a, salv: 0x5a17, ent: 0xe7e5, enc: 0xe4c0, movs: 0x5eed, mts: 0x3a7c };
+    const MEZCLA = { reg: 0x1e6a, salv: 0x5a17, ent: 0xe7e5, enc: 0xe4c0, movs: 0x5eed, mts: 0x3a7c, hab: 0x4ab1, objs: 0x0b1e };
     const sem = k => (a.semillas?.[k] ?? ((a.semilla ?? 0) ^ MEZCLA[k])) >>> 0;
     const gen = k => (a.v === 2 ? generador(sem(k)) : rnd);
     let v = V();
@@ -98,6 +98,8 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
       const c = cubrirTodos(v, R.zonas, faltan, generador(sem('salv') ^ 0x7070));
       R.zonas = c.zonas; hecho.cubiertos = c.puestas.length; if (c.sinSitio.length) hecho.sinSitio = c.sinSitio;
     }
+    if (a.hab) { const x = azarHabilidades(V(), generador(sem('hab'))), xm = new Map(x.especies.map(z => [z.id, z])); R.especies = R.especies.map(e => { const y = xm.get(e.id); return y && y.habilidades !== e.habilidades ? { ...e, habilidades: y.habilidades } : e; }); hecho.habilidades = x.n; } // v1.06
+    if (a.objs) { const x = azarObjetosSalvaje(V(), generador(sem('objs'))), xm = new Map(x.especies.map(z => [z.id, z])); R.especies = R.especies.map(e => { const y = xm.get(e.id); return y && y.objetos_salvaje !== e.objetos_salvaje ? { ...e, objetos_salvaje: y.objetos_salvaje } : e; }); hecho.objetos_salvaje = x.n; } // v1.06
     // v0.96: qué enseña cada MT (antes del aprendizaje aleatorio, que usa la lista de MT)
     if (a.mts && (R.maquinas ?? []).length) {
       const x = azarMT(V(), generador(sem('mts')));

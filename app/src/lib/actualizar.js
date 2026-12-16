@@ -36,7 +36,7 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
 /**
  * Cambios propuestos para los movimientos del hack.
  * p: paquete resuelto del hack; porMovimiento: true si el juego guarda la categoría por movimiento; probabilidad: false si el
- * escritor de ese juego no sabe guardar la probabilidad del efecto (por ahora solo Cristal la guarda).
+ * escritor de ese juego no sabe guardar la probabilidad del efecto (Cristal y, desde v1.06, Rojo Fuego/Verde Hoja y Esmeralda).
  * Devuelve [{ id, nombre, de, cambios: [{ campo, antes, despues }] }]
  */
 export function proponerMovimientos(p, fuentes, { porMovimiento, probabilidad = true }) {

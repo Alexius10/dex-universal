@@ -128,7 +128,7 @@ export function mejoresMovimientos(e, nivel, movs, propios = [], { rnd = null, e
  */
 // v1.05 (decisión del usuario): el primer combate del rival (laboratorio) no recibe Pokémon extra ni refuerzo de jefe, solo
 // la subida de nivel: con 4 Pokémon contra un inicial de nivel 5 era casi imposible. Cristal y Rojo Fuego/Verde Hoja.
-const PRIMER_RIVAL = new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3', 'entrenador-326', 'entrenador-327', 'entrenador-328']);
+export const PRIMER_RIVAL = new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3', 'entrenador-326', 'entrenador-327', 'entrenador-328']);
 export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true, semilla = 1, libre = false }) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
   const movs = movsDe(p);
@@ -203,7 +203,19 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     return t;
   });
   // v0.91: los ataques de cada Pokémon, de su categoría (con la división física/especial del hack si la tiene)
-  return out.map(t => (t.con_movimientos && !t.sin_uso ? ajustarCategoria(t, aux) : t));
+  return out.map(t => iaCuras3(t.con_movimientos && !t.sin_uso ? ajustarCategoria(t, aux) : t, jefes));
+}
+
+// v1.06: en 3.ª gen la IA y los objetos de curación van en cada entrenador (aiFlags y 4 objetos). Solo jefes, salvo el
+// primer combate contra el rival. En Cristal van como regla del hack (jefes_cristal), no aquí.
+const CURAS3 = [['super-potion', 'super-potion'], ['hyper-potion', 'hyper-potion', 'full-heal'], ['full-restore', 'full-restore', 'max-potion', 'max-potion']];
+function iaCuras3(t, jefes) {
+  if (!jefes || typeof jefes !== 'object' || !(jefes.ia || jefes.curas) || !t.jefe || t.ia == null || PRIMER_RIVAL.has(t.id)) return t;
+  const x = { ...t };
+  if (jefes.ia) x.ia = (t.ia | 7) >>> 0; // comprobar ataques inútiles, intentar debilitar, elegir el más viable
+  const c = CURAS3[Math.min(2, t.jefe.tramo ?? 0)];
+  if (jefes.curas && c.length > (t.curas ?? []).length) x.curas = c;
+  return x;
 }
 
 // ---------- Jefes ampliados (v0.59, decisiones del usuario del 09-12-2026)

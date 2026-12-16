@@ -5,7 +5,7 @@
 //  3 Dificultad (perfil), sobre los equipos del paso 2 o los del original
 //  4 Mejoras del juego (Cristal) y su colocación del Repelente
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
-import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales } from './aleatorio.js';
+import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarHabilidades } from './aleatorio.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
 import { aplicarDificultad, PERFILES, hashTexto } from './dificultad.js';
 import { datosRepelente, datosBotiquin } from './mejoras.js';
@@ -23,7 +23,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   const toca = new Set();
   // v0.75: los Pokémon también parten del original si se tocan (antes el aleatorio de movimientos partía de los actuales),
   // para que las mismas opciones den siempre el mismo hack
-  if (o.regEsp || o.movs || o.evo) { p.especies = structuredClone(base.especies); toca.add('especies'); }
+  if (o.regEsp || o.movs || o.evo || o.hab) { p.especies = structuredClone(base.especies); toca.add('especies'); }
   // 1 Regulación actual: desde el original
   if (fuentes && (o.regMov || o.regEsp)) {
     if (o.regMov) {
@@ -56,6 +56,10 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   }
   if (o.salv && (base.zonas ?? []).length) { p.zonas = azarSalvajes(p, base.zonas, rnd); toca.add('zonas'); resumen.push('Aleatorio: Pokémon salvajes'); }
   if (o.ent && entrenadores.length) { entrenadores = azarEntrenadores(p, base.entrenadores, rnd, { iniciales: o._iniciales ?? null, libre: !!o.libre }); resumen.push(o.libre ? 'Aleatorio: entrenadores (todo al azar)' : 'Aleatorio: entrenadores'); }
+  if (o.hab && (base.habilidades ?? []).length) { // v1.06
+    const r = azarHabilidades(p, generador((o.semilla ^ 0x4ab1) >>> 0));
+    p.especies = r.especies; toca.add('especies'); resumen.push('Aleatorio: habilidades');
+  }
   if (o.movs) {
     const r = azarAprendizaje(p, { modo: 'estadisticas' }, generador(o.semilla ^ 0x5eed));
     const m = new Map(r.map(e => [e.id, e]));
@@ -153,7 +157,7 @@ export function recetaDeRapido(o) {
   const pf = pr ? { nombre: pr.nombre, porcentaje: pr.cfg.porcentaje, evolucionar: pr.cfg.evolucionar, modo: pr.cfg.modo, jefes: pr.cfg.modo === 'tramos' ? pr.cfg.jefes : null } : PERFILES[o.perfil];
   const r = {
     regulacion: o.regMov || o.regEsp ? { movs: o.regMov ? { campos: null } : null, esp: o.regEsp ? { campos: null } : null } : null,
-    aleatorio: o.salv || o.ent || o.reg || o.movs ? { salv: !!o.salv, ent: !!o.ent, ...(o.ent && o.libre ? { libre: true } : {}), reg: !!o.reg, movs: !!o.movs, mo: { modo: 'estadisticas' }, semilla: o.semilla } : null,
+    aleatorio: o.salv || o.ent || o.reg || o.movs || o.hab ? { salv: !!o.salv, ent: !!o.ent, ...(o.ent && o.libre ? { libre: true } : {}), reg: !!o.reg, movs: !!o.movs, ...(o.hab ? { hab: true } : {}), mo: { modo: 'estadisticas' }, semilla: o.semilla } : null,
     evo: o.evo ? true : null,
     dificultad: null,
   };

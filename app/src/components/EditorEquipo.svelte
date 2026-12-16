@@ -11,6 +11,10 @@
   let conMov = $state(!!copia.con_movimientos), conObj = $state(!!copia.con_objetos);
   let equipo = $state(copia.equipo.map(m => ({ ...m, movimientos: [...(m.movimientos ?? [])] })));
   let error = $state(''), guardando = $state(false);
+  // v1.06 (3.ª gen): objetos que el entrenador usa en combate (hasta 4) y si piensa como un líder (IA)
+  const conIA = copia.ia != null;
+  let piensa = $state(conIA && (copia.ia & 7) === 7);
+  let curasTxt = $state([0, 1, 2, 3].map(k => (copia.curas?.[k] ? (ix.p.objetos ?? []).find(o => o.id === copia.curas[k])?.nombre ?? copia.curas[k] : '')));
 
   // Nombres visibles <-> ids
   const elegibles = especiesJuego(ix);
@@ -43,8 +47,9 @@
   }
   // Deshacer: vuelve a como estaba al abrir el editor
   const inicioTxt = $state.snapshot(txt), inicioEq = $state.snapshot(equipo);
-  function deshacer() { equipo = structuredClone(inicioEq); txt = structuredClone(inicioTxt); conMov = !!copia.con_movimientos; conObj = !!copia.con_objetos; error = ''; }
-  const tocado = $derived(JSON.stringify($state.snapshot(equipo)) !== JSON.stringify(inicioEq) || JSON.stringify($state.snapshot(txt)) !== JSON.stringify(inicioTxt) || conMov !== !!copia.con_movimientos || conObj !== !!copia.con_objetos);
+  function deshacer() { curasTxt = [...curasIni]; piensa = piensaIni; equipo = structuredClone(inicioEq); txt = structuredClone(inicioTxt); conMov = !!copia.con_movimientos; conObj = !!copia.con_objetos; error = ''; }
+  const curasIni = $state.snapshot(curasTxt), piensaIni = piensa;
+  const tocado = $derived(JSON.stringify($state.snapshot(curasTxt)) !== JSON.stringify(curasIni) || piensa !== piensaIni || JSON.stringify($state.snapshot(equipo)) !== JSON.stringify(inicioEq) || JSON.stringify($state.snapshot(txt)) !== JSON.stringify(inicioTxt) || conMov !== !!copia.con_movimientos || conObj !== !!copia.con_objetos);
   // «antes»: lo que había en el juego original en ese hueco del equipo
   function antes(k) {
     const o = orig?.equipo?.[k];
@@ -76,7 +81,13 @@
       nuevo.push({ ...$state.snapshot(m), especie: e, nivel, objeto, movimientos, crudo: e === copia.equipo[k]?.especie ? copia.equipo[k].crudo : undefined });
     }
     guardando = true;
-    try { await guardar({ ...copia, equipo: nuevo, con_objetos: conObj, con_movimientos: conMov, n_pokemon: nuevo.length }); cerrar(); }
+    let extra = {};
+    if (conIA) {
+      const curas = [];
+      for (const n of curasTxt) { if (!n.trim()) continue; const id = idObj.get(n.trim().toLowerCase()); if (!id) return (error = `El objeto «${n}» no existe.`); curas.push(id); }
+      extra = { curas, ia: piensa ? copia.ia | 7 : (copia.ia & 7) === 7 ? (copia.ia & ~6) >>> 0 : copia.ia };
+    }
+    try { await guardar({ ...copia, ...extra, equipo: nuevo, con_objetos: conObj, con_movimientos: conMov, n_pokemon: nuevo.length }); cerrar(); }
     catch (e) { error = e.message; }
     guardando = false;
   }
@@ -110,6 +121,15 @@
   {/each}
   {#if equipo.length < 6}<button type="button" class="anadir" onclick={anadir}><Icono n="mas" tam={20} />Añadir Pokémon</button>{/if}
   </div>
+  {#if conIA}
+    <datalist id="cura-{uid}">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>
+    <div class="combate-ent">
+      <p class="paso-t">En combate</p>
+      <label class="chk ex"><input type="checkbox" bind:checked={piensa} /><span>Piensa como un líder<small class="exp">Elige ataques eficaces según los tipos y evita los que no sirven.</small></span></label>
+      <p class="nota">Objetos que usa durante el combate (hasta 4), como pociones. Ej.: dos Superpociones.</p>
+      <div class="curas">{#each curasTxt as _, k (k)}<input list="cura-{uid}" bind:value={curasTxt[k]} placeholder="Objeto {k + 1}" aria-label="Objeto de combate {k + 1}" />{/each}</div>
+    </div>
+  {/if}
   {#if error}<p class="error">{error}</p>{/if}
   <div class="acciones">
     {#if tocado}<button type="button" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}
@@ -148,4 +168,7 @@
   .interruptor input:checked + span { background: var(--red); }
   .interruptor input:checked + span::after { transform: translateX(16px); }
   .interruptor input:focus-visible + span { outline: 2px solid var(--red); outline-offset: 2px; }
+  .combate-ent { margin-top: 12px; }
+  .curas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .curas input { min-width: 0; }
 </style>

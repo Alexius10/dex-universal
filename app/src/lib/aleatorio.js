@@ -261,3 +261,50 @@ export function asegurarMO(p, zonas, regalos, rnd, necesarias) {
   }
   return { zonas: out, puestos, sinArreglo };
 }
+
+// v1.06: habilidades al azar (3.ª gen en adelante). Cada familia evolutiva recibe las mismas habilidades, para que un
+// Pokémon no cambie de habilidad al evolucionar.
+// Superguarda (Shedinja) y Pereza (Slaking) se quedan como están: sin ellas esos Pokémon se rompen. Predicción no se
+// reparte porque solo funciona en Castform.
+const FIJAS = new Set(['wonder-guard', 'truant']);
+export function azarHabilidades(p, rnd) {
+  const habs = (p.habilidades ?? []).map(h => h.id).filter(id => id && !FIJAS.has(id) && id !== 'forecast' && id !== 'none');
+  if (!habs.length) return { especies: p.especies, n: 0 };
+  // Raíz de cada familia: el que no es evolución de nadie
+  const padre = new Map();
+  for (const e of p.especies) for (const v of e.evoluciones ?? []) if (v.a && !padre.has(v.a)) padre.set(v.a, e.id);
+  const raiz = id => { let x = id, n = 0; while (padre.has(x) && n++ < 5) x = padre.get(x); return x; };
+  const porFamilia = new Map();
+  const elegir = () => habs[Math.floor(rnd() * habs.length)];
+  let n = 0;
+  const especies = p.especies.map(e => {
+    if (!e.habilidades?.length || e.forma_de) return e;
+    const r = raiz(e.id);
+    if (!porFamilia.has(r)) { const a = elegir(); let b = elegir(); for (let k = 0; k < 5 && b === a; k++) b = elegir(); porFamilia.set(r, [a, b]); }
+    const [a, b] = porFamilia.get(r);
+    const normales = e.habilidades.filter(h => !h.oculta);
+    if (normales.some(h => FIJAS.has(h.id))) return e;
+    const nuevas = normales.length >= 2 ? [{ id: a, oculta: false }, { id: b, oculta: false }] : [{ id: a, oculta: false }];
+    n++;
+    return { ...e, habilidades: [...nuevas, ...e.habilidades.filter(h => h.oculta)] };
+  });
+  return { especies, n };
+}
+
+// v1.06: objetos que llevan los Pokémon salvajes (3.ª gen). Lleva objeto quien ya lo llevaba (común y/o raro) y se elige
+// otro al azar entre los del bolsillo de objetos y las bayas (sin cartas, que no sirven de nada).
+export function azarObjetosSalvaje(p, rnd) {
+  const pool = (p.objetos ?? []).filter(o => (o.bolsillo === 'objetos' || o.bolsillo === 'bayas') && !/-mail$/.test(o.id) && o.precio !== undefined).map(o => o.id);
+  if (!pool.length) return { especies: p.especies, n: 0 };
+  const elegir = () => pool[Math.floor(rnd() * pool.length)];
+  let n = 0;
+  const especies = p.especies.map(e => {
+    const os = e.objetos_salvaje;
+    if (!os || (!os.comun && !os.raro)) return e;
+    n++;
+    // Mismo objeto en los dos huecos = lo lleva siempre: se mantiene así
+    if (os.comun && os.comun === os.raro) { const x = elegir(); return { ...e, objetos_salvaje: { comun: x, raro: x } }; }
+    return { ...e, objetos_salvaje: { comun: os.comun ? elegir() : null, raro: os.raro ? elegir() : null } };
+  });
+  return { especies, n };
+}
