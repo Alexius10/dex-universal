@@ -33,6 +33,7 @@
   import { contarCambios, cargarResuelto } from '../lib/datos.js';
   import { listarRoms, guardarRom, leerRomGuardada, borrarRom } from '../lib/biblioteca.js';
   import { tamEntrenador2 } from '../lib/rom/entrenadores2.js';
+  import { otraVersion, ponerExclusivos } from '../lib/exclusivos.js';
   import { aplicarDificultad, esJefe, PERFILES, tramosDe, tramoJefe, hashTexto, PRIMER_RIVAL } from '../lib/dificultad.js';
   // hack: { hijo, base } si el juego activo es una copia editable de una ROM leída; si no, null
   let { abrirFicha, ix, ed, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
@@ -288,6 +289,21 @@
     guardandoEnt = false;
   }
   // ---- Pokémon salvajes
+  // v1.09: Pokémon exclusivos de la otra versión
+  const ovExc = $derived(hack ? otraVersion(hack.base.manifiesto) : null);
+  let modoExc = $state('dos'), msgExc = $state(''), guardandoExc = $state(false);
+  async function aplicarExclusivos() {
+    guardandoExc = true; msgExc = '';
+    try {
+      const x = ponerExclusivos(zonas, ovExc, modoExc);
+      if (!x.cambiadas) msgExc = 'No hay nada que cambiar: ya están puestos.';
+      else {
+        await ed.guardarVarios('zonas', x.zonas);
+        msgExc = `Hecho: ${x.cambiadas} zonas cambiadas.${x.sinSitio.length ? ` Sin sitio: ${x.sinSitio.map(nombreEsp).join(', ')}.` : ''}`;
+      }
+    } catch (e) { error = e.message; }
+    guardandoExc = false;
+  }
   // En Cristal, los huecos de día/noche de la pesca pueden ser compartidos por varias zonas: al cambiar uno se
   // copia a las demás que lo usan, para que lo que se ve coincida con lo que se escribe en la ROM.
   function guardarZona(nz) {
@@ -615,6 +631,17 @@
       {:else if seccion === 'salvajes'}
     {#if zonas.length}
       <p class="sub">{zonas.length} zonas{#if zonas.filter(zonaCambiada).length}{' · '}{zonas.filter(zonaCambiada).length} con cambios{/if}</p>
+      {#if ovExc}
+        <details class="exc">
+          <summary>Pokémon de {ovExc.otra}</summary>
+          <p class="nota">Pon en tu {ovExc.esta} los Pokémon salvajes que solo salen en {ovExc.otra} ({[...ovExc.mapa.values()].slice(0, 4).map(nombreEsp).join(', ')}…), en los sitios de sus parejas y a los mismos niveles.</p>
+          <label class="chk ex"><input type="radio" name="modoExc" value="dos" bind:group={modoExc} /><span>Las dos versiones<small class="exp">Salen los de las dos. Ej.: en la Ruta 24, Oddish y Bellsprout. Así completas la Pokédex sin intercambiar.</small></span></label>
+          <label class="chk ex"><input type="radio" name="modoExc" value="otra" bind:group={modoExc} /><span>Como en {ovExc.otra}<small class="exp">Cada exclusivo se cambia por el de {ovExc.otra}; los de {ovExc.esta} dejan de salir.</small></span></label>
+          <button class="prim" disabled={guardandoExc} onclick={aplicarExclusivos}>Poner los de {ovExc.otra}</button>
+          {#if msgExc}<p class="ok">{msgExc}</p>{/if}
+          <details class="mas-info"><summary>Más información</summary><p>Se guarda como cambio a mano en cada zona, sobre lo que ves ahora: si después haces el aleatorio de salvajes, estas zonas se quedan como estaban aquí. Para deshacerlo, «Volver al original» en cada zona o Deshacer.</p></details>
+        </details>
+      {/if}
       <div class="filtros-ent">
         <input type="search" placeholder="Buscar zona o Pokémon" bind:value={buscaZona} aria-label="Buscar zona o Pokémon salvaje" />
       </div>
@@ -1027,4 +1054,7 @@
   .ents small { color: var(--muted, #777); }
   .ents .cambiado { color: #b07800; }
   .ents select { padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; }
+  .exc { margin: 8px 0 12px; }
+  .exc > summary { cursor: pointer; font-weight: 600; }
+  .exc button { margin-top: 6px; }
 </style>
