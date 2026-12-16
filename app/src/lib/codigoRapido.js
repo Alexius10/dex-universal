@@ -11,7 +11,7 @@ const EXTRA = ['libre'];
 // v0.97: mejoras nuevas, detrás de las opciones nuevas
 const MEJORAS2 = ['recordador'];
 // v1.06: más opciones, detrás de las mejoras nuevas
-const EXTRA2 = ['hab'];
+const EXTRA2 = ['hab', 'habFijas'];
 const JUEGOS = { cristal: 'C', frlg: 'R' }; // v1.04: Rojo Fuego / Verde Hoja
 
 const b64 = t => btoa(unescape(encodeURIComponent(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

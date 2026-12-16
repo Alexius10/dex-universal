@@ -264,11 +264,11 @@ export function asegurarMO(p, zonas, regalos, rnd, necesarias) {
 
 // v1.06: habilidades al azar (3.ª gen en adelante). Cada familia evolutiva recibe las mismas habilidades, para que un
 // Pokémon no cambie de habilidad al evolucionar.
-// Superguarda (Shedinja) y Pereza (Slaking) se quedan como están: sin ellas esos Pokémon se rompen. Predicción no se
-// reparte porque solo funciona en Castform.
+// v1.06b (decisión del usuario): todo al azar por defecto, también Superguarda y Pereza (para bien y para mal). Con
+// `fijas`, los que tienen Superguarda (Shedinja) o Pereza (Slaking) la conservan y esas dos no se reparten a otros.
 const FIJAS = new Set(['wonder-guard', 'truant']);
-export function azarHabilidades(p, rnd) {
-  const habs = (p.habilidades ?? []).map(h => h.id).filter(id => id && !FIJAS.has(id) && id !== 'forecast' && id !== 'none');
+export function azarHabilidades(p, rnd, { fijas = false } = {}) {
+  const habs = (p.habilidades ?? []).map(h => h.id).filter(id => id && id !== 'none' && !(fijas && FIJAS.has(id)));
   if (!habs.length) return { especies: p.especies, n: 0 };
   // Raíz de cada familia: el que no es evolución de nadie
   const padre = new Map();
@@ -283,7 +283,7 @@ export function azarHabilidades(p, rnd) {
     if (!porFamilia.has(r)) { const a = elegir(); let b = elegir(); for (let k = 0; k < 5 && b === a; k++) b = elegir(); porFamilia.set(r, [a, b]); }
     const [a, b] = porFamilia.get(r);
     const normales = e.habilidades.filter(h => !h.oculta);
-    if (normales.some(h => FIJAS.has(h.id))) return e;
+    if (fijas && normales.some(h => FIJAS.has(h.id))) return e;
     const nuevas = normales.length >= 2 ? [{ id: a, oculta: false }, { id: b, oculta: false }] : [{ id: a, oculta: false }];
     n++;
     return { ...e, habilidades: [...nuevas, ...e.habilidades.filter(h => h.oculta)] };

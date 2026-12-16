@@ -98,7 +98,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
       const c = cubrirTodos(v, R.zonas, faltan, generador(sem('salv') ^ 0x7070));
       R.zonas = c.zonas; hecho.cubiertos = c.puestas.length; if (c.sinSitio.length) hecho.sinSitio = c.sinSitio;
     }
-    if (a.hab) { const x = azarHabilidades(V(), generador(sem('hab'))), xm = new Map(x.especies.map(z => [z.id, z])); R.especies = R.especies.map(e => { const y = xm.get(e.id); return y && y.habilidades !== e.habilidades ? { ...e, habilidades: y.habilidades } : e; }); hecho.habilidades = x.n; } // v1.06
+    if (a.hab) { const x = azarHabilidades(V(), generador(sem('hab')), { fijas: !!a.habFijas }), xm = new Map(x.especies.map(z => [z.id, z])); R.especies = R.especies.map(e => { const y = xm.get(e.id); return y && y.habilidades !== e.habilidades ? { ...e, habilidades: y.habilidades } : e; }); hecho.habilidades = x.n; } // v1.06
     if (a.objs) { const x = azarObjetosSalvaje(V(), generador(sem('objs'))), xm = new Map(x.especies.map(z => [z.id, z])); R.especies = R.especies.map(e => { const y = xm.get(e.id); return y && y.objetos_salvaje !== e.objetos_salvaje ? { ...e, objetos_salvaje: y.objetos_salvaje } : e; }); hecho.objetos_salvaje = x.n; } // v1.06
     // v0.96: qué enseña cada MT (antes del aprendizaje aleatorio, que usa la lista de MT)
     if (a.mts && (R.maquinas ?? []).length) {

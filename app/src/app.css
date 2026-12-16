@@ -421,3 +421,4 @@ main:has(.dos-col),main:has(.lado-lado.dos){max-width:1320px}
 :root .chk.ex{align-items:flex-start;min-height:0;padding:5px 0;line-height:1.3}
 :root .chk.ex>input{margin-top:2px;flex:none}
 .ex .exp{display:block;font-size:13px;color:var(--sub);line-height:1.35;margin-top:2px;font-weight:400}
+.chk.sub-chk { margin-left: 28px; }
