@@ -103,7 +103,7 @@
     const pl = (n, a, b) => (n == null ? '' : `${n} ${n === 1 ? a : b}`);
     const j = a => a.filter(Boolean).join(' · ');
     return [
-      r.regulacion && { k: 'regulacion', ir: 'actualizar', t: 'Regulación actual', d: j([pl(c.regulacion?.movimientos, 'movimiento', 'movimientos'), pl(c.regulacion?.especies, 'Pokémon', 'Pokémon')]) || 'Activa' },
+      r.regulacion && { k: 'regulacion', ir: 'actualizar', t: 'Como en los juegos recientes', d: j([pl(c.regulacion?.movimientos, 'movimiento', 'movimientos'), pl(c.regulacion?.especies, 'Pokémon', 'Pokémon')]) || 'Activa' },
       r.aleatorio && { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', extra: `Semilla ${r.aleatorio.semilla}`, d: j([r.aleatorio.salv && `${pl(c.aleatorio?.zonas, 'zona', 'zonas')}${(r.aleatorio.modoSalv === 'global' ? ' (global 1 a 1)' : r.aleatorio.modoSalv === 'hueco' ? ' (todo al azar)' : '')}${c.aleatorio?.cubiertos ? `, ${c.aleatorio.cubiertos} añadidos para conseguirlos todos` : ''}`, r.aleatorio.ent && `${pl(c.aleatorio?.entrenadores, 'entrenador', 'entrenadores')}${r.aleatorio.libre ? ' (todo al azar)' : ''}`, r.aleatorio.reg && `iniciales y regalos${(r.aleatorio.modoIni === 'tres_fases' ? ' (que evolucionen dos veces)' : r.aleatorio.modoIni === 'trio' ? ' (Planta, Fuego y Agua)' : r.aleatorio.modoIni === 'libre' ? ' (todo al azar)' : '')}`, r.aleatorio.enc && 'combates fijos, Casino e intercambios', r.aleatorio.mts && 'qué enseña cada MT', r.aleatorio.movs && 'movimientos que aprenden', ...(c.aleatorio?.mo ?? []).map(x => `${nEsp(x.especie)} en ${x.zona} para ${x.mo}`), c.aleatorio?.moSinArreglo?.length && `sin Pokémon para ${c.aleatorio.moSinArreglo.join(', ')}`, `semilla ${r.aleatorio.semilla}`]) },
       r.evo && { k: 'evo', ir: 'evoluciones', t: 'Evoluciones', d: pl(c.evo?.especies, 'Pokémon', 'Pokémon') || 'Activa' },
       r.dificultad && { k: 'dificultad', ir: 'dificultad', t: 'Dificultad', extra: r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado', d: j([pl(c.dificultad?.entrenadores, 'entrenador cambiado', 'entrenadores cambiados'), r.dificultad.porcentaje ? `niveles +${r.dificultad.porcentaje} %` : '', ix.reglas.jefes_cristal?.ia && 'IA más lista', ix.reglas.jefes_cristal?.curas && 'más curas', r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado']) },
@@ -150,7 +150,7 @@
         L.push(`- Perfil: ${PERF[dc.perfil] ?? ((dc.perfil?.startsWith('propio:') && dc.nombre) || 'Personalizado')}; niveles +${dc.porcentaje} %${dc.evolucionar ? ', evolucionados según el nivel' : ''}`);
         if (dc.jefes?.tramos) dc.jefes.tramos.forEach((t, k) => L.push(`- Jefes ${TR[k]}: ${t.pokemon ? `al menos ${t.pokemon} Pokémon` : 'Pokémon originales'}, objetos ${OBJS[t.objetos] ?? t.objetos}${t.potMin ? `, ataques de ${t.potMin} de potencia o más` : ''}${t.potMax ? `, ataques de ${t.potMax} de potencia como mucho` : ''}`));
       }
-      if (jc) L.push(`- Jefes: ${[jc.ia && 'IA más lista', jc.curas && 'más curas en combate'].filter(Boolean).join(' y ')}`);
+      if (jc) L.push(`- Jefes: ${[jc.ia && 'jefes que piensan mejor', jc.curas && 'más curas en combate'].filter(Boolean).join(' y ')}`);
       L.push('');
     }
     if (capas.length) { L.push('## Receta (desde el juego original, en este orden)', ...capas.map(c => `- ${c.t}: ${c.d}`), ''); }
@@ -263,7 +263,7 @@
         <button class="volver-o" disabled={ocupado} onclick={() => ed.fijarRegla('parches_cristal', null)} aria-label="Volver al original: mejoras del juego" title="Volver al original (los objetos y tiendas cambiados se restauran en su grupo)"><Icono n="original" tam={18} /></button>
       </li>{/if}
       {#if hack.hijo.reglas?.jefes_cristal}{@const jc = hack.hijo.reglas.jefes_cristal}<li>
-        <div class="txt"><b>Jefes</b><small>{[jc.ia && 'IA más lista', jc.curas && 'más curas en combate'].filter(Boolean).join(' · ')}</small></div>
+        <div class="txt"><b>Jefes</b><small>{[jc.ia && 'jefes que piensan mejor', jc.curas && 'más curas en combate'].filter(Boolean).join(' · ')}</small></div>
         <button class="volver-o" disabled={ocupado} onclick={() => ed.fijarRegla('jefes_cristal', null)} aria-label="Volver al original: IA y curas de los jefes" title="Volver al original"><Icono n="original" tam={18} /></button>
       </li>{/if}
     </ul>

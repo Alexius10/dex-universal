@@ -12,7 +12,7 @@
   const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
   const capas = $derived([
-    { k: 'regulacion', ir: 'actualizar', t: 'Regulación actual', vacia: 'Movimientos y Pokémon como en los juegos recientes.',
+    { k: 'regulacion', ir: 'actualizar', t: 'Como en los juegos recientes', vacia: 'Movimientos y Pokémon como en los juegos recientes.',
       on: !!r.regulacion, estado: r.regulacion ? 'Activa' : '',
       d: r.regulacion ? [cifras.regulacion?.movimientos != null && pl(cifras.regulacion.movimientos, 'movimiento', 'movimientos'), cifras.regulacion?.especies != null && pl(cifras.regulacion.especies, 'Pokémon', 'Pokémon')].filter(Boolean).join(' · ') || [r.regulacion.movs && 'Movimientos', r.regulacion.esp && 'Pokémon'].filter(Boolean).join(' y ') : '' },
     { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', vacia: 'Salvajes, entrenadores, iniciales y movimientos que aprenden.',
@@ -36,7 +36,7 @@
   }
 </script>
 
-<p class="sub">Se aplica siempre en este orden, desde el juego original. Si cambias un paso, los de después se recalculan solos. Tus cambios a mano van encima y mandan siempre.</p>
+<p class="sub">La receta son los cambios automáticos de tu hack. Se aplican siempre en este orden, desde el juego original. Si cambias un paso, los de después se recalculan solos. Tus cambios a mano van encima y mandan siempre.</p>
 <ol class="receta">
   {#each capas as c, i (c.k)}
     <li class:on={c.on}>

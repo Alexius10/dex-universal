@@ -53,7 +53,7 @@
   }
 </script>
 
-<p class="sub">En Cristal la categoría de un ataque la decide su tipo: Fuego, Agua, Planta, Eléctrico, Psíquico, Hielo, Dragón y Siniestro son especiales; el resto, físicos.</p><details class="mas-info"><summary>Más información</summary><p>Con esta herramienta cada movimiento tiene su propia categoría, como desde la 4.ª generación.</p></details>
+<p class="sub">En Cristal, que un ataque sea físico (usa Ataque) o especial (usa Ataque Especial) lo decide su tipo. Ej.: Puño Fuego es especial solo por ser de Fuego. Con esto activado, cada ataque tiene su propia categoría, como en los juegos desde Diamante y Perla: Puño Fuego pasa a ser físico.</p><details class="mas-info"><summary>Más información</summary><p>En Cristal son especiales los de Fuego, Agua, Planta, Eléctrico, Psíquico, Hielo, Dragón y Siniestro; el resto, físicos.</p></details>
 
 {#if !activa}
   <div class="tarjeta">

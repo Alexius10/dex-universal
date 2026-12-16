@@ -32,14 +32,14 @@ export function calcularHackRapido(p0, base, fuentes, o) {
       const prop = new Map(proponerMovimientos(p, fuentes, { porMovimiento }).map(x => [x.id, x]));
       const todos = new Set(Object.keys(CAMPOS_MOV));
       p.movimientos = p.movimientos.map(m => (prop.has(m.id) ? aplicarMovimiento(m, prop.get(m.id).cambios, todos) : m));
-      resumen.push(`Regulación actual: ${prop.size} movimientos actualizados`);
+      resumen.push(`Como en los juegos recientes: ${prop.size} movimientos actualizados`);
       toca.add('movimientos');
     }
     if (o.regEsp) {
       const prop = new Map(proponerEspecies(p, fuentes).map(x => [x.id, x]));
       const todos = new Set(Object.keys(CAMPOS_ESP));
       p.especies = p.especies.map(e => (prop.has(e.id) ? aplicarEspecie(e, prop.get(e.id).cambios, todos) : e));
-      resumen.push(`Regulación actual: ${prop.size} Pokémon actualizados`);
+      resumen.push(`Como en los juegos recientes: ${prop.size} Pokémon actualizados`);
       toca.add('especies');
     }
   }

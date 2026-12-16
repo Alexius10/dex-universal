@@ -19,7 +19,7 @@ import { aplicarDificultad } from './dificultad.js';
 import { sinIntercambio } from './evoluciones.js';
 
 export const CAPAS = [
-  ['regulacion', 'Regulación actual'],
+  ['regulacion', 'Como en los juegos recientes'],
   ['aleatorio', 'Aleatorio'],
   ['evo', 'Evoluciones'],
   ['dificultad', 'Dificultad'],

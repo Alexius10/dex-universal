@@ -45,7 +45,7 @@
 
 <div class="bloque">
   <h3>Captura</h3>
-  <p class="nota">Multiplica el ratio de captura de cada Pokémon respecto al juego original. Sustituye los ratios que hayas cambiado a mano.</p>
+  <p class="nota">Hace más fácil capturar a todos los Pokémon. Ej.: con ×2, cada Poké Ball acierta más o menos el doble que en el juego original. Sustituye lo que hayas cambiado a mano en la captura.</p>
   <div class="fila">
     <select bind:value={fCaptura} aria-label="Multiplicador de captura"><option value="1">Como el original</option><option value="1.5">×1,5</option><option value="2">×2</option><option value="3">×3</option></select>
     <button class="prim" disabled={ocupado} onclick={captura}>Aplicar</button>
@@ -55,9 +55,9 @@
 {#if conHuevo}
   <div class="bloque">
     <h3>Huevos</h3>
-    <p class="nota">Pasos para que eclosionen, respecto al juego original (cada ciclo son 256 pasos).</p>
+    <p class="nota">Cuánto hay que andar para que nazcan. Ej.: con «La mitad», un huevo que necesitaba 5.120 pasos necesita 2.560.</p>
     <div class="fila">
-      <select bind:value={fHuevo} aria-label="Velocidad de los huevos"><option value="1">Como el original</option><option value="2">La mitad</option><option value="4">Una cuarta parte</option><option value="min">Mínimo (5 ciclos)</option></select>
+      <select bind:value={fHuevo} aria-label="Velocidad de los huevos"><option value="1">Como el original</option><option value="2">La mitad</option><option value="4">Una cuarta parte</option><option value="min">Lo mínimo (1.280 pasos)</option></select>
       <button class="prim" disabled={ocupado} onclick={huevos}>Aplicar</button>
     </div>
   </div>
@@ -66,7 +66,7 @@
 {#if hayZonas}
   <div class="bloque">
     <h3>Niveles de los salvajes</h3>
-    <p class="nota">Suma o resta niveles a todas las zonas, sobre los niveles actuales.</p>
+    <p class="nota">Suma o resta niveles a todos los salvajes del juego. Ej.: con +3, un Rattata de nivel 4 sale a nivel 7.</p>
     <div class="fila">
       <select bind:value={dNivel} aria-label="Diferencia de nivel">{#each [-10, -5, -3, -2, -1, 1, 2, 3, 5, 10] as n}<option value={n}>{n > 0 ? `+${n}` : `−${-n}`} niveles</option>{/each}<option value={0} disabled>Elige…</option></select>
       <button class="prim" disabled={ocupado || !Number(dNivel)} onclick={niveles}>Aplicar</button>

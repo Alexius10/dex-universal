@@ -349,7 +349,7 @@
     const partes = NOM_MANO.map(([s, a, b]) => [nSec(s), a, b]).filter(([n]) => n);
     return { n: partes.reduce((t, [n]) => t + n, 0), texto: partes.map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(', ') };
   });
-  const capasActivas = $derived(hack ? [['regulacion', 'Regulación'], ['aleatorio', 'Aleatorio'], ['evo', 'Evoluciones'], ['dificultad', 'Dificultad']].filter(([k]) => hack.hijo.receta?.[k]).map(([, t]) => t) : []);
+  const capasActivas = $derived(hack ? [['regulacion', 'Juegos recientes'], ['aleatorio', 'Aleatorio'], ['evo', 'Evoluciones'], ['dificultad', 'Dificultad']].filter(([k]) => hack.hijo.receta?.[k]).map(([, t]) => t) : []);
   const secciones = $derived(hack ? [
     { k: 'pokemon', t: 'Pokémon', d: 'Estadísticas, tipos, movimientos, evoluciones', ir: 'pokedex', c: nSec('especies') },
     { k: 'movimientos', t: 'Movimientos', d: 'Potencia, precisión, tipo, PP', ir: 'movimientos', c: nSec('movimientos') },
@@ -360,26 +360,26 @@
     ...((ix.p.encuentros ?? []).some(x => x.tipo !== 'concurso') ? [{ k: 'encuentros', t: 'Combates fijos y premios', d: `${(ix.p.encuentros ?? []).filter(x => x.tipo !== 'concurso').length} Pokémon`, c: nSec('encuentros') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
-    ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: 'Regulación, aleatorio, dificultad y mejoras en una pantalla' }] : []),
-    ...(['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Todos los jefes en orden de partida' }] : []),
-    ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Rutas, jefes, objetos y tiendas' }] : []),
-    ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué se puede conseguir y cómo' }] : []),
-    { k: 'plantillas', t: 'Plantillas', d: 'Nuzlocke en un toque' },
-    { k: 'bloque', t: 'En bloque', d: 'Captura, huevos y niveles para todo' },
-    ...((ix.p.movimientos ?? []).length ? [{ k: 'actualizar', t: 'Regulación actual', d: 'Movimientos y Pokémon como en los juegos recientes' }] : []),
-    ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'aleatorio', t: 'Aleatorio', d: (ix.p.regalos ?? []).length ? 'Salvajes, entrenadores, iniciales' : 'Salvajes, entrenadores, movimientos' }] : []),
-    ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activada: categoría por movimiento' : 'Categoría por movimiento' }] : []),
-    ...((sinCombate && espacioEnt) || ['frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Sube niveles y refuerza jefes' }] : []),
-    ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto' }] : []),
-    { k: 'evoluciones', t: 'Evoluciones', d: 'Quita las de intercambio' },
+    ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' }] : []),
+    ...(['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Equipos de líderes, rival y Alto Mando, en orden' }] : []),
+    ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Qué hay en cada sitio: Pokémon, entrenadores, objetos y tiendas' }] : []),
+    ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué Pokémon se pueden conseguir y dónde' }] : []),
+    { k: 'plantillas', t: 'Plantillas', d: 'Ajustes ya preparados, como el Nuzlocke, en un toque' },
+    { k: 'bloque', t: 'En bloque', d: 'Cambia algo de todos los Pokémon a la vez: captura, huevos, niveles' },
+    ...((ix.p.movimientos ?? []).length ? [{ k: 'actualizar', t: 'Como en los juegos recientes', d: 'Movimientos y Pokémon con los datos de los juegos nuevos' }] : []),
+    ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'aleatorio', t: 'Aleatorio', d: (ix.p.regalos ?? []).length ? 'Cambia al azar salvajes, entrenadores e iniciales' : 'Cambia al azar salvajes, entrenadores y movimientos' }] : []),
+    ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activado: cada ataque es físico o especial por sí mismo' : 'Que cada ataque sea físico o especial por sí mismo, no por su tipo' }] : []),
+    ...((sinCombate && espacioEnt) || ['frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),
+    ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Quita los Revivir del mapa y da Poké Balls pronto' }] : []),
+    { k: 'evoluciones', t: 'Evoluciones', d: 'Cómo evoluciona cada uno; quita las de intercambio' },
     ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo, pc.recordador].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
-    ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'sustituir', t: 'Sustituir', d: 'Convierte un Pokémon o movimiento en otro' }] : []),
+    ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'sustituir', t: 'Sustituir', d: 'Cambia un Pokémon o un movimiento por otro en todo el juego' }] : []),
   ] : []);
   // Grupos de la pantalla del hack (v0.71)
   const GRUPO_DE = { rapido: 'herr', aleatorio: 'herr', dificultad: 'herr', actualizar: 'herr', bloque: 'herr', plantillas: 'herr', sustituir: 'herr', nivel: 'reglas', categorias: 'reglas', evoluciones: 'reglas', nuzlocke: 'reglas', jefes: 'revisar', guia: 'revisar', dex: 'revisar' };
   const ORDEN = ['rapido', 'aleatorio', 'dificultad', 'actualizar', 'bloque', 'plantillas', 'sustituir', 'nivel', 'categorias', 'evoluciones', 'nuzlocke', 'cambios', 'jefes', 'guia', 'dex'];
   const grupos = $derived(hack ? [
-    { k: 'herr', t: 'Herramientas', d: 'Muchos cambios de una vez' },
+    { k: 'herr', t: 'Herramientas', d: 'Para hacer muchos cambios de una vez' },
     { k: 'reglas', t: 'Reglas del juego', d: 'Cómo se juega la partida' },
     { k: 'revisar', t: 'Revisar', d: 'Antes de generar' },
   ].map(g => ({ ...g, lista: [...herramientas, { k: 'cambios', t: 'Cambios', d: nCambios ? 'Lista de cambios, copias y resumen para compartir' : 'Copias de seguridad y duplicar' }]
