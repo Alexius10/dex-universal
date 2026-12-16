@@ -641,7 +641,7 @@
           <label class="chk ex"><input type="radio" name="modoExc" value="otra" bind:group={modoExc} /><span>Como en {ovExc.otra}<small class="exp">Cada exclusivo se cambia por el de {ovExc.otra}; los de {ovExc.esta} dejan de salir.</small></span></label>
           <button class="prim" disabled={guardandoExc} onclick={aplicarExclusivos}>Poner los de {ovExc.otra}</button>
           {#if msgExc}<p class="ok">{msgExc}</p>{/if}
-          <details class="mas-info"><summary>Más información</summary><p>Se guarda como cambio a mano en cada zona, sobre lo que ves ahora: si después haces el aleatorio de salvajes, estas zonas se quedan como estaban aquí. Para deshacerlo, «Volver al original» en cada zona o Deshacer.</p></details>
+          <details class="mas-info"><summary>Más información</summary><p>Se guarda como cambio a mano en cada zona, sobre lo que ves ahora: si después haces el aleatorio de salvajes, estas zonas se quedan como estaban aquí. Con los salvajes ya al azar no hace falta: si algún Pokémon de {ovExc.otra} ya sale en algún sitio, su pareja se da por hecha. Para deshacerlo, «Volver al original» en cada zona o Deshacer.</p></details>
         </details>
       {/if}
       <div class="filtros-ent">

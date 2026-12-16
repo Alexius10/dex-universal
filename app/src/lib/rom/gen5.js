@@ -663,7 +663,11 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         const k = sinAcentos(cl ?? '').toUpperCase();
         const jefe = /^(LIDER|LIDERESA|ALTO MANDO|CAMPEON|CAMPEONA|RIVAL|JEFE|BOSS|LEADER|ELITE FOUR|CHAMPION)$/.test(k) && !ent.sin_uso;
         const maxN = Math.max(0, ...(ent.equipo ?? []).map(m => m.nivel));
-        ent.jefe = jefe ? { tramo: /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) } : null;
+        // v1.13: en Rojo Fuego / Verde Hoja el tramo va por el número de entrenador (hasta la 3.ª medalla: rival del
+        // laboratorio, Ruta 22, Puente Pepita y S.S. Anne, Brock, Misty y Surge). Por nivel, un hack hecho sobre otro con la
+        // dificultad subida cambiaba de tramo al rival.
+        const T0 = fam === 'frlg' ? (i >= 326 && i <= 334) || (i >= 426 && i <= 428) || (i >= 414 && i <= 416) : null;
+        ent.jefe = jefe ? { tramo: /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : T0 != null ? (T0 ? 0 : 1) : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) } : null;
       }
       entrenadores.push(ent);
     });

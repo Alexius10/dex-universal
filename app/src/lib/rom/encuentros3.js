@@ -156,6 +156,10 @@ export function escribirCasino3(d, poner, base, editado, { idx, nombreDe, nombre
   if (new Set(especies).size !== especies.length) return { cambios, noAplicados: ['Casino de Azulona: dos premios no pueden ser el mismo Pokémon (el juego daría a los dos el nivel del primero).'] };
   // casos del switch que usa cada premio (por su especie actual en la ROM)
   const usados = c.premios.map(p => c.casos.find(x => x.especie === p.especie));
+  // Casos del «switch» que no usa ningún premio (p. ej. Pinsir en Rojo Fuego, que es de Verde Hoja): si un premio pasa a
+  // ser ese Pokémon, el juego encontraría antes ese caso y daría su nivel; se anulan (especie 0 no coincide nunca)
+  const nuevas = new Set(ed.map(x => idx(x.especie)));
+  for (const cs of c.casos) if (!usados.includes(cs) && nuevas.has(cs.especie)) poner(cs.off, [0, 0]);
   for (const x of ed) {
     const o = bmap.get(x.id), k = Number(x.id.slice(10)), p = c.premios[k], caso = usados[k];
     if (!o || !p || (o.especie === x.especie && o.nivel === x.nivel)) continue;
