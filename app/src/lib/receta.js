@@ -14,7 +14,7 @@
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS, azarHabilidades, azarObjetosSalvaje } from './aleatorio.js';
 import { obtenibles, viaPrincipal } from './obtenibles.js';
-import { azarAprendizaje, azarMT } from './aleatorioMovs.js';
+import { azarAprendizaje, azarMT, azarTutores } from './aleatorioMovs.js';
 import { aplicarDificultad } from './dificultad.js';
 import { sinIntercambio } from './evoluciones.js';
 
@@ -70,7 +70,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     // v0.91: con v = 2 cada parte tiene su propia semilla (a.semillas[parte] o la general mezclada), para poder volver a
     // sortear solo una parte. Sin v (hacks anteriores y Hack rápido), lo de siempre: una sola secuencia para regalos,
     // salvajes y entrenadores. Combates fijos y aprendizaje ya iban aparte y salen igual en los dos modos.
-    const MEZCLA = { reg: 0x1e6a, salv: 0x5a17, ent: 0xe7e5, enc: 0xe4c0, movs: 0x5eed, mts: 0x3a7c, hab: 0x4ab1, objs: 0x0b1e };
+    const MEZCLA = { reg: 0x1e6a, salv: 0x5a17, ent: 0xe7e5, enc: 0xe4c0, movs: 0x5eed, mts: 0x3a7c, hab: 0x4ab1, objs: 0x0b1e, tut: 0x7e70 };
     const sem = k => (a.semillas?.[k] ?? ((a.semilla ?? 0) ^ MEZCLA[k])) >>> 0;
     const gen = k => (a.v === 2 ? generador(sem(k)) : rnd);
     let v = V();
@@ -107,6 +107,13 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
       const m = new Map(x.especies.map(e => [e.id, e.aprendizaje.maquinas]));
       R.especies = R.especies.map(e => (m.has(e.id) ? { ...e, aprendizaje: { ...(e.aprendizaje ?? {}), maquinas: m.get(e.id) } } : e));
       hecho.mts = R.maquinas.filter(q => /^tm/.test(q.id)).length;
+    }
+    if (a.tut && (R.tutores ?? []).length) { // v1.12
+      const x = azarTutores(V(), generador(sem('tut')));
+      R.tutores = x.tutores;
+      const m = new Map(x.especies.map(e => [e.id, e.aprendizaje.tutor]));
+      R.especies = R.especies.map(e => (m.has(e.id) ? { ...e, aprendizaje: { ...(e.aprendizaje ?? {}), tutor: m.get(e.id) } } : e));
+      hecho.tutores = R.tutores.length;
     }
     if (a.movs) {
       const mo = a.mo ?? { modo: 'estadisticas' };

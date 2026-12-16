@@ -3,6 +3,7 @@
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
 import { leerRegalos3 } from './regalos3.js';
+import { localizarTutores3, leerTutores3 } from './tutores3.js';
 import { leerEncuentros3, leerCasino3, leerIntercambios3, etiquetar as etiquetarEnc3 } from './encuentros3.js';
 import { leerObjetos3, atributosObjetos3 } from './objetos3.js';
 import { extraerSprites5 } from './sprites5.js';
@@ -476,6 +477,13 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     listaMaq = [...oficial.maquinas].sort((a, b) => (a.id.startsWith('hm') - b.id.startsWith('hm')) || a.id.localeCompare(b.id, 'en', { numeric: true }));
   }
 
+  // v1.12: tutores de Rojo Fuego / Verde Hoja
+  let tut3 = null, tutores3 = -1;
+  if (gba && fam === 'frlg') {
+    try { tutores3 = localizarTutores3(gba.datos, rom.codigo, -1, nMov.length); if (tutores3 > 0) tut3 = leerTutores3(gba.datos, tutores3, mov); } catch { tut3 = null; }
+    if (!tut3) avisos.push('No se encontraron los tutores de movimientos.');
+  }
+
   const movsHuevo = i => {
     if (huevos4) return [...new Set((huevos4.get(i) ?? []).map(mov).filter(Boolean))].filter(x => movIds.has(x)).sort();
     const h = huevos[i];
@@ -554,7 +562,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         tipos: p[6] === p[7] ? [tipo(p[6])] : [tipo(p[6]), tipo(p[7])],
         stats: { ps: p[0], ataque: p[1], defensa: p[2], at_esp: p[4], def_esp: p[5], velocidad: p[3] },
         habilidades, crecimiento: CRECIMIENTO[p[F.p.crecimiento]] ?? 'medio', ratio_captura: p[8], ratio_hembra: g in GENERO ? GENERO[g] : g / 254,
-        evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: [] },
+        evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: tut3 && f === 0 ? tut3.deEspecie(n).filter(x => movIds.has(x)).sort() : [] },
         indice_juego: n, indice_personal: idx,
       };
       if (!ident.oficial) ent.nuevo_hack = true;
@@ -759,10 +767,10 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     paquete: {
       manifiesto: { id: id ?? `rom-${rom.codigo.toLowerCase()}`, nombre: nombre ?? `ROM ${rom.titulo}`, version: '0.2.0', formato: '0.6', extiende: null,
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam, codigo_juego: rom.codigo ?? null, // v1.08: BPRS, BPGS…
-        lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}), ...(salvajes3 >= 0 ? { salvajes3 } : {}) }, notas: avisos.join(' ') },
+        lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}), ...(salvajes3 >= 0 ? { salvajes3 } : {}), ...(tutores3 > 0 ? { tutores3 } : {}) }, notas: avisos.join(' ') },
       reglas: { ...structuredClone(oficial.reglas), habilidades: true },
       tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas, ...(regalos ? { regalos } : {}), ...(encuentros3 ? { encuentros: encuentros3 } : {}), ...(objetos_mapa ? { objetos_mapa } : {}), ...(tiendas ? { tiendas } : {}),
-      naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)),
+      naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)), ...(tut3 ? { tutores: tut3.tutores.filter(t => t.movimiento) } : {}),
       indices_juego,
     },
     sprites,

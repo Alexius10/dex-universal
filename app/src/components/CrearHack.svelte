@@ -25,6 +25,7 @@
   import Aleatorio from './Aleatorio.svelte';
   import Receta from './Receta.svelte';
   import Encuentros from './Encuentros.svelte';
+  import MaquinasTutores from './MaquinasTutores.svelte';
   import { guardarSprites } from '../lib/sprites.svelte.js';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
@@ -64,8 +65,8 @@
 
   // Versión del lector de ROMs: un juego leído con una versión anterior se puede volver a leer para tener
   // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30, objetos y tiendas desde v0.33, probabilidad de efectos desde v0.34, regalos desde v0.35, más espacio para entrenadores desde v0.37). Los cambios del hack no se tocan.
-  const LECTOR = 16; // 16: premios del Casino e intercambios de Rojo Fuego/Verde Hoja (v1.11); 15: combates fijos de Rojo Fuego/Verde Hoja (v1.10); 14: IA y objetos de curación de los entrenadores y probabilidad de efectos en 3.ª gen (v1.06); 13: objetos y tiendas de 3.ª gen (v1.03); 12: iniciales y regalos de Rojo Fuego (v0.99); 8: ciclos de huevo (v0.49); 9: Pokémon salvajes de 3.ª gen (v0.79); 10: clases y jefes de 3.ª gen (v0.80); 11: encuentros fijos de Cristal (v0.85)
-  const RELEER = { cristal: 11, frlg: 16, e: 14 }; // versión del lector mínima con todos los datos de cada juego
+  const LECTOR = 17; // 17: tutores de Rojo Fuego/Verde Hoja y posiciones de Verde Hoja (v1.12); 16: premios del Casino e intercambios de Rojo Fuego/Verde Hoja (v1.11); 15: combates fijos de Rojo Fuego/Verde Hoja (v1.10); 14: IA y objetos de curación de los entrenadores y probabilidad de efectos en 3.ª gen (v1.06); 13: objetos y tiendas de 3.ª gen (v1.03); 12: iniciales y regalos de Rojo Fuego (v0.99); 8: ciclos de huevo (v0.49); 9: Pokémon salvajes de 3.ª gen (v0.79); 10: clases y jefes de 3.ª gen (v0.80); 11: encuentros fijos de Cristal (v0.85)
+  const RELEER = { cristal: 11, frlg: 17, e: 14 }; // versión del lector mínima con todos los datos de cada juego
   const desactualizado = $derived(!!hack && RELEER[hack.base.manifiesto.juego_base] != null && (hack.base.manifiesto.lectura?.lector ?? 1) < RELEER[hack.base.manifiesto.juego_base]);
   let intentadoAct = null;
   async function actualizarBase(file, crcConocido = null) {
@@ -335,7 +336,7 @@
   // ---- Secciones del editor (v0.40): una pantalla de inicio con teselas y cada sección en su propia vista
   let seccion = $state(null);
   // Qué secciones del hack corresponden a cada pantalla (para «Volver al original» de la pantalla entera)
-  const SEC_HIJO = { entrenadores: ['entrenadores'], salvajes: ['zonas'], objetos: ['objetos_mapa', 'tiendas'], regalos: ['regalos'], encuentros: ['encuentros'] };
+  const SEC_HIJO = { entrenadores: ['entrenadores'], salvajes: ['zonas'], objetos: ['objetos_mapa', 'tiendas'], regalos: ['regalos'], encuentros: ['encuentros'], mt: ['maquinas', 'tutores'] };
   const secHijo = $derived((SEC_HIJO[seccion] ?? []).filter(x => (hack?.hijo[x] ?? []).length));
   async function resetSeccion(ss, titulo) {
     const n = ss.reduce((t, x) => t + (hack?.hijo[x] ?? []).length, 0);
@@ -362,7 +363,7 @@
   const nCambios = $derived(hack ? contarCambios(hack.hijo) : 0);
   const nSec = (...ss) => ss.reduce((n, x) => n + (hack?.hijo[x] ?? []).length, 0);
   // v0.83: receta por capas y cambios a mano
-  const NOM_MANO = [['especies', 'Pokémon', 'Pokémon'], ['movimientos', 'movimiento', 'movimientos'], ['entrenadores', 'entrenador', 'entrenadores'], ['zonas', 'zona', 'zonas'], ['objetos_mapa', 'objeto del suelo', 'objetos del suelo'], ['tiendas', 'tienda', 'tiendas'], ['regalos', 'regalo', 'regalos'], ['encuentros', 'combate fijo o premio', 'combates fijos o premios'], ['objetos', 'objeto', 'objetos'], ['habilidades', 'habilidad', 'habilidades'], ['tipos', 'tipo', 'tipos']];
+  const NOM_MANO = [['especies', 'Pokémon', 'Pokémon'], ['movimientos', 'movimiento', 'movimientos'], ['entrenadores', 'entrenador', 'entrenadores'], ['zonas', 'zona', 'zonas'], ['objetos_mapa', 'objeto del suelo', 'objetos del suelo'], ['tiendas', 'tienda', 'tiendas'], ['regalos', 'regalo', 'regalos'], ['encuentros', 'combate fijo o premio', 'combates fijos o premios'], ['objetos', 'objeto', 'objetos'], ['habilidades', 'habilidad', 'habilidades'], ['tipos', 'tipo', 'tipos'], ['maquinas', 'MT', 'MT'], ['tutores', 'tutor', 'tutores']];
   const manuales = $derived.by(() => {
     const partes = NOM_MANO.map(([s, a, b]) => [nSec(s), a, b]).filter(([n]) => n);
     return { n: partes.reduce((t, [n]) => t + n, 0), texto: partes.map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(', ') };
@@ -375,6 +376,7 @@
     ...(zonas.length ? [{ k: 'salvajes', t: 'Pokémon salvajes', d: `${zonas.length} zonas`, c: nSec('zonas') }] : []),
     ...((ix.p.objetos_mapa ?? []).length || (ix.p.tiendas ?? []).length ? [{ k: 'objetos', t: 'Objetos y tiendas', d: `${(ix.p.objetos_mapa ?? []).length} objetos · ${(ix.p.tiendas ?? []).length} tiendas`, c: nSec('objetos_mapa', 'tiendas') }] : []),
     ...((ix.p.regalos ?? []).length ? [{ k: 'regalos', t: 'Iniciales y regalos', d: `${(ix.p.regalos ?? []).length} Pokémon`, c: nSec('regalos') }] : []),
+    ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) && (ix.p.maquinas ?? []).some(m => /^tm/.test(m.id)) ? [{ k: 'mt', t: (ix.p.tutores ?? []).length ? 'MT y tutores' : 'MT', d: `Qué movimiento enseña cada una${(ix.p.tutores ?? []).length ? ' y cada tutor' : ''}`, c: nSec('maquinas', 'tutores') }] : []),
     ...((ix.p.encuentros ?? []).some(x => x.tipo !== 'concurso') ? [{ k: 'encuentros', t: 'Combates fijos y premios', d: `${(ix.p.encuentros ?? []).filter(x => x.tipo !== 'concurso').length} Pokémon`, c: nSec('encuentros') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
@@ -464,7 +466,7 @@
       <div class="aviso-act">
         {#if paso}<p>{paso}</p>
         {:else}
-          <p><b>Hay datos nuevos para este juego</b> ({hack.base.manifiesto.juego_base === 'cristal' ? 'Pokémon salvajes, entrenadores, objetos, tiendas, efectos de los ataques, iniciales y regalos' : hack.base.manifiesto.juego_base === 'frlg' ? 'combates fijos, premios del Casino, intercambios, IA de los entrenadores, objetos que llevan los salvajes, iniciales, regalos, objetos del suelo y tiendas' : hack.base.manifiesto.juego_base === 'e' ? 'objetos del suelo y tiendas' : 'Pokémon salvajes'}). Elige la ROM original para leerlos; tus cambios se conservan.</p>
+          <p><b>Hay datos nuevos para este juego</b> ({hack.base.manifiesto.juego_base === 'cristal' ? 'Pokémon salvajes, entrenadores, objetos, tiendas, efectos de los ataques, iniciales y regalos' : hack.base.manifiesto.juego_base === 'frlg' ? 'tutores, combates fijos, premios del Casino, intercambios, IA de los entrenadores, objetos que llevan los salvajes, iniciales, regalos, objetos del suelo y tiendas' : hack.base.manifiesto.juego_base === 'e' ? 'objetos del suelo y tiendas' : 'Pokémon salvajes'}). Elige la ROM original para leerlos; tus cambios se conservan.</p>
           <label class="boton-archivo mini">Elegir la ROM<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) actualizarBase(f); }} /></label>
         {/if}
       </div>
@@ -677,6 +679,8 @@
         <Regalos {ix} {ed} {hack} titulo={false} />
       {:else if seccion === 'encuentros'}
         <Encuentros {ix} {ed} {hack} />
+      {:else if seccion === 'mt'}
+        <MaquinasTutores {ix} {ed} {hack} />
       {:else if seccion === 'receta'}
         <Receta {ix} {ed} {hack} {abrir} disponibles={herramientas.map(x => x.k)} {manuales} nMejoras={resumen.nMejoras} />
       {:else if seccion === 'aleatorio'}

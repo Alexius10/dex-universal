@@ -125,3 +125,38 @@ export function azarMT(p, rnd) {
   }
   return { maquinas: nuevas, especies };
 }
+
+// v1.12: qué enseña cada tutor (Rojo Fuego / Verde Hoja). Mismo criterio que las MT: ataque por ataque, estado por estado;
+// sin movimientos de MT/MO ni fulminantes; lo aprenden los que ya lo sabían y los de su tipo (si es Normal, casi todos).
+export function azarTutores(p, rnd) {
+  const tut = (p.tutores ?? []).filter(t => t.movimiento);
+  if (!tut.length) return { tutores: p.tutores ?? [], especies: [] };
+  const viejos = new Set(tut.map(t => t.movimiento));
+  const NO = new Set(['struggle', 'sketch', 'splash', 'transform']);
+  const movs = new Map((p.movimientos ?? []).map(m => [m.id, m]));
+  const dano = m => (m?.potencia ?? 0) > 1;
+  const maq = new Set((p.maquinas ?? []).map(m => m.movimiento));
+  const pool = [...movs.values()].filter(m => !NO.has(m.id) && !CAMPO.has(m.id) && !maq.has(m.id) && !FULMINANTES.has(m.id) && m.tipo);
+  const usados = new Set();
+  const nuevos = (p.tutores ?? []).map(t => {
+    if (!t.movimiento) return t;
+    const quiere = dano(movs.get(t.movimiento));
+    const c = pool.filter(x => dano(x) === quiere && !usados.has(x.id));
+    if (!c.length) return t;
+    const x = c[Math.floor(rnd() * c.length)];
+    usados.add(x.id);
+    return { ...t, movimiento: x.id };
+  });
+  const nuevosT = nuevos.map(t => t.movimiento).filter(Boolean);
+  const especies = [];
+  for (const e of p.especies ?? []) {
+    const a = e.aprendizaje ?? {};
+    const antes = a.tutor ?? [];
+    const n = antes.filter(x => viejos.has(x)).length;
+    const sabe = new Set([...(a.nivel ?? []).map(x => x[1]), ...(a.maquinas ?? []), ...antes, ...(a.huevo ?? [])]);
+    const puede = id => { const m = movs.get(id); return sabe.has(id) || (n >= 2 && e.tipos?.includes(m.tipo)) || (n >= 4 && m.tipo === 'normal'); };
+    const lista = [...new Set([...antes.filter(x => !viejos.has(x)), ...nuevosT.filter(puede)])].sort();
+    if (lista.join() !== [...antes].sort().join()) especies.push({ ...e, aprendizaje: { ...a, tutor: lista } });
+  }
+  return { tutores: nuevos, especies };
+}

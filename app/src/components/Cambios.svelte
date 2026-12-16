@@ -11,7 +11,7 @@
     ['especies', 'Pokémon', 'pokemon'], ['movimientos', 'Movimientos', 'movimientos'], ['entrenadores', 'Entrenadores', 'entrenadores'],
     ['zonas', 'Pokémon salvajes', 'salvajes'], ['objetos_mapa', 'Objetos del suelo', 'objetos'], ['tiendas', 'Tiendas', 'tienda'],
     ['regalos', 'Iniciales y regalos', 'regalos'], ['encuentros', 'Combates fijos y premios', 'encuentros'], ['habilidades', 'Habilidades', 'efectos'], ['objetos', 'Objetos', 'objetos'],
-    ['tipos', 'Tipos', 'tipos'], ['naturalezas', 'Naturalezas', 'efectos'], ['maquinas', 'Máquinas', 'efectos'],
+    ['tipos', 'Tipos', 'tipos'], ['naturalezas', 'Naturalezas', 'efectos'], ['maquinas', 'MT', 'efectos'], ['tutores', 'Tutores', 'efectos'],
   ];
   const nEsp = id => ix.especies.get(id)?.nombre ?? id;
   const nMov = id => ix.movimientos.get(id)?.nombre ?? id;
@@ -75,6 +75,8 @@
     } else if (s === 'encuentros') {
       ['especie', 'nivel', 'pide'].forEach(usar);
       out.push(c.tipo === 'intercambio' ? `Piden ${nEsp(b.pide)} y dan ${nEsp(b.especie)} → piden ${nEsp(c.pide)} y dan ${nEsp(c.especie)}` : `${nEsp(b.especie)} nv. ${b.nivel} → ${nEsp(c.especie)} nv. ${c.nivel}`);
+    } else if (s === 'maquinas' || s === 'tutores') {
+      if (usar('movimiento')) out.push(`Enseña ${flecha(nMov(b.movimiento), nMov(c.movimiento))}`);
     }
     usar('crudo');
     if (k.size) out.push(`Otros datos (${[...k].join(', ')})`);
@@ -107,7 +109,7 @@
     const j = a => a.filter(Boolean).join(' · ');
     return [
       r.regulacion && { k: 'regulacion', ir: 'actualizar', t: 'Como en los juegos recientes', d: j([pl(c.regulacion?.movimientos, 'movimiento', 'movimientos'), pl(c.regulacion?.especies, 'Pokémon', 'Pokémon')]) || 'Activa' },
-      r.aleatorio && { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', extra: `Semilla ${r.aleatorio.semilla}`, d: j([r.aleatorio.salv && `${pl(c.aleatorio?.zonas, 'zona', 'zonas')}${(r.aleatorio.modoSalv === 'global' ? ' (igual en todo el juego)' : r.aleatorio.modoSalv === 'hueco' ? ' (todo al azar)' : '')}${c.aleatorio?.cubiertos ? `, ${c.aleatorio.cubiertos} añadidos para conseguirlos todos` : ''}`, r.aleatorio.ent && `${pl(c.aleatorio?.entrenadores, 'entrenador', 'entrenadores')}${r.aleatorio.libre ? ' (todo al azar)' : ''}`, r.aleatorio.reg && `iniciales y regalos${(r.aleatorio.modoIni === 'tres_fases' ? ' (que evolucionen dos veces)' : r.aleatorio.modoIni === 'trio' ? ' (Planta, Fuego y Agua)' : r.aleatorio.modoIni === 'libre' ? ' (todo al azar)' : '')}`, r.aleatorio.enc && 'combates fijos, Casino e intercambios', r.aleatorio.mts && 'qué enseña cada MT', r.aleatorio.hab && `habilidades${r.aleatorio.habFijas ? ', Superguarda y Pereza respetadas' : ''}${c.aleatorio?.habilidades ? ` (${c.aleatorio.habilidades} Pokémon)` : ''}`, r.aleatorio.objs && 'objetos de los salvajes', r.aleatorio.movs && 'movimientos que aprenden', ...(c.aleatorio?.mo ?? []).map(x => `${nEsp(x.especie)} en ${x.zona} para ${x.mo}`), c.aleatorio?.moSinArreglo?.length && `sin Pokémon para ${c.aleatorio.moSinArreglo.join(', ')}`, `semilla ${r.aleatorio.semilla}`]) },
+      r.aleatorio && { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', extra: `Semilla ${r.aleatorio.semilla}`, d: j([r.aleatorio.salv && `${pl(c.aleatorio?.zonas, 'zona', 'zonas')}${(r.aleatorio.modoSalv === 'global' ? ' (igual en todo el juego)' : r.aleatorio.modoSalv === 'hueco' ? ' (todo al azar)' : '')}${c.aleatorio?.cubiertos ? `, ${c.aleatorio.cubiertos} añadidos para conseguirlos todos` : ''}`, r.aleatorio.ent && `${pl(c.aleatorio?.entrenadores, 'entrenador', 'entrenadores')}${r.aleatorio.libre ? ' (todo al azar)' : ''}`, r.aleatorio.reg && `iniciales y regalos${(r.aleatorio.modoIni === 'tres_fases' ? ' (que evolucionen dos veces)' : r.aleatorio.modoIni === 'trio' ? ' (Planta, Fuego y Agua)' : r.aleatorio.modoIni === 'libre' ? ' (todo al azar)' : '')}`, r.aleatorio.enc && 'combates fijos, Casino e intercambios', r.aleatorio.mts && 'qué enseña cada MT', r.aleatorio.tut && 'qué enseña cada tutor', r.aleatorio.hab && `habilidades${r.aleatorio.habFijas ? ', Superguarda y Pereza respetadas' : ''}${c.aleatorio?.habilidades ? ` (${c.aleatorio.habilidades} Pokémon)` : ''}`, r.aleatorio.objs && 'objetos de los salvajes', r.aleatorio.movs && 'movimientos que aprenden', ...(c.aleatorio?.mo ?? []).map(x => `${nEsp(x.especie)} en ${x.zona} para ${x.mo}`), c.aleatorio?.moSinArreglo?.length && `sin Pokémon para ${c.aleatorio.moSinArreglo.join(', ')}`, `semilla ${r.aleatorio.semilla}`]) },
       r.evo && { k: 'evo', ir: 'evoluciones', t: 'Evoluciones', d: pl(c.evo?.especies, 'Pokémon', 'Pokémon') || 'Activa' },
       r.dificultad && { k: 'dificultad', ir: 'dificultad', t: 'Dificultad', extra: r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado', d: j([pl(c.dificultad?.entrenadores, 'entrenador cambiado', 'entrenadores cambiados'), r.dificultad.porcentaje ? `niveles +${r.dificultad.porcentaje} %` : '', ix.reglas.jefes_cristal?.ia && 'IA más lista', ix.reglas.jefes_cristal?.curas && 'más curas', r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado']) },
     ].filter(Boolean);

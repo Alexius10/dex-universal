@@ -8,6 +8,7 @@ import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
+import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
 import { escribirGB } from './gb.js';
@@ -58,6 +59,24 @@ export function escribirGen5(buffer, base, editado) {
   const tocado = new Set();
 
   const idx = (mapa, id, que) => { const i = mapa.get(id); if (i == null) throw new Error(`${que} «${id}» no existe en la ROM`); return i; };
+
+  // ---- v1.12: qué enseña cada MT en 3.ª gen (tabla de 58 u16; las MO no se tocan). La compatibilidad de las especies se
+  // escribe con la lista nueva (mismas posiciones de bit)
+  const mtsCambian = g3 && !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
+  const listaMaqE = mtsCambian ? editado.maquinas.map(m => ({ ...m, bit: m.bit ?? base.maquinas.find(x => x.id === m.id)?.bit })) : base.maquinas;
+  if (mtsCambian) {
+    for (const m of editado.maquinas) {
+      const b0 = base.maquinas.find(x => x.id === m.id);
+      if (!b0 || b0.movimiento === m.movimiento) continue;
+      try {
+        if (!/^tm/.test(m.id) || !(b0.bit < 50)) throw new Error('las MO no se pueden cambiar');
+        if (G3.o.mt < 0) throw new Error('no se encontró la tabla de MT');
+        const v = idx(iMov, m.movimiento, 'El movimiento');
+        A.poner(G3.o.mt + b0.bit * 2, [v & 255, v >> 8]);
+        cambios.push(`${m.nombre}: ${b0.movimiento} → ${m.movimiento}`);
+      } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); }
+    }
+  }
 
   // ---- Pokémon
   for (const e of editado.especies) {
@@ -110,9 +129,9 @@ export function escribirGen5(buffer, base, editado) {
       const mq = x => [...(x.aprendizaje?.maquinas ?? [])].sort();
       if (!igual(mq(e), mq(o))) {
         const quiere = new Set(e.aprendizaje.maquinas);
-        const enLista = new Set(base.maquinas.map(m => m.movimiento));
+        const enLista = new Set(listaMaqE.map(m => m.movimiento));
         for (const m of quiere) if (!enLista.has(m)) throw new Error(`${m} no se enseña con ninguna MT/MO de este juego`);
-        for (const m of base.maquinas) {
+        for (const m of listaMaqE) {
           if (m.bit == null) throw new Error('la lista de MT de esta ROM no tiene posiciones; vuelve a leer la ROM');
           const byte = F.p.mt + (m.bit >> 3), bit = 1 << (m.bit & 7);
           if (quiere.has(m.movimiento)) p[byte] |= bit; else p[byte] &= ~bit;
@@ -334,6 +353,17 @@ export function escribirGen5(buffer, base, editado) {
         nombre: id => (espN.get(id)?.nombre ?? id).toUpperCase(), tipo: id => (tipN.get(espN.get(id)?.tipos?.[0]) ?? '').toUpperCase(),
       });
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    }
+  }
+
+  // ---- Tutores de Rojo Fuego / Verde Hoja (v1.12)
+  if (g3 && base.manifiesto.juego_base === 'frlg' && (base.tutores ?? []).length) {
+    const tut = e => (e.aprendizaje?.tutor ?? []).join();
+    const bE = new Map(base.especies.map(e => [e.id, e]));
+    if (!igual(editado.tutores ?? [], base.tutores) || editado.especies.some(e => bE.has(e.id) && tut(e) !== tut(bE.get(e.id)))) {
+      const o = localizarTutores3(A.datos, base.manifiesto.codigo_juego, base.manifiesto.lectura?.tutores3 ?? -1);
+      if (o < 0) noAplicados.push('Tutores: no se encontró su tabla en la ROM.');
+      else { const r = escribirTutores3(A.datos, A.poner, o, base, editado, { idxMov: id => iMov.get(id), idxEsp: id => iEsp.get(id) }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
     }
   }
 
