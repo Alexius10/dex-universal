@@ -16,5 +16,5 @@ export function resumenHack(hack, reglas) {
 }
 
 // ROM base verificada: CRC32 de las copias limpias que se han comprobado contra No-Intro (españolas)
-const LIMPIAS = { 0x964B7A10: 'Amarillo', 0xFF0A6F8A: 'Cristal', 0x9F08064E: 'Rojo Fuego', 0x8C4D3108: 'Esmeralda' };
+const LIMPIAS = { 0x964B7A10: 'Amarillo', 0xFF0A6F8A: 'Cristal', 0x9F08064E: 'Rojo Fuego', 0x8C4D3108: 'Esmeralda', 0x2CA11D59: 'Verde Hoja' };
 export const esLimpia = crc => crc != null && LIMPIAS[crc >>> 0] != null;

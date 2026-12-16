@@ -6,7 +6,7 @@
   import { calcularHackRapido, recetaDeRapido } from '../lib/hackRapido.js';
   import { PERFILES } from '../lib/dificultad.js';
   import { propios, propioDe, describir, guardarPropio } from '../lib/perfilesPropios.svelte.js';
-  import { crearCodigo, leerCodigo } from '../lib/codigoRapido.js';
+  import { crearCodigo, leerCodigo, claveJuego } from '../lib/codigoRapido.js';
   let { ix, ed, hack, importados, irA } = $props();
 
   const esCristal = hack.base.manifiesto.juego_base === 'cristal';
@@ -19,7 +19,7 @@
     errCodigo = '';
     try {
       const r = leerCodigo(textoCodigo);
-      if (r.juego !== hack.base.manifiesto.juego_base) throw new Error('Este código es de otro juego.');
+      if (r.juego !== claveJuego(hack.base.manifiesto)) throw new Error(r.juego === 'vh' || claveJuego(hack.base.manifiesto) === 'vh' ? 'Este código es de otro juego (Rojo Fuego y Verde Hoja tienen códigos distintos porque sus Pokémon salvajes no son los mismos).' : 'Este código es de otro juego.');
       const mejoras = esCristal ? { ...o.mejoras, ...r.o.mejoras } : { ...o.mejoras };
       Object.assign(o, r.o, { mejoras });
       if (r.propio) { propioCodigo = r.propio; o.perfil = 'propio:codigo'; }
@@ -45,7 +45,7 @@
       if (o.perfil.startsWith('propio:') && !pr) { error = 'Ese perfil ya no existe.'; ocupado = false; return; }
       const r = calcularHackRapido($state.snapshot(ix.p), hack.base, fuentes, { ...$state.snapshot(o), semilla: sem, perfilCfg: pr ? $state.snapshot(pr) : null });
       let cod = '';
-      try { cod = crearCodigo(hack.base.manifiesto.juego_base, { ...$state.snapshot(o), semilla: sem }, pr ? $state.snapshot(pr) : null); } catch {}
+      try { cod = crearCodigo(claveJuego(hack.base.manifiesto), { ...$state.snapshot(o), semilla: sem }, pr ? $state.snapshot(pr) : null); } catch {}
       // v0.83: el Hack rápido rellena la receta entera; las mejoras del juego (reglas y sus objetos) van aparte
       const receta = recetaDeRapido({ ...$state.snapshot(o), semilla: sem, perfilCfg: pr ? $state.snapshot(pr) : null });
       const datos = Object.fromEntries(['objetos_mapa', 'tiendas', 'objetos'].filter(s => r.porSeccion[s]).map(s => [s, r.porSeccion[s]]));

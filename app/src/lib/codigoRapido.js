@@ -12,7 +12,9 @@ const EXTRA = ['libre'];
 const MEJORAS2 = ['recordador'];
 // v1.06: más opciones, detrás de las mejoras nuevas
 const EXTRA2 = ['hab', 'habFijas'];
-const JUEGOS = { cristal: 'C', frlg: 'R' }; // v1.04: Rojo Fuego / Verde Hoja
+const JUEGOS = { cristal: 'C', frlg: 'R', vh: 'V' }; // v1.04: Rojo Fuego; v1.08: Verde Hoja aparte (salvajes distintos)
+/** Clave del juego para el código: Verde Hoja (código de juego BPG) se distingue de Rojo Fuego */
+export const claveJuego = m => (m?.juego_base === 'frlg' && (/^BPG/i.test(m?.codigo_juego ?? '') || /^rom-bpg/i.test(m?.id ?? '') || m?.id === 'rom-2ca11d59') ? 'vh' : m?.juego_base);
 
 const b64 = t => btoa(unescape(encodeURIComponent(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const deb64 = t => decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/'))));
@@ -36,7 +38,7 @@ const control = t => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1296, 
 /** o: opciones del Hack rápido; propio: { nombre, cfg } si el perfil es propio */
 export function crearCodigo(juego, o, propio = null) {
   const j = JUEGOS[juego];
-  if (!j) throw new Error('El código del Hack rápido solo existe de momento para Cristal y Rojo Fuego.');
+  if (!j) throw new Error('El código del Hack rápido solo existe de momento para Cristal, Rojo Fuego y Verde Hoja.');
   let bits = 0;
   CASILLAS.forEach((k, i) => { if (o[k]) bits |= 1 << i; });
   MEJORAS.forEach((k, i) => { if (o.mejoras?.[k]) bits |= 1 << (CASILLAS.length + i); });
