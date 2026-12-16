@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v1.04', 'Rojo Fuego: Hack rápido (juegos recientes, aleatorio, evoluciones y dificultad en una pantalla), con su código para compartirlo. Corregido: en el Aleatorio de Rojo Fuego y Esmeralda, los líderes y el Alto Mando no recibían Pokémon de su tipo.'],
   ['v1.03', 'Rojo Fuego (y Esmeralda): Objetos y tiendas. Los objetos del suelo, visibles y ocultos, y lo que vende cada tienda se pueden cambiar; también el aleatorio de objetos y las ayudas de Nuzlocke (quitar Revivir, Poké Balls desde el principio). Los hacks de Rojo Fuego y Esmeralda hechos antes piden la ROM original una vez.'],
   ['v1.02', 'Explicaciones en el editor de partidas: qué son los IV y los EV y qué es Variocolor. Los avisos ya no hablan de «paquete», sino de los datos del juego cargado.'],
   ['v1.01', 'Más explicaciones claras: las descripciones de cada sección de crear hacks, En bloque (captura, huevos y niveles con ejemplos), Físico/Especial y la receta. «Regulación actual» pasa a llamarse «Como en los juegos recientes».'],

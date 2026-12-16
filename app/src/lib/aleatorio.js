@@ -93,7 +93,8 @@ export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null, libre
     if (!porNombre.has(t.nombre)) porNombre.set(t.nombre, new Map());
     const mapa = porNombre.get(t.nombre);
     let tipo = null;
-    if (!libre && JEFE_TIPO.test(t.nombre)) {
+    // v1.04: en 3.ª gen el nombre no lleva la clase («Brock», clase «Líder»): manda la marca de jefe del lector
+    if (!libre && (t.jefe !== undefined ? !!t.jefe && !t.jefe.variado : JEFE_TIPO.test(t.nombre))) {
       const cuenta = new Map();
       for (const m of t.equipo) for (const ty of ctx.esp.get(m.especie)?.tipos ?? []) cuenta.set(ty, (cuenta.get(ty) ?? 0) + 1);
       tipo = [...cuenta].sort((a, b) => b[1] - a[1] || (a[0] === 'normal') - (b[0] === 'normal'))[0]?.[0] ?? null;

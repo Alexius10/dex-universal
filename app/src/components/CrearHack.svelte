@@ -360,7 +360,7 @@
     ...((ix.p.encuentros ?? []).some(x => x.tipo !== 'concurso') ? [{ k: 'encuentros', t: 'Combates fijos y premios', d: `${(ix.p.encuentros ?? []).filter(x => x.tipo !== 'concurso').length} Pokémon`, c: nSec('encuentros') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
-    ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' }] : []),
+    ...(['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: hack.base.manifiesto.juego_base === 'cristal' ? 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' : 'Lo principal en una pantalla: aleatorio y dificultad' }] : []),
     ...(['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Equipos de líderes, rival y Alto Mando, en orden' }] : []),
     ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Qué hay en cada sitio: Pokémon, entrenadores, objetos y tiendas' }] : []),
     ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué Pokémon se pueden conseguir y dónde' }] : []),

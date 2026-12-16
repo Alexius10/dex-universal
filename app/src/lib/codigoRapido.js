@@ -10,7 +10,7 @@ const PERFILES = ['normal', 'dificil', 'muy_dificil', 'propio'];
 const EXTRA = ['libre'];
 // v0.97: mejoras nuevas, detrás de las opciones nuevas
 const MEJORAS2 = ['recordador'];
-const JUEGOS = { cristal: 'C' };
+const JUEGOS = { cristal: 'C', frlg: 'R' }; // v1.04: Rojo Fuego / Verde Hoja
 
 const b64 = t => btoa(unescape(encodeURIComponent(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const deb64 = t => decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/'))));
@@ -34,7 +34,7 @@ const control = t => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1296, 
 /** o: opciones del Hack rápido; propio: { nombre, cfg } si el perfil es propio */
 export function crearCodigo(juego, o, propio = null) {
   const j = JUEGOS[juego];
-  if (!j) throw new Error('El código del Hack rápido solo existe de momento para Cristal.');
+  if (!j) throw new Error('El código del Hack rápido solo existe de momento para Cristal y Rojo Fuego.');
   let bits = 0;
   CASILLAS.forEach((k, i) => { if (o[k]) bits |= 1 << i; });
   MEJORAS.forEach((k, i) => { if (o.mejoras?.[k]) bits |= 1 << (CASILLAS.length + i); });
