@@ -46,7 +46,7 @@
   }
 </script>
 
-{#if hack.base.manifiesto.juego_base === 'frlg'}<p class="nota">Se cambia el Pokémon y su nivel; el dibujo del mapa sigue siendo el original (verás un Snorlax dormido aunque luches contra otro). Lugia, Ho-Oh y Deoxys están en islas a las que solo se llega con los tickets de evento.</p>{/if}
+{#if hack.base.manifiesto.juego_base === 'frlg'}<p class="nota">Se cambia el Pokémon y su nivel; el dibujo del mapa sigue siendo el original (verás un Snorlax dormido aunque luches contra otro). Lugia, Ho-Oh y Deoxys están en islas a las que solo se llega con los tickets de evento. Casino: el menú muestra el nombre nuevo; el precio en fichas no cambia. Intercambios: el Pokémon que te dan lleva su nombre como mote (el mote original era del Pokémon de antes).</p>{/if}
 {#each GRUPOS as [tipo, nombre] (tipo)}
   {@const grupo = todos.filter(x => x.tipo === tipo)}
   {#if grupo.length}

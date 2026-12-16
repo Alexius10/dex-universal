@@ -3,7 +3,7 @@
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
 import { leerRegalos3 } from './regalos3.js';
-import { leerEncuentros3, etiquetar as etiquetarEnc3 } from './encuentros3.js';
+import { leerEncuentros3, leerCasino3, leerIntercambios3, etiquetar as etiquetarEnc3 } from './encuentros3.js';
 import { leerObjetos3, atributosObjetos3 } from './objetos3.js';
 import { extraerSprites5 } from './sprites5.js';
 import { extraerSprites3 } from './sprites3.js';
@@ -11,7 +11,7 @@ import { extraerSprites2 } from './sprites2.js';
 import { extraerSprites1 } from './sprites1.js';
 import { extraerSprites4 } from './sprites4.js';
 import { abrirGB, esGB, familiaGB, leerGB } from './gb.js';
-import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA, localizarSalvajes3, leerSalvajes3, nombresMapas3 } from './gba.js';
+import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA, localizarSalvajes3, leerSalvajes3, nombresMapas3, texto3 } from './gba.js';
 import { leerEquipo, tamMiembro } from './equipos.js';
 import { leerZona5, leerZona4, cabecerasMapa4, nombresUnicos, TEMPORADAS } from './zonas.js';
 import { abrirNDS, narc, textosGen4, textosGen5, u16 } from './nds.js';
@@ -729,6 +729,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   let encuentros3 = null;
   if (gba && fam === 'frlg') {
     try { const r = leerEncuentros3(gba.datos, esp); if (r.length) encuentros3 = etiquetarEnc3(r); } catch { avisos.push('No se pudieron leer los combates fijos.'); }
+    try {
+      const ne = gba.o.nombresEsp, nombreDe = i => { const r = []; for (let k = 0; k < 11 && gba.datos[ne + i * 11 + k] !== 0xff; k++) r.push(gba.datos[ne + i * 11 + k]); return r.length ? r : null; };
+      const c = ne >= 0 ? leerCasino3(gba.datos, esp, nombreDe) : [];
+      if (c.length) encuentros3 = [...(encuentros3 ?? []), ...c];
+    } catch { avisos.push('No se pudieron leer los premios del Casino.'); }
+    try { const t = leerIntercambios3(gba.datos, esp, texto3); if (t.length) encuentros3 = [...(encuentros3 ?? []), ...t]; } catch { avisos.push('No se pudieron leer los intercambios.'); }
   }
 
   // ---- Objetos del suelo y tiendas de Rojo Fuego y Esmeralda (v1.03)

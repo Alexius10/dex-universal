@@ -8,7 +8,7 @@ import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
-import { escribirEncuentros3 } from './encuentros3.js';
+import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
 import { escribirGB } from './gb.js';
 import { escribirEquipo, leerEquipo, tamMiembro } from './equipos.js';
@@ -35,6 +35,9 @@ export function escribirGen5(buffer, base, editado) {
   // Almacén: listas de registros por clave y forma de devolverlas a la ROM (NARC en DS, tablas en GBA)
   let A;
   const G3 = g3 ? abrirGBA(new Uint8Array(buffer)) : null;
+  // v1.11: nombres de especie tal como están en la ROM antes de escribir nada (para encontrar el menú del Casino)
+  const nombres3 = G3 && G3.o.nombresEsp >= 0 ? G3.datos.slice(G3.o.nombresEsp, G3.o.nombresEsp + 11 * 450) : null;
+  const nombre3De = i => { if (!nombres3) return null; const r = []; for (let k = 0; k < 11 && nombres3[i * 11 + k] !== 0xff; k++) r.push(nombres3[i * 11 + k]); return r.length ? r : null; };
   if (g3) A = almacenGBA(G3, base.manifiesto.lectura?.tmCompat ?? -1);
   else {
     const R = romEditable(buffer), crudos = {};
@@ -336,8 +339,20 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- Combates fijos de Rojo Fuego / Verde Hoja (v1.10)
   if (g3 && base.manifiesto.juego_base === 'frlg' && !igual(editado.encuentros ?? [], base.encuentros ?? [])) {
-    const r = escribirEncuentros3(A.datos, base.encuentros, editado.encuentros, id => iEsp.get(id));
+    const r = escribirEncuentros3(A.datos, base.encuentros, editado.encuentros, id => iEsp.get(id), A.poner);
     cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    const espN = new Map((editado.especies ?? []).map(e => [e.id, e]));
+    const c = escribirCasino3(A.datos, A.poner, base.encuentros, editado.encuentros, {
+      idx: id => iEsp.get(id), nombreDe: nombre3De, reservar: A.reservar,
+      // el nombre tal como quedará en la ROM: el nuevo si se cambió (se escribe tal cual), si no el de la ROM
+      nombreNuevo: id => { const e = espN.get(id), o = (base.especies ?? []).find(x => x.id === id); return e && o && e.nombre !== o.nombre ? codificarTexto3(e.nombre) : nombre3De(iEsp.get(id)) ?? codificarTexto3(id.toUpperCase()); },
+    });
+    cambios.push(...c.cambios); noAplicados.push(...c.noAplicados);
+    const t = escribirIntercambios3(A.datos, A.poner, base.encuentros, editado.encuentros, {
+      idx: id => iEsp.get(id),
+      nombreNuevo: id => { const e = espN.get(id), o = (base.especies ?? []).find(x => x.id === id); return e && o && e.nombre !== o.nombre ? codificarTexto3(e.nombre) : nombre3De(iEsp.get(id)) ?? codificarTexto3(id.toUpperCase()); },
+    });
+    cambios.push(...t.cambios); noAplicados.push(...t.noAplicados);
   }
 
   // ---- Objetos del suelo y tiendas (v1.03)

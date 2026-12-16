@@ -73,7 +73,7 @@ export function etiquetar(lista, base = null) {
 }
 
 /** Escribe especie y nivel de los combates fijos cambiados. idx(id) → índice interno. Devuelve textos de cambios */
-export function escribirEncuentros3(d, base, editado, idx) {
+export function escribirEncuentros3(d, base, editado, idx, poner = (o, b) => d.set(b, o)) {
   const lista = localizarEncuentros3(d);
   const bmap = new Map((base ?? []).map(x => [x.id, x]));
   const cambios = [], no = [];
@@ -85,10 +85,153 @@ export function escribirEncuentros3(d, base, editado, idx) {
     const sp = idx(x.especie);
     if (sp == null) { no.push(`${x.lugar ?? x.id}: Pokémon desconocido.`); continue; }
     if (!(x.nivel >= 2 && x.nivel <= 100)) { no.push(`${x.lugar ?? x.id}: nivel fuera de rango (2-100).`); continue; }
-    if (c.forma === 'b6') { d[c.off + 1] = sp & 255; d[c.off + 2] = sp >> 8; d[c.off + 3] = x.nivel; }
-    else { d[c.off + 3] = sp & 255; d[c.off + 4] = sp >> 8; d[c.off + 8] = x.nivel; d[c.off + 9] = 0; }
-    for (const k of c.extra) { d[k] = sp & 255; d[k + 1] = sp >> 8; }
+    if (c.forma === 'b6') poner(c.off + 1, [sp & 255, sp >> 8, x.nivel]);
+    else { poner(c.off + 3, [sp & 255, sp >> 8]); poner(c.off + 8, [x.nivel, 0]); }
+    for (const k of c.extra) poner(k, [sp & 255, sp >> 8]);
     cambios.push(`${x.lugar ?? x.id}: ${o.especie} nv. ${o.nivel} → ${x.especie} nv. ${x.nivel}`);
+  }
+  return { cambios, noAplicados: no };
+}
+
+// ---------- v1.11: premios del Casino de Azulona (Rojo Fuego / Verde Hoja)
+// Cada premio: setvar 0x4001 especie; setvar 0x4002 fichas; goto común (16 bytes, 5 seguidos con el mismo goto).
+// En el común, un «switch» compara 0x8000 con cada especie (21 00 80 especie 06 01 ptr) y salta a givemon 0x4001, nivel.
+// El menú es un multichoice con un texto por premio: NOMBRE {fc 13 xx}{fc 06 00 00} PRECIO FICHAS.
+const u32 = (d, o) => (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0;
+const PTR = 0x08000000;
+
+export function localizarCasino3(d, nombreDe = null) {
+  for (let i = 0x100000; i < Math.min(d.length - 100, 0x800000); i++) {
+    if (d[i] !== 0x16 || d[i + 1] !== 0x01 || d[i + 2] !== 0x40 || d[i + 5] !== 0x16 || d[i + 6] !== 0x02 || d[i + 7] !== 0x40 || d[i + 10] !== 0x05 || d[i + 15] !== 0x02) continue;
+    const dest = u32(d, i + 11);
+    const premios = [];
+    for (let k = 0; k < 8; k++) {
+      const q = i + k * 16;
+      if (!(d[q] === 0x16 && d[q + 1] === 0x01 && d[q + 2] === 0x40 && d[q + 5] === 0x16 && d[q + 6] === 0x02 && d[q + 10] === 0x05 && u32(d, q + 11) === dest)) break;
+      premios.push({ off: q, especie: u16(d, q + 3), fichas: u16(d, q + 8) });
+    }
+    if (premios.length < 3) continue;
+    // switch del común
+    const c = dest - PTR, casos = [];
+    for (let q = c; q < c + 200; q++) {
+      if (d[q] === 0x21 && d[q + 1] === 0x00 && d[q + 2] === 0x80 && d[q + 5] === 0x06 && d[q + 6] === 0x01) {
+        const g = u32(d, q + 7) - PTR;
+        if (g > 0 && g < d.length && d[g] === 0x79 && d[g + 1] === 0x01 && d[g + 2] === 0x40) casos.push({ off: q + 3, especie: u16(d, q + 3), nivelOff: g + 3 });
+      }
+    }
+    if (!casos.length) continue;
+    // menú: tabla de punteros (8 bytes por opción) a textos que empiezan por el nombre de cada premio
+    let menu = null;
+    if (nombreDe) {
+      const primero = nombreDe(premios[0].especie);
+      for (let t = 0x300000; t < Math.min(d.length - 64, 0x800000) && !menu; t += 4) {
+        if (d[t + 3] !== 0x08) continue;
+        const ok = premios.every((p, k) => { const s = u32(d, t + k * 8) - PTR; if (s < 0 || s >= d.length || u32(d, t + k * 8 + 4) !== 0) return false; const n = nombreDe(p.especie); return n && n.every((b, j) => d[s + j] === b) && d[s + n.length] === 0xfc; });
+        if (ok && primero) menu = premios.map((p, k) => ({ ptr: t + k * 8, texto: u32(d, t + k * 8) - PTR }));
+      }
+    }
+    return { premios, casos, menu };
+  }
+  return null;
+}
+
+export function leerCasino3(d, especie, nombreDe) {
+  const c = localizarCasino3(d, nombreDe);
+  if (!c) return [];
+  return c.premios.map((p, k) => {
+    const caso = c.casos.find(x => x.especie === p.especie);
+    return { id: `g3-casino-${k}`, tipo: 'casino', especie: especie(p.especie), nivel: caso ? d[caso.nivelOff] : null, lugar: `premio del Casino de Azulona n.º ${k + 1} (${p.fichas} fichas)` };
+  }).filter(x => x.especie && x.nivel);
+}
+
+/** nombreBytes(idx) → nombre codificado en mayúsculas (para el menú); reservar(n) → offset libre */
+export function escribirCasino3(d, poner, base, editado, { idx, nombreDe, nombreNuevo, reservar }) {
+  const cambios = [], no = [];
+  const bmap = new Map((base ?? []).map(x => [x.id, x]));
+  const ed = (editado ?? []).filter(x => /^g3-casino-/.test(x.id));
+  if (!ed.some(x => { const o = bmap.get(x.id); return o && (o.especie !== x.especie || o.nivel !== x.nivel); })) return { cambios, noAplicados: no };
+  const c = localizarCasino3(d, nombreDe);
+  if (!c) return { cambios, noAplicados: ['Casino de Azulona: no se encontraron los premios en la ROM.'] };
+  const especies = ed.map(x => x.especie);
+  if (new Set(especies).size !== especies.length) return { cambios, noAplicados: ['Casino de Azulona: dos premios no pueden ser el mismo Pokémon (el juego daría a los dos el nivel del primero).'] };
+  // casos del switch que usa cada premio (por su especie actual en la ROM)
+  const usados = c.premios.map(p => c.casos.find(x => x.especie === p.especie));
+  for (const x of ed) {
+    const o = bmap.get(x.id), k = Number(x.id.slice(10)), p = c.premios[k], caso = usados[k];
+    if (!o || !p || (o.especie === x.especie && o.nivel === x.nivel)) continue;
+    try {
+      const sp = idx(x.especie);
+      if (sp == null) throw new Error('Pokémon desconocido');
+      if (!caso) throw new Error('no se encontró su nivel en la ROM');
+      if (!(x.nivel >= 2 && x.nivel <= 100)) throw new Error('nivel fuera de rango (2-100)');
+      poner(p.off + 3, [sp & 255, sp >> 8]);
+      poner(caso.off, [sp & 255, sp >> 8]);
+      poner(caso.nivelOff, [x.nivel]);
+      // texto del menú: nombre nuevo + el resto del texto original (precio y «FICHAS»)
+      if (c.menu?.[k] && o.especie !== x.especie) {
+        const s = c.menu[k].texto, viejo = nombreDe(p.especie);
+        let fin = s; while (d[fin] !== 0xff && fin < s + 64) fin++;
+        const bytes = [...nombreNuevo(x.especie), ...d.subarray(s + viejo.length, fin + 1)];
+        const q = reservar(bytes.length); poner(q, bytes);
+        const a = q + PTR; poner(c.menu[k].ptr, [a & 255, (a >> 8) & 255, (a >> 16) & 255, a >>> 24]);
+      } else if (!c.menu && o.especie !== x.especie) no.push(`${x.lugar}: el menú del Casino sigue mostrando el nombre original.`);
+      cambios.push(`${x.lugar}: ${o.especie} nv. ${o.nivel} → ${x.especie} nv. ${x.nivel}`);
+    } catch (e) { no.push(`${x.lugar}: ${e.message}.`); }
+  }
+  return { cambios, noAplicados: no };
+}
+
+// ---------- v1.11: intercambios con personajes (Rojo Fuego / Verde Hoja). Tabla sIngameTrades, 60 bytes por intercambio:
+// mote 0-10, especie u16 @12, IV @14-19, habilidad @20, id del entrenador u32 @24, condiciones @28, personalidad u32 @36,
+// objeto u16 @40, carta @42, nombre del entrenador @43 (8), sexo @51, brillo @52, especie que piden u16 @56.
+// Los textos de los personajes toman los nombres de esta tabla, así que se actualizan solos.
+const TAM_INT = 60;
+const valido = (d, e, maxEsp) => {
+  const sp = u16(d, e + 12), pide = u16(d, e + 56);
+  if (sp < 1 || sp >= maxEsp || pide < 1 || pide >= maxEsp || d[e + 20] > 1 || d[e + 51] > 1) return false;
+  let fin = -1; for (let k = 0; k < 11; k++) if (d[e + k] === 0xff) { fin = k; break; }
+  if (fin < 1) return false;
+  let fo = -1; for (let k = 0; k < 8; k++) if (d[e + 43 + k] === 0xff) { fo = k; break; }
+  return fo >= 1;
+};
+export function localizarIntercambios3(d, maxEsp = 412) {
+  for (let i = 0x200000; i < Math.min(d.length - TAM_INT * 10, 0x500000); i += 4) {
+    let n = 0; while (n < 16 && valido(d, i + n * TAM_INT, maxEsp)) n++;
+    if (n >= 6) return { ini: i, n };
+  }
+  return null;
+}
+export function leerIntercambios3(d, especie, texto) {
+  const t = localizarIntercambios3(d);
+  if (!t) return [];
+  const out = [];
+  for (let k = 0; k < t.n; k++) {
+    const e = t.ini + k * TAM_INT, ot = texto ? texto(d, e + 43, 8) : '';
+    const x = { id: `g3-int-${k}`, tipo: 'intercambio', especie: especie(u16(d, e + 12)), pide: especie(u16(d, e + 56)), lugar: `intercambio con ${ot || 'un personaje'}` };
+    if (x.especie && x.pide) out.push(x);
+  }
+  return out;
+}
+/** nombreNuevo(id) → bytes del nombre (para el mote, como si no tuviera) */
+export function escribirIntercambios3(d, poner, base, editado, { idx, nombreNuevo }) {
+  const cambios = [], no = [];
+  const bmap = new Map((base ?? []).map(x => [x.id, x]));
+  const ed = (editado ?? []).filter(x => /^g3-int-/.test(x.id) && bmap.has(x.id) && (bmap.get(x.id).especie !== x.especie || bmap.get(x.id).pide !== x.pide));
+  if (!ed.length) return { cambios, noAplicados: no };
+  const t = localizarIntercambios3(d);
+  if (!t) return { cambios, noAplicados: ['Intercambios: no se encontró la tabla en la ROM.'] };
+  for (const x of ed) {
+    const o = bmap.get(x.id), k = Number(x.id.slice(7)), e = t.ini + k * TAM_INT;
+    try {
+      if (k >= t.n) throw new Error('no se encontró en la ROM');
+      const sp = idx(x.especie), pide = idx(x.pide);
+      if (sp == null || pide == null) throw new Error('Pokémon desconocido');
+      if (sp === pide) throw new Error('el Pokémon que piden y el que dan no pueden ser el mismo');
+      poner(e + 12, [sp & 255, sp >> 8]); poner(e + 56, [pide & 255, pide >> 8]);
+      // mote: el nombre del Pokémon nuevo (el original era un mote del Pokémon de antes)
+      if (o.especie !== x.especie) { const n = nombreNuevo(x.especie).slice(0, 10); poner(e, [...n, ...Array(11 - n.length).fill(0xff)]); }
+      cambios.push(`${x.lugar}: ${o.pide} por ${o.especie} → ${x.pide} por ${x.especie}`);
+    } catch (err) { no.push(`${x.lugar}: ${err.message}.`); }
   }
   return { cambios, noAplicados: no };
 }
