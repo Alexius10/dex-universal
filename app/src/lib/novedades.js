@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v1.05', 'Dificultad: el primer combate del rival (en el laboratorio) ya no recibe Pokémon extra; solo sube de nivel. Antes, con Difícil, llevaba 4 Pokémon contra tu inicial recién recibido. En Cristal y Rojo Fuego.'],
   ['v1.04', 'Rojo Fuego: Hack rápido (juegos recientes, aleatorio, evoluciones y dificultad en una pantalla), con su código para compartirlo. Corregido: en el Aleatorio de Rojo Fuego y Esmeralda, los líderes y el Alto Mando no recibían Pokémon de su tipo.'],
   ['v1.03', 'Rojo Fuego (y Esmeralda): Objetos y tiendas. Los objetos del suelo, visibles y ocultos, y lo que vende cada tienda se pueden cambiar; también el aleatorio de objetos y las ayudas de Nuzlocke (quitar Revivir, Poké Balls desde el principio). Los hacks de Rojo Fuego y Esmeralda hechos antes piden la ROM original una vez.'],
   ['v1.02', 'Explicaciones en el editor de partidas: qué son los IV y los EV y qué es Variocolor. Los avisos ya no hablan de «paquete», sino de los datos del juego cargado.'],

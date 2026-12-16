@@ -126,6 +126,9 @@ export function mejoresMovimientos(e, nivel, movs, propios = [], { rnd = null, e
  * `p`: paquete del juego (especies, movimientos); `base`: entrenadores del juego original.
  * Devuelve la lista completa de entrenadores (copias), con los mismos ids.
  */
+// v1.05 (decisión del usuario): el primer combate del rival (laboratorio) no recibe Pokémon extra ni refuerzo de jefe, solo
+// la subida de nivel: con 4 Pokémon contra un inicial de nivel 5 era casi imposible. Cristal y Rojo Fuego/Verde Hoja.
+const PRIMER_RIVAL = new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3', 'entrenador-326', 'entrenador-327', 'entrenador-328']);
 export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true, semilla = 1, libre = false }) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
   const movs = movsDe(p);
@@ -170,8 +173,9 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     const variado = libre || (t.jefe !== undefined ? !!t.jefe?.variado : VARIADOS.has(t.crudo?.clase));
     sinRepetir(t, aux, azar(semilla ^ ((t.indice ?? t.crudo?.n ?? 0) * 104729 + (t.crudo?.clase ?? 0) * 7919 + 17)), variado);
     // v0.59: configuración por tramos (objeto); `true` es el refuerzo sencillo de antes
-    if (jefes && typeof jefes === 'object' && tramoJefe(t) != null) return reforzarJefe(p, t, jefes, semilla, { ...aux, libre });
-    if (!jefes || !esJefe(t) || typeof jefes === 'object') {
+    const primerRival = PRIMER_RIVAL.has(t.id) && (p.manifiesto?.juego_base === 'cristal' || p.manifiesto?.juego_base === 'frlg');
+    if (!primerRival && jefes && typeof jefes === 'object' && tramoJefe(t) != null) return reforzarJefe(p, t, jefes, semilla, { ...aux, libre });
+    if (primerRival || !jefes || !esJefe(t) || typeof jefes === 'object') {
       // Los que cambiaron de especie necesitan movimientos propios si el entrenador los lleva
       if (t.con_movimientos) { const enEquipo = new Set(t.equipo.flatMap((m, i) => (antes[i] === m.especie ? m.movimientos ?? [] : []))); t.equipo.forEach((m, i) => { if (antes[i] !== m.especie) m.movimientos = mejoresMovimientos(esp.get(m.especie), m.nivel, movs, [], { enEquipo }); }); }
       t.n_pokemon = t.equipo.length;
