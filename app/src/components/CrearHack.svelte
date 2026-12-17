@@ -389,7 +389,7 @@
     { k: 'bloque', t: 'En bloque', d: 'Cambia algo de todos los Pokémon a la vez: captura, huevos, niveles' },
     ...((ix.p.movimientos ?? []).length ? [{ k: 'actualizar', t: 'Como en los juegos recientes', d: 'Movimientos y Pokémon con los datos de los juegos nuevos' }] : []),
     ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'aleatorio', t: 'Aleatorio', d: (ix.p.regalos ?? []).length ? 'Cambia al azar salvajes, entrenadores e iniciales' : 'Cambia al azar salvajes, entrenadores y movimientos' }] : []),
-    ...(hack.base.manifiesto.juego_base === 'cristal' ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activado: cada ataque es físico o especial por sí mismo' : 'Que cada ataque sea físico o especial por sí mismo, no por su tipo' }] : []),
+    ...(['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activado: cada ataque es físico o especial por sí mismo' : 'Que cada ataque sea físico o especial por sí mismo, no por su tipo' }] : []),
     ...((sinCombate && espacioEnt) || ['frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Quita los Revivir del mapa y da Poké Balls pronto' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Cómo evoluciona cada uno; quita las de intercambio' },

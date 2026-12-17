@@ -6,6 +6,7 @@ import { calcularHitos } from '../nivelmax.js';
 import { leerRegalos3 } from './regalos3.js';
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
 import { leerParches3 } from './parches3.js';
+import { leerCategorias3 } from './categorias3.js';
 import { leerEncuentros3, leerCasino3, leerIntercambios3, etiquetar as etiquetarEnc3 } from './encuentros3.js';
 import { leerObjetos3, atributosObjetos3 } from './objetos3.js';
 import { extraerSprites5 } from './sprites5.js';
@@ -772,6 +773,19 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // v1.14: mejoras del juego de un hack hecho por Fragua (Rojo Fuego / Verde Hoja)
   let parches3 = null;
   if (gba && fam === 'frlg') { try { parches3 = leerParches3(gba.datos, gba.o.objetos); } catch { parches3 = null; } }
+  // v1.24: división física/especial puesta por Fragua: la categoría sale del byte 10 de cada movimiento
+  let division3 = false;
+  if (gba && fam === 'frlg') {
+    try {
+      const nM = movs.length, cats = leerCategorias3(gba.datos, gba.o.movs, nM);
+      if (cats) {
+        division3 = true;
+        const porId = new Map(idMovArr.map((x, n) => [x?.id, n]));
+        for (const m of movimientos) if (m.categoria !== 'estado') { const n = porId.get(m.id); if (n != null) m.categoria = cats[n] >= 10 ? 'especial' : 'fisico'; }
+        avisos.push('Esta ROM ya lleva la división física/especial: la categoría de cada movimiento se lee de la ROM.');
+      }
+    } catch { division3 = false; }
+  }
   // v1.23: topes leídos del límite de nivel: si coinciden con los automáticos (equipos de esta ROM), modo automático
   if (parches3?.leidos) {
     const { caps, final } = parches3.leidos; delete parches3.leidos;
@@ -785,7 +799,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
       manifiesto: { id: id ?? `rom-${rom.codigo.toLowerCase()}`, nombre: nombre ?? `ROM ${rom.titulo}`, version: '0.2.0', formato: '0.6', extiende: null,
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam, codigo_juego: rom.codigo ?? null, // v1.08: BPRS, BPGS…
         lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}), ...(salvajes3 >= 0 ? { salvajes3 } : {}), ...(tutores3 > 0 ? { tutores3 } : {}) }, notas: avisos.join(' ') },
-      reglas: { ...structuredClone(oficial.reglas), habilidades: true, ...(parches3 ? { parches_gba: parches3 } : {}) },
+      reglas: { ...structuredClone(oficial.reglas), habilidades: true, ...(parches3 ? { parches_gba: parches3 } : {}), ...(division3 ? { categoria_dano: 'por_movimiento' } : {}) },
       tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas, ...(regalos ? { regalos } : {}), ...(encuentros3 ? { encuentros: encuentros3 } : {}), ...(objetos_mapa ? { objetos_mapa } : {}), ...(tiendas ? { tiendas } : {}),
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)), ...(tut3 ? { tutores: tut3.tutores.filter(t => t.movimiento) } : {}),
       indices_juego,

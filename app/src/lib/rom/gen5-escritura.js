@@ -11,6 +11,7 @@ import { escribirRegalos3 } from './regalos3.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirParches3 } from './parches3.js';
 import { escribirNivel3, leerNivel3 } from './nivel3.js';
+import { escribirCategorias3, leerCategorias3 } from './categorias3.js';
 import { calcularHitos } from '../nivelmax.js';
 import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
@@ -197,6 +198,10 @@ export function escribirGen5(buffer, base, editado) {
   }
 
   // ---- Movimientos
+  // v1.24: división física/especial en Rojo Fuego / Verde Hoja (byte 10 de cada movimiento: 0 físico, 10 especial)
+  const divisionG3 = g3 && base.manifiesto.juego_base === 'frlg' && editado.reglas?.categoria_dano === 'por_movimiento';
+  const catTipoG3 = new Map((base.tipos ?? []).map(t => [t.id, t.categoria]));
+  const pseudoG3 = m => ((m.categoria === 'fisico' || m.categoria === 'especial' ? m.categoria : catTipoG3.get(m.tipo)) === 'especial' ? 10 : 0);
   for (const m of editado.movimientos) {
     const o = bMov.get(m.id);
     if (!o) { noAplicados.push(`${m.nombre}: es un movimiento nuevo; todavía no se pueden añadir movimientos a la ROM.`); continue; }
@@ -207,7 +212,8 @@ export function escribirGen5(buffer, base, editado) {
       // Posiciones: 5.ª gen tipo 0, clase 2, potencia 3, precisión 4, PP 5, prioridad 6; 4.ª gen clase 2, potencia 3, tipo 4, precisión 5, PP 6, prioridad 10
       const O = g3 ? { tipo: 2, clase: null, pot: 1, prec: 3, pp: 4, prio: 7 } : g4 ? { tipo: 4, clase: 2, pot: 3, prec: 5, pp: 6, prio: 10 } : { tipo: 0, clase: 2, pot: 3, prec: 4, pp: 5, prio: 6 };
       if (m.tipo !== o.tipo) { d[O.tipo] = idx(iTipo, m.tipo, 'El tipo'); hechos.push('tipo'); }
-      if (m.categoria !== o.categoria && g3) noAplicados.push(`${m.nombre}: en la 3.ª generación la categoría (física o especial) depende del tipo; no se puede elegir.`);
+      if (divisionG3) { const v = pseudoG3(m); if (d[10] !== v) { d[10] = v; if (m.categoria !== o.categoria) hechos.push('categoría'); } }
+      else if (m.categoria !== o.categoria && g3) noAplicados.push(`${m.nombre}: en Rojo Fuego y Verde Hoja la categoría (física o especial) depende del tipo; para elegirla, activa Físico/Especial.`);
       else if (m.categoria !== o.categoria) { const k = (g4 ? CLASE4 : CLASE).indexOf(m.categoria); if (k < 0) throw new Error('categoría desconocida'); d[O.clase] = k; hechos.push('categoría'); }
       if (m.potencia !== o.potencia) { if (m.potencia != null && !(m.potencia >= 1 && m.potencia <= 255)) throw new Error('potencia fuera de rango (1-255)'); d[O.pot] = m.potencia ?? 0; hechos.push('potencia'); }
       if (m.precision !== o.precision) { if (m.precision != null && !(m.precision >= 1 && m.precision <= 100)) throw new Error('precisión fuera de rango (1-100)'); d[O.prec] = m.precision ?? (g4 ? 0 : 101); hechos.push('precisión'); }
@@ -358,6 +364,19 @@ export function escribirGen5(buffer, base, editado) {
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     }
   }
+
+  // ---- División física/especial de Rojo Fuego / Verde Hoja (v1.24): el código de combate (los bytes 10 ya van arriba)
+  if (divisionG3) {
+    try {
+      const porK = new Map(editado.movimientos.map(m => [iMov.get(m.id), m]));
+      const nM = archivos.mov.length, M = G3.o.movs;
+      const antes = leerCategorias3(A.datos, M, nM);
+      const ps = k => { const m = porK.get(k); return m ? pseudoG3(m) : (A.datos[M + k * 12 + 2] <= 8 ? 0 : 10); };
+      archivos.mov.forEach((x, k) => { if (x && x.length > 10) x[10] = ps(k); }); // por si los registros se vuelven a escribir después
+      escribirCategorias3(A.datos, A.poner, A.reservar, M, nM, ps);
+      if (!antes) cambios.push(`División física/especial: ${editado.movimientos.filter(m => m.categoria !== 'estado' && pseudoG3(m) === 10).length} movimientos especiales, el resto físicos (cálculo de daño, objetos que potencian un tipo, Contraataque y Manto Espejo)`);
+    } catch (err) { noAplicados.push(`División física/especial: ${err.message}.`); }
+  } else if (g3 && editado.reglas?.categoria_dano === 'por_movimiento' && base.reglas?.categoria_dano !== 'por_movimiento') noAplicados.push('División física/especial: en la 3.ª generación solo se puede añadir en Rojo Fuego y Verde Hoja.');
 
   // ---- Mejoras del juego de Rojo Fuego / Verde Hoja (v1.14)
   // v1.23: el límite de nivel va aparte (sus topes dependen de los equipos y se reescriben siempre que esté activo)

@@ -1,11 +1,12 @@
 <script>
   import { confirmar as preguntar, avisar } from '../lib/dialogo.svelte.js';
-  // Herramienta Físico/Especial (v0.46, solo Cristal): activa la división física/especial y permite elegir la
+  // Herramienta Físico/Especial (v0.46 Cristal; v1.24 también Rojo Fuego / Verde Hoja): activa la división física/especial y permite elegir la
   // categoría de cada movimiento con daño. «Oficiales» = las de la 4.ª generación en adelante (Diamante/Perla).
   import Icono from './Icono.svelte';
   import TipoBadge from './TipoBadge.svelte';
   let { ix, ed, hack, cargarOficial } = $props();
 
+  const juego = $derived(hack.base.manifiesto.juego_base === 'frlg' ? 'Rojo Fuego y Verde Hoja' : 'Cristal');
   const activa = $derived(ix.reglas.categoria_dano === 'por_movimiento');
   const enBase = $derived(hack.base.reglas?.categoria_dano === 'por_movimiento');
   const baseMov = $derived(new Map(hack.base.movimientos.map(m => [m.id, m])));
@@ -53,7 +54,7 @@
   }
 </script>
 
-<p class="sub">En Cristal, que un ataque sea físico (usa Ataque) o especial (usa Ataque Especial) lo decide su tipo. Ej.: Puño Fuego es especial solo por ser de Fuego. Con esto activado, cada ataque tiene su propia categoría, como en los juegos desde Diamante y Perla: Puño Fuego pasa a ser físico.</p><details class="mas-info"><summary>Más información</summary><p>En Cristal son especiales los de Fuego, Agua, Planta, Eléctrico, Psíquico, Hielo, Dragón y Siniestro; el resto, físicos.</p></details>
+<p class="sub">En {juego}, que un ataque sea físico (usa Ataque) o especial (usa Ataque Especial) lo decide su tipo. Ej.: Puño Fuego es especial solo por ser de Fuego. Con esto activado, cada ataque tiene su propia categoría, como en los juegos desde Diamante y Perla: Puño Fuego pasa a ser físico.</p><details class="mas-info"><summary>Más información</summary><p>En {juego} son especiales los de Fuego, Agua, Planta, Eléctrico, Psíquico, Hielo, Dragón y Siniestro; el resto, físicos.{#if hack.base.manifiesto.juego_base === 'frlg'} En Rojo Fuego y Verde Hoja cambia el cálculo del daño, los objetos que potencian un tipo (Carbón, Agua Mística…), Contraataque y Manto Espejo; la IA de los rivales sigue pensando por tipo.{/if}</p></details>
 
 {#if !activa}
   <div class="tarjeta">
