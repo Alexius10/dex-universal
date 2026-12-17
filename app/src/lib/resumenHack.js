@@ -10,6 +10,7 @@ export function resumenHack(hack, reglas) {
   if (pg.repelente) mejoras.push('Repelente infinito');
   if (pg.botiquin) mejoras.push('Botiquín');
   if (pg.caramelo) mejoras.push('Caramelo Raro infinito');
+  if (pg.correr) mejoras.push('Correr en interiores');
   if (pg.texto) mejoras.push('Texto rápido');
   if (pg.mt) mejoras.push('MT reutilizables');
   if (pg.obediencia) mejoras.push('Obediencia total');

@@ -69,12 +69,18 @@ function caramelo3(d) {
   return r.length === 1 ? r[0] : -1;
 }
 
+// Correr en interiores: la comprobación «¿el mapa permite correr?» (ldrb r1,[gMapHeader,#0x19]; movs r0,#2; ands; cmp;
+// beq → no se puede) pasa a nop; sigue la de las baldosas (escaleras, hierba alta…), como en el juego original.
+const P_CORRER = [0x41, 0x7e, 0x02, 0x20, 0x08, 0x40, 0x00, 0x28, null, null];
+const correr3 = d => { const r = buscar(d, P_CORRER, 0x40000, 0x200000).filter(i => d[i + 9] === 0xd0 || (d[i + 8] === 0xc0 && d[i + 9] === 0x46)); return r.length === 1 ? r[0] + 8 : -1; };
+
 /** Regla a partir de la ROM (hack hecho por Fragua) o null */
 export function leerParches3(d, tablaObjetos = -1) {
   const r = {};
   if (tablaObjetos > 0 && leerRepelente3(d, tablaObjetos)) r.repelente = true;
   if (tablaObjetos > 0 && leerBotiquin3(d, tablaObjetos)) r.botiquin = true;
   const t = texto3(d); if (t >= 0 && d[t] === 0x02) r.texto = true;
+  const co = correr3(d); if (co >= 0 && d[co] === 0xc0 && d[co + 1] === 0x46) r.correr = true;
   const m3 = mt3(d); if (m3.length && m3.every(o => d[o] === 0xe0)) r.mt = true;
   const ob = obediencia3(d); if (ob >= 0 && d[ob] === 0x00 && d[ob + 1] === 0x20 && d[ob + 2] === 0x70 && d[ob + 3] === 0x47) r.obediencia = true;
   const m = leerMochila3(d);
@@ -113,6 +119,11 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
     const o = caramelo3(d); if (o < 0) throw new Error('no se encontró dónde se gasta el Caramelo Raro');
     if (!regla?.caramelo) throw new Error('el Caramelo Raro infinito no se puede quitar de una ROM que ya lo tiene');
     poner(o, [0xc0, 0x46, 0xc0, 0x46]); hechos.push('Caramelo Raro infinito (uno en la mochila)');
+  }
+  if (cambia('correr')) {
+    const o = correr3(d); if (o < 0) throw new Error('no se encontró la comprobación de correr');
+    if (!regla?.correr) throw new Error('correr en interiores no se puede quitar de una ROM que ya lo tiene');
+    poner(o, [0xc0, 0x46]); hechos.push('Correr en interiores');
   }
   if (cambia('texto')) {
     const t = texto3(d); if (t < 0) throw new Error('no se encontró la velocidad del texto');
