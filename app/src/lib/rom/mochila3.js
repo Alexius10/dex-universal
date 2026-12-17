@@ -27,7 +27,7 @@ const bls = (d, ini, n) => { const r = []; for (let o = ini; o < ini + n; o += 2
 function tablaComandos(d) {
   for (let i = 0x100000; i < Math.min(d.length, 0x400000); i += 4) {
     let n = 0;
-    while (n < 260) { const v = u32(d, i + 4 * n); if (v >= PTR + 1 && v < PTR + 0x200000 && v & 1) n++; else break; }
+    while (n < 260) { const v = u32(d, i + 4 * n); if (v >= PTR + 1 && v < PTR + 0x2000000 && v & 1) n++; else break; }
     if (n >= 200 && n <= 230) return i;
     i += 4 * n;
   }

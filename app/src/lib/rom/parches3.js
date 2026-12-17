@@ -4,6 +4,7 @@ import { leerMochila3, escribirMochila3 } from './mochila3.js';
 import { leerRepelente3, escribirRepelente3, REPEL } from './repelente3.js';
 import { leerBotiquin3, escribirBotiquin3, BOTIQUIN } from './botiquin3.js';
 import { codificarTexto3 } from './gba.js';
+import { leerMO3, escribirMO3 } from './mo3.js';
 
 // Misti-ticket (Roca Ombligo: Lugia y Ho-Oh) y Ori-ticket (Isla Origen: Deoxys), con las banderas que pone el
 // evento de regalo misterioso del juego (FLAG_ENABLE_SHIP_NAVEL_ROCK / BIRTH_ISLAND)
@@ -45,7 +46,7 @@ const PTR = 0x08000000;
 const blDest = (d, o) => { const h = u16(d, o), l = u16(d, o + 2); if ((h & 0xf800) !== 0xf000 || (l & 0xf800) !== 0xf800) return null; let off = ((h & 0x7ff) << 12) | ((l & 0x7ff) << 1); if (off & 0x400000) off -= 0x800000; return o + 4 + off; };
 function removeBagItem(d) {
   for (let i = 0x100000; i < 0x400000; i += 4) {
-    let n = 0; while (n < 240) { const v = (d[i + 4 * n] | (d[i + 4 * n + 1] << 8) | (d[i + 4 * n + 2] << 16) | (d[i + 4 * n + 3] << 24)) >>> 0; if (v >= PTR + 1 && v < PTR + 0x200000 && v & 1) n++; else break; }
+    let n = 0; while (n < 240) { const v = (d[i + 4 * n] | (d[i + 4 * n + 1] << 8) | (d[i + 4 * n + 2] << 16) | (d[i + 4 * n + 3] << 24)) >>> 0; if (v >= PTR + 1 && v < PTR + 0x2000000 && v & 1) n++; else break; }
     if (n >= 200 && n <= 230) {
       const h = ((d[i + 0x45 * 4] | (d[i + 0x45 * 4 + 1] << 8) | (d[i + 0x45 * 4 + 2] << 16)) & ~1);
       const b = []; for (let o = h; o < h + 60 && b.length < 5; o += 2) { const t = blDest(d, o); if (t != null) { b.push(t); o += 2; } }
@@ -79,6 +80,7 @@ export function leerParches3(d, tablaObjetos = -1) {
   const r = {};
   if (tablaObjetos > 0 && leerRepelente3(d, tablaObjetos)) r.repelente = true;
   if (tablaObjetos > 0 && leerBotiquin3(d, tablaObjetos)) r.botiquin = true;
+  if (leerMO3(d)) r.mo = true;
   const t = texto3(d); if (t >= 0 && d[t] === 0x02) r.texto = true;
   const co = correr3(d); if (co >= 0 && d[co] === 0xc0 && d[co + 1] === 0x46) r.correr = true;
   const m3 = mt3(d); if (m3.length && m3.every(o => d[o] === 0xe0)) r.mt = true;
@@ -119,6 +121,10 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
     const o = caramelo3(d); if (o < 0) throw new Error('no se encontró dónde se gasta el Caramelo Raro');
     if (!regla?.caramelo) throw new Error('el Caramelo Raro infinito no se puede quitar de una ROM que ya lo tiene');
     poner(o, [0xc0, 0x46, 0xc0, 0x46]); hechos.push('Caramelo Raro infinito (uno en la mochila)');
+  }
+  if (cambia('mo')) {
+    if (!regla?.mo) throw new Error('las MO sin enseñar no se pueden quitar de una ROM que ya las tiene');
+    escribirMO3(d, poner, reservar); hechos.push('MO sin enseñarlas (basta con tenerlas en la mochila)');
   }
   if (cambia('correr')) {
     const o = correr3(d); if (o < 0) throw new Error('no se encontró la comprobación de correr');

@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v1.20', 'Rojo Fuego y Verde Hoja, Mejoras del juego: MO sin enseñarlas (Corte, Surf, Fuerza, Golpe Roca y Cascada con solo tener la MO en la mochila).'],
   ['v1.19', 'Rojo Fuego y Verde Hoja, Mejoras del juego: correr en interiores (con las Deportivas, también dentro de edificios y cuevas).'],
   ['v1.18', 'Rojo Fuego y Verde Hoja, Mejoras del juego: Botiquín, un objeto clave nuevo en la mochila desde el principio que cura a todo el equipo cuando quieras.'],
   ['v1.17', 'Rojo Fuego y Verde Hoja, Mejoras del juego: Repelente infinito. Va en objetos clave al empezar; úsalo para encenderlo y otra vez para apagarlo. Los Repelentes del suelo pasan a Superrepelente y deja de venderse.'],
