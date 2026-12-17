@@ -1,15 +1,34 @@
 <script>
   // v1.14: mejoras del juego de Rojo Fuego / Verde Hoja (regla parches_gba). Empieza con los tickets de evento; el resto
   // de la 3.ª tanda (límite de nivel, Caramelo Raro infinito…) se irá añadiendo aquí.
+  import { datosRepelente3 } from '../lib/mejoras.js';
   let { ix, ed, hack } = $props();
   const cfg = $derived(ix.reglas.parches_gba ?? {});
   const enBase = $derived(hack.base.reglas?.parches_gba ?? {});
   let msg = $state(''), error = $state('');
-  async function poner(cambio) {
+  async function poner(cambio, datos = {}, restaurar = []) {
     msg = ''; error = '';
     const nuevo = { ...(ed.regla('parches_gba') ?? {}), ...cambio };
     for (const k of Object.keys(nuevo)) if (!nuevo[k]) delete nuevo[k];
-    try { await ed.reglaYDatos('parches_gba', Object.keys(nuevo).length ? nuevo : null, {}, []); msg = 'Guardado.'; } catch (e) { error = e.message; }
+    try { await ed.reglaYDatos('parches_gba', Object.keys(nuevo).length ? nuevo : null, datos, restaurar); msg = 'Guardado.'; return true; } catch (e) { error = e.message; return false; }
+  }
+  // Repelente infinito: además, los del suelo pasan a Superrepelente y se quita de las tiendas (un paso de deshacer)
+  async function repelente(activar) {
+    const dr = datosRepelente3($state.snapshot(ix.p));
+    if (!dr) { error = 'No se reconocen los objetos de este juego.'; return; }
+    if (activar) {
+      if (await poner({ repelente: true }, { objetos_mapa: dr.objetos_mapa, tiendas: dr.tiendas })) {
+        const partes = ['estará en el bolsillo de objetos clave al empezar partida nueva'];
+        if (dr.objetos_mapa.length) partes.push(dr.objetos_mapa.length === 1 ? 'el Repelente del suelo pasa a Superrepelente' : `${dr.objetos_mapa.length} Repelentes del suelo pasan a Superrepelente`);
+        if (dr.tiendas.length) partes.push(`se quita de ${dr.tiendas.length === 1 ? 'una tienda' : `${dr.tiendas.length} tiendas`}`);
+        msg = `Repelente infinito: ${partes.join('; ')}.`;
+      }
+    } else {
+      const volver = [];
+      for (const o of ix.p.objetos_mapa ?? []) { const or = ed.original('objetos_mapa', o.id); if (or && o.objeto === dr.sup && or.objeto === dr.rep) volver.push(['objetos_mapa', o.id]); }
+      for (const t of ix.p.tiendas ?? []) { const or = ed.original('tiendas', t.id); if (or?.objetos.includes(dr.rep) && JSON.stringify(or.objetos.filter(x => x !== dr.rep)) === JSON.stringify(t.objetos)) volver.push(['tiendas', t.id]); }
+      if (await poner({ repelente: false }, {}, volver)) msg = volver.length ? 'Repelente infinito quitado; los objetos y tiendas vuelven a como estaban.' : 'Repelente infinito quitado.';
+    }
   }
 </script>
 
@@ -18,6 +37,8 @@
 {#if msg}<p class="ok">{msg}</p>{/if}
 <label class="op"><input type="checkbox" checked={!!cfg.tickets} disabled={!!enBase.tickets} onchange={e => poner({ tickets: e.currentTarget.checked })} />
   <span><b>Tickets de evento</b><small>{enBase.tickets ? 'La ROM base ya los lleva.' : 'El Misti-ticket y el Ori-ticket, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Carmín para viajar a Roca Ombligo (Lugia y Ho-Oh) e Isla Origen (Deoxys).'}</small></span></label>
+<label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />
+  <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : 'Un Repelente que no se gasta, en objetos clave desde el principio: úsalo para encenderlo y otra vez para apagarlo. Los Repelentes del suelo pasan a Superrepelente y deja de venderse.'}</small></span></label>
 {#each [
   ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: sin límite de nivel puedes subir el equipo hasta el 100.'],
   ['texto', 'Texto rápido', 'La velocidad del texto empieza en «Rápida» en vez de «Media». Se puede cambiar en Opciones.'],

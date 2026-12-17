@@ -359,7 +359,7 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- Mejoras del juego de Rojo Fuego / Verde Hoja (v1.14)
   if (g3 && base.manifiesto.juego_base === 'frlg' && !igual(editado.reglas?.parches_gba ?? null, base.reglas?.parches_gba ?? null)) {
-    try { cambios.push(...escribirParches3(A.datos, A.poner, A.reservar, editado.reglas?.parches_gba, base.reglas?.parches_gba)); }
+    try { cambios.push(...escribirParches3(A.datos, A.poner, A.reservar, editado.reglas?.parches_gba, base.reglas?.parches_gba, G3.o.objetos)); }
     catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
   }
 

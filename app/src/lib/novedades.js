@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v1.17', 'Rojo Fuego y Verde Hoja, Mejoras del juego: Repelente infinito. Va en objetos clave al empezar; úsalo para encenderlo y otra vez para apagarlo. Los Repelentes del suelo pasan a Superrepelente y deja de venderse.'],
   ['v1.16', 'Rojo Fuego y Verde Hoja, Mejoras del juego: Caramelo Raro infinito (uno en la mochila al empezar, no se gasta).'],
   ['v1.15', 'Rojo Fuego y Verde Hoja, Mejoras del juego: texto rápido, MT reutilizables (no se gastan al enseñarlas) y obediencia total (los Pokémon intercambiados obedecen sin medallas).'],
   ['v1.14', 'Rojo Fuego y Verde Hoja: nueva sección «Mejoras del juego», que empieza con los tickets de evento: el Misti-ticket (Roca Ombligo: Lugia y Ho-Oh) y el Ori-ticket (Isla Origen: Deoxys) están en la mochila al empezar una partida nueva, con el permiso del barco, como en el evento original. La Pokédex del hack los cuenta como conseguibles.'],

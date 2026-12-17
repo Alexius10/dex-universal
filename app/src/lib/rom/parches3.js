@@ -1,6 +1,7 @@
 // v1.14: mejoras del juego en Rojo Fuego / Verde Hoja (regla hijo.reglas.parches_gba): tickets de evento; v1.15: texto
 // rápido, MT reutilizables y obediencia total.
 import { leerMochila3, escribirMochila3 } from './mochila3.js';
+import { leerRepelente3, escribirRepelente3, REPEL } from './repelente3.js';
 
 // Misti-ticket (Roca Ombligo: Lugia y Ho-Oh) y Ori-ticket (Isla Origen: Deoxys), con las banderas que pone el
 // evento de regalo misterioso del juego (FLAG_ENABLE_SHIP_NAVEL_ROCK / BIRTH_ISLAND)
@@ -67,8 +68,9 @@ function caramelo3(d) {
 }
 
 /** Regla a partir de la ROM (hack hecho por Fragua) o null */
-export function leerParches3(d) {
+export function leerParches3(d, tablaObjetos = -1) {
   const r = {};
+  if (tablaObjetos > 0 && leerRepelente3(d, tablaObjetos)) r.repelente = true;
   const t = texto3(d); if (t >= 0 && d[t] === 0x02) r.texto = true;
   const m3 = mt3(d); if (m3.length && m3.every(o => d[o] === 0xe0)) r.mt = true;
   const ob = obediencia3(d); if (ob >= 0 && d[ob] === 0x00 && d[ob + 1] === 0x20 && d[ob + 2] === 0x70 && d[ob + 3] === 0x47) r.obediencia = true;
@@ -79,20 +81,25 @@ export function leerParches3(d) {
 }
 
 /** Escribe lo que pide la regla (solo si cambia respecto a la base) */
-export function escribirParches3(d, poner, reservar, regla, reglaBase) {
+export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObjetos = -1) {
   const a = JSON.stringify(regla ?? {}), b = JSON.stringify(reglaBase ?? {});
   if (a === b) return [];
   const objetos = [], banderas = [], hechos = [];
   const cambia = k => !!regla?.[k] !== !!reglaBase?.[k];
   if (regla?.tickets && !reglaBase?.tickets) { objetos.push(...TICKETS.objetos); banderas.push(...TICKETS.banderas); hechos.push('Tickets de evento en la mochila (Misti-ticket y Ori-ticket)'); }
   if (regla?.caramelo && !reglaBase?.caramelo) objetos.push([0x44, 1]); // un Caramelo Raro en la mochila al empezar
-  if (!!regla?.tickets !== !!reglaBase?.tickets || !!regla?.caramelo !== !!reglaBase?.caramelo) {
+  if (regla?.repelente && !reglaBase?.repelente) objetos.push([REPEL, 1]);
+  if (['tickets', 'caramelo', 'repelente'].some(cambia)) {
     // la lista completa de lo que se da al empezar: lo de la base que no se quita + lo nuevo
     const ya = leerMochila3(d) ?? { objetos: [], banderas: [] };
     const fuera = new Set([...(reglaBase?.tickets && !regla?.tickets ? TICKETS.objetos.map(x => x[0]) : [])]);
     const objs = [...ya.objetos.filter(([i]) => !fuera.has(i) && !objetos.some(([j]) => j === i)), ...objetos];
     const bans = [...new Set([...ya.banderas.filter(b => !(reglaBase?.tickets && !regla?.tickets && TICKETS.banderas.includes(b))), ...banderas])];
     escribirMochila3(d, poner, reservar, objs, bans);
+  }
+  if (cambia('repelente')) {
+    if (!regla?.repelente) throw new Error('el Repelente infinito no se puede quitar de una ROM que ya lo tiene');
+    escribirRepelente3(d, poner, reservar, tablaObjetos); hechos.push('Repelente infinito (en la mochila, se enciende y se apaga)');
   }
   if (cambia('caramelo')) {
     const o = caramelo3(d); if (o < 0) throw new Error('no se encontró dónde se gasta el Caramelo Raro');

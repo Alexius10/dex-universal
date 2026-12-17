@@ -770,7 +770,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // v1.14: mejoras del juego de un hack hecho por Fragua (Rojo Fuego / Verde Hoja)
   let parches3 = null;
-  if (gba && fam === 'frlg') { try { parches3 = leerParches3(gba.datos); } catch { parches3 = null; } }
+  if (gba && fam === 'frlg') { try { parches3 = leerParches3(gba.datos, gba.o.objetos); } catch { parches3 = null; } }
 
   return {
     paquete: {

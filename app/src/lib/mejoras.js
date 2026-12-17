@@ -36,3 +36,14 @@ export function datosBotiquin(p, original) {
     sitio, bot, ant,
   };
 }
+
+// v1.17: Repelente infinito en Rojo Fuego / Verde Hoja: los Repelentes (0x56) del suelo pasan a Superrepelente (0x53) y
+// se quita de las tiendas (como objeto clave, comprarlo o recogerlo otra vez no tiene sentido).
+export function datosRepelente3(p) {
+  const OBJ = p.indices_juego?.objetos ?? {};
+  const rep = OBJ[0x56], sup = OBJ[0x53];
+  if (!rep || !sup) return null;
+  const obj = (p.objetos_mapa ?? []).filter(o => o.objeto === rep).map(o => ({ ...structuredClone(o), objeto: sup }));
+  const tie = (p.tiendas ?? []).filter(t => t.objetos.includes(rep)).map(t => ({ ...structuredClone(t), objetos: t.objetos.filter(x => x !== rep) }));
+  return { rep, sup, objetos_mapa: obj, tiendas: tie };
+}
