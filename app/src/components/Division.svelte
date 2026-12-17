@@ -54,11 +54,11 @@
   }
 </script>
 
-<p class="sub">En {juego}, que un ataque sea físico (usa Ataque) o especial (usa Ataque Especial) lo decide su tipo. Ej.: Puño Fuego es especial solo por ser de Fuego. Con esto activado, cada ataque tiene su propia categoría, como en los juegos desde Diamante y Perla: Puño Fuego pasa a ser físico.</p><details class="mas-info"><summary>Más información</summary><p>En {juego} son especiales los de Fuego, Agua, Planta, Eléctrico, Psíquico, Hielo, Dragón y Siniestro; el resto, físicos.{#if hack.base.manifiesto.juego_base === 'frlg'} En Rojo Fuego y Verde Hoja cambia el cálculo del daño, los objetos que potencian un tipo (Carbón, Agua Mística…), Contraataque y Manto Espejo; la IA de los rivales sigue pensando por tipo.{/if}</p></details>
+<p class="sub">En {juego}, que un ataque sea físico (usa Ataque) o especial (usa Ataque Especial) lo decide su tipo. Ej.: Puño Fuego es especial solo por ser de Fuego. Con esto activado, cada ataque tiene su propia categoría, como en los juegos desde Diamante y Perla: Puño Fuego pasa a ser físico.</p><details class="mas-info"><summary>Más información</summary><p>En {juego} son especiales los de Fuego, Agua, Planta, Eléctrico, Psíquico, Hielo, Dragón y Siniestro; el resto, físicos.</p></details>
 
 {#if !activa}
   <div class="tarjeta">
-    <p>Al generar la ROM, Fragua añade al juego una tabla con la categoría de cada movimiento y cambia las partes del combate que miraban el tipo: el cálculo de daño, los golpes críticos, Contraataque, Manto Espejo y la IA del rival con esos dos. La tabla de tipos y la bonificación por tipo no cambian.</p>
+    <p>{#if hack.base.manifiesto.juego_base === 'frlg'}Al generar la ROM, Fragua guarda la categoría en los datos de cada movimiento y cambia las partes del combate que miraban el tipo: el cálculo de daño, los objetos que potencian un tipo, Contraataque y Manto Espejo. La IA del rival sigue mirando el tipo.{:else}Al generar la ROM, Fragua añade al juego una tabla con la categoría de cada movimiento y cambia las partes del combate que miraban el tipo: el cálculo de daño, los golpes críticos, Contraataque, Manto Espejo y la IA del rival con esos dos.{/if} La tabla de tipos y la bonificación por tipo no cambian.</p>
     <div class="acciones">
       <button class="prim" disabled={ocupado || !oficial} onclick={() => activar(true)}>Activar con las categorías oficiales{oficial ? ` (${difOficial.length} cambian)` : '…'}</button>
       <button disabled={ocupado} onclick={() => activar(false)}>Activar y elegir a mano</button>

@@ -130,7 +130,7 @@
       await crearHack(idNuevo, n, idBase);
       nombre = '';
       // v0.72: primeros pasos tras crear un hack de Cristal (Jugar ya / Crear con detalle)
-      bienvenida = base.manifiesto.juego_base === 'cristal' ? idNuevo : null;
+      bienvenida = ['cristal', 'frlg'].includes(base.manifiesto.juego_base) ? idNuevo : null; // v1.29: también Rojo Fuego / Verde Hoja
     } catch (e) { error = e.message; }
     paso = '';
   }
@@ -468,7 +468,7 @@
       <div class="aviso-act">
         {#if paso}<p>{paso}</p>
         {:else}
-          <p><b>Hay datos nuevos para este juego</b> ({hack.base.manifiesto.juego_base === 'cristal' ? 'Pokémon salvajes, entrenadores, objetos, tiendas, efectos de los ataques, iniciales y regalos' : hack.base.manifiesto.juego_base === 'frlg' ? 'tutores, combates fijos, premios del Casino, intercambios, IA de los entrenadores, objetos que llevan los salvajes, iniciales, regalos, objetos del suelo y tiendas' : hack.base.manifiesto.juego_base === 'e' ? 'objetos del suelo y tiendas' : 'Pokémon salvajes'}). Elige la ROM original para leerlos; tus cambios se conservan.</p>
+          <p><b>Hay datos nuevos para este juego</b> ({hack.base.manifiesto.juego_base === 'cristal' ? 'Pokémon salvajes, entrenadores, objetos, tiendas, efectos de los ataques, iniciales y regalos' : hack.base.manifiesto.juego_base === 'frlg' ? 'ciclos de huevo, mejoras del juego ya puestas, tutores, combates fijos, premios del Casino, intercambios, IA de los entrenadores, objetos que llevan los salvajes, iniciales, regalos, objetos del suelo y tiendas' : hack.base.manifiesto.juego_base === 'e' ? 'ciclos de huevo, objetos del suelo y tiendas' : 'Pokémon salvajes'}). Elige la ROM original para leerlos; tus cambios se conservan.</p>
           <label class="boton-archivo mini">Elegir la ROM<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) actualizarBase(f); }} /></label>
         {/if}
       </div>
@@ -592,7 +592,7 @@
           <button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => t.combate !== 'individual'), 'individual')}>Hacer todos individuales</button>
           {#if GBA.includes(hack.base.manifiesto.juego_base)}<button disabled={guardandoEnt || !paraDobles.length} onclick={() => cambiarCombate(paraDobles, 'doble')}>Hacer dobles los de 2 o más Pokémon</button>{/if}
         </div>
-        {#if GBA.includes(hack.base.manifiesto.juego_base)}<p class="nota">Dobles: el entrenador saca dos Pokémon a la vez. Ej.: Brock con Geodude y Onix juntos. Necesitas llevar al menos dos Pokémon: con uno solo, el juego muestra un segundo Pokémon tuyo que no existe. Por eso el primer combate contra el rival no cambia.</p>{/if}
+        {#if GBA.includes(hack.base.manifiesto.juego_base)}<p class="nota">Dobles: el entrenador saca dos Pokémon a la vez. Ej.: Brock con Geodude y Onix juntos. Necesitas llevar al menos dos Pokémon: con uno solo, el juego muestra un segundo Pokémon tuyo que no existe{hack.base.manifiesto.juego_base === 'frlg' ? ' (se arregla con la mejora «Combates dobles solo con 2 Pokémon»)' : ''}. Por eso el primer combate contra el rival no cambia.</p>{/if}
       {/if}
       <div class="filtros-ent">
         <input type="search" placeholder="Buscar entrenador, número o Pokémon" bind:value={buscaEnt} aria-label="Buscar entrenador" />

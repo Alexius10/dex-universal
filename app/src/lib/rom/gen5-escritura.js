@@ -386,7 +386,7 @@ export function escribirGen5(buffer, base, editado) {
   // v1.23: el límite de nivel va aparte (sus topes dependen de los equipos y se reescriben siempre que esté activo)
   const sinLimite = r => { if (!r) return null; const { limite, topes, final, ...x } = r; return Object.keys(x).length ? x : null; };
   if (g3 && base.manifiesto.juego_base === 'frlg' && !igual(sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba))) {
-    try { cambios.push(...escribirParches3(A.datos, A.poner, A.reservar, sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba), G3.o.objetos)); }
+    try { cambios.push(...escribirParches3(A.datos, A.poner, A.reservar, sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba), G3.o.objetos, id => iObj.get(id) ?? null)); }
     catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
   }
   if (g3 && base.manifiesto.juego_base === 'frlg' && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) {

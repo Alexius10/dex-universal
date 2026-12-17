@@ -57,49 +57,86 @@ function especialesTutor(d) {
   return null;
 }
 
-export function leerRecordador3(d, T) {
-  const e = T + RECORDADOR * 44;
-  return NOMBRE.every((b, k) => d[e + k] === b) && d[e + 26] === 2;
+// v1.29: coste a elegir (como en Cristal): gratis, dinero o un objeto. Solo se cobra si aprende el movimiento; sin
+// dinero u objeto suficiente avisa y no abre el menú. El script se reescribe entero (también en hack sobre hack).
+const L_SCRIPT = 0x38 + 12; // literal con la dirección del script en la rutina (lits: var, cb, setup, script, ss, destroy)
+
+/** Script con etiquetas: { l: 'X' } marca, { r: 'X' } = puntero de 4 bytes a X */
+function armar(partes, base) {
+  const pos = {}; let n = 0;
+  for (const x of partes) { if (x.l) pos[x.l] = n; else n += x.r ? 4 : 1; }
+  const out = [];
+  for (const x of partes) { if (x.l) continue; if (x.r) { const v = base + pos[x.r] + PTR; out.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24); } else out.push(x); }
+  return out;
+}
+const B = (...v) => v;
+
+function construirScript(es, coste, codificar, base) {
+  const w16 = v => [v & 255, v >> 8], w32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24];
+  const txt = (...ls) => [...ls.flatMap((l, k) => [...(k ? [0xfe] : []), ...codificar(l)]), 0xff];
+  const tipo = coste?.tipo ?? 'gratis';
+  const cant = Math.max(1, Math.min(999999, coste?.cantidad ?? 500)), obj = coste?.objetoIdx ?? 0;
+  const P = [];
+  const pon = (...xs) => P.push(...xs);
+  pon(0x69);
+  if (tipo === 'dinero') pon(0x92, ...w32(cant), 0x00, 0x21, 0x0d, 0x80, 0x00, 0x00, 0x06, 0x01, { r: 'NOPAGO' }); // checkmoney
+  if (tipo === 'objeto') pon(0x47, ...w16(obj), 0x01, 0x00, 0x21, 0x0d, 0x80, 0x00, 0x00, 0x06, 0x01, { r: 'NOPAGO' }); // checkitem
+  pon({ l: 'L' }, 0x25, ...w16(es.elegir), 0x27, 0x21, 0x04, 0x80, 0x06, 0x00, 0x06, 0x04, { r: 'FIN' });
+  pon(0x25, ...w16(es.contar), 0x21, 0x0d, 0x80, 0x01, 0x00, 0x06, 0x01, { r: 'HUEVO' });
+  pon(0x21, 0x05, 0x80, 0x00, 0x00, 0x06, 0x01, { r: 'NADA' });
+  pon(0x25, ...w16(es.ensenar), 0x27, 0x21, 0x04, 0x80, 0x00, 0x00, 0x06, 0x01, { r: 'L' });
+  if (tipo === 'dinero') pon(0x91, ...w32(cant), 0x00, 0x0f, 0x00, { r: 'TPAGO' }, 0x09, 0x04); // removemoney
+  if (tipo === 'objeto') pon(0x45, ...w16(obj), 0x01, 0x00, 0x0f, 0x00, { r: 'TPAGO' }, 0x09, 0x04); // removeitem
+  pon({ l: 'FIN' }, 0x6b, 0x02);
+  pon({ l: 'HUEVO' }, 0x0f, 0x00, { r: 'TH' }, 0x09, 0x04, 0x05, { r: 'L' });
+  pon({ l: 'NADA' }, 0x0f, 0x00, { r: 'TN' }, 0x09, 0x04, 0x05, { r: 'L' });
+  pon({ l: 'NOPAGO' }, 0x0f, 0x00, { r: 'TNP' }, 0x09, 0x04, 0x6b, 0x02);
+  pon({ l: 'TH' }, ...txt('Un HUEVO no puede recordar', 'movimientos.'));
+  pon({ l: 'TN' }, ...txt('Este POKéMON no tiene', 'movimientos que recordar.'));
+  pon({ l: 'TNP' }, ...(tipo === 'objeto' ? txt('No tienes el objeto que cuesta', 'recordar un movimiento.') : txt('No tienes dinero suficiente', 'para recordar un movimiento.')));
+  pon({ l: 'TPAGO' }, ...txt(tipo === 'objeto' ? 'Has entregado el objeto.' : `Has pagado ${cant}.`));
+  return armar(P, base);
 }
 
-export function escribirRecordador3(d, poner, reservar, T, codificar) {
-  if (leerRecordador3(d, T)) return;
+/** null si no lo lleva; si no, el coste: { tipo: 'gratis' | 'dinero', cantidad | 'objeto', objetoIdx } */
+export function leerRecordador3(d, T) {
   const e = T + RECORDADOR * 44;
+  if (!(NOMBRE.every((b, k) => d[e + k] === b) && d[e + 26] === 2)) return null;
+  const q = (u32(d, e + 28) & ~1) - PTR, s = u32(d, q + L_SCRIPT) - PTR;
+  if (s <= 0 || s >= d.length) return { tipo: 'gratis' };
+  if (d[s + 1] === 0x92) return { tipo: 'dinero', cantidad: u32(d, s + 2) };
+  if (d[s + 1] === 0x47) return { tipo: 'objeto', objetoIdx: u16(d, s + 2) };
+  return { tipo: 'gratis' };
+}
+
+export function escribirRecordador3(d, poner, reservar, T, codificar, coste = { tipo: 'gratis' }) {
+  const e = T + RECORDADOR * 44, w32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24];
+  const es = especialesTutor(d);
+  if (!es) throw new Error('no se encontró el tutor de movimientos del juego');
+  const ya = leerRecordador3(d, T);
+  if (ya) { // solo cambia el coste: script nuevo y se apunta a él
+    const norma = c => (c?.tipo === 'dinero' ? `d${c.cantidad}` : c?.tipo === 'objeto' ? `o${c.objetoIdx}` : 'g');
+    if (norma(ya) === norma(coste)) return;
+    const q = (u32(d, e + 28) & ~1) - PTR;
+    const n = construirScript(es, coste, codificar, 0).length, s = reservar(n);
+    poner(s, construirScript(es, coste, codificar, s)); poner(q + L_SCRIPT, w32(s + PTR));
+    return;
+  }
   if (d[e] !== 0xac) throw new Error('el hueco de objeto para el Recordador ya está en uso');
-  const t = tablaComandos(d), ss = t < 0 ? -1 : setupScript(d, t), es = especialesTutor(d);
+  const t = tablaComandos(d), ss = t < 0 ? -1 : setupScript(d, t);
   const fb = fnObjeto(d, T, BUSCAOBJETOS), bb = bls(d, fb, 0x20), lb = ldrs(d, fb, 0x20);
   const fc = fnObjeto(d, T, CANA_VIEJA), lc = ldrs(d, fc, 0x40).find(v => v >>> 24 === 8 && v & 1);
   const destroy = lc ? bls(d, (lc & ~1) - PTR, 0x20).at(-1) : null;
   const vcb = lb.find(v => v >>> 24 === 2);
-  if (ss < 0 || !es || bb.length < 2 || !vcb || destroy == null) throw new Error('no se encontró lo necesario para el Recordador');
+  if (ss < 0 || bb.length < 2 || !vcb || destroy == null) throw new Error('no se encontró lo necesario para el Recordador');
   const setup = bb[1];
-  const w16 = v => [v & 255, v >> 8], w32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24];
-  const txtHuevo = [...codificar('Un HUEVO no puede recordar'), 0xfe, ...codificar('movimientos.'), 0xff];
-  const txtNada = [...codificar('Este POKéMON no tiene'), 0xfe, ...codificar('movimientos que recordar.'), 0xff];
   const desc = [...codificar('Hace que un POKéMON'), 0xfe, ...codificar('recuerde movimientos.'), 0xff];
   const cod = hex(RUTINA);
-  // script (direcciones relativas a s): ver la cabecera
-  const largo = 1 + 3 + 1 + 5 + 6 + 3 + 5 + 6 + 5 + 6 + 3 + 1 + 5 + 6 + 2 + 2 * (6 + 2 + 5);
-  const q = reservar(cod.length + 24 + largo + txtHuevo.length + txtNada.length + desc.length);
-  const s = q + cod.length + 24, th = s + largo, tn = th + txtHuevo.length, de = tn + txtNada.length;
-  const L = s + 1, FIN = s + 1 + 3 + 1 + 5 + 6 + 3 + 5 + 6 + 5 + 6 + 3 + 1 + 5 + 6, HUEVO = FIN + 2, NADA = HUEVO + 13;
-  const P = v => w32(v + PTR);
-  const scr = [
-    0x69, // lockall
-    0x25, ...w16(es.elegir), 0x27, // special ChooseMonForMoveRelearner; waitstate
-    0x21, 0x04, 0x80, 0x06, 0x00, 0x06, 0x04, ...P(FIN), // compare VAR_0x8004, 6; goto_if ge FIN
-    0x25, ...w16(es.contar), // special (movimientos que puede recordar → VAR_0x8005; huevo → VAR_RESULT)
-    0x21, 0x0d, 0x80, 0x01, 0x00, 0x06, 0x01, ...P(HUEVO),
-    0x21, 0x05, 0x80, 0x00, 0x00, 0x06, 0x01, ...P(NADA),
-    0x25, ...w16(es.ensenar), 0x27, // special TeachMoveRelearnerMove; waitstate
-    0x21, 0x04, 0x80, 0x00, 0x00, 0x06, 0x01, ...P(L), // no aprendió nada: volver a elegir
-    0x6b, 0x02, // FIN: releaseall; end
-    0x0f, 0x00, ...P(th), 0x09, 0x04, 0x05, ...P(L), // HUEVO: msgbox; goto L
-    0x0f, 0x00, ...P(tn), 0x09, 0x04, 0x05, ...P(L), // NADA: msgbox; goto L
-  ];
-  if (scr.length !== largo) throw new Error('script del Recordador mal medido');
+  const nS = construirScript(es, coste, codificar, 0).length;
+  const q = reservar(cod.length + 24 + nS + desc.length);
+  const s = q + cod.length + 24, de = s + nS;
   const lits = [vcb, q + CB + PTR + 1, setup + PTR + 1, s + PTR, ss + PTR + 1, destroy + PTR + 1];
-  poner(q, [...cod, ...lits.flatMap(w32), ...scr, ...txtHuevo, ...txtNada, ...desc]);
+  poner(q, [...cod, ...lits.flatMap(w32), ...construirScript(es, coste, codificar, s), ...desc]);
   // Datos del objeto: nombre, id, precio 0, descripción, importancia 1, bolsillo clave, tipo 2 (como el BUSCAOBJETOS)
   poner(e, [...NOMBRE, 0xff, ...Array(14 - NOMBRE.length - 1).fill(0)]);
   poner(e + 14, [RECORDADOR, 0, 0, 0, 0, 0]); poner(e + 20, w32(de + PTR)); poner(e + 24, [1, 0, 2, 2]);

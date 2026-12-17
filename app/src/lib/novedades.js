@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v1.29', 'Repaso completo de Rojo Fuego y Verde Hoja. Nuevo: el Recordador puede costar dinero o un objeto, como en Cristal. Arreglos: el Resumen para compartir ya incluye las mejoras de Rojo Fuego; el Resumen de jefes muestra los topes del límite de nivel; avisos de Repelente y Botiquín; la pantalla «¿Cómo quieres empezar?» al crear un hack de Rojo Fuego; textos de Físico/Especial y de los combates dobles.'],
   ['v1.28', 'Ciclos de huevo en Rojo Fuego, Verde Hoja, Esmeralda y los juegos de DS: se leen de la ROM, se ven en «Cambios» y se pueden cambiar en «En bloque» (Huevos). Los hacks ya creados se releen para tenerlo.'],
   ['v1.27', 'Iconos que faltaban en las secciones «MT y tutores» y «Mejoras del juego» de Rojo Fuego y Verde Hoja.'],
   ['v1.26', 'Revisión completa tras las mejoras de Rojo Fuego y Verde Hoja. Arreglado: los códigos del Hack rápido de Cristal volvían a cambiar sin motivo (llevaban marcadas dos mejoras que solo existen en Rojo Fuego).'],

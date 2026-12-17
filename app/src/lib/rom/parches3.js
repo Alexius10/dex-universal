@@ -83,7 +83,7 @@ export function leerParches3(d, tablaObjetos = -1) {
   const r = {};
   if (tablaObjetos > 0 && leerRepelente3(d, tablaObjetos)) r.repelente = true;
   if (tablaObjetos > 0 && leerBotiquin3(d, tablaObjetos)) r.botiquin = true;
-  if (tablaObjetos > 0 && leerRecordador3(d, tablaObjetos)) r.recordador = true;
+  if (tablaObjetos > 0) { const rc = leerRecordador3(d, tablaObjetos); if (rc) r.recordador = rc; } // v1.29: con su coste (gen5.js pasa objetoIdx a id)
   if (leerMO3(d)) r.mo = true;
   const nv = leerNivel3(d); if (nv) { r.limite = true; r.leidos = nv; } // gen5.js lo pasa a topes (automático o personalizado)
   if (leerDobles3(d)) r.dobles = true;
@@ -98,7 +98,7 @@ export function leerParches3(d, tablaObjetos = -1) {
 }
 
 /** Escribe lo que pide la regla (solo si cambia respecto a la base) */
-export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObjetos = -1) {
+export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObjetos = -1, idxObjeto = null) {
   const a = JSON.stringify(regla ?? {}), b = JSON.stringify(reglaBase ?? {});
   if (a === b) return [];
   const objetos = [], banderas = [], hechos = [];
@@ -129,9 +129,13 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
     if (!regla?.caramelo) throw new Error('el Caramelo Raro infinito no se puede quitar de una ROM que ya lo tiene');
     poner(o, [0xc0, 0x46, 0xc0, 0x46]); hechos.push('Caramelo Raro infinito (uno en la mochila)');
   }
-  if (cambia('recordador')) {
+  // v1.29: el Recordador con coste (true = gratis, como antes); cambiar el coste reescribe su script
+  const costeRec = r => { if (!r || r === true || r.tipo === 'gratis') return { tipo: 'gratis' }; if (r.tipo === 'dinero') return { tipo: 'dinero', cantidad: r.cantidad }; const k = idxObjeto?.(r.objeto); if (k == null) throw new Error('el objeto con el que se paga el Recordador no está en este juego'); return { tipo: 'objeto', objetoIdx: k }; };
+  if (cambia('recordador') || (regla?.recordador && JSON.stringify(costeRec(regla.recordador)) !== JSON.stringify(costeRec(reglaBase?.recordador)))) {
     if (!regla?.recordador) throw new Error('el Recordador no se puede quitar de una ROM que ya lo tiene');
-    escribirRecordador3(d, poner, reservar, tablaObjetos, s => [...codificarTexto3(s)]); hechos.push('Recordador de movimientos (en la mochila)');
+    const c = costeRec(regla.recordador);
+    escribirRecordador3(d, poner, reservar, tablaObjetos, s => [...codificarTexto3(s)], c);
+    hechos.push(`Recordador de movimientos (en la mochila; ${c.tipo === 'dinero' ? `${c.cantidad} por movimiento` : c.tipo === 'objeto' ? 'cuesta un objeto' : 'gratis'})`);
   }
   if (cambia('dobles')) {
     if (!regla?.dobles) throw new Error('el arreglo de los combates dobles no se puede quitar de una ROM que ya lo tiene');

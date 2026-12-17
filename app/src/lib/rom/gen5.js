@@ -773,6 +773,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // v1.14: mejoras del juego de un hack hecho por Fragua (Rojo Fuego / Verde Hoja)
   let parches3 = null;
   if (gba && fam === 'frlg') { try { parches3 = leerParches3(gba.datos, gba.o.objetos); } catch { parches3 = null; } }
+  // v1.29: coste del Recordador: el índice del objeto pasa a su id
+  if (parches3?.recordador?.tipo === 'objeto') { const k = parches3.recordador.objetoIdx, id = idObjArr[k]?.id ?? mapa.objetos?.[k]; parches3.recordador = id ? { tipo: 'objeto', objeto: id } : { tipo: 'gratis' }; }
   // v1.24: división física/especial puesta por Fragua: la categoría sale del byte 10 de cada movimiento
   let division3 = false;
   if (gba && fam === 'frlg') {

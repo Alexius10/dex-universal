@@ -70,5 +70,19 @@ export function avisosHack(p, base) {
     const hay = [...(p.objetos_mapa ?? []), ...(p.tiendas ?? []).flatMap(t => t.objetos.map(objeto => ({ objeto })))].some(x => revivir.has(x.objeto));
     if (habia && !hay) out.push({ texto: 'Parece un Nuzlocke (sin Revivir) y el Botiquín, como un Centro Pokémon, también revive a los debilitados: si juegas con esa regla, no lo uses con ellos.', seccion: 'nivel' });
   }
+  // v1.29: lo mismo en Rojo Fuego / Verde Hoja (parches_gba): Repelente a la venta y Botiquín con Nuzlocke
+  const pg = p.reglas?.parches_gba;
+  if (pg?.repelente) {
+    const rep = p.indices_juego?.objetos?.[0x56];
+    const nombre = p.objetos?.find(o => o.id === rep)?.nombre ?? 'Repelente';
+    const tiendas = (p.tiendas ?? []).filter(t => t.objetos.includes(rep)).map(t => t.nombre);
+    if (rep && tiendas.length) out.push({ texto: `Repelente infinito: ${nombre} sigue a la venta (${lista(tiendas, 3)}); al ser objeto clave no conviene venderlo (comprar varios no tiene sentido).`, seccion: 'objetos' });
+  }
+  if (pg?.botiquin) {
+    const revivir = new Set(['revive', 'max-revive']);
+    const habia = [...(base.objetos_mapa ?? []), ...(base.tiendas ?? []).flatMap(t => t.objetos.map(objeto => ({ objeto })))].some(x => revivir.has(x.objeto));
+    const hay = [...(p.objetos_mapa ?? []), ...(p.tiendas ?? []).flatMap(t => t.objetos.map(objeto => ({ objeto })))].some(x => revivir.has(x.objeto));
+    if (habia && !hay) out.push({ texto: 'Parece un Nuzlocke (sin Revivir) y el Botiquín, como un Centro Pokémon, también revive a los debilitados: si juegas con esa regla, no lo uses con ellos.', seccion: 'mejoras3' });
+  }
   return out;
 }

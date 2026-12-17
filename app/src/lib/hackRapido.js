@@ -106,6 +106,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
     if (CLAVES.some(k => mj[k])) {
       const pg = {};
       for (const k of CLAVES) if (mj[k] && k !== 'repelente') pg[k] = true;
+      if (mj.recordador) pg.recordador = typeof pgAntes?.recordador === 'object' ? structuredClone(pgAntes.recordador) : { tipo: 'gratis' }; // v1.29: se conserva el coste
       if (mj.limite) pg.topes = {};
       if (mj.repelente) {
         p.objetos_mapa = structuredClone(base.objetos_mapa ?? []); p.tiendas = structuredClone(base.tiendas ?? []);

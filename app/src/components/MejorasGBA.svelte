@@ -32,6 +32,17 @@
     if (v === '' || !Number.isFinite(Number(v))) { input.value = r.final.tope; return; }
     poner({ topes: todos(), final: limpiar(v) });
   }
+  // v1.29: coste del Recordador (como en Cristal)
+  const PAGOS = ['pearl', 'big-pearl', 'nugget', 'tiny-mushroom', 'big-mushroom', 'stardust', 'star-piece'];
+  const pagos = $derived(PAGOS.map(id => ix.p.objetos?.find(o => o.id === id)).filter(Boolean));
+  const rec = $derived(typeof cfg.recordador === 'object' && cfg.recordador ? cfg.recordador : { tipo: 'gratis' });
+  function recordador(c) {
+    let n = { ...c };
+    if (n.tipo === 'dinero') n = { tipo: 'dinero', cantidad: Math.max(1, Math.min(99999, Math.round(Number(n.cantidad) || 500))) };
+    else if (n.tipo === 'objeto') n = { tipo: 'objeto', objeto: pagos.some(o => o.id === n.objeto) ? n.objeto : pagos[0]?.id };
+    else n = { tipo: 'gratis' };
+    poner({ recordador: n });
+  }
   // Repelente infinito: además, los del suelo pasan a Superrepelente y se quita de las tiendas (un paso de deshacer)
   async function repelente(activar) {
     const dr = datosRepelente3($state.snapshot(ix.p));
@@ -64,7 +75,7 @@
 {#each [
   ['botiquin', 'Botiquín', 'Un objeto clave nuevo, en la mochila desde el principio, que cura a todo el equipo cuando quieras, como un Centro Pokémon portátil.'],
   ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: sin el límite de nivel puedes subir el equipo hasta el 100.'],
-  ['recordador', 'Recordador de movimientos', 'Objeto clave nuevo que viene en la mochila: al usarlo eliges un Pokémon y le haces recordar un movimiento que haya olvidado, como con el tutor de movimientos del juego, pero gratis y en cualquier sitio.'],
+  ['recordador', 'Recordador de movimientos', 'Objeto clave nuevo que viene en la mochila: al usarlo eliges un Pokémon y le haces recordar un movimiento que haya olvidado, como con el tutor de movimientos del juego, en cualquier sitio y con el coste que elijas (gratis, dinero o un objeto).'],
   ['dobles', 'Combates dobles solo con 2 Pokémon', 'Si un entrenador de combate doble te reta cuando solo tienes un Pokémon que pueda luchar, el combate pasa a ser individual. Sin esto, el juego saca un segundo Pokémon tuyo «fantasma». Útil si usas «Hacer dobles».'],
   ['mo', 'MO sin enseñarlas', 'Corte, Surf, Fuerza, Golpe Roca y Cascada se pueden usar con solo tener la MO en la mochila (y la medalla que pide el juego); las hace el primer Pokémon del equipo. Vuelo y Destello se usan desde el menú del equipo, así que siguen necesitando un Pokémon que los sepa.'],
   ['correr', 'Correr en interiores', 'Con las Deportivas puedes correr también dentro de edificios, cuevas y Centros Pokémon.'],
@@ -72,8 +83,18 @@
   ['mt', 'MT reutilizables', 'Las MT no se gastan al enseñarlas, como en los juegos recientes. Ej.: con una MT Terremoto puedes enseñárselo a todo el equipo.'],
   ['obediencia', 'Obediencia total', 'Los Pokémon intercambiados te obedecen aunque no tengas las medallas. Útil si cambias los regalos o los intercambios por Pokémon de nivel alto.'],
 ] as [k, t, d] (k)}
-  <label class="op"><input type="checkbox" checked={!!cfg[k]} disabled={!!enBase[k]} onchange={e => poner({ [k]: e.currentTarget.checked })} />
-    <span><b>{t}</b><small>{enBase[k] ? 'La ROM base ya lo lleva.' : d}</small></span></label>
+  <label class="op"><input type="checkbox" checked={!!cfg[k]} disabled={!!enBase[k]} onchange={e => poner({ [k]: e.currentTarget.checked ? (k === 'recordador' ? { tipo: 'gratis' } : true) : false })} />
+    <span><b>{t}</b><small>{enBase[k] ? `La ROM base ya lo lleva.${k === 'recordador' ? ' Puedes cambiar lo que cuesta.' : ''}` : d}</small></span></label>
+  {#if k === 'recordador' && cfg.recordador}
+    <div class="rec-coste" role="radiogroup" aria-label="Coste del recordador">
+      <label><input type="radio" name="rec-coste" checked={rec.tipo === 'gratis'} onchange={() => recordador({ tipo: 'gratis' })} /> Gratis</label>
+      <label><input type="radio" name="rec-coste" checked={rec.tipo === 'dinero'} onchange={() => recordador({ tipo: 'dinero', cantidad: rec.cantidad ?? 500 })} /> Dinero</label>
+      {#if rec.tipo === 'dinero'}<label class="num">Dinero por movimiento <input type="number" min="1" max="99999" step="100" inputmode="numeric" value={rec.cantidad} onchange={e => recordador({ tipo: 'dinero', cantidad: e.currentTarget.value })} /></label>{/if}
+      {#if pagos.length}<label><input type="radio" name="rec-coste" checked={rec.tipo === 'objeto'} onchange={() => recordador({ tipo: 'objeto', objeto: rec.objeto ?? pagos[0].id })} /> Un objeto</label>{/if}
+      {#if rec.tipo === 'objeto'}<label class="num">Objeto <select value={rec.objeto} onchange={e => recordador({ tipo: 'objeto', objeto: e.currentTarget.value })}>{#each pagos as o (o.id)}<option value={o.id}>{o.nombre}</option>{/each}</select></label>{/if}
+      <small>Solo se cobra si el Pokémon aprende el movimiento. Si no tienes con qué pagar, avisa y no abre el menú.</small>
+    </div>
+  {/if}
 {/each}
 {#if cfg.limite}
   <h3>Topes del límite de nivel</h3>
@@ -110,6 +131,10 @@
 <details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto. No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.</p></details>
 
 <style>
+  .rec-coste { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: -4px 0 8px 34px; font-size: 0.92em; }
+  .rec-coste label { display: inline-flex; gap: 6px; align-items: center; }
+  .rec-coste input[type='number'] { width: 7em; }
+  .rec-coste small { flex-basis: 100%; opacity: 0.75; }
   h3 { font: 700 16px var(--display); margin: 16px 0 4px; color: var(--ink); }
   .hitos { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
   .hitos li { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 6px 10px; }

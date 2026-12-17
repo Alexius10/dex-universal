@@ -140,14 +140,18 @@
   // Resumen para compartir (v0.62): texto legible con todo lo que cambia el hack
   let verResumen = $state(false), copiado = $state(false);
   const PERF = { normal: 'Normal', dificil: 'Difícil', muy_dificil: 'Muy difícil', personal: 'Personalizado' };
-  const TR = ['hasta la 3.ª medalla', 'de la 4.ª a la 8.ª', 'Alto Mando, Kanto y Rojo'];
+  const TR = hack.base.manifiesto.juego_base === 'cristal' ? ['hasta la 3.ª medalla', 'de la 4.ª a la 8.ª', 'Alto Mando, Kanto y Rojo'] : ['hasta la 3.ª medalla', 'de la 4.ª a la 8.ª', 'Alto Mando y Campeón'];
   const OBJS = { original: 'los originales', ninguno: 'ninguno', bayas: 'bayas', competitivos: 'competitivos' };
   const textoResumen = $derived.by(() => {
     if (!verResumen) return '';
     const L = [`# ${hack.hijo.manifiesto.nombre}`, '', `Hecho con Fragua ${VERSION} sobre ${hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}. Se aplica como parche a la ROM original.`, ''];
     const pc = ix.reglas.parches_cristal, jc = ix.reglas.jefes_cristal, dc = hack.hijo.receta?.dificultad ?? hack.hijo.fragua?.difCfg;
-    const mej = pc ? [pc.limite && `Límite de nivel (topes ${Object.keys(pc.topes ?? {}).length ? 'personalizados' : 'automáticos: el nivel más alto del equipo de cada combate importante'})`, pc.caramelo && 'Caramelo Raro infinito', pc.repelente && 'Repelente infinito (objeto clave en la Ruta 29; se activa y desactiva)', pc.correr && 'Correr con B', pc.mt && 'MT reutilizables', pc.texto && 'Texto rápido por defecto', pc.obediencia && 'Obediencia total', pc.botiquin && 'Centro Pokémon portátil (Botiquín en la Ruta 30)', pc.mo && 'MO sin enseñarlas (salvo Vuelo y Destello)', pc.recordador && `Recordador de movimientos (${pc.recordador.tipo === 'dinero' ? `${pc.recordador.cantidad} ¥` : pc.recordador.tipo === 'objeto' ? 'cuesta un objeto' : 'gratis'})`].filter(Boolean) : [];
-    if (ix.reglas.categoria_dano === 'por_movimiento' && hack.base.manifiesto.juego_base === 'cristal') mej.push('División física/especial por movimiento');
+    const pg = ix.reglas.parches_gba;
+    const topes = x => `Límite de nivel (topes ${Object.keys(x.topes ?? {}).length ? 'personalizados' : 'automáticos: el nivel más alto del equipo de cada combate importante'})`;
+    // v1.29: Cristal y Rojo Fuego / Verde Hoja; los objetos de las mejoras van en la mochila al empezar (desde v0.82)
+    const mej = pc ? [pc.limite && topes(pc), pc.caramelo && 'Caramelo Raro infinito (en la mochila)', pc.repelente && 'Repelente infinito (objeto clave en la mochila; se activa y desactiva)', pc.correr && 'Correr con B', pc.mt && 'MT reutilizables', pc.texto && 'Texto rápido por defecto', pc.obediencia && 'Obediencia total', pc.botiquin && 'Centro Pokémon portátil (Botiquín en la mochila)', pc.mo && 'MO sin enseñarlas (salvo Vuelo y Destello)', pc.recordador && `Recordador de movimientos (${pc.recordador.tipo === 'dinero' ? `${pc.recordador.cantidad} ¥` : pc.recordador.tipo === 'objeto' ? 'cuesta un objeto' : 'gratis'})`, pc.gsball && 'GS Ball en la mochila (Celebi)'].filter(Boolean)
+      : pg ? [pg.limite && topes(pg), pg.tickets && 'Misti-ticket y Ori-ticket en la mochila (Lugia, Ho-Oh y Deoxys)', pg.caramelo && 'Caramelo Raro infinito (en la mochila)', pg.repelente && 'Repelente infinito (objeto clave en la mochila; se activa y desactiva)', pg.botiquin && 'Botiquín en la mochila (cura al equipo fuera de combate)', pg.recordador && `Recordador de movimientos en la mochila (${pg.recordador.tipo === 'dinero' ? `${pg.recordador.cantidad} por movimiento` : pg.recordador.tipo === 'objeto' ? `cuesta ${(ix.p.objetos ?? []).find(o => o.id === pg.recordador.objeto)?.nombre ?? 'un objeto'}` : 'gratis'})`, pg.mo && 'MO sin enseñarlas, con tenerlas en la mochila (salvo Vuelo y Destello)', pg.correr && 'Correr en interiores', pg.mt && 'MT reutilizables', pg.texto && 'Texto rápido por defecto', pg.obediencia && 'Obediencia total', pg.dobles && 'Combates dobles solo con 2 Pokémon'].filter(Boolean) : [];
+    if (ix.reglas.categoria_dano === 'por_movimiento' && ['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base)) mej.push('División física/especial por movimiento');
     if (mej.length) L.push('## Mejoras del juego', ...mej.map(x => `- ${x}`), '');
     if (dc || jc) {
       L.push('## Dificultad');

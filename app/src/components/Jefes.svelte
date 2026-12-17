@@ -13,7 +13,7 @@
   const esp = $derived(new Map(ix.p.especies.map(e => [e.id, e])));
   const nom = $derived(new Map([...ix.p.movimientos, ...(ix.p.objetos ?? [])].map(x => [x.id, x.nombre])));
   const conSprites = $derived(!!(sprites.conjunto || sprites.web));
-  const limite = $derived(!!ix.reglas.parches_cristal?.limite);
+  const limite = $derived(!!(ix.reglas.parches_cristal?.limite || ix.reglas.parches_gba?.limite));
   const maxNv = t => Math.max(...t.equipo.map(m => m.nivel));
   const puntos = $derived(lista.flatMap(b => b.entrenadores.map(({ t, tope }) => {
     const o = base?.get(t.id);

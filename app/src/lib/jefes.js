@@ -74,8 +74,17 @@ export function resumenJefes(p, variante = 1) {
   const rango = (ids, id) => [...ids].sort((a, b) => maxNv(a) - maxNv(b)).indexOf(id);
   const out = [];
   if (esFR(p)) {
+    // v1.29: tope del límite de nivel de Rojo Fuego / Verde Hoja: el del hito de ese combate; los líderes por su orden de nivel
+    const pg = p.reglas?.parches_gba;
+    const hf = pg?.limite ? calcularHitos(p, pg, 'frlg') : null;
+    const lideres = [414, 415, 416, 417, 418, 420, 419, 350].map(f);
+    const topeFR = id => {
+      if (!hf) return null;
+      const h = hf.hitos.find(x => x.ents?.includes(id)) ?? (lideres.includes(id) ? hf.hitos.find(x => x.id === `med${rango(lideres, id) + 1}`) : null);
+      return h?.tope ?? null;
+    };
     for (const b of ORDEN_FRLG) {
-      const ents = b.ids(variante).map(id => E.get(id)).filter(t => t?.equipo?.length).map(t => ({ t, tramo: t.jefe?.tramo ?? null, tope: null }));
+      const ents = b.ids(variante).map(id => E.get(id)).filter(t => t?.equipo?.length).map(t => ({ t, tramo: t.jefe?.tramo ?? null, tope: topeFR(t.id) }));
       if (ents.length) out.push({ lugar: b.lugar, entrenadores: ents });
     }
     return out;
