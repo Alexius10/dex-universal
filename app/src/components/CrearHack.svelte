@@ -26,6 +26,7 @@
   import Receta from './Receta.svelte';
   import Encuentros from './Encuentros.svelte';
   import MaquinasTutores from './MaquinasTutores.svelte';
+  import MejorasGBA from './MejorasGBA.svelte';
   import { guardarSprites } from '../lib/sprites.svelte.js';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
@@ -392,12 +393,13 @@
     ...((sinCombate && espacioEnt) || ['frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Quita los Revivir del mapa y da Poké Balls pronto' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Cómo evoluciona cada uno; quita las de intercambio' },
+    ...(hack.base.manifiesto.juego_base === 'frlg' ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = Object.keys(ix.reglas.parches_gba ?? {}).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Tickets de evento y más'; })(), c: Object.keys(ix.reglas.parches_gba ?? {}).length }] : []),
     ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo, pc.recordador].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
     ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'sustituir', t: 'Sustituir', d: 'Cambia un Pokémon o un movimiento por otro en todo el juego' }] : []),
   ] : []);
   // Grupos de la pantalla del hack (v0.71)
-  const GRUPO_DE = { rapido: 'herr', aleatorio: 'herr', dificultad: 'herr', actualizar: 'herr', bloque: 'herr', plantillas: 'herr', sustituir: 'herr', nivel: 'reglas', categorias: 'reglas', evoluciones: 'reglas', nuzlocke: 'reglas', jefes: 'revisar', guia: 'revisar', dex: 'revisar' };
-  const ORDEN = ['rapido', 'aleatorio', 'dificultad', 'actualizar', 'bloque', 'plantillas', 'sustituir', 'nivel', 'categorias', 'evoluciones', 'nuzlocke', 'cambios', 'jefes', 'guia', 'dex'];
+  const GRUPO_DE = { rapido: 'herr', aleatorio: 'herr', dificultad: 'herr', actualizar: 'herr', bloque: 'herr', plantillas: 'herr', sustituir: 'herr', nivel: 'reglas', mejoras3: 'reglas', categorias: 'reglas', evoluciones: 'reglas', nuzlocke: 'reglas', jefes: 'revisar', guia: 'revisar', dex: 'revisar' };
+  const ORDEN = ['rapido', 'aleatorio', 'dificultad', 'actualizar', 'bloque', 'plantillas', 'sustituir', 'nivel', 'mejoras3', 'categorias', 'evoluciones', 'nuzlocke', 'cambios', 'jefes', 'guia', 'dex'];
   const grupos = $derived(hack ? [
     { k: 'herr', t: 'Herramientas', d: 'Para hacer muchos cambios de una vez' },
     { k: 'reglas', t: 'Reglas del juego', d: 'Cómo se juega la partida' },
@@ -505,7 +507,7 @@
         </div>
         <div class="cifras">
           <button onclick={() => abrir('cambios')}><b>{nCambios}</b><small>{nCambios === 1 ? 'cambio' : 'cambios'}</small></button>
-          {#if herramientas.some(x => x.k === 'nivel')}<button onclick={() => abrir('nivel')}><b>{resumen.nMejoras}</b><small>{resumen.nMejoras === 1 ? 'mejora' : 'mejoras'}</small></button>{/if}
+          {#if herramientas.some(x => x.k === 'nivel' || x.k === 'mejoras3')}<button onclick={() => abrir(herramientas.some(x => x.k === 'nivel') ? 'nivel' : 'mejoras3')}><b>{resumen.nMejoras}</b><small>{resumen.nMejoras === 1 ? 'mejora' : 'mejoras'}</small></button>{/if}
           {#if herramientas.some(x => x.k === 'dificultad')}<button onclick={() => abrir('dificultad')}><b class="txt">{resumen.dificultad}</b><small>dificultad</small></button>{/if}
         </div>
         <button class="receta-ini" onclick={() => abrir('receta')}>
@@ -845,6 +847,8 @@
         <Sustituir {ix} {abrirFicha} />
       {:else if seccion === 'nivel'}
         <NivelMax {ix} {ed} {hack} />
+      {:else if seccion === 'mejoras3'}
+        <MejorasGBA {ix} {ed} {hack} />
       {:else if seccion === 'guia'}
         <Guia {ix} />
       {:else if seccion === 'dex'}

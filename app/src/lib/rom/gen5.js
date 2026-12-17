@@ -4,6 +4,7 @@
 // para que sirva también con hacks que añaden contenido o lo reordenan.
 import { leerRegalos3 } from './regalos3.js';
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
+import { leerParches3 } from './parches3.js';
 import { leerEncuentros3, leerCasino3, leerIntercambios3, etiquetar as etiquetarEnc3 } from './encuentros3.js';
 import { leerObjetos3, atributosObjetos3 } from './objetos3.js';
 import { extraerSprites5 } from './sprites5.js';
@@ -767,12 +768,16 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   if (F.gen === 3) avisos.push('3.ª generación: los efectos secundarios y las descripciones de movimientos y habilidades se toman del juego oficial; los tutores aún no se leen de la ROM.');
   const nuevos = { especies: especies.filter(e => e.nuevo_hack && !e.forma_de).length, movimientos: movimientos.filter(m => m.nuevo_hack).length, habilidades: habilidades.filter(h => h.nuevo_hack).length };
 
+  // v1.14: mejoras del juego de un hack hecho por Fragua (Rojo Fuego / Verde Hoja)
+  let parches3 = null;
+  if (gba && fam === 'frlg') { try { parches3 = leerParches3(gba.datos); } catch { parches3 = null; } }
+
   return {
     paquete: {
       manifiesto: { id: id ?? `rom-${rom.codigo.toLowerCase()}`, nombre: nombre ?? `ROM ${rom.titulo}`, version: '0.2.0', formato: '0.6', extiende: null,
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam, codigo_juego: rom.codigo ?? null, // v1.08: BPRS, BPGS…
         lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}), ...(salvajes3 >= 0 ? { salvajes3 } : {}), ...(tutores3 > 0 ? { tutores3 } : {}) }, notas: avisos.join(' ') },
-      reglas: { ...structuredClone(oficial.reglas), habilidades: true },
+      reglas: { ...structuredClone(oficial.reglas), habilidades: true, ...(parches3 ? { parches_gba: parches3 } : {}) },
       tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas, ...(regalos ? { regalos } : {}), ...(encuentros3 ? { encuentros: encuentros3 } : {}), ...(objetos_mapa ? { objetos_mapa } : {}), ...(tiendas ? { tiendas } : {}),
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)), ...(tut3 ? { tutores: tut3.tutores.filter(t => t.movimiento) } : {}),
       indices_juego,

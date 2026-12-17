@@ -9,6 +9,7 @@ import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
+import { escribirParches3 } from './parches3.js';
 import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
 import { escribirGB } from './gb.js';
@@ -354,6 +355,12 @@ export function escribirGen5(buffer, base, editado) {
       });
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     }
+  }
+
+  // ---- Mejoras del juego de Rojo Fuego / Verde Hoja (v1.14)
+  if (g3 && base.manifiesto.juego_base === 'frlg' && !igual(editado.reglas?.parches_gba ?? null, base.reglas?.parches_gba ?? null)) {
+    try { cambios.push(...escribirParches3(A.datos, A.poner, A.reservar, editado.reglas?.parches_gba, base.reglas?.parches_gba)); }
+    catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
   }
 
   // ---- Tutores de Rojo Fuego / Verde Hoja (v1.12)

@@ -13,8 +13,8 @@ const LUGARES = {
   snorlax: 'Snorlax dormido (Ruta 12 o Ruta 16)', electrode: 'Electrode de la Central Energía (falsa Poké Ball)',
   hypno: 'Hypno del Bosque Baya (Isla Prima)', marowak: 'Marowak fantasma (Torre Pokémon)',
   articuno: 'Articuno (Islas Espuma)', zapdos: 'Zapdos (Central Energía)', moltres: 'Moltres (Monte Ascuas)',
-  mewtwo: 'Mewtwo (Cueva Celeste)', lugia: 'Lugia (Ombligo Roca; necesita el Ticket Misterio)',
-  'ho-oh': 'Ho-Oh (Ombligo Roca; necesita el Ticket Misterio)', deoxys: 'Deoxys (Isla Origen; necesita el Ticket Aurora)',
+  mewtwo: 'Mewtwo (Cueva Celeste)', lugia: 'Lugia (Roca Ombligo; necesita el Misti-ticket)',
+  'ho-oh': 'Ho-Oh (Roca Ombligo; necesita el Misti-ticket)', deoxys: 'Deoxys (Isla Origen; necesita el Ori-ticket)',
 };
 export const LEGENDARIOS3 = new Set(['articuno', 'zapdos', 'moltres', 'mewtwo', 'lugia', 'ho-oh', 'deoxys']);
 const EVENTO = new Set(['lugia', 'ho-oh', 'deoxys']);
