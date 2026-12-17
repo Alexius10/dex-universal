@@ -42,6 +42,7 @@
 {#each [
   ['botiquin', 'Botiquín', 'Un objeto clave nuevo, en la mochila desde el principio, que cura a todo el equipo cuando quieras, como un Centro Pokémon portátil.'],
   ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: sin límite de nivel puedes subir el equipo hasta el 100.'],
+  ['recordador', 'Recordador de movimientos', 'Objeto clave nuevo que viene en la mochila: al usarlo eliges un Pokémon y le haces recordar un movimiento que haya olvidado, como con el tutor de movimientos del juego, pero gratis y en cualquier sitio.'],
   ['mo', 'MO sin enseñarlas', 'Corte, Surf, Fuerza, Golpe Roca y Cascada se pueden usar con solo tener la MO en la mochila (y la medalla que pide el juego); las hace el primer Pokémon del equipo. Vuelo y Destello se usan desde el menú del equipo, así que siguen necesitando un Pokémon que los sepa.'],
   ['correr', 'Correr en interiores', 'Con las Deportivas puedes correr también dentro de edificios, cuevas y Centros Pokémon.'],
   ['texto', 'Texto rápido', 'La velocidad del texto empieza en «Rápida» en vez de «Media». Se puede cambiar en Opciones.'],

@@ -5,6 +5,7 @@ import { leerRepelente3, escribirRepelente3, REPEL } from './repelente3.js';
 import { leerBotiquin3, escribirBotiquin3, BOTIQUIN } from './botiquin3.js';
 import { codificarTexto3 } from './gba.js';
 import { leerMO3, escribirMO3 } from './mo3.js';
+import { leerRecordador3, escribirRecordador3, RECORDADOR } from './recordador3.js';
 
 // Misti-ticket (Roca Ombligo: Lugia y Ho-Oh) y Ori-ticket (Isla Origen: Deoxys), con las banderas que pone el
 // evento de regalo misterioso del juego (FLAG_ENABLE_SHIP_NAVEL_ROCK / BIRTH_ISLAND)
@@ -80,6 +81,7 @@ export function leerParches3(d, tablaObjetos = -1) {
   const r = {};
   if (tablaObjetos > 0 && leerRepelente3(d, tablaObjetos)) r.repelente = true;
   if (tablaObjetos > 0 && leerBotiquin3(d, tablaObjetos)) r.botiquin = true;
+  if (tablaObjetos > 0 && leerRecordador3(d, tablaObjetos)) r.recordador = true;
   if (leerMO3(d)) r.mo = true;
   const t = texto3(d); if (t >= 0 && d[t] === 0x02) r.texto = true;
   const co = correr3(d); if (co >= 0 && d[co] === 0xc0 && d[co + 1] === 0x46) r.correr = true;
@@ -101,7 +103,8 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
   if (regla?.caramelo && !reglaBase?.caramelo) objetos.push([0x44, 1]); // un Caramelo Raro en la mochila al empezar
   if (regla?.repelente && !reglaBase?.repelente) objetos.push([REPEL, 1]);
   if (regla?.botiquin && !reglaBase?.botiquin) objetos.push([BOTIQUIN, 1]);
-  if (['tickets', 'caramelo', 'repelente', 'botiquin'].some(cambia)) {
+  if (regla?.recordador && !reglaBase?.recordador) objetos.push([RECORDADOR, 1]);
+  if (['tickets', 'caramelo', 'repelente', 'botiquin', 'recordador'].some(cambia)) {
     // la lista completa de lo que se da al empezar: lo de la base que no se quita + lo nuevo
     const ya = leerMochila3(d) ?? { objetos: [], banderas: [] };
     const fuera = new Set([...(reglaBase?.tickets && !regla?.tickets ? TICKETS.objetos.map(x => x[0]) : [])]);
@@ -121,6 +124,10 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
     const o = caramelo3(d); if (o < 0) throw new Error('no se encontró dónde se gasta el Caramelo Raro');
     if (!regla?.caramelo) throw new Error('el Caramelo Raro infinito no se puede quitar de una ROM que ya lo tiene');
     poner(o, [0xc0, 0x46, 0xc0, 0x46]); hechos.push('Caramelo Raro infinito (uno en la mochila)');
+  }
+  if (cambia('recordador')) {
+    if (!regla?.recordador) throw new Error('el Recordador no se puede quitar de una ROM que ya lo tiene');
+    escribirRecordador3(d, poner, reservar, tablaObjetos, s => [...codificarTexto3(s)]); hechos.push('Recordador de movimientos (en la mochila)');
   }
   if (cambia('mo')) {
     if (!regla?.mo) throw new Error('las MO sin enseñar no se pueden quitar de una ROM que ya las tiene');
