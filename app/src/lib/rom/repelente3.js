@@ -93,3 +93,12 @@ export function escribirRepelente3(d, poner, reservar, tablaObjetos) {
   // Objeto clave: precio 0, importancia 1, bolsillo 2
   poner(m.e + 16, [0, 0]); poner(m.e + 24, [1]); poner(m.e + 26, [2]);
 }
+
+/** DisplayItemMessage y la función de vuelta al menú de la mochila (de la función de uso del Repelente, original o ya
+ * parcheada) — para otros objetos de uso en el campo (Botiquín) */
+export function mensajeObjeto3(d, tablaObjetos) {
+  const m = localizarRepelente3(d, tablaObjetos);
+  if (!m) return null;
+  if (m.parcheado) { const r = u32(d, m.fn + 4) - 1 - PTR, L = r + hex(RUTINA).length; return { cb: u32(d, L + 7 * 4), disp: u32(d, L + 8 * 4) }; }
+  return { cb: m.lits[7], disp: m.lits[8] };
+}

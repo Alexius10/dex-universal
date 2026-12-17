@@ -2,6 +2,8 @@
 // rápido, MT reutilizables y obediencia total.
 import { leerMochila3, escribirMochila3 } from './mochila3.js';
 import { leerRepelente3, escribirRepelente3, REPEL } from './repelente3.js';
+import { leerBotiquin3, escribirBotiquin3, BOTIQUIN } from './botiquin3.js';
+import { codificarTexto3 } from './gba.js';
 
 // Misti-ticket (Roca Ombligo: Lugia y Ho-Oh) y Ori-ticket (Isla Origen: Deoxys), con las banderas que pone el
 // evento de regalo misterioso del juego (FLAG_ENABLE_SHIP_NAVEL_ROCK / BIRTH_ISLAND)
@@ -71,6 +73,7 @@ function caramelo3(d) {
 export function leerParches3(d, tablaObjetos = -1) {
   const r = {};
   if (tablaObjetos > 0 && leerRepelente3(d, tablaObjetos)) r.repelente = true;
+  if (tablaObjetos > 0 && leerBotiquin3(d, tablaObjetos)) r.botiquin = true;
   const t = texto3(d); if (t >= 0 && d[t] === 0x02) r.texto = true;
   const m3 = mt3(d); if (m3.length && m3.every(o => d[o] === 0xe0)) r.mt = true;
   const ob = obediencia3(d); if (ob >= 0 && d[ob] === 0x00 && d[ob + 1] === 0x20 && d[ob + 2] === 0x70 && d[ob + 3] === 0x47) r.obediencia = true;
@@ -89,7 +92,8 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
   if (regla?.tickets && !reglaBase?.tickets) { objetos.push(...TICKETS.objetos); banderas.push(...TICKETS.banderas); hechos.push('Tickets de evento en la mochila (Misti-ticket y Ori-ticket)'); }
   if (regla?.caramelo && !reglaBase?.caramelo) objetos.push([0x44, 1]); // un Caramelo Raro en la mochila al empezar
   if (regla?.repelente && !reglaBase?.repelente) objetos.push([REPEL, 1]);
-  if (['tickets', 'caramelo', 'repelente'].some(cambia)) {
+  if (regla?.botiquin && !reglaBase?.botiquin) objetos.push([BOTIQUIN, 1]);
+  if (['tickets', 'caramelo', 'repelente', 'botiquin'].some(cambia)) {
     // la lista completa de lo que se da al empezar: lo de la base que no se quita + lo nuevo
     const ya = leerMochila3(d) ?? { objetos: [], banderas: [] };
     const fuera = new Set([...(reglaBase?.tickets && !regla?.tickets ? TICKETS.objetos.map(x => x[0]) : [])]);
@@ -100,6 +104,10 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
   if (cambia('repelente')) {
     if (!regla?.repelente) throw new Error('el Repelente infinito no se puede quitar de una ROM que ya lo tiene');
     escribirRepelente3(d, poner, reservar, tablaObjetos); hechos.push('Repelente infinito (en la mochila, se enciende y se apaga)');
+  }
+  if (cambia('botiquin')) {
+    if (!regla?.botiquin) throw new Error('el Botiquín no se puede quitar de una ROM que ya lo tiene');
+    escribirBotiquin3(d, poner, reservar, tablaObjetos, s => [...codificarTexto3(s)]); hechos.push('Botiquín (en la mochila)');
   }
   if (cambia('caramelo')) {
     const o = caramelo3(d); if (o < 0) throw new Error('no se encontró dónde se gasta el Caramelo Raro');

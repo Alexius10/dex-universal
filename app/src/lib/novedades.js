@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v1.18', 'Rojo Fuego y Verde Hoja, Mejoras del juego: Botiquín, un objeto clave nuevo en la mochila desde el principio que cura a todo el equipo cuando quieras.'],
   ['v1.17', 'Rojo Fuego y Verde Hoja, Mejoras del juego: Repelente infinito. Va en objetos clave al empezar; úsalo para encenderlo y otra vez para apagarlo. Los Repelentes del suelo pasan a Superrepelente y deja de venderse.'],
   ['v1.16', 'Rojo Fuego y Verde Hoja, Mejoras del juego: Caramelo Raro infinito (uno en la mochila al empezar, no se gasta).'],
   ['v1.15', 'Rojo Fuego y Verde Hoja, Mejoras del juego: texto rápido, MT reutilizables (no se gastan al enseñarlas) y obediencia total (los Pokémon intercambiados obedecen sin medallas).'],

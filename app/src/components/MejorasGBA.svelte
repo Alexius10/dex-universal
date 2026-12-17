@@ -40,6 +40,7 @@
 <label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />
   <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : 'Un Repelente que no se gasta, en objetos clave desde el principio: úsalo para encenderlo y otra vez para apagarlo. Los Repelentes del suelo pasan a Superrepelente y deja de venderse.'}</small></span></label>
 {#each [
+  ['botiquin', 'Botiquín', 'Un objeto clave nuevo, en la mochila desde el principio, que cura a todo el equipo cuando quieras, como un Centro Pokémon portátil.'],
   ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: sin límite de nivel puedes subir el equipo hasta el 100.'],
   ['texto', 'Texto rápido', 'La velocidad del texto empieza en «Rápida» en vez de «Media». Se puede cambiar en Opciones.'],
   ['mt', 'MT reutilizables', 'Las MT no se gastan al enseñarlas, como en los juegos recientes. Ej.: con una MT Terremoto puedes enseñárselo a todo el equipo.'],

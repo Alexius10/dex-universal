@@ -8,6 +8,7 @@ export function resumenHack(hack, reglas) {
   const pg = reglas.parches_gba ?? {}; // v1.14: Rojo Fuego / Verde Hoja
   if (pg.tickets) mejoras.push('Tickets de evento');
   if (pg.repelente) mejoras.push('Repelente infinito');
+  if (pg.botiquin) mejoras.push('Botiquín');
   if (pg.caramelo) mejoras.push('Caramelo Raro infinito');
   if (pg.texto) mejoras.push('Texto rápido');
   if (pg.mt) mejoras.push('MT reutilizables');
