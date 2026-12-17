@@ -393,7 +393,7 @@
     ...((sinCombate && espacioEnt) || ['frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Quita los Revivir del mapa y da Poké Balls pronto' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Cómo evoluciona cada uno; quita las de intercambio' },
-    ...(hack.base.manifiesto.juego_base === 'frlg' ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = Object.keys(ix.reglas.parches_gba ?? {}).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Tickets de evento y más'; })(), c: Object.keys(ix.reglas.parches_gba ?? {}).length }] : []),
+    ...(hack.base.manifiesto.juego_base === 'frlg' ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = Object.keys(ix.reglas.parches_gba ?? {}).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: Object.keys(ix.reglas.parches_gba ?? {}).length }] : []),
     ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo, pc.recordador].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
     ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'sustituir', t: 'Sustituir', d: 'Cambia un Pokémon o un movimiento por otro en todo el juego' }] : []),
   ] : []);
