@@ -123,6 +123,7 @@ export function leerRegalos3(d, { especie, objeto }) {
       id: g.id, nombre: g.nombre, especie: especie(u16(d, x.pos.esp[0])), nivel: x.pos.nivel ? d[x.pos.nivel[0]] : 5,
       ...(g.huevo ? { huevo: true } : { objeto: x.pos.objeto && u16(d, x.pos.objeto[0]) ? objeto(u16(d, x.pos.objeto[0])) : null }),
       ...(g.inicial != null || g.inicialE != null ? { inicial: true } : {}),
+      ...(g.inicialE != null ? { sin_objeto: true } : {}), // v1.30: los iniciales de Esmeralda no pueden llevar objeto
       ...(!x.pos.nivel ? { sin_nivel: true } : {}),
       ...(g.inicial != null || g.inicialE != null || g.dojo ? { nivel_comun: g.inicial != null || g.inicialE != null ? 'iniciales' : 'dojo' } : {}),
     };

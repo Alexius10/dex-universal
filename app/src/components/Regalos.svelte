@@ -44,7 +44,7 @@
     const nivel = x.sin_nivel ? x.nivel : Number(f.nivel);
     if (!Number.isInteger(nivel) || nivel < 1 || nivel > 100) { error = `${x.nombre}: el nivel debe estar entre 1 y 100.`; return; }
     let objeto = null;
-    if (!x.huevo && f.obj.trim()) { objeto = idObj.get(f.obj.trim().toLowerCase()); if (!objeto) { error = `${x.nombre}: el objeto «${f.obj}» no existe.`; return; } }
+    if (!x.huevo && !x.sin_objeto && f.obj.trim()) { objeto = idObj.get(f.obj.trim().toLowerCase()); if (!objeto) { error = `${x.nombre}: el objeto «${f.obj}» no existe.`; return; } }
     const nuevo = { ...$state.snapshot(x), especie: esp, nivel, ...(x.huevo ? {} : { objeto }) };
     try {
       // v0.99: en Rojo Fuego los tres iniciales comparten nivel (y Hitmonlee y Hitmonchan también)
@@ -90,7 +90,7 @@
         <form class="fila" onsubmit={e => { e.preventDefault(); guardar(x, f); }}>
           <div class="esp"><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon de {x.nombre}" lista={especiesJuego(ix).filter(e => !e.forma_de)} /></div>
           {#if !x.sin_nivel}<span class="nv"><span class="et">Nivel</span><Paso bind:valor={f.nivel} etiqueta="Nivel de {x.nombre}" /></span>{/if}
-          {#if !x.huevo}<label class="ob"><Icono n="objetos" tam={18} /><input list="objr-{uid}" bind:value={f.obj} placeholder="Sin objeto" aria-label="Objeto de {x.nombre}" /></label>{/if}
+          {#if !x.huevo && !x.sin_objeto}<label class="ob"><Icono n="objetos" tam={18} /><input list="objr-{uid}" bind:value={f.obj} placeholder="Sin objeto" aria-label="Objeto de {x.nombre}" /></label>{/if}
           <button class="guardar">Guardar</button>
         </form>
       </li>
