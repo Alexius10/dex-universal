@@ -25,6 +25,8 @@ export const ICONOS = {
   actualizar: '<path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/>',
   guia: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14"/><path d="M15 6v14"/>',
   dex: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17h8"/>',
+  // v1.27: MT y tutores (un disco) y Mejoras del juego de 3.ª gen (mismo dibujo que las de Cristal)
+  mt: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M7.5 8.5a6 6 0 0 1 3-2.6"/>',
   nivel: '<path d="M4 20V10"/><path d="M10 20V6"/><path d="M16 20v-8"/><path d="M2 4h20" stroke-dasharray="2 2"/>',
   receta: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8"/><path d="M8 13h8"/><path d="M8 17h5"/>',
   cambios: '<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/><circle cx="18" cy="16" r="3"/>',
@@ -59,3 +61,4 @@ export const ICONOS = {
   descargar: '<path d="M12 4v11"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/>',
   llama: '<path d="M12 2c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-5 1 1.5 2 2 2 3.5 1-2 1-5 1-8.5z"/><circle cx="12" cy="15" r="2.2"/>',
 };
+ICONOS.mejoras3 = ICONOS.nivel;
