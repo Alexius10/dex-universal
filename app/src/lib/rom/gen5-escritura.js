@@ -10,6 +10,8 @@ import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 
 import { escribirRegalos3 } from './regalos3.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirParches3 } from './parches3.js';
+import { escribirNivel3, leerNivel3 } from './nivel3.js';
+import { calcularHitos } from '../nivelmax.js';
 import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
 import { escribirGB } from './gb.js';
@@ -358,9 +360,23 @@ export function escribirGen5(buffer, base, editado) {
   }
 
   // ---- Mejoras del juego de Rojo Fuego / Verde Hoja (v1.14)
-  if (g3 && base.manifiesto.juego_base === 'frlg' && !igual(editado.reglas?.parches_gba ?? null, base.reglas?.parches_gba ?? null)) {
-    try { cambios.push(...escribirParches3(A.datos, A.poner, A.reservar, editado.reglas?.parches_gba, base.reglas?.parches_gba, G3.o.objetos)); }
+  // v1.23: el límite de nivel va aparte (sus topes dependen de los equipos y se reescriben siempre que esté activo)
+  const sinLimite = r => { if (!r) return null; const { limite, topes, final, ...x } = r; return Object.keys(x).length ? x : null; };
+  if (g3 && base.manifiesto.juego_base === 'frlg' && !igual(sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba))) {
+    try { cambios.push(...escribirParches3(A.datos, A.poner, A.reservar, sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba), G3.o.objetos)); }
     catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
+  }
+  if (g3 && base.manifiesto.juego_base === 'frlg' && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) {
+    const pg = editado.reglas?.parches_gba ?? {};
+    if (base.reglas?.parches_gba?.limite && !pg.limite) noAplicados.push('Límite de nivel: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
+    try {
+      const r = calcularHitos(editado, pg, 'frlg');
+      const hitos = r.hitos.map(h => ({ tipo: h.tipo, numero: h.numero, tope: h.tope, indices: h.tipo === 0 ? h.ents.map(id => Number(id.replace('entrenador-', ''))) : [] }));
+      const antes = base.reglas?.parches_gba?.limite ? JSON.stringify(leerNivel3(A.datos)) : null;
+      escribirNivel3(A.datos, A.poner, A.reservar, hitos, r.final.tope);
+      const ahora = JSON.stringify({ caps: hitos.map(h => h.tope), final: r.final.tope });
+      if (antes !== ahora) cambios.push(`Límite de nivel: ${hitos.length} hitos (de nivel ${hitos[0].tope} a ${hitos.at(-1).tope}; después, ${r.final.tope})`);
+    } catch (err) { noAplicados.push(`Límite de nivel: ${err.message}.`); }
   }
 
   // ---- Tutores de Rojo Fuego / Verde Hoja (v1.12)

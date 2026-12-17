@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v1.23', 'Rojo Fuego y Verde Hoja, Mejoras del juego: límite de nivel (el tope es el del próximo combate importante; automático o personalizado, como en Cristal).'],
   ['v1.22', 'Rojo Fuego y Verde Hoja, Mejoras del juego: combates dobles solo con 2 Pokémon (si solo tienes uno que pueda luchar, el combate es individual y no aparece el Pokémon «fantasma»).'],
   ['v1.21', 'Rojo Fuego y Verde Hoja, Mejoras del juego: Recordador de movimientos (objeto clave para recordar movimientos olvidados en cualquier sitio).'],
   ['v1.20', 'Rojo Fuego y Verde Hoja, Mejoras del juego: MO sin enseñarlas (Corte, Surf, Fuerza, Golpe Roca y Cascada con solo tener la MO en la mochila).'],

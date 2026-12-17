@@ -5,6 +5,7 @@ import { leerRepelente3, escribirRepelente3, REPEL } from './repelente3.js';
 import { leerBotiquin3, escribirBotiquin3, BOTIQUIN } from './botiquin3.js';
 import { codificarTexto3 } from './gba.js';
 import { leerMO3, escribirMO3 } from './mo3.js';
+import { leerNivel3 } from './nivel3.js';
 import { leerDobles3, escribirDobles3 } from './dobles3.js';
 import { leerRecordador3, escribirRecordador3, RECORDADOR } from './recordador3.js';
 
@@ -84,6 +85,7 @@ export function leerParches3(d, tablaObjetos = -1) {
   if (tablaObjetos > 0 && leerBotiquin3(d, tablaObjetos)) r.botiquin = true;
   if (tablaObjetos > 0 && leerRecordador3(d, tablaObjetos)) r.recordador = true;
   if (leerMO3(d)) r.mo = true;
+  const nv = leerNivel3(d); if (nv) { r.limite = true; r.leidos = nv; } // gen5.js lo pasa a topes (automático o personalizado)
   if (leerDobles3(d)) r.dobles = true;
   const t = texto3(d); if (t >= 0 && d[t] === 0x02) r.texto = true;
   const co = correr3(d); if (co >= 0 && d[co] === 0xc0 && d[co + 1] === 0x46) r.correr = true;

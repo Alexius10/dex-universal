@@ -2,6 +2,7 @@
 // 4.ª: HeartGold/SoulSilver. 5.ª: Negro/Blanco, Negro 2/Blanco 2.
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
+import { calcularHitos } from '../nivelmax.js';
 import { leerRegalos3 } from './regalos3.js';
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
 import { leerParches3 } from './parches3.js';
@@ -771,6 +772,13 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // v1.14: mejoras del juego de un hack hecho por Fragua (Rojo Fuego / Verde Hoja)
   let parches3 = null;
   if (gba && fam === 'frlg') { try { parches3 = leerParches3(gba.datos, gba.o.objetos); } catch { parches3 = null; } }
+  // v1.23: topes leídos del límite de nivel: si coinciden con los automáticos (equipos de esta ROM), modo automático
+  if (parches3?.leidos) {
+    const { caps, final } = parches3.leidos; delete parches3.leidos;
+    const auto = calcularHitos({ entrenadores }, {}, 'frlg');
+    if (caps.length === auto.hitos.length && caps.every((c, k) => c === auto.hitos[k].tope) && final === auto.final.tope) parches3.topes = {};
+    else { parches3.topes = Object.fromEntries(auto.hitos.map((h, k) => [h.id, caps[k] ?? h.tope])); parches3.final = final; }
+  }
 
   return {
     paquete: {

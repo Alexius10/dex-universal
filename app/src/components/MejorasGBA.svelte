@@ -2,6 +2,8 @@
   // v1.14: mejoras del juego de Rojo Fuego / Verde Hoja (regla parches_gba). Empieza con los tickets de evento; el resto
   // de la 3.ª tanda (límite de nivel, Caramelo Raro infinito…) se irá añadiendo aquí.
   import { datosRepelente3 } from '../lib/mejoras.js';
+  import { confirmar } from '../lib/dialogo.svelte.js';
+  import { calcularHitos } from '../lib/nivelmax.js';
   let { ix, ed, hack } = $props();
   const cfg = $derived(ix.reglas.parches_gba ?? {});
   const enBase = $derived(hack.base.reglas?.parches_gba ?? {});
@@ -11,6 +13,24 @@
     const nuevo = { ...(ed.regla('parches_gba') ?? {}), ...cambio };
     for (const k of Object.keys(nuevo)) if (!nuevo[k]) delete nuevo[k];
     try { await ed.reglaYDatos('parches_gba', Object.keys(nuevo).length ? nuevo : null, datos, restaurar); msg = 'Guardado.'; return true; } catch (e) { error = e.message; return false; }
+  }
+  // v1.23: límite de nivel (mismos dos modos que en Cristal: automático o personalizado)
+  const r = $derived(calcularHitos(ix.p, cfg, 'frlg'));
+  const personal = $derived(Object.keys(cfg.topes ?? {}).length > 0 || cfg.final != null);
+  const limpiar = v => Math.max(1, Math.min(100, Math.round(Number(v))));
+  const todos = () => Object.fromEntries(r.hitos.map(h => [h.id, h.tope]));
+  async function modo(p) {
+    if (p === personal) return;
+    if (p) await poner({ topes: todos(), final: r.final.tope });
+    else if (await confirmar({ titulo: '¿Volver a los topes automáticos?', texto: 'Se pierden los topes que has escrito. Podrás deshacerlo.', si: 'Volver a automáticos' })) await poner({ topes: undefined, final: undefined });
+  }
+  function tope(id, v, input) {
+    if (v === '' || !Number.isFinite(Number(v))) { input.value = r.hitos.find(h => h.id === id)?.tope ?? ''; return; }
+    poner({ topes: { ...todos(), [id]: limpiar(v) }, final: r.final.tope });
+  }
+  function tFinal(v, input) {
+    if (v === '' || !Number.isFinite(Number(v))) { input.value = r.final.tope; return; }
+    poner({ topes: todos(), final: limpiar(v) });
   }
   // Repelente infinito: además, los del suelo pasan a Superrepelente y se quita de las tiendas (un paso de deshacer)
   async function repelente(activar) {
@@ -35,13 +55,15 @@
 <p class="nota">Cambios en el propio juego. Se notan al empezar una partida nueva con la ROM generada.</p>
 {#if error}<p class="error">{error}</p>{/if}
 {#if msg}<p class="ok">{msg}</p>{/if}
+<label class="op"><input type="checkbox" checked={!!cfg.limite} disabled={!!enBase.limite} onchange={e => poner({ limite: e.currentTarget.checked, ...(e.currentTarget.checked ? {} : { topes: undefined, final: undefined }) })} />
+  <span><b>Límite de nivel</b><small>{enBase.limite ? 'La ROM base ya lo lleva: solo se pueden cambiar los topes.' : 'Tus Pokémon no pueden pasar del nivel del próximo combate importante (rival, líder, Giovanni o Alto Mando) hasta que lo ganes. Los topes se ven y se cambian abajo.'}</small></span></label>
 <label class="op"><input type="checkbox" checked={!!cfg.tickets} disabled={!!enBase.tickets} onchange={e => poner({ tickets: e.currentTarget.checked })} />
   <span><b>Tickets de evento</b><small>{enBase.tickets ? 'La ROM base ya los lleva.' : 'El Misti-ticket y el Ori-ticket, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Carmín para viajar a Roca Ombligo (Lugia y Ho-Oh) e Isla Origen (Deoxys).'}</small></span></label>
 <label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />
   <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : 'Un Repelente que no se gasta, en objetos clave desde el principio: úsalo para encenderlo y otra vez para apagarlo. Los Repelentes del suelo pasan a Superrepelente y deja de venderse.'}</small></span></label>
 {#each [
   ['botiquin', 'Botiquín', 'Un objeto clave nuevo, en la mochila desde el principio, que cura a todo el equipo cuando quieras, como un Centro Pokémon portátil.'],
-  ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: sin límite de nivel puedes subir el equipo hasta el 100.'],
+  ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: sin el límite de nivel puedes subir el equipo hasta el 100.'],
   ['recordador', 'Recordador de movimientos', 'Objeto clave nuevo que viene en la mochila: al usarlo eliges un Pokémon y le haces recordar un movimiento que haya olvidado, como con el tutor de movimientos del juego, pero gratis y en cualquier sitio.'],
   ['dobles', 'Combates dobles solo con 2 Pokémon', 'Si un entrenador de combate doble te reta cuando solo tienes un Pokémon que pueda luchar, el combate pasa a ser individual. Sin esto, el juego saca un segundo Pokémon tuyo «fantasma». Útil si usas «Hacer dobles».'],
   ['mo', 'MO sin enseñarlas', 'Corte, Surf, Fuerza, Golpe Roca y Cascada se pueden usar con solo tener la MO en la mochila (y la medalla que pide el juego); las hace el primer Pokémon del equipo. Vuelo y Destello se usan desde el menú del equipo, así que siguen necesitando un Pokémon que los sepa.'],
@@ -53,9 +75,56 @@
   <label class="op"><input type="checkbox" checked={!!cfg[k]} disabled={!!enBase[k]} onchange={e => poner({ [k]: e.currentTarget.checked })} />
     <span><b>{t}</b><small>{enBase[k] ? 'La ROM base ya lo lleva.' : d}</small></span></label>
 {/each}
+{#if cfg.limite}
+  <h3>Topes del límite de nivel</h3>
+  <p class="nota">Tus Pokémon no pueden pasar del tope del siguiente combate importante: dejan de ganar experiencia, el Caramelo Raro no hace efecto y la Guardería no los sube.</p>
+  <details class="mas-info"><summary>Más información</summary><p>Al ganar ese combate, el tope pasa al siguiente. Si te saltas uno y ganas otro posterior, cuenta el más avanzado. Las medallas cuentan por número (la 5.ª es la quinta que consigas, sea cual sea), con los líderes en orden de nivel. Si en un combate subes varios niveles de golpe, puedes pasarte del tope en ese combate; a partir de ahí ya no ganas más.</p></details>
+  <div class="modos" role="radiogroup" aria-label="Cómo se fijan los topes">
+    <button role="radio" aria-checked={!personal} class:on={!personal} onclick={() => modo(false)}><b>Automático</b><small>Cada tope es el nivel más alto del equipo de ese combate. Se actualizan solos si cambias equipos o dificultad.</small></button>
+    <button role="radio" aria-checked={personal} class:on={personal} onclick={() => modo(true)}><b>Personalizado</b><small>Escribes tú cada tope. Empiezan con los automáticos y ya no cambian solos.</small></button>
+  </div>
+  <ol class="hitos">
+    {#each r.hitos as h, k (h.id)}
+      <li>
+        <span class="n">{k + 1}</span>
+        <div class="t"><b>{h.nombre}</b><small>{h.quien}{personal && h.nivelEquipo ? ` · su equipo llega a nivel ${h.nivelEquipo}` : ''}</small>{#if personal && h.baja}<small class="baja">Más bajo que el tope anterior: al llegar aquí el límite bajaría.</small>{/if}</div>
+        {#if personal}
+          <label class="v"><input type="number" min="1" max="100" inputmode="numeric" value={h.tope} aria-label="Tope: {h.nombre}" onchange={e => tope(h.id, e.currentTarget.value, e.currentTarget)} /></label>
+        {:else}
+          <span class="fijo" aria-label="Tope: {h.nombre}">{h.tope}</span>
+        {/if}
+      </li>
+    {/each}
+    <li class="final">
+      <span class="n">✓</span>
+      <div class="t"><b>Después de todo</b><small>Tras la revancha del Campeón</small></div>
+      {#if personal}
+        <label class="v"><input type="number" min="1" max="100" inputmode="numeric" value={r.final.tope} aria-label="Tope final" onchange={e => tFinal(e.currentTarget.value, e.currentTarget)} /></label>
+      {:else}
+        <span class="fijo" aria-label="Tope final">{r.final.tope}</span>
+      {/if}
+    </li>
+  </ol>
+  <p class="nota">Antes del primer combate, el tope es el del primero.</p>
+{/if}
 <details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto. No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.</p></details>
 
 <style>
+  h3 { font: 700 16px var(--display); margin: 16px 0 4px; color: var(--ink); }
+  .hitos { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+  .hitos li { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 6px 10px; }
+  .n { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--hundido); color: var(--sub); font: 700 12.5px var(--texto); }
+  .final .n { background: var(--red); color: var(--sobre-acento); }
+  .t { flex: 1; min-width: 0; display: grid; }
+  .t b { font-size: 14.5px; }
+  .t small { color: var(--sub); font-size: 12.5px; }
+  .t small.baja { color: var(--warn); font-weight: 600; }
+  .v input { width: 70px; text-align: center; font-weight: 700; padding: 8px 6px; }
+  .fijo { width: 70px; text-align: center; font: 700 16px var(--texto); color: var(--ink); }
+  .modos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .modos button { display: grid; gap: 4px; text-align: left; padding: 12px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--line); color: var(--ink); cursor: pointer; font: inherit; }
+  .modos button small { color: var(--sub); font-size: 12.5px; line-height: 1.35; font-weight: 400; }
+  .modos button.on { border-color: var(--red); background: var(--hundido); box-shadow: inset 0 0 0 1px var(--red); }
   .op { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--borde); }
   .op span { display: grid; gap: 2px; }
   .op small { color: var(--texto-2); }

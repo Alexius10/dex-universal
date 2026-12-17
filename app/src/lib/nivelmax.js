@@ -28,7 +28,39 @@ export const HITOS_CRISTAL = [
   { id: 'lance', tipo: 0, numero: 1468, nombre: 'Campeón', ents: ent(16, 1) },
   ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ id: `kanto${n}`, tipo: 2, numero: n, nombre: `${n}.ª medalla de Kanto`, grupo: 'kanto' })),
 ];
-const GRUPOS = { johto567: [...ent(7, 1), ...ent(6, 1), ...ent(5, 1)], kanto: [17, 18, 19, 21, 26, 35, 46, 64].flatMap(c => ent(c, 1)) };
+// v1.23: Rojo Fuego / Verde Hoja. tipo 0 = ganar a alguno de esos entrenadores (bandera 0x500 + n.º), tipo 1 = n medallas
+const entG = (...ns) => ns.map(n => `entrenador-${n}`);
+const R3 = a => entG(a, a + 1, a + 2);
+export const HITOS_FRLG = [
+  { id: 'rival-lab', tipo: 0, nombre: 'Rival en el laboratorio', ents: R3(326) },
+  { id: 'rival-r22', tipo: 0, nombre: 'Rival en la Ruta 22', ents: R3(329) },
+  { id: 'med1', tipo: 1, numero: 1, nombre: '1.ª medalla', grupo: 'kanto3' },
+  { id: 'rival-pepita', tipo: 0, nombre: 'Rival en el Puente Pepita', ents: R3(332) },
+  { id: 'med2', tipo: 1, numero: 2, nombre: '2.ª medalla', grupo: 'kanto3' },
+  { id: 'rival-anne', tipo: 0, nombre: 'Rival en el S.S. Anne', ents: R3(426) },
+  { id: 'med3', tipo: 1, numero: 3, nombre: '3.ª medalla', grupo: 'kanto3' },
+  { id: 'rival-torre', tipo: 0, nombre: 'Rival en la Torre Pokémon', ents: R3(429) },
+  { id: 'med4', tipo: 1, numero: 4, nombre: '4.ª medalla', grupo: 'kanto3' },
+  { id: 'giovanni-escondite', tipo: 0, nombre: 'Giovanni en el Escondite Rocket', ents: entG(348) },
+  { id: 'rival-silph', tipo: 0, nombre: 'Rival en Silph S.A.', ents: R3(432) },
+  { id: 'giovanni-silph', tipo: 0, nombre: 'Giovanni en Silph S.A.', ents: entG(349) },
+  { id: 'med5', tipo: 1, numero: 5, nombre: '5.ª medalla', grupo: 'kanto3' },
+  { id: 'med6', tipo: 1, numero: 6, nombre: '6.ª medalla', grupo: 'kanto3' },
+  { id: 'med7', tipo: 1, numero: 7, nombre: '7.ª medalla', grupo: 'kanto3' },
+  { id: 'med8', tipo: 1, numero: 8, nombre: '8.ª medalla', grupo: 'kanto3' },
+  { id: 'rival-r22b', tipo: 0, nombre: 'Rival en la Ruta 22 (antes de la Liga)', ents: R3(435) },
+  { id: 'lorelei', tipo: 0, nombre: 'Alto Mando 1', ents: entG(410) },
+  { id: 'bruno', tipo: 0, nombre: 'Alto Mando 2', ents: entG(411) },
+  { id: 'agatha', tipo: 0, nombre: 'Alto Mando 3', ents: entG(412) },
+  { id: 'lance', tipo: 0, nombre: 'Alto Mando 4', ents: entG(413) },
+  { id: 'campeon', tipo: 0, nombre: 'Campeón', ents: R3(438) },
+  { id: 'lorelei2', tipo: 0, nombre: 'Alto Mando 1 (revancha)', ents: entG(735) },
+  { id: 'bruno2', tipo: 0, nombre: 'Alto Mando 2 (revancha)', ents: entG(736) },
+  { id: 'agatha2', tipo: 0, nombre: 'Alto Mando 3 (revancha)', ents: entG(737) },
+  { id: 'lance2', tipo: 0, nombre: 'Alto Mando 4 (revancha)', ents: entG(738) },
+  { id: 'campeon2', tipo: 0, nombre: 'Campeón (revancha)', ents: R3(739) },
+];
+const GRUPOS = { kanto3: entG(414, 415, 416, 417, 418, 420, 419, 350), johto567: [...ent(7, 1), ...ent(6, 1), ...ent(5, 1)], kanto: [17, 18, 19, 21, 26, 35, 46, 64].flatMap(c => ent(c, 1)) };
 const FINAL = ent(63, 1); // Rojo, en el Monte Plateado
 
 const maxNv = t => Math.max(0, ...(t?.equipo ?? []).map(m => m.nivel ?? 0));
@@ -37,14 +69,15 @@ const maxNv = t => Math.max(0, ...(t?.equipo ?? []).map(m => m.nivel ?? 0));
  * Hitos con su tope automático y el efectivo.
  * cfg = { topes: {id: n}, final: n|null } (reglas.parches_cristal). Devuelve { hitos: [...], final: {auto, tope, quien} }.
  */
-export function calcularHitos(p, cfg = {}) {
+export function calcularHitos(p, cfg = {}, juego = 'cristal') {
+  const LISTA = juego === 'frlg' ? HITOS_FRLG : HITOS_CRISTAL, FIN = juego === 'frlg' ? [] : FINAL;
   const E = new Map((p.entrenadores ?? []).map(t => [t.id, t]));
   const nombreDe = ids => [...new Set(ids.map(id => E.get(id)?.nombre).filter(Boolean))].map(n => n.replace(/ n\.º.*$/, '')).join(' / ');
   // Grupos: el n-ésimo de cada grupo es el n-ésimo combate más flojo
   const ordenGrupo = Object.fromEntries(Object.entries(GRUPOS).map(([g, ids]) => [g, ids.map(id => ({ id, nv: maxNv(E.get(id)) })).filter(x => E.has(x.id)).sort((a, b) => a.nv - b.nv)]));
   const usados = {};
   let previo = 0;
-  const hitos = HITOS_CRISTAL.map(h => {
+  const hitos = LISTA.map(h => {
     let ids = h.ents ?? [];
     if (h.grupo) { const k = usados[h.grupo] = (usados[h.grupo] ?? 0) + 1; const x = ordenGrupo[h.grupo][k - 1]; ids = x ? [x.id] : []; }
     const nv = Math.max(0, ...ids.map(id => maxNv(E.get(id))));
@@ -53,10 +86,10 @@ export function calcularHitos(p, cfg = {}) {
     const tope = Number.isInteger(manual) ? manual : auto;
     const baja = tope < previo;
     previo = Math.max(previo, tope);
-    return { ...h, baja, quien: h.grupo ? `${nombreDe(ids)}${h.grupo === 'johto567' ? ' (en orden de nivel)' : ''}` : nombreDe(ids), nivelEquipo: nv, auto, tope, manual: Number.isInteger(manual) };
+    return { ...h, baja, quien: h.grupo ? `${nombreDe(ids)}${h.grupo === 'johto567' || h.grupo === 'kanto3' ? ' (en orden de nivel)' : ''}` : nombreDe(ids), nivelEquipo: nv, auto, tope, manual: Number.isInteger(manual) };
   });
-  const nvFinal = Math.max(...FINAL.map(id => maxNv(E.get(id))), 0);
+  const nvFinal = Math.max(...FIN.map(id => maxNv(E.get(id))), 0);
   const autoF = Math.max(previo, nvFinal || 100);
   const tf = Number.isInteger(cfg.final) ? cfg.final : autoF;
-  return { hitos, final: { auto: autoF, tope: tf, manual: Number.isInteger(cfg.final), quien: nombreDe(FINAL) } };
+  return { hitos, final: { auto: autoF, tope: tf, manual: Number.isInteger(cfg.final), quien: nombreDe(FIN) } };
 }
