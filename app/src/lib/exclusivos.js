@@ -12,8 +12,18 @@ const PAREJAS = {
     ['wooper', 'marill'], ['murkrow', 'misdreavus'], ['qwilfish', 'remoraid'], ['delibird', 'sneasel'],
     ['skarmory', 'mantine'],
   ],
+  // v1.30: [Esmeralda, Rubí o Zafiro]. Los que salen en Rubí y Zafiro pero no en Esmeralda, en el sitio donde Esmeralda
+  // los cambió por otro (comprobado con la ROM de Esmeralda y los datos de Rubí y Zafiro): Zangoose (Rubí) por Seviper en la
+  // Ruta 114, Lunatone (Zafiro) por Solrock en la Cascada Meteoro, Roselia por Oddish y Surskit por Marill en la Ruta 117, y
+  // Meditite y Medicham por Mawile y Sableye en la Calle Victoria. Las que llevan zona solo se cambian ahí.
+  e: [
+    ['seviper', 'zangoose'], ['solrock', 'lunatone'],
+    ['oddish', 'roselia', /^Ruta 117\b/, 'hierba'], ['marill', 'surskit', /^Ruta 117\b/, 'surf'],
+    ['mawile', 'meditite', /^Calle Victoria/], ['sableye', 'medicham', /^Calle Victoria/],
+  ],
 };
-const VERSIONES = { frlg: ['Rojo Fuego', 'Verde Hoja'] };
+const VERSIONES = { frlg: ['Rojo Fuego', 'Verde Hoja'], e: ['Esmeralda', 'Rubí y Zafiro'] };
+const EJEMPLO = { frlg: 'en la Ruta 24, Oddish y Bellsprout', e: 'en la Ruta 114, Seviper y Zangoose' };
 
 /** Datos de la otra versión para el juego del hack, o null si no hay pareja de versión */
 export function otraVersion(manifiesto) {
@@ -21,9 +31,13 @@ export function otraVersion(manifiesto) {
   if (!par) return null;
   const lado = claveJuego(manifiesto) === 'vh' ? 1 : 0;
   return {
-    esta: VERSIONES[base][lado], otra: VERSIONES[base][1 - lado],
+    esta: VERSIONES[base][lado], otra: VERSIONES[base][1 - lado], ejemplo: EJEMPLO[base],
     // propio → de la otra versión
     mapa: new Map(par.map(p => [p[lado], p[1 - lado]])),
+    // v1.30: parejas que solo cuentan en unas zonas (Esmeralda); y si se ofrece «Como en la otra versión»
+    zonas: new Map(par.filter(p => p[2]).map(p => [p[lado], p[2]])),
+    metodos: new Map(par.filter(p => p[3]).map(p => [p[lado], p[3]])),
+    conOtra: base === 'frlg',
   };
 }
 
@@ -45,7 +59,7 @@ export function ponerExclusivos(zonas, ov, modo = 'dos') {
       const r = ranurasDe(m).map(x => ({ ...x }));
       if (!r.length) return m;
       // especies propias exclusivas en este método, en orden de aparición
-      const propias = [...new Set(r.map(x => x.especie).filter(e => ov.mapa.has(e)))];
+      const propias = [...new Set(r.map(x => x.especie).filter(e => ov.mapa.has(e) && (!ov.zonas?.get(e) || ov.zonas.get(e).test(z.nombre ?? '')) && (!ov.metodos?.get(e) || ov.metodos.get(e) === m.clave)))];
       if (!propias.length) return m;
       for (const e of propias) {
         const y = ov.mapa.get(e), idx = r.map((x, i) => (x.especie === e ? i : -1)).filter(i => i >= 0);

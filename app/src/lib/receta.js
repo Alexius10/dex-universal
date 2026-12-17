@@ -123,7 +123,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     }
     // v0.95: que haya Pokémon para las MO necesarias a tiempo (salvo con la mejora «MO sin enseñarlas»)
     const necesarias = MO_NECESARIAS[base.manifiesto?.juego_base];
-    if (a.salv && necesarias && !reglas.parches_cristal?.mo && (R.zonas ?? []).length) {
+    if (a.salv && necesarias && !reglas.parches_cristal?.mo && !reglas.parches_gba?.mo && (R.zonas ?? []).length) {
       const x = asegurarMO(V(), R.zonas, R.regalos, generador(sem('salv') ^ 0x4d4f), necesarias);
       R.zonas = x.zonas; if (x.puestos.length) hecho.mo = x.puestos; if (x.sinArreglo.length) hecho.moSinArreglo = x.sinArreglo;
     }

@@ -129,6 +129,9 @@ export function mejoresMovimientos(e, nivel, movs, propios = [], { rnd = null, e
 // v1.05 (decisión del usuario): el primer combate del rival (laboratorio) no recibe Pokémon extra ni refuerzo de jefe, solo
 // la subida de nivel: con 4 Pokémon contra un inicial de nivel 5 era casi imposible. Cristal y Rojo Fuego/Verde Hoja.
 export const PRIMER_RIVAL = new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3', 'entrenador-326', 'entrenador-327', 'entrenador-328']);
+// v1.30: por juego (los números de entrenador se repiten entre Rojo Fuego y Esmeralda). Esmeralda: Bruno y Aura en la Ruta 103
+const PRIMER_RIVAL_JUEGO = { cristal: new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), frlg: new Set(['entrenador-326', 'entrenador-327', 'entrenador-328']), e: new Set([520, 523, 526, 529, 532, 535, 853, 854].map(n => `entrenador-${n}`)) };
+export const esPrimerRival = (id, juego) => !!PRIMER_RIVAL_JUEGO[juego]?.has(id);
 export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true, semilla = 1, libre = false }) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
   const movs = movsDe(p);
@@ -173,7 +176,7 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     const variado = libre || (t.jefe !== undefined ? !!t.jefe?.variado : VARIADOS.has(t.crudo?.clase));
     sinRepetir(t, aux, azar(semilla ^ ((t.indice ?? t.crudo?.n ?? 0) * 104729 + (t.crudo?.clase ?? 0) * 7919 + 17)), variado);
     // v0.59: configuración por tramos (objeto); `true` es el refuerzo sencillo de antes
-    const primerRival = PRIMER_RIVAL.has(t.id) && (p.manifiesto?.juego_base === 'cristal' || p.manifiesto?.juego_base === 'frlg');
+    const primerRival = esPrimerRival(t.id, p.manifiesto?.juego_base);
     if (!primerRival && jefes && typeof jefes === 'object' && tramoJefe(t) != null) return reforzarJefe(p, t, jefes, semilla, { ...aux, libre });
     if (primerRival || !jefes || !esJefe(t) || typeof jefes === 'object') {
       // Los que cambiaron de especie necesitan movimientos propios si el entrenador los lleva
@@ -203,14 +206,14 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     return t;
   });
   // v0.91: los ataques de cada Pokémon, de su categoría (con la división física/especial del hack si la tiene)
-  return out.map(t => iaCuras3(t.con_movimientos && !t.sin_uso ? ajustarCategoria(t, aux) : t, jefes));
+  return out.map(t => iaCuras3(t.con_movimientos && !t.sin_uso ? ajustarCategoria(t, aux) : t, jefes, p.manifiesto?.juego_base));
 }
 
 // v1.06: en 3.ª gen la IA y los objetos de curación van en cada entrenador (aiFlags y 4 objetos). Solo jefes, salvo el
 // primer combate contra el rival. En Cristal van como regla del hack (jefes_cristal), no aquí.
 const CURAS3 = [['super-potion', 'super-potion'], ['hyper-potion', 'hyper-potion', 'full-heal'], ['full-restore', 'full-restore', 'max-potion', 'max-potion']];
-function iaCuras3(t, jefes) {
-  if (!jefes || typeof jefes !== 'object' || !(jefes.ia || jefes.curas) || !t.jefe || t.ia == null || PRIMER_RIVAL.has(t.id)) return t;
+function iaCuras3(t, jefes, juego) {
+  if (!jefes || typeof jefes !== 'object' || !(jefes.ia || jefes.curas) || !t.jefe || t.ia == null || esPrimerRival(t.id, juego)) return t;
   const x = { ...t };
   if (jefes.ia) x.ia = (t.ia | 7) >>> 0; // comprobar ataques inútiles, intentar debilitar, elegir el más viable
   const c = CURAS3[Math.min(2, t.jefe.tramo ?? 0)];

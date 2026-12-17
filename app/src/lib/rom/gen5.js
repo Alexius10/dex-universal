@@ -21,6 +21,15 @@ import { leerZona5, leerZona4, cabecerasMapa4, nombresUnicos, TEMPORADAS } from 
 import { abrirNDS, narc, textosGen4, textosGen5, u16 } from './nds.js';
 
 // Formatos de datos por generación
+// v1.30: jefes de Esmeralda por número de entrenador (pokeemerald)
+const rangoE = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
+const E_RIVAL = new Set([...rangoE(520, 537), 592, 593, 599, 600, 768, 769, ...rangoE(661, 666), 853, 854]); // Bruno y Aura
+const E_EQUIPOS = new Set([30, 32, 33, 34, 514, 597, 601, 602, 732, 734]); // Tolo, Silvina, Aquiles, Tatiano, Magno
+const E_OTROS = new Set([656, 519, ...rangoE(657, 660), 804]); // Blasco y Máximo
+// hasta la 3.ª medalla: Petra, Marcial, Erico, rival de la Ruta 103, Ciudad Férrica y Ruta 110, Blasco en Malvalona
+const E_TRAMO0 = new Set([265, 266, 267, 520, 521, 523, 524, 526, 527, 529, 530, 532, 533, 535, 536, 592, 593, 599, 600, 768, 769, 853, 854, 656]);
+// tras la Liga: revanchas de líderes y de Blasco, Máximo
+const E_TRAMO2 = new Set([...rangoE(770, 801), ...rangoE(657, 660), 804]);
 const G5 = {
   gen: 5, rutaTextos: 'a/0/0/2', personal: 'a/0/1/6', aprend: 'a/0/1/8', evos: 'a/0/1/9', movs: 'a/0/2/1',
   p: { min: 0x38, genero: 0x12, crecimiento: 0x15, habs: [0x18, 0x19, 0x1a], mt: 0x28 }, offCombate: 2,
@@ -664,13 +673,17 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         const relleno = ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
         if (!nomEnt[i] || relleno) { ent.sin_uso = !cl || relleno || (!nomEnt[i] && ent.equipo?.length <= 1); if (ent.sin_uso || !nomEnt[i]) ent.nombre = ent.sin_uso ? `Sin usar (n.º ${i})` : `${cl} (n.º ${i})`; }
         const k = sinAcentos(cl ?? '').toUpperCase();
-        const jefe = /^(LIDER|LIDERESA|ALTO MANDO|CAMPEON|CAMPEONA|RIVAL|JEFE|BOSS|LEADER|ELITE FOUR|CHAMPION)$/.test(k) && !ent.sin_uso;
+        // v1.30: en Esmeralda los rivales (Bruno/Aura), Blasco, Máximo y los líderes y administradores de los equipos Aqua y
+        // Magma tienen clases propias o la genérica «ENTRENADOR»: van por número de entrenador
+        const jefeE = fam === 'e' && !ent.sin_uso && (E_RIVAL.has(i) || E_EQUIPOS.has(i) || E_OTROS.has(i));
+        const jefe = (/^(LIDER|LIDERESA|ALTO MANDO|CAMPEON|CAMPEONA|RIVAL|JEFE|BOSS|LEADER|ELITE FOUR|CHAMPION)$/.test(k) && !ent.sin_uso) || jefeE;
         const maxN = Math.max(0, ...(ent.equipo ?? []).map(m => m.nivel));
         // v1.13: en Rojo Fuego / Verde Hoja el tramo va por el número de entrenador (hasta la 3.ª medalla: rival del
         // laboratorio, Ruta 22, Puente Pepita y S.S. Anne, Brock, Misty y Surge). Por nivel, un hack hecho sobre otro con la
         // dificultad subida cambiaba de tramo al rival.
-        const T0 = fam === 'frlg' ? (i >= 326 && i <= 334) || (i >= 426 && i <= 428) || (i >= 414 && i <= 416) : null;
-        ent.jefe = jefe ? { tramo: /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : T0 != null ? (T0 ? 0 : 1) : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) } : null;
+        const T0 = fam === 'frlg' ? (i >= 326 && i <= 334) || (i >= 426 && i <= 428) || (i >= 414 && i <= 416) : fam === 'e' ? E_TRAMO0.has(i) : null;
+        const T2 = fam === 'e' && E_TRAMO2.has(i);
+        ent.jefe = jefe ? { ...(fam === 'e' && E_RIVAL.has(i) ? { rival: true } : {}), tramo: T2 || /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : T0 != null ? (T0 ? 0 : 1) : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) || (fam === 'e' && (E_RIVAL.has(i) || E_EQUIPOS.has(i) || E_OTROS.has(i))) } : null;
       }
       entrenadores.push(ent);
     });
@@ -736,7 +749,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // ---- Iniciales y regalos de Rojo Fuego (v0.99)
   let regalos = null;
-  if (gba && fam === 'frlg') {
+  if (gba && (fam === 'frlg' || fam === 'e')) { // v1.30: también Esmeralda
     try { const r = leerRegalos3(gba.datos, { especie: esp, objeto: obj }); if (r.length) regalos = r; } catch { avisos.push('No se pudieron leer los regalos.'); }
   }
 

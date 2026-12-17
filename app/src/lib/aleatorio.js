@@ -155,7 +155,7 @@ export function rivalConIniciales(p, entrenadores, iniciales) {
   const ctx = preparar(p);
   const movs = movsDe(p);
   const lineas = [...iniciales].filter(([de, a]) => de !== a).map(([de, a]) => [linea(ctx, de), a]);
-  return entrenadores.filter(t => (/^Rival\b/.test(t.nombre) || /^(Rival|Campeón)$/.test(t.clase ?? '')) && t.equipo?.some(m => lineas.some(([s]) => s.has(m.especie)))).map(t0 => {
+  return entrenadores.filter(t => (/^Rival\b/.test(t.nombre) || /^(Rival|Campeón)$/.test(t.clase ?? '') || t.jefe?.rival) && t.equipo?.some(m => lineas.some(([s]) => s.has(m.especie)))).map(t0 => {
     const t = structuredClone(t0);
     for (const m of t.equipo) {
       const l = lineas.find(([s]) => s.has(m.especie));
@@ -234,7 +234,12 @@ export const especiesAzar = p => preparar(p).pool.map(e => e.id);
  *  de hasta ese nivel ni entre los regalos, se cambia un hueco de salvaje de ese nivel por uno de fuerza parecida que sí
  *  la aprenda (si su especie sale en otro hueco del juego, para no dejarla imposible). Fuerza no es MO en Cristal: es la
  *  MO04 y hace falta para la Ruta de Hielo. Vuelo y Destello no hacen falta para avanzar. */
-export const MO_NECESARIAS = { cristal: [['cut', 'Corte', 12], ['surf', 'Surf', 19], ['strength', 'Fuerza', 23], ['whirlpool', 'Torbellino', 26], ['waterfall', 'Cascada', 32]] }; // nivel máximo de los salvajes de las zonas a las que se llega antes de necesitarla (aproximado)
+export const MO_NECESARIAS = {
+  cristal: [['cut', 'Corte', 12], ['surf', 'Surf', 19], ['strength', 'Fuerza', 23], ['whirlpool', 'Torbellino', 26], ['waterfall', 'Cascada', 32]],
+  // v1.30: también Rojo Fuego / Verde Hoja y Esmeralda (niveles aproximados de las zonas a las que se llega antes de necesitarla)
+  frlg: [['cut', 'Corte', 15], ['surf', 'Surf', 30], ['strength', 'Fuerza', 38]],
+  e: [['cut', 'Corte', 15], ['rock-smash', 'Golpe Roca', 20], ['strength', 'Fuerza', 25], ['surf', 'Surf', 30], ['dive', 'Buceo', 38], ['waterfall', 'Cascada', 40]],
+}; // nivel máximo de los salvajes de las zonas a las que se llega antes de necesitarla (aproximado)
 export function asegurarMO(p, zonas, regalos, rnd, necesarias) {
   const ctx = preparar(p);
   const out = structuredClone(zonas);

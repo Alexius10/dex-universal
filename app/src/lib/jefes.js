@@ -59,7 +59,35 @@ export const ORDEN_FRLG = [
   { lugar: 'Alto Mando', ids: v => [f(410), f(411), f(412), f(413), f(438 + v - 1)] },
   { lugar: 'Alto Mando (revancha)', ids: v => [f(735), f(736), f(737), f(738), f(739 + v - 1)] },
 ];
-const esFR = p => ['frlg'].includes(p.manifiesto?.juego_base);
+// v1.30: Esmeralda. El rival es Aura (si juegas con chica, Bruno con los mismos equipos); sus combates van según su
+// inicial: Mudkip, Treecko y Torchic. Orden habitual de la historia.
+const rivalE = (...ns) => v => [f(ns[v - 1])];
+export const ORDEN_E = [
+  { lugar: 'Ruta 103 (rival)', ids: rivalE(529, 532, 535) },
+  { lugar: 'Gimnasio de Ciudad Férrica', ids: () => [f(265)] },
+  { lugar: 'Ciudad Férrica (rival)', ids: rivalE(600, 768, 769) },
+  { lugar: 'Gimnasio de Pueblo Azuliza', ids: () => [f(266)] },
+  { lugar: 'Ruta 110 (rival)', ids: rivalE(530, 533, 536) },
+  { lugar: 'Ciudad Malvalona (Blasco)', ids: () => [f(656)] },
+  { lugar: 'Gimnasio de Ciudad Malvalona', ids: () => [f(267)] },
+  { lugar: 'Monte Cenizo (Team Magma)', ids: () => [f(597), f(602)] },
+  { lugar: 'Gimnasio de Pueblo Lavacalda', ids: () => [f(268)] },
+  { lugar: 'Gimnasio de Ciudad Petalia', ids: () => [f(269)] },
+  { lugar: 'Instituto Meteorológico (Team Aqua)', ids: () => [f(32)] },
+  { lugar: 'Ruta 119 (rival)', ids: rivalE(531, 534, 537) },
+  { lugar: 'Gimnasio de Ciudad Arborada', ids: () => [f(270)] },
+  { lugar: 'Ciudad Calagua (rival)', ids: rivalE(664, 665, 666) },
+  { lugar: 'Guarida Magma', ids: () => [f(732), f(601)] },
+  { lugar: 'Guarida Aqua', ids: () => [f(30)] },
+  { lugar: 'Gimnasio de Ciudad Algaria', ids: () => [f(271)] },
+  { lugar: 'Centro Espacial (Team Magma)', ids: () => [f(514), f(734)] },
+  { lugar: 'Caverna Abisal (Team Aqua)', ids: () => [f(33), f(34)] },
+  { lugar: 'Gimnasio de Arrecípolis', ids: () => [f(272)] },
+  { lugar: 'Calle Victoria (Blasco)', ids: () => [f(519)] },
+  { lugar: 'Liga Pokémon', ids: () => [f(261), f(262), f(263), f(264), f(335)] },
+  { lugar: 'Cascada Meteoro (Máximo)', ids: () => [f(804)] },
+];
+const esFR = p => ['frlg', 'e'].includes(p.manifiesto?.juego_base);
 
 /**
  * p: paquete del hack; variante: 1-3 (inicial del jugador para el rival).
@@ -76,14 +104,14 @@ export function resumenJefes(p, variante = 1) {
   if (esFR(p)) {
     // v1.29: tope del límite de nivel de Rojo Fuego / Verde Hoja: el del hito de ese combate; los líderes por su orden de nivel
     const pg = p.reglas?.parches_gba;
-    const hf = pg?.limite ? calcularHitos(p, pg, 'frlg') : null;
+    const hf = pg?.limite && p.manifiesto?.juego_base === 'frlg' ? calcularHitos(p, pg, 'frlg') : null;
     const lideres = [414, 415, 416, 417, 418, 420, 419, 350].map(f);
     const topeFR = id => {
       if (!hf) return null;
       const h = hf.hitos.find(x => x.ents?.includes(id)) ?? (lideres.includes(id) ? hf.hitos.find(x => x.id === `med${rango(lideres, id) + 1}`) : null);
       return h?.tope ?? null;
     };
-    for (const b of ORDEN_FRLG) {
+    for (const b of p.manifiesto?.juego_base === 'e' ? ORDEN_E : ORDEN_FRLG) {
       const ents = b.ids(variante).map(id => E.get(id)).filter(t => t?.equipo?.length).map(t => ({ t, tramo: t.jefe?.tramo ?? null, tope: topeFR(t.id) }));
       if (ents.length) out.push({ lugar: b.lugar, entrenadores: ents });
     }
@@ -107,6 +135,6 @@ export function resumenJefes(p, variante = 1) {
 
 /** Nombre del inicial con el que el rival sale en la variante v (su primer combate) */
 export function inicialRival(p, v) {
-  const t = (p.entrenadores ?? []).find(x => x.id === (esFR(p) ? f(326 + v - 1) : rival(1, v)));
+  const t = (p.entrenadores ?? []).find(x => x.id === (p.manifiesto?.juego_base === 'e' ? f([529, 532, 535][v - 1]) : esFR(p) ? f(326 + v - 1) : rival(1, v)));
   return t?.equipo?.at(-1)?.especie ?? null;
 }

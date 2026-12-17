@@ -40,7 +40,21 @@ const REG = [
   { id: 'fr-fosil-kabuto', nombre: 'Kabuto del Fósil Domo (Isla Canela)', firma: [0x16, 0x01, 0x40, ...sp(140), 0x7d, 0x00, ...sp(140), 0x0f, 0x00, _, _, _, _, 0x09, 0x04, 0x79, ...sp(140), 5, 0, 0, ...Z9], esp: [3, 7, 18], nivel: 20, objeto: 21 },
   { id: 'fr-fosil-aerodactyl', nombre: 'Aerodactyl del Ámbar Viejo (Isla Canela)', firma: [0x16, 0x01, 0x40, ...sp(142), 0x7d, 0x00, ...sp(142), 0x0f, 0x00, _, _, _, _, 0x09, 0x04, 0x79, ...sp(142), 5, 0, 0, ...Z9], esp: [3, 7, 18], nivel: 20, objeto: 21 },
   { id: 'fr-huevo-togepi', nombre: 'Huevo de Togepi (Islas Sete)', huevo: true, firma: [0x29, 0xda, 0x02, 0x7a, ...sp(175), 0xc7, 0x03], esp: [4] },
+  // v1.30: Esmeralda. Iniciales: tabla sStarterMon del código (u16 × 3) y nivel común en CB2_GiveStarter (movs r1,#5)
+  { id: 'e-inicial-1', nombre: 'Inicial: Treecko (bolsa del Prof. Abedul)', inicialE: 0, firma: [...sp(277), ...sp(280), ...sp(283)], esp: [0] },
+  { id: 'e-inicial-2', nombre: 'Inicial: Torchic (bolsa del Prof. Abedul)', inicialE: 1, firma: [...sp(277), ...sp(280), ...sp(283)], esp: [2] },
+  { id: 'e-inicial-3', nombre: 'Inicial: Mudkip (bolsa del Prof. Abedul)', inicialE: 2, firma: [...sp(277), ...sp(280), ...sp(283)], esp: [4] },
+  { id: 'e-regalo-castform', nombre: 'Castform del Instituto Meteorológico (Ruta 119)', firma: [0x16, 0x01, 0x40, ...sp(385), 0x79, ...sp(385), 25, _, _, ...Z9], esp: [3, 6], nivel: 8, objeto: 9 },
+  { id: 'e-fosil-lileep', nombre: 'Lileep del Fósil Raíz (Devon S.A., Ciudad Férrica)', firma: [0x16, 0x01, 0x40, ...sp(388), 0x79, ...sp(388), 20, 0, 0, ...Z9], esp: [3, 6], nivel: 8, objeto: 9 },
+  { id: 'e-fosil-anorith', nombre: 'Anorith del Fósil Garra (Devon S.A., Ciudad Férrica)', firma: [0x16, 0x01, 0x40, ...sp(390), 0x79, ...sp(390), 20, 0, 0, ...Z9], esp: [3, 6], nivel: 8, objeto: 9 },
+  { id: 'e-regalo-beldum', nombre: 'Beldum de la casa de Máximo (Ciudad Algaria)', firma: [0x16, 0x01, 0x40, ...sp(398), 0x79, ...sp(398), 5, 0, 0, ...Z9], esp: [3, 6], nivel: 8, objeto: 9 },
+  { id: 'e-johto-chikorita', nombre: 'Chikorita del Prof. Abedul (tras la Pokédex de Hoenn)', firma: [0x16, 0x01, 0x40, ...sp(152), 0x79, ...sp(152), 5, 0, 0, ...Z9], esp: [3, 6], nivel: 8, objeto: 9 },
+  { id: 'e-johto-cyndaquil', nombre: 'Cyndaquil del Prof. Abedul (tras la Pokédex de Hoenn)', firma: [0x16, 0x01, 0x40, ...sp(155), 0x79, ...sp(155), 5, 0, 0, ...Z9], esp: [3, 6], nivel: 8, objeto: 9 },
+  { id: 'e-johto-totodile', nombre: 'Totodile del Prof. Abedul (tras la Pokédex de Hoenn)', firma: [0x16, 0x01, 0x40, ...sp(158), 0x79, ...sp(158), 5, 0, 0, ...Z9], esp: [3, 6], nivel: 8, objeto: 9 },
+  { id: 'e-huevo-wynaut', nombre: 'Huevo de Wynaut (Pueblo Lavacalda)', huevo: true, firma: [0x7a, ...sp(360), 0x6c], esp: [1] },
 ];
+// Esmeralda: nivel de los iniciales tras «bl GetStarterPokemon» (lsls, lsrs, movs r1,#0, str ×2, movs r1,#nivel)
+const NIVEL_INI_E = [0x00, 0x04, 0x00, 0x0c, 0x00, 0x21, 0x00, 0x91, 0x01, 0x91, _, 0x21];
 // Partes comunes: nivel de los iniciales (givemon 0x4002) y del Dojo (givemon 0x4001 tras dos «waitmovement»)
 const NIVEL_INI = [0x29, 0x91, 0x02, 0x79, 0x02, 0x40, _, 0, 0, ...Z9];
 const NIVEL_DOJO = [0x76, 0x6c, 0x02, 0x76, 0x79, 0x01, 0x40, _, 0, 0, ...Z9];
@@ -93,6 +107,9 @@ export function localizarRegalos3(d) {
       });
     }
   }
+  // Esmeralda: los tres iniciales comparten la firma (la tabla); nivel común
+  const iniE = Object.values(r).filter(g => g.inicialE != null);
+  if (iniE.length === 3) { const nv = todos(d, NIVEL_INI_E, 0x80000, 0x200000); if (nv.length === 1) for (const g of iniE) g.pos.nivel = [nv[0] + 10]; }
   const dj = todos(d, NIVEL_DOJO);
   if (dj.length === 1) for (const g of Object.values(r)) if (g.dojo) g.pos.nivel = [dj[0] + 7];
   return r;
@@ -105,9 +122,9 @@ export function leerRegalos3(d, { especie, objeto }) {
     return {
       id: g.id, nombre: g.nombre, especie: especie(u16(d, x.pos.esp[0])), nivel: x.pos.nivel ? d[x.pos.nivel[0]] : 5,
       ...(g.huevo ? { huevo: true } : { objeto: x.pos.objeto && u16(d, x.pos.objeto[0]) ? objeto(u16(d, x.pos.objeto[0])) : null }),
-      ...(g.inicial != null ? { inicial: true } : {}),
+      ...(g.inicial != null || g.inicialE != null ? { inicial: true } : {}),
       ...(!x.pos.nivel ? { sin_nivel: true } : {}),
-      ...(g.inicial != null || g.dojo ? { nivel_comun: g.inicial != null ? 'iniciales' : 'dojo' } : {}),
+      ...(g.inicial != null || g.inicialE != null || g.dojo ? { nivel_comun: g.inicial != null || g.inicialE != null ? 'iniciales' : 'dojo' } : {}),
     };
   });
 }
@@ -131,7 +148,7 @@ export function escribirRegalos3(d, poner, base, editado, { ixEsp, ixObj, reserv
   }
   // Niveles comunes: si los del grupo no coinciden, gana el que se haya cambiado
   const nivelComun = {};
-  for (const x of cambia) { const g = L[x.id], b = bR.get(x.id); if (g && (g.inicial != null || g.dojo) && x.nivel !== b.nivel) nivelComun[g.inicial != null ? 'i' : 'd'] = x.nivel; }
+  for (const x of cambia) { const g = L[x.id], b = bR.get(x.id); if (g && (g.inicial != null || g.inicialE != null || g.dojo) && x.nivel !== b.nivel) nivelComun[g.inicial != null || g.inicialE != null ? 'i' : 'd'] = x.nivel; }
   for (const x of cambia) {
     const g = L[x.id], b = bR.get(x.id);
     if (!g) { noAplicados.push(`${x.nombre}: no se encuentra en la ROM.`); continue; }
@@ -141,9 +158,9 @@ export function escribirRegalos3(d, poner, base, editado, { ixEsp, ixObj, reserv
       if (x.nivel !== b.nivel) {
         if (!g.pos.nivel) throw new Error('el nivel de este regalo no se puede cambiar');
         if (!(Number.isInteger(x.nivel) && x.nivel >= 1 && x.nivel <= 100)) throw new Error('el nivel debe estar entre 1 y 100');
-        const nv = g.inicial != null ? nivelComun.i : g.dojo ? nivelComun.d : x.nivel;
+        const nv = g.inicial != null || g.inicialE != null ? nivelComun.i : g.dojo ? nivelComun.d : x.nivel;
         for (const q of g.pos.nivel) poner(q, [nv]);
-        if (nv !== x.nivel) noAplicados.push(`${x.nombre}: comparte nivel con ${g.inicial != null ? 'los otros iniciales' : 'el otro Pokémon del Dojo'}; se queda en ${nv}.`);
+        if (nv !== x.nivel) noAplicados.push(`${x.nombre}: comparte nivel con ${g.inicial != null || g.inicialE != null ? 'los otros iniciales' : 'el otro Pokémon del Dojo'}; se queda en ${nv}.`);
       }
       if (x.especie !== b.especie) {
         for (const q of g.pos.esp) poner(q, [lo(s), hi(s)]);
@@ -159,6 +176,7 @@ export function escribirRegalos3(d, poner, base, editado, { ixEsp, ixObj, reserv
         }
       }
       if (!g.huevo && (x.objeto ?? null) !== (b.objeto ?? null)) {
+        if (g.inicialE != null) throw new Error('los iniciales de Esmeralda no pueden llevar objeto');
         if (!g.pos.objeto) throw new Error('a este regalo no se le puede poner objeto');
         const it = x.objeto ? ixObj(x.objeto) : 0;
         if (it == null) throw new Error(`el objeto «${x.objeto}» no existe en este juego`);

@@ -358,7 +358,7 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- Iniciales y regalos de Rojo Fuego (v0.99)
   if (g3 && !igual(editado.regalos ?? [], base.regalos ?? [])) {
-    if (base.manifiesto.juego_base !== 'frlg') noAplicados.push('Los iniciales y regalos de este juego todavía no se escriben.');
+    if (!['frlg', 'e'].includes(base.manifiesto.juego_base)) noAplicados.push('Los iniciales y regalos de este juego todavía no se escriben.');
     else {
       const espN = new Map((editado.especies ?? []).map(e => [e.id, e])), tipN = new Map((editado.tipos ?? base.tipos ?? []).map(t => [t.id, t.nombre]));
       const r = escribirRegalos3(A.datos, A.poner, base.regalos, editado.regalos, {

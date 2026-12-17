@@ -36,7 +36,7 @@
   import { listarRoms, guardarRom, leerRomGuardada, borrarRom } from '../lib/biblioteca.js';
   import { tamEntrenador2 } from '../lib/rom/entrenadores2.js';
   import { otraVersion, ponerExclusivos } from '../lib/exclusivos.js';
-  import { aplicarDificultad, esJefe, PERFILES, tramosDe, tramoJefe, hashTexto, PRIMER_RIVAL } from '../lib/dificultad.js';
+  import { aplicarDificultad, esJefe, PERFILES, tramosDe, tramoJefe, hashTexto, esPrimerRival } from '../lib/dificultad.js';
   // hack: { hijo, base } si el juego activo es una copia editable de una ROM leída; si no, null
   let { abrirFicha, ix, ed, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
 
@@ -66,8 +66,8 @@
 
   // Versión del lector de ROMs: un juego leído con una versión anterior se puede volver a leer para tener
   // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30, objetos y tiendas desde v0.33, probabilidad de efectos desde v0.34, regalos desde v0.35, más espacio para entrenadores desde v0.37). Los cambios del hack no se tocan.
-  const LECTOR = 18; // 18: ciclos de huevo en 3.ª-5.ª gen (v1.28); 17: tutores de Rojo Fuego/Verde Hoja y posiciones de Verde Hoja (v1.12); 16: premios del Casino e intercambios de Rojo Fuego/Verde Hoja (v1.11); 15: combates fijos de Rojo Fuego/Verde Hoja (v1.10); 14: IA y objetos de curación de los entrenadores y probabilidad de efectos en 3.ª gen (v1.06); 13: objetos y tiendas de 3.ª gen (v1.03); 12: iniciales y regalos de Rojo Fuego (v0.99); 8: ciclos de huevo (v0.49); 9: Pokémon salvajes de 3.ª gen (v0.79); 10: clases y jefes de 3.ª gen (v0.80); 11: encuentros fijos de Cristal (v0.85)
-  const RELEER = { cristal: 11, frlg: 18, e: 18 }; // versión del lector mínima con todos los datos de cada juego
+  const LECTOR = 19; // 19: jefes de Esmeralda por número de entrenador (v1.30); 18: ciclos de huevo en 3.ª-5.ª gen (v1.28); 17: tutores de Rojo Fuego/Verde Hoja y posiciones de Verde Hoja (v1.12); 16: premios del Casino e intercambios de Rojo Fuego/Verde Hoja (v1.11); 15: combates fijos de Rojo Fuego/Verde Hoja (v1.10); 14: IA y objetos de curación de los entrenadores y probabilidad de efectos en 3.ª gen (v1.06); 13: objetos y tiendas de 3.ª gen (v1.03); 12: iniciales y regalos de Rojo Fuego (v0.99); 8: ciclos de huevo (v0.49); 9: Pokémon salvajes de 3.ª gen (v0.79); 10: clases y jefes de 3.ª gen (v0.80); 11: encuentros fijos de Cristal (v0.85)
+  const RELEER = { cristal: 11, frlg: 18, e: 19 }; // versión del lector mínima con todos los datos de cada juego
   const desactualizado = $derived(!!hack && RELEER[hack.base.manifiesto.juego_base] != null && (hack.base.manifiesto.lectura?.lector ?? 1) < RELEER[hack.base.manifiesto.juego_base]);
   let intentadoAct = null;
   async function actualizarBase(file, crcConocido = null) {
@@ -130,7 +130,7 @@
       await crearHack(idNuevo, n, idBase);
       nombre = '';
       // v0.72: primeros pasos tras crear un hack de Cristal (Jugar ya / Crear con detalle)
-      bienvenida = ['cristal', 'frlg'].includes(base.manifiesto.juego_base) ? idNuevo : null; // v1.29: también Rojo Fuego / Verde Hoja
+      bienvenida = ['cristal', 'frlg', 'e'].includes(base.manifiesto.juego_base) ? idNuevo : null; // v1.29: también Rojo Fuego / Verde Hoja
     } catch (e) { error = e.message; }
     paso = '';
   }
@@ -284,7 +284,7 @@
   }
   const baseEntMap = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
   // v1.06: entrenadores que pueden pasar a dobles (2 o más Pokémon y en uso)
-  const paraDobles = $derived(ents.filter(t => t.combate === 'individual' && !t.sin_uso && (t.equipo?.length ?? 0) >= 2 && !PRIMER_RIVAL.has(t.id)));
+  const paraDobles = $derived(ents.filter(t => t.combate === 'individual' && !t.sin_uso && (t.equipo?.length ?? 0) >= 2 && !esPrimerRival(t.id, hack.base.manifiesto.juego_base)));
   async function cambiarCombate(lista, combate) {
     guardandoEnt = true;
     try { await ed.guardarVarios('entrenadores', lista.map(t => ({ ...$state.snapshot(t), combate }))); } catch (e) { error = e.message; }
@@ -381,8 +381,8 @@
     ...((ix.p.encuentros ?? []).some(x => x.tipo !== 'concurso') ? [{ k: 'encuentros', t: 'Combates fijos y premios', d: `${(ix.p.encuentros ?? []).filter(x => x.tipo !== 'concurso').length} Pokémon`, c: nSec('encuentros') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
-    ...(['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: hack.base.manifiesto.juego_base === 'cristal' ? 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' : 'Lo principal en una pantalla: aleatorio y dificultad' }] : []),
-    ...(['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Equipos de líderes, rival y Alto Mando, en orden' }] : []),
+    ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: ['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) ? 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' : 'Lo principal en una pantalla: aleatorio y dificultad' }] : []),
+    ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Equipos de líderes, rival y Alto Mando, en orden' }] : []),
     ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Qué hay en cada sitio: Pokémon, entrenadores, objetos y tiendas' }] : []),
     ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué Pokémon se pueden conseguir y dónde' }] : []),
     { k: 'plantillas', t: 'Plantillas', d: 'Ajustes ya preparados, como el Nuzlocke, en un toque' },
@@ -639,8 +639,8 @@
         <details class="exc">
           <summary>Pokémon de {ovExc.otra}</summary>
           <p class="nota">Pon en tu {ovExc.esta} los Pokémon salvajes que solo salen en {ovExc.otra} ({[...ovExc.mapa.values()].slice(0, 4).map(nombreEsp).join(', ')}…), en los sitios de sus parejas y a los mismos niveles.</p>
-          <label class="chk ex"><input type="radio" name="modoExc" value="dos" bind:group={modoExc} /><span>Las dos versiones<small class="exp">Salen los de las dos. Ej.: en la Ruta 24, Oddish y Bellsprout. Así completas la Pokédex sin intercambiar.</small></span></label>
-          <label class="chk ex"><input type="radio" name="modoExc" value="otra" bind:group={modoExc} /><span>Como en {ovExc.otra}<small class="exp">Cada exclusivo se cambia por el de {ovExc.otra}; los de {ovExc.esta} dejan de salir.</small></span></label>
+          <label class="chk ex"><input type="radio" name="modoExc" value="dos" bind:group={modoExc} /><span>Las dos versiones<small class="exp">Salen los de las dos. Ej.: {ovExc.ejemplo}. Así completas la Pokédex sin intercambiar.</small></span></label>
+          {#if ovExc.conOtra}<label class="chk ex"><input type="radio" name="modoExc" value="otra" bind:group={modoExc} /><span>Como en {ovExc.otra}<small class="exp">Cada exclusivo se cambia por el de {ovExc.otra}; los de {ovExc.esta} dejan de salir.</small></span></label>{/if}
           <button class="prim" disabled={guardandoExc} onclick={aplicarExclusivos}>Poner los de {ovExc.otra}</button>
           {#if msgExc}<p class="ok">{msgExc}</p>{/if}
           <details class="mas-info"><summary>Más información</summary><p>Se guarda como cambio a mano en cada zona, sobre lo que ves ahora: si después haces el aleatorio de salvajes, estas zonas se quedan como estaban aquí. Con los salvajes ya al azar no hace falta: si algún Pokémon de {ovExc.otra} ya sale en algún sitio, su pareja se da por hecha. Para deshacerlo, «Volver al original» en cada zona o Deshacer.</p></details>
