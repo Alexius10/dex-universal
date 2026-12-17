@@ -268,7 +268,7 @@
         <button class="volver-o" disabled={ocupado} onclick={() => ed.fijarRegla('parches_cristal', null)} aria-label="Volver al original: mejoras del juego" title="Volver al original (los objetos y tiendas cambiados se restauran en su grupo)"><Icono n="original" tam={18} /></button>
       </li>{/if}
       {#if hack.hijo.reglas?.parches_gba}{@const pg = hack.hijo.reglas.parches_gba}<li>
-        <div class="txt"><b>Mejoras del juego</b><small>{[pg.tickets && 'Tickets de evento en la mochila', pg.texto && 'Texto rápido', pg.mt && 'MT reutilizables', pg.obediencia && 'Obediencia total'].filter(Boolean).join(' · ') || 'Sin mejoras'}</small></div>
+        <div class="txt"><b>Mejoras del juego</b><small>{[pg.tickets && 'Tickets de evento en la mochila', pg.caramelo && 'Caramelo Raro infinito', pg.texto && 'Texto rápido', pg.mt && 'MT reutilizables', pg.obediencia && 'Obediencia total'].filter(Boolean).join(' · ') || 'Sin mejoras'}</small></div>
         <button class="volver-o" disabled={ocupado} onclick={() => ed.fijarRegla('parches_gba', null)} aria-label="Volver al original: mejoras del juego" title="Volver al original"><Icono n="original" tam={18} /></button>
       </li>{/if}
       {#if hack.hijo.reglas?.jefes_cristal}{@const jc = hack.hijo.reglas.jefes_cristal}<li>

@@ -36,6 +36,36 @@ function obediencia3(d) {
   return -1;
 }
 
+// Caramelo Raro infinito: en el uso del Caramelo Raro (GetMonData(mon, nivel); cmp r0, #100 …) la llamada final
+// RemoveBagItem(objeto, 1) pasa a dos nop. RemoveBagItem sale de la tabla de comandos de script (removeitem 0x45).
+const PTR = 0x08000000;
+const blDest = (d, o) => { const h = u16(d, o), l = u16(d, o + 2); if ((h & 0xf800) !== 0xf000 || (l & 0xf800) !== 0xf800) return null; let off = ((h & 0x7ff) << 12) | ((l & 0x7ff) << 1); if (off & 0x400000) off -= 0x800000; return o + 4 + off; };
+function removeBagItem(d) {
+  for (let i = 0x100000; i < 0x400000; i += 4) {
+    let n = 0; while (n < 240) { const v = (d[i + 4 * n] | (d[i + 4 * n + 1] << 8) | (d[i + 4 * n + 2] << 16) | (d[i + 4 * n + 3] << 24)) >>> 0; if (v >= PTR + 1 && v < PTR + 0x200000 && v & 1) n++; else break; }
+    if (n >= 200 && n <= 230) {
+      const h = ((d[i + 0x45 * 4] | (d[i + 0x45 * 4 + 1] << 8) | (d[i + 0x45 * 4 + 2] << 16)) & ~1);
+      const b = []; for (let o = h; o < h + 60 && b.length < 5; o += 2) { const t = blDest(d, o); if (t != null) { b.push(t); o += 2; } }
+      return b.length === 5 ? b[4] : -1;
+    }
+    i += 4 * n;
+  }
+  return -1;
+}
+function caramelo3(d) {
+  const rb = removeBagItem(d);
+  if (rb < 0) return -1;
+  const r = [];
+  for (const i of buscar(d, [0x38, 0x21, null, null, null, null, 0x64, 0x28], 0x100000, 0x200000)) {
+    if (!((d[i + 3] & 0xf8) === 0xf0 && (d[i + 5] & 0xf8) === 0xf8)) continue;
+    for (let o = i + 8; o < i + 0x140; o += 2) {
+      // ldrh r0,[rX]; movs r1,#1; bl RemoveBagItem   (o apunta al bl; o los dos nop si ya está parcheado)
+      if (d[o - 2] === 0x01 && d[o - 1] === 0x21 && (blDest(d, o) === rb || (u16(d, o) === 0x46c0 && u16(d, o + 2) === 0x46c0 && d[o + 4] !== undefined))) { r.push(o); break; }
+    }
+  }
+  return r.length === 1 ? r[0] : -1;
+}
+
 /** Regla a partir de la ROM (hack hecho por Fragua) o null */
 export function leerParches3(d) {
   const r = {};
@@ -43,6 +73,7 @@ export function leerParches3(d) {
   const m3 = mt3(d); if (m3.length && m3.every(o => d[o] === 0xe0)) r.mt = true;
   const ob = obediencia3(d); if (ob >= 0 && d[ob] === 0x00 && d[ob + 1] === 0x20 && d[ob + 2] === 0x70 && d[ob + 3] === 0x47) r.obediencia = true;
   const m = leerMochila3(d);
+  const ca = caramelo3(d); if (ca >= 0 && u16(d, ca) === 0x46c0) r.caramelo = true;
   if (m && TICKETS.objetos.every(([i]) => m.objetos.some(([j]) => j === i)) && TICKETS.banderas.every(b => m.banderas.includes(b))) r.tickets = true;
   return Object.keys(r).length ? r : null;
 }
@@ -52,9 +83,22 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase) {
   const a = JSON.stringify(regla ?? {}), b = JSON.stringify(reglaBase ?? {});
   if (a === b) return [];
   const objetos = [], banderas = [], hechos = [];
-  if (regla?.tickets) { objetos.push(...TICKETS.objetos); banderas.push(...TICKETS.banderas); hechos.push('Tickets de evento en la mochila (Misti-ticket y Ori-ticket)'); }
-  if (!!regla?.tickets !== !!reglaBase?.tickets) escribirMochila3(d, poner, reservar, objetos, banderas);
   const cambia = k => !!regla?.[k] !== !!reglaBase?.[k];
+  if (regla?.tickets && !reglaBase?.tickets) { objetos.push(...TICKETS.objetos); banderas.push(...TICKETS.banderas); hechos.push('Tickets de evento en la mochila (Misti-ticket y Ori-ticket)'); }
+  if (regla?.caramelo && !reglaBase?.caramelo) objetos.push([0x44, 1]); // un Caramelo Raro en la mochila al empezar
+  if (!!regla?.tickets !== !!reglaBase?.tickets || !!regla?.caramelo !== !!reglaBase?.caramelo) {
+    // la lista completa de lo que se da al empezar: lo de la base que no se quita + lo nuevo
+    const ya = leerMochila3(d) ?? { objetos: [], banderas: [] };
+    const fuera = new Set([...(reglaBase?.tickets && !regla?.tickets ? TICKETS.objetos.map(x => x[0]) : [])]);
+    const objs = [...ya.objetos.filter(([i]) => !fuera.has(i) && !objetos.some(([j]) => j === i)), ...objetos];
+    const bans = [...new Set([...ya.banderas.filter(b => !(reglaBase?.tickets && !regla?.tickets && TICKETS.banderas.includes(b))), ...banderas])];
+    escribirMochila3(d, poner, reservar, objs, bans);
+  }
+  if (cambia('caramelo')) {
+    const o = caramelo3(d); if (o < 0) throw new Error('no se encontró dónde se gasta el Caramelo Raro');
+    if (!regla?.caramelo) throw new Error('el Caramelo Raro infinito no se puede quitar de una ROM que ya lo tiene');
+    poner(o, [0xc0, 0x46, 0xc0, 0x46]); hechos.push('Caramelo Raro infinito (uno en la mochila)');
+  }
   if (cambia('texto')) {
     const t = texto3(d); if (t < 0) throw new Error('no se encontró la velocidad del texto');
     poner(t, [regla?.texto ? 0x02 : 0x01]); if (regla?.texto) hechos.push('Texto rápido');

@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v1.16', 'Rojo Fuego y Verde Hoja, Mejoras del juego: Caramelo Raro infinito (uno en la mochila al empezar, no se gasta).'],
   ['v1.15', 'Rojo Fuego y Verde Hoja, Mejoras del juego: texto rápido, MT reutilizables (no se gastan al enseñarlas) y obediencia total (los Pokémon intercambiados obedecen sin medallas).'],
   ['v1.14', 'Rojo Fuego y Verde Hoja: nueva sección «Mejoras del juego», que empieza con los tickets de evento: el Misti-ticket (Roca Ombligo: Lugia y Ho-Oh) y el Ori-ticket (Isla Origen: Deoxys) están en la mochila al empezar una partida nueva, con el permiso del barco, como en el evento original. La Pokédex del hack los cuenta como conseguibles.'],
   ['v1.13', 'Revisión completa. Corregido en Rojo Fuego y Verde Hoja: en un hack hecho sobre otro con la dificultad subida, el rival del Puente Pepita pasaba al tramo de jefes de la 4.ª a la 8.ª medalla; ahora el tramo va por el combate, no por el nivel. Casino: si un premio pasa a ser el Pokémon que el Casino tiene guardado para la otra versión (Pinsir en Rojo Fuego, Scyther en Verde Hoja), se usa el nivel que tú eliges.'],
