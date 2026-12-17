@@ -564,7 +564,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         id: idF, numero: nombres.nacional[ident.id] ?? ident.nacional ?? n, nombre: nomF,
         tipos: p[6] === p[7] ? [tipo(p[6])] : [tipo(p[6]), tipo(p[7])],
         stats: { ps: p[0], ataque: p[1], defensa: p[2], at_esp: p[4], def_esp: p[5], velocidad: p[3] },
-        habilidades, crecimiento: CRECIMIENTO[p[F.p.crecimiento]] ?? 'medio', ratio_captura: p[8], ratio_hembra: g in GENERO ? GENERO[g] : g / 254,
+        habilidades, crecimiento: CRECIMIENTO[p[F.p.crecimiento]] ?? 'medio', ratio_captura: p[8], ratio_hembra: g in GENERO ? GENERO[g] : g / 254, ciclos_huevo: p[F.p.genero + 1], // v1.28: ciclos de huevo (byte siguiente al de sexo en 3.ª a 5.ª gen)
         evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: tut3 && f === 0 ? tut3.deEspecie(n).filter(x => movIds.has(x)).sort() : [] },
         indice_juego: n, indice_personal: idx,
       };

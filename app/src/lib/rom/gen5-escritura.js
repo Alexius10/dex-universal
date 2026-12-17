@@ -100,6 +100,10 @@ export function escribirGen5(buffer, base, editado) {
         p[6] = idx(iTipo, e.tipos[0], 'El tipo'); p[7] = idx(iTipo, e.tipos[1] ?? e.tipos[0], 'El tipo');
         hechos.push('tipos');
       }
+      if (e.ciclos_huevo != null && e.ciclos_huevo !== o.ciclos_huevo) { // v1.28
+        const v = e.ciclos_huevo; if (!(Number.isInteger(v) && v >= 1 && v <= 255)) throw new Error('ciclos de huevo fuera de rango (1-255)');
+        p[F.p.genero + 1] = v; hechos.push(`ciclos de huevo (${o.ciclos_huevo ?? '?'} → ${v})`);
+      }
       if (e.ratio_captura !== o.ratio_captura) { if (!(e.ratio_captura >= 0 && e.ratio_captura <= 255)) throw new Error('ratio de captura fuera de rango (0-255)'); p[8] = e.ratio_captura; hechos.push('ratio de captura'); }
       if (g3 && o.objetos_salvaje && !igual(e.objetos_salvaje ?? null, o.objetos_salvaje)) { // v1.06
         const os = e.objetos_salvaje ?? {};
