@@ -12,6 +12,8 @@ const EXTRA = ['libre'];
 const MEJORAS2 = ['recordador'];
 // v1.06: más opciones, detrás de las mejoras nuevas
 const EXTRA2 = ['hab', 'habFijas'];
+// v1.25: mejoras solo de Rojo Fuego / Verde Hoja
+const MEJORAS3 = ['tickets', 'dobles'];
 const JUEGOS = { cristal: 'C', frlg: 'R', vh: 'V' }; // v1.04: Rojo Fuego; v1.08: Verde Hoja aparte (salvajes distintos)
 /** Clave del juego para el código: Verde Hoja (código de juego BPG) se distingue de Rojo Fuego */
 export const claveJuego = m => (m?.juego_base === 'frlg' && (/^BPG/i.test(m?.codigo_juego ?? '') || /^rom-bpg/i.test(m?.id ?? '') || m?.id === 'rom-2ca11d59') ? 'vh' : m?.juego_base);
@@ -45,6 +47,7 @@ export function crearCodigo(juego, o, propio = null) {
   EXTRA.forEach((k, i) => { if (o[k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + i); });
   MEJORAS2.forEach((k, i) => { if (o.mejoras?.[k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + i); });
   EXTRA2.forEach((k, i) => { if (o[k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + i); });
+  MEJORAS3.forEach((k, i) => { if (o.mejoras?.[k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + EXTRA2.length + i); });
   const pf = o.perfil?.startsWith('propio:') ? 3 : PERFILES.indexOf(o.perfil);
   if (pf < 0) throw new Error('Perfil de dificultad desconocido.');
   const partes = ['FR1', j, bits.toString(36), String(pf), (o.semilla >>> 0).toString(36)];
@@ -74,6 +77,7 @@ export function leerCodigo(texto) {
   EXTRA.forEach((k, i) => { o[k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + i))); });
   MEJORAS2.forEach((k, i) => { o.mejoras[k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + i))); });
   EXTRA2.forEach((k, i) => { o[k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + i))); });
+  MEJORAS3.forEach((k, i) => { o.mejoras[k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + EXTRA2.length + i))); });
   let propio = null;
   if (pf === 3) {
     try { const t = p.slice(5, -1).join('-'); const x = t.startsWith('P') ? leerPropioCorto(t) : JSON.parse(deb64(t)); propio = { nombre: String(x.n).slice(0, 30), cfg: x.c }; }

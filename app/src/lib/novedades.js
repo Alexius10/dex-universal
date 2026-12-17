@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v1.25', 'Hack rápido de Rojo Fuego y Verde Hoja: ahora incluye las mejoras del juego (límite de nivel, Caramelo Raro y Repelente infinitos, Botiquín, Recordador, tickets, MO sin enseñarlas y el resto). El código las guarda.'],
   ['v1.24', 'Rojo Fuego y Verde Hoja: Físico/Especial. Cada ataque puede ser físico o especial por sí mismo, como en Cristal y en los juegos desde Diamante y Perla.'],
   ['v1.23', 'Rojo Fuego y Verde Hoja, Mejoras del juego: límite de nivel (el tope es el del próximo combate importante; automático o personalizado, como en Cristal).'],
   ['v1.22', 'Rojo Fuego y Verde Hoja, Mejoras del juego: combates dobles solo con 2 Pokémon (si solo tienes uno que pueda luchar, el combate es individual y no aparece el Pokémon «fantasma»).'],

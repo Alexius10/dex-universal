@@ -8,7 +8,7 @@ import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspeci
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarHabilidades } from './aleatorio.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
 import { aplicarDificultad, PERFILES, hashTexto } from './dificultad.js';
-import { datosRepelente, datosBotiquin } from './mejoras.js';
+import { datosRepelente, datosBotiquin, datosRepelente3 } from './mejoras.js';
 import { sinIntercambio } from './evoluciones.js';
 
 /**
@@ -92,6 +92,40 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   const reglas = {};
   if (reglaJefes !== undefined) reglas.jefes_cristal = reglaJefes;
   const mj = o.mejoras ?? {};
+  // v1.25: Rojo Fuego / Verde Hoja: las mejoras van en reglas.parches_gba
+  if (base.manifiesto?.juego_base === 'frlg') {
+    const pgAntes = p0.reglas?.parches_gba, pgBase = base.reglas?.parches_gba;
+    if (!mj.repelente && pgAntes?.repelente && !pgBase?.repelente) {
+      const dr = datosRepelente3(structuredClone(base));
+      if (dr) {
+        const ids = s => new Set(dr[s].map(x => x.id));
+        for (const s of ['objetos_mapa', 'tiendas']) { const i = ids(s); p[s] = (p[s] ?? structuredClone(p0[s] ?? [])).map(x => (i.has(x.id) ? structuredClone(original(s, x.id)) : x)); toca.add(s); }
+      }
+    }
+    const CLAVES = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles'];
+    if (CLAVES.some(k => mj[k])) {
+      const pg = {};
+      for (const k of CLAVES) if (mj[k] && k !== 'repelente') pg[k] = true;
+      if (mj.limite) pg.topes = {};
+      if (mj.repelente) {
+        p.objetos_mapa = structuredClone(base.objetos_mapa ?? []); p.tiendas = structuredClone(base.tiendas ?? []);
+        const dr = datosRepelente3(p);
+        if (dr) {
+          pg.repelente = true;
+          const om = new Map(dr.objetos_mapa.map(x => [x.id, x])), tm = new Map(dr.tiendas.map(x => [x.id, x]));
+          p.objetos_mapa = p.objetos_mapa.map(x => om.get(x.id) ?? x); p.tiendas = p.tiendas.map(x => tm.get(x.id) ?? x);
+          toca.add('objetos_mapa'); toca.add('tiendas');
+        }
+      }
+      // lo que la ROM base ya lleva no se puede quitar: se conserva
+      for (const [k, v] of Object.entries(pgBase ?? {})) if (v && pg[k] == null) pg[k] = structuredClone(v);
+      reglas.parches_gba = pg;
+      resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr en interiores', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Botiquín', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos', mj.tickets && 'tickets de evento', mj.dobles && 'dobles solo con 2 Pokémon'].filter(Boolean).join(', ')}`);
+    } else if (pgAntes && !pgBase) reglas.parches_gba = null;
+    else if (pgBase) reglas.parches_gba = structuredClone(pgBase);
+    const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));
+    return { porSeccion, reglas, fragua: { dificultad: toca.has('entrenadores') ? memoria ?? {} : undefined, difCfg: pf && (pf.porcentaje || pf.jefes) ? { porcentaje: pf.porcentaje, evolucionar: pf.evolucionar ?? true, modo: pf.modo ?? 'tramos', perfil: o.perfil, nombre: pr?.nombre, semilla: o.semilla, jefes: typeof pf.jefes === 'object' ? pf.jefes : null } : undefined }, resumen };
+  }
   // Lo que marca el hack rápido es lo que queda: si antes había Repelente infinito y ahora no, los objetos y tiendas que
   // tocó vuelven a como en el original
   if (!mj.repelente && p0.reglas?.parches_cristal?.repelente && !base.reglas?.parches_cristal?.repelente) {
