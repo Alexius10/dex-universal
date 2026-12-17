@@ -5,6 +5,7 @@ import { leerRepelente3, escribirRepelente3, REPEL } from './repelente3.js';
 import { leerBotiquin3, escribirBotiquin3, BOTIQUIN } from './botiquin3.js';
 import { codificarTexto3 } from './gba.js';
 import { leerMO3, escribirMO3 } from './mo3.js';
+import { leerDobles3, escribirDobles3 } from './dobles3.js';
 import { leerRecordador3, escribirRecordador3, RECORDADOR } from './recordador3.js';
 
 // Misti-ticket (Roca Ombligo: Lugia y Ho-Oh) y Ori-ticket (Isla Origen: Deoxys), con las banderas que pone el
@@ -83,6 +84,7 @@ export function leerParches3(d, tablaObjetos = -1) {
   if (tablaObjetos > 0 && leerBotiquin3(d, tablaObjetos)) r.botiquin = true;
   if (tablaObjetos > 0 && leerRecordador3(d, tablaObjetos)) r.recordador = true;
   if (leerMO3(d)) r.mo = true;
+  if (leerDobles3(d)) r.dobles = true;
   const t = texto3(d); if (t >= 0 && d[t] === 0x02) r.texto = true;
   const co = correr3(d); if (co >= 0 && d[co] === 0xc0 && d[co + 1] === 0x46) r.correr = true;
   const m3 = mt3(d); if (m3.length && m3.every(o => d[o] === 0xe0)) r.mt = true;
@@ -128,6 +130,10 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
   if (cambia('recordador')) {
     if (!regla?.recordador) throw new Error('el Recordador no se puede quitar de una ROM que ya lo tiene');
     escribirRecordador3(d, poner, reservar, tablaObjetos, s => [...codificarTexto3(s)]); hechos.push('Recordador de movimientos (en la mochila)');
+  }
+  if (cambia('dobles')) {
+    if (!regla?.dobles) throw new Error('el arreglo de los combates dobles no se puede quitar de una ROM que ya lo tiene');
+    escribirDobles3(d, poner, reservar); hechos.push('Combates dobles solo con 2 Pokémon');
   }
   if (cambia('mo')) {
     if (!regla?.mo) throw new Error('las MO sin enseñar no se pueden quitar de una ROM que ya las tiene');
