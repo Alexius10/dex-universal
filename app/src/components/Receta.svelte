@@ -12,7 +12,7 @@
   const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
   const capas = $derived([
-    { k: 'regulacion', ir: 'actualizar', t: 'Como en los juegos recientes', vacia: 'Movimientos y Pokémon como en los juegos recientes.',
+    { k: 'regulacion', ir: 'actualizar', t: 'Regulación actual', vacia: 'Movimientos y Pokémon como en los juegos recientes.',
       on: !!r.regulacion, estado: r.regulacion ? 'Activa' : '',
       d: r.regulacion ? [cifras.regulacion?.movimientos != null && pl(cifras.regulacion.movimientos, 'movimiento', 'movimientos'), cifras.regulacion?.especies != null && pl(cifras.regulacion.especies, 'Pokémon', 'Pokémon')].filter(Boolean).join(' · ') || [r.regulacion.movs && 'Movimientos', r.regulacion.esp && 'Pokémon'].filter(Boolean).join(' y ') : '' },
     { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', vacia: 'Salvajes, entrenadores, iniciales y movimientos que aprenden.',

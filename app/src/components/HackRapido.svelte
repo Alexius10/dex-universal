@@ -73,7 +73,7 @@
   </details>
 
 <fieldset class="hr-paso">
-  <legend>1. Como en los juegos recientes</legend>
+  <legend>1. Regulación actual</legend>
   <label class="chk ex"><input type="checkbox" bind:checked={o.regMov} /><span>Movimientos<small class="exp">Potencia, precisión, PP y tipo de cada movimiento como en los juegos más recientes. Ej.: Lanzallamas pasa de 95 a 90 de potencia.</small></span></label>
   <label class="chk ex"><input type="checkbox" bind:checked={o.regEsp} /><span>Pokémon<small class="exp">Estadísticas, tipos, movimientos que aprenden y MT como en los juegos más recientes. Ej.: Butterfree tiene más Ataque Especial.</small></span></label>
 </fieldset>

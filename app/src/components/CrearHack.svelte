@@ -369,7 +369,7 @@
     const partes = NOM_MANO.map(([s, a, b]) => [nSec(s), a, b]).filter(([n]) => n);
     return { n: partes.reduce((t, [n]) => t + n, 0), texto: partes.map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(', ') };
   });
-  const capasActivas = $derived(hack ? [['regulacion', 'Juegos recientes'], ['aleatorio', 'Aleatorio'], ['evo', 'Evoluciones'], ['dificultad', 'Dificultad']].filter(([k]) => hack.hijo.receta?.[k]).map(([, t]) => t) : []);
+  const capasActivas = $derived(hack ? [['regulacion', 'Regulación actual'], ['aleatorio', 'Aleatorio'], ['evo', 'Evoluciones'], ['dificultad', 'Dificultad']].filter(([k]) => hack.hijo.receta?.[k]).map(([, t]) => t) : []);
   const secciones = $derived(hack ? [
     { k: 'pokemon', t: 'Pokémon', d: 'Estadísticas, tipos, movimientos, evoluciones', ir: 'pokedex', c: nSec('especies') },
     { k: 'movimientos', t: 'Movimientos', d: 'Potencia, precisión, tipo, PP', ir: 'movimientos', c: nSec('movimientos') },
@@ -387,7 +387,7 @@
     ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué Pokémon se pueden conseguir y dónde' }] : []),
     { k: 'plantillas', t: 'Plantillas', d: 'Ajustes ya preparados, como el Nuzlocke, en un toque' },
     { k: 'bloque', t: 'En bloque', d: 'Cambia algo de todos los Pokémon a la vez: captura, huevos, niveles' },
-    ...((ix.p.movimientos ?? []).length ? [{ k: 'actualizar', t: 'Como en los juegos recientes', d: 'Movimientos y Pokémon con los datos de los juegos nuevos' }] : []),
+    ...((ix.p.movimientos ?? []).length ? [{ k: 'actualizar', t: 'Regulación actual', d: 'Movimientos y Pokémon con los datos de los juegos nuevos' }] : []),
     ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'aleatorio', t: 'Aleatorio', d: (ix.p.regalos ?? []).length ? 'Cambia al azar salvajes, entrenadores e iniciales' : 'Cambia al azar salvajes, entrenadores y movimientos' }] : []),
     ...(['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activado: cada ataque es físico o especial por sí mismo' : 'Que cada ataque sea físico o especial por sí mismo, no por su tipo' }] : []),
     ...((sinCombate && espacioEnt) || ['frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),

@@ -3,7 +3,9 @@
 // si no Ultrasol/Ultraluna…). Solo se cambian campos que el juego del hack puede guardar:
 //  - potencia: si en los dos es un número fijo ≥ 2 (las de daño fijo o variable, como Sísmico o Patada Baja, no se tocan;
 //    en 1.ª y 2.ª gen la potencia 1 marca daño especial)
-//  - precisión: si en los dos es un número (los que nunca fallan, sin precisión, no se tocan)
+//  - precisión: si en los dos es un número. v1.31: si en el juego reciente nunca falla («—») y en el hack tiene número, pasa a «—»,
+//    salvo los movimientos cuyo efecto, en ese juego, sí calcula la precisión (ahí «—» se guarda como 0 y fallarían siempre en
+//    3.ª gen; en 1.ª y 2.ª gen no hay forma de guardarlo)
 //  - PP
 //  - tipo: si el tipo existe en el juego (en Cristal no hay Hada) y no es Maldición (en 2.ª gen es de tipo ???)
 //  - categoría: solo si el juego la guarda por movimiento (4.ª gen en adelante, o Cristal con la división física/especial)
@@ -15,6 +17,18 @@ export const CAMPOS_MOV = {
   potencia: 'Potencia', precision: 'Precisión', pp: 'PP', tipo: 'Tipo', categoria: 'Categoría', probabilidad: 'Probabilidad de efecto',
 };
 const NO_TIPO = new Set(['curse']);
+// v1.31: movimientos que hoy nunca fallan pero cuyo efecto calcula la precisión en ese juego (comprobado con el código de los
+// combates de 3.ª gen: Remolino y Rugido, Combate, Telépata, Fijar Blanco, Profecía y Rastreo; en 1.ª y 2.ª gen, Remolino y Rugido)
+const PRECISION_CALCULADA = {
+  1: new Set(['whirlwind', 'roar']), 2: new Set(['whirlwind', 'roar']),
+  3: new Set(['whirlwind', 'roar', 'struggle', 'mind-reader', 'lock-on', 'foresight', 'odor-sleuth']),
+};
+const GEN_FAMILIA = { 'rojo-azul': 1, amarillo: 1, 'oro-plata': 2, cristal: 2, frlg: 3, e: 3, rz: 3, vh: 3 };
+/** v1.31: nombres de los movimientos del hack que hoy nunca fallan pero se quedan con su precisión (para explicarlo en pantalla) */
+export function precisionQueSeQueda(p) {
+  const gen = GEN_FAMILIA[p.manifiesto?.juego_base], c = PRECISION_CALCULADA[gen];
+  return { gen, nombres: c ? (p.movimientos ?? []).filter(m => c.has(m.id) && num(m.precision)).map(m => m.nombre) : [] };
+}
 
 /** Carga las fuentes modernas (resueltas). `cargar(id)` → paquete resuelto. Devuelve lista de paquetes, del más nuevo al más viejo. */
 export async function cargarFuentes(cargar) {
@@ -43,6 +57,7 @@ export function proponerMovimientos(p, fuentes, { porMovimiento, probabilidad = 
   const tipos = new Set((p.tipos ?? []).map(t => t.id));
   const catTipo = new Map((p.tipos ?? []).map(t => [t.id, t.categoria]));
   const out = [];
+  const calculada = PRECISION_CALCULADA[GEN_FAMILIA[p.manifiesto?.juego_base]] ?? new Set();
   for (const m of p.movimientos ?? []) {
     const f = buscar(fuentes, 'movimientos', m.id);
     if (!f) continue;
@@ -50,6 +65,7 @@ export function proponerMovimientos(p, fuentes, { porMovimiento, probabilidad = 
     const poner = (campo, antes, despues) => { if (antes !== despues) cambios.push({ campo, antes, despues }); };
     if (num(m.potencia) && m.potencia >= 2 && num(a.potencia) && a.potencia >= 2) poner('potencia', m.potencia, a.potencia);
     if (num(m.precision) && num(a.precision)) poner('precision', m.precision, a.precision);
+    else if (num(m.precision) && a.precision == null && !calculada.has(m.id)) poner('precision', m.precision, null);
     if (num(m.pp) && num(a.pp)) poner('pp', m.pp, a.pp);
     if (a.tipo && tipos.has(a.tipo) && !NO_TIPO.has(m.id)) poner('tipo', m.tipo, a.tipo);
     // categoría: sin valor propio sigue la de su tipo (Cristal con división); solo cambia si la efectiva es distinta

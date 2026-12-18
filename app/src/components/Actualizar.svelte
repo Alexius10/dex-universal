@@ -3,7 +3,7 @@
   // Actualizar a la regulación actual (v0.57: movimientos; v0.58: Pokémon). Compara cada movimiento con el juego más reciente en que existe
   // y aplica de una vez los campos elegidos. Después se puede retocar uno a uno en Movimientos.
   import { cargarResuelto } from '../lib/datos.js';
-  import { cargarFuentes, proponerMovimientos, aplicarMovimiento, CAMPOS_MOV, proponerEspecies, aplicarEspecie, CAMPOS_ESP, nombreStat } from '../lib/actualizar.js';
+  import { cargarFuentes, proponerMovimientos, aplicarMovimiento, CAMPOS_MOV, proponerEspecies, aplicarEspecie, CAMPOS_ESP, nombreStat, precisionQueSeQueda } from '../lib/actualizar.js';
   let { ix, ed, hack, importados } = $props();
 
   const porMovimiento = $derived(ix.reglas.categoria_dano !== 'por_tipo');
@@ -13,6 +13,8 @@
   let campos = $state(Object.fromEntries(Object.keys(CAMPOS_MOV).map(k => [k, true])));
   let verLista = $state(false);
 
+  const seQueda = $derived(precisionQueSeQueda(ix.p));
+  const lista = l => (l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l.at(-1) : l[0]);
   const propuesta = $derived(fuentes ? proponerMovimientos(ix.p, fuentes, { porMovimiento, probabilidad: conProb }) : []);
   const elegidos = $derived(new Set(Object.keys(campos).filter(k => campos[k] && (k !== 'categoria' || porMovimiento) && (k !== 'probabilidad' || conProb))));
   const utiles = $derived(propuesta.map(x => ({ ...x, cambios: x.cambios.filter(c => elegidos.has(c.campo)) })).filter(x => x.cambios.length));
@@ -90,6 +92,7 @@
         <label class:off><input type="checkbox" bind:checked={campos[k]} disabled={off} /> {t} <small>{k === 'probabilidad' && !conProb ? 'en este juego aún no se puede guardar' : off ? (esCristal ? 'activa antes Físico/Especial' : 'este juego la decide el tipo') : `${porCampo[k]} cambian`}</small></label>
       {/each}
     </fieldset>
+    {#if campos.precision && seQueda.nombres.length}<p class="nota-prec">Precisión: los que hoy nunca fallan pasan a «—». {lista(seQueda.nombres)} se quedan con su número: en este juego su efecto sí comprueba la precisión{seQueda.gen === 3 ? ' y con «—» fallarían siempre' : ', así que no se puede guardar que nunca fallen'}.</p>{/if}
     <p class="resumen"><b>{utiles.length}</b> movimiento{utiles.length === 1 ? '' : 's'} cambia{utiles.length === 1 ? '' : 'n'} con lo elegido.</p>
     {#if utiles.length}
       <button class="enlace" onclick={() => (verLista = !verLista)} aria-expanded={verLista}>{verLista ? 'Ocultar la lista' : 'Ver qué cambia'}</button>
@@ -164,4 +167,5 @@
   .act-lista small { color: var(--sub); }
   .enlace { justify-self: start; background: none; border: 0; padding: 0; color: var(--red); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
   .nota { color: var(--sub); font-size: 13px; margin: 0; }
+  .nota-prec { color: var(--sub); font-size: 13px; margin: 0; }
 </style>
