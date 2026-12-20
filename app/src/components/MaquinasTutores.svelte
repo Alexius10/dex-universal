@@ -38,7 +38,7 @@
 
 <datalist id="movs-mt">{#each movs as m}<option value={m.nombre}></option>{/each}</datalist>
 <p class="nota">Cambia el movimiento que enseña cada MT o tutor. Los Pokémon que podían aprender el de antes podrán aprender el nuevo. Ej.: si la MT01 pasa de Puño Certero a Terremoto, todos los que aprendían Puño Certero con ella aprenderán Terremoto.</p>
-<details class="mas-info"><summary>Más información</summary><p>La descripción de la MT en la mochila sigue siendo la del movimiento original. Las MO no se cambian, porque se usan fuera de combate.{#if tutores.length} Los movimientos definitivos de los iniciales (Planta Feroz, Anillo Ígneo e Hidrocañón) tampoco.{/if}</p></details>
+<details class="mas-info"><summary>Más información</summary><p>La descripción de la MT en la mochila sigue siendo la del movimiento original. Las MO no se cambian, porque se usan fuera de combate.{#if tutores.length && tutores.length <= 15} Los movimientos definitivos de los iniciales (Planta Feroz, Anillo Ígneo e Hidrocañón) tampoco.{/if}</p></details>
 {#if error}<p class="error">{error}</p>{/if}
 {#if msg}<p class="ok">{msg}</p>{/if}
 {#each [['MT', tms, 'maquinas', 'maquinas'], ['Tutores', tutores, 'tutores', 'tutor']] as [titulo, lista, seccion, campo] (titulo)}

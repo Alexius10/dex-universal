@@ -16,8 +16,21 @@ const LUGARES = {
   mewtwo: 'Mewtwo (Cueva Celeste)', lugia: 'Lugia (Roca Ombligo; necesita el Misti-ticket)',
   'ho-oh': 'Ho-Oh (Roca Ombligo; necesita el Misti-ticket)', deoxys: 'Deoxys (Isla Origen; necesita el Ori-ticket)',
 };
-export const LEGENDARIOS3 = new Set(['articuno', 'zapdos', 'moltres', 'mewtwo', 'lugia', 'ho-oh', 'deoxys']);
-const EVENTO = new Set(['lugia', 'ho-oh', 'deoxys']);
+// v1.32: Esmeralda
+const LUGARES_E = {
+  kecleon: 'Kecleon', regirock: 'Regirock (Ruinas Desierto)', regice: 'Regice (Cueva Insular)', registeel: 'Registeel (Tumba Antigua)',
+  electrode: 'Electrode de la Guarida Aqua (falsa Poké Ball)', voltorb: 'Voltorb de Malvalanova (falsa Poké Ball)',
+  rayquaza: 'Rayquaza (Pilar Celeste)', kyogre: 'Kyogre (Cueva Marina)', groudon: 'Groudon (Cueva Terrena)',
+  latios: 'Latios (Isla del Sur; necesita el Ticket Eón)', latias: 'Latias (Isla del Sur; necesita el Ticket Eón)',
+  sudowoodo: 'Sudowoodo del Frente Batalla', mew: 'Mew (Isla Suprema; necesita el Mapa Viejo)',
+  deoxys: 'Deoxys (Isla Origen; necesita el Ori-ticket)', 'ho-oh': 'Ho-Oh (Roca Ombligo; necesita el Misti-ticket)',
+  lugia: 'Lugia (Roca Ombligo; necesita el Misti-ticket)',
+};
+// Los dos Kecleon: el del puente de la Ruta 120 (antes del combate con Máximo) y el script común de los Kecleon invisibles
+const KECLEON_E = ['Kecleon del puente (Ruta 120)', 'Kecleon invisibles (Rutas 119 y 120; el mismo para todos)'];
+export const LEGENDARIOS3 = new Set(['articuno', 'zapdos', 'moltres', 'mewtwo', 'lugia', 'ho-oh', 'deoxys',
+  'regirock', 'regice', 'registeel', 'kyogre', 'groudon', 'rayquaza', 'latios', 'latias', 'mew']);
+const EVENTO = new Set(['lugia', 'ho-oh', 'deoxys', 'latios', 'latias', 'mew']);
 
 /** Busca los combates fijos. maxEsp: número de especies internas válidas. Devuelve [{ off, forma, especie (índice), nivel, extra: [offs] }] */
 export function localizarEncuentros3(d, maxEsp = 412) {
@@ -28,6 +41,7 @@ export function localizarEncuentros3(d, maxEsp = 412) {
       const sp = u16(d, i + 1), lv = d[i + 3], it = u16(d, i + 4);
       if (sp < 1 || sp >= maxEsp || lv < 2 || lv > 100 || it > 400) continue;
       if (!d[i - 1] && !d[i - 2] && !d[i - 3]) continue; // relleno, no un script
+      if (d[i + 8] === 0xb6 || d[i - 8] === 0xb6) continue; // v1.32: tabla de punteros (0x08B6xxxx cada 8 bytes), no un script
       // detrás, a poca distancia: dowildbattle (0xB7) o un special (0x25 xx 0x01: combate de legendario, Marowak fantasma)
       let j = -1;
       for (let k = i + 6; k < i + 48; k++) if (d[k] === 0xb7 || (d[k] === 0x25 && d[k + 2] === 0x01)) { j = k; break; }
@@ -37,7 +51,8 @@ export function localizarEncuentros3(d, maxEsp = 412) {
       for (let k = i - 40; k < j; k++) if (k !== i && d[k] === 0xa1 && u16(d, k + 1) === sp) extra.push(k + 1);
       out.push({ off: i, forma: 'b6', especie: sp, nivel: lv, extra });
     } else if (d[i] === 0x16 && d[i + 1] === 0x04 && d[i + 2] === 0x80 && d[i + 5] === 0x16 && d[i + 6] === 0x05 && d[i + 7] === 0x80
-      && d[i + 10] === 0x16 && d[i + 11] === 0x06 && d[i + 12] === 0x80 && d[i + 15] === 0x25 && d[i + 16] === 0xbb && d[i + 17] === 0x01) {
+      && d[i + 10] === 0x16 && d[i + 11] === 0x06 && d[i + 12] === 0x80 && d[i + 15] === 0x25 && ((d[i + 16] === 0xbb && d[i + 17] === 0x01) || (d[i + 16] === 0xe2 && d[i + 17] === 0x01))) {
+      // special 0x1BB en Rojo Fuego / Verde Hoja, 0x1E2 en Esmeralda (crea el Pokémon de evento)
       const sp = u16(d, i + 3), lv = u16(d, i + 8);
       if (sp < 1 || sp >= maxEsp || lv < 2 || lv > 100) continue;
       const extra = [];
@@ -60,14 +75,18 @@ export function leerEncuentros3(d, especie, maxEsp) {
 // Orden en la ROM (igual en Rojo Fuego y Verde Hoja, comprobado): así el lugar sale bien también en un hack hecho sobre
 // una ROM ya cambiada
 const ORDEN_FRLG = ['mewtwo', 'articuno', 'marowak', 'zapdos', 'electrode', 'electrode', 'moltres', 'hypno', 'ho-oh', 'lugia', 'deoxys', 'snorlax', 'snorlax'];
-export function etiquetar(lista, base = null) {
-  const porOrden = lista.length === ORDEN_FRLG.length && lista.every((x, n) => x.id === `g3-fijo-${n}`);
-  const orig = new Map((base ?? lista).map((x, n) => [x.id, porOrden ? ORDEN_FRLG[n] : x.especie]));
+// v1.32: Esmeralda (español, comprobado en la ROM)
+const ORDEN_E = ['kecleon', 'regirock', 'electrode', 'electrode', 'voltorb', 'voltorb', 'voltorb', 'regice', 'registeel', 'rayquaza', 'kyogre', 'groudon', 'latios', 'latias', 'sudowoodo', 'mew', 'deoxys', 'ho-oh', 'lugia', 'kecleon'];
+export function etiquetar(lista, base = null, juego = 'frlg') {
+  const ORDEN = juego === 'e' ? ORDEN_E : ORDEN_FRLG, LUG = juego === 'e' ? LUGARES_E : LUGARES;
+  const porOrden = lista.length === ORDEN.length && lista.every((x, n) => x.id === `g3-fijo-${n}`);
+  const orig = new Map((base ?? lista).map((x, n) => [x.id, porOrden ? ORDEN[n] : x.especie]));
   const veces = new Map();
   return lista.map(x => {
     const o0 = orig.get(x.id) ?? x.especie, o = /^deoxys/.test(o0) ? 'deoxys' : o0; // Deoxys: el id lleva la forma
     const k = (veces.get(o) ?? 0) + 1; veces.set(o, k);
-    const lugar = LUGARES[o] ? (['snorlax', 'electrode'].includes(o) ? `${LUGARES[o]} n.º ${k}` : LUGARES[o]) : 'combate fijo';
+    const lugar = juego === 'e' && o === 'kecleon' ? KECLEON_E[k - 1] ?? LUG[o]
+      : LUG[o] ? (['snorlax', 'electrode', 'voltorb'].includes(o) ? `${LUG[o]} n.º ${k}` : LUG[o]) : 'combate fijo';
     return { ...x, tipo: EVENTO.has(o) ? 'evento' : 'fijo', lugar, ...(LEGENDARIOS3.has(o) ? { legendario: true } : {}) };
   });
 }
@@ -190,39 +209,42 @@ export function escribirCasino3(d, poner, base, editado, { idx, nombreDe, nombre
 // objeto u16 @40, carta @42, nombre del entrenador @43 (8), sexo @51, brillo @52, especie que piden u16 @56.
 // Los textos de los personajes toman los nombres de esta tabla, así que se actualizan solos.
 const TAM_INT = 60;
-const valido = (d, e, maxEsp) => {
+// v1.32: en Esmeralda el nombre del entrenador ocupa 11 bytes (43-53) y el sexo va en 54; son 4 intercambios
+const FORMA_INT = { frlg: { ot: 8, sexo: 51, min: 6, ini: 0x200000, fin: 0x500000 }, e: { ot: 11, sexo: 54, min: 4, ini: 0x300000, fin: 0x400000 } };
+const valido = (d, e, maxEsp, f) => {
   const sp = u16(d, e + 12), pide = u16(d, e + 56);
-  if (sp < 1 || sp >= maxEsp || pide < 1 || pide >= maxEsp || d[e + 20] > 1 || d[e + 51] > 1) return false;
+  if (sp < 1 || sp >= maxEsp || pide < 1 || pide >= maxEsp || d[e + 20] > 1 || d[e + f.sexo] > 1) return false;
   let fin = -1; for (let k = 0; k < 11; k++) if (d[e + k] === 0xff) { fin = k; break; }
   if (fin < 1) return false;
-  let fo = -1; for (let k = 0; k < 8; k++) if (d[e + 43 + k] === 0xff) { fo = k; break; }
+  let fo = -1; for (let k = 0; k < f.ot; k++) if (d[e + 43 + k] === 0xff) { fo = k; break; }
   return fo >= 1;
 };
-export function localizarIntercambios3(d, maxEsp = 412) {
-  for (let i = 0x200000; i < Math.min(d.length - TAM_INT * 10, 0x500000); i += 4) {
-    let n = 0; while (n < 16 && valido(d, i + n * TAM_INT, maxEsp)) n++;
-    if (n >= 6) return { ini: i, n };
+export function localizarIntercambios3(d, maxEsp = 412, juego = 'frlg') {
+  const f = FORMA_INT[juego] ?? FORMA_INT.frlg;
+  for (let i = f.ini; i < Math.min(d.length - TAM_INT * 10, f.fin); i += 4) {
+    let n = 0; while (n < 16 && valido(d, i + n * TAM_INT, maxEsp, f)) n++;
+    if (n >= f.min) return { ini: i, n, ot: f.ot };
   }
   return null;
 }
-export function leerIntercambios3(d, especie, texto) {
-  const t = localizarIntercambios3(d);
+export function leerIntercambios3(d, especie, texto, juego = 'frlg') {
+  const t = localizarIntercambios3(d, 412, juego);
   if (!t) return [];
   const out = [];
   for (let k = 0; k < t.n; k++) {
-    const e = t.ini + k * TAM_INT, ot = texto ? texto(d, e + 43, 8) : '';
+    const e = t.ini + k * TAM_INT, ot = texto ? texto(d, e + 43, t.ot) : '';
     const x = { id: `g3-int-${k}`, tipo: 'intercambio', especie: especie(u16(d, e + 12)), pide: especie(u16(d, e + 56)), lugar: `intercambio con ${ot || 'un personaje'}` };
     if (x.especie && x.pide) out.push(x);
   }
   return out;
 }
 /** nombreNuevo(id) → bytes del nombre (para el mote, como si no tuviera) */
-export function escribirIntercambios3(d, poner, base, editado, { idx, nombreNuevo }) {
+export function escribirIntercambios3(d, poner, base, editado, { idx, nombreNuevo, juego = 'frlg' }) {
   const cambios = [], no = [];
   const bmap = new Map((base ?? []).map(x => [x.id, x]));
   const ed = (editado ?? []).filter(x => /^g3-int-/.test(x.id) && bmap.has(x.id) && (bmap.get(x.id).especie !== x.especie || bmap.get(x.id).pide !== x.pide));
   if (!ed.length) return { cambios, noAplicados: no };
-  const t = localizarIntercambios3(d);
+  const t = localizarIntercambios3(d, 412, juego);
   if (!t) return { cambios, noAplicados: ['Intercambios: no se encontró la tabla en la ROM.'] };
   for (const x of ed) {
     const o = bmap.get(x.id), k = Number(x.id.slice(7)), e = t.ini + k * TAM_INT;

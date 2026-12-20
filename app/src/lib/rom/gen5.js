@@ -491,8 +491,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // v1.12: tutores de Rojo Fuego / Verde Hoja
   let tut3 = null, tutores3 = -1;
-  if (gba && fam === 'frlg') {
-    try { tutores3 = localizarTutores3(gba.datos, rom.codigo, -1, nMov.length); if (tutores3 > 0) tut3 = leerTutores3(gba.datos, tutores3, mov); } catch { tut3 = null; }
+  if (gba && (fam === 'frlg' || fam === 'e')) { // v1.32: también los 30 de Esmeralda
+    try { tutores3 = localizarTutores3(gba.datos, rom.codigo, -1, nMov.length); if (tutores3 > 0) tut3 = leerTutores3(gba.datos, tutores3, mov, rom.codigo); } catch { tut3 = null; }
     if (!tut3) avisos.push('No se encontraron los tutores de movimientos.');
   }
 
@@ -755,14 +755,14 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // ---- Combates fijos de Rojo Fuego / Verde Hoja (v1.10)
   let encuentros3 = null;
-  if (gba && fam === 'frlg') {
-    try { const r = leerEncuentros3(gba.datos, esp); if (r.length) encuentros3 = etiquetarEnc3(r); } catch { avisos.push('No se pudieron leer los combates fijos.'); }
-    try {
+  if (gba && (fam === 'frlg' || fam === 'e')) { // v1.32: también Esmeralda (sin premios Pokémon en su Casino)
+    try { const r = leerEncuentros3(gba.datos, esp); if (r.length) encuentros3 = etiquetarEnc3(r, null, fam); } catch { avisos.push('No se pudieron leer los combates fijos.'); }
+    if (fam === 'frlg') try {
       const ne = gba.o.nombresEsp, nombreDe = i => { const r = []; for (let k = 0; k < 11 && gba.datos[ne + i * 11 + k] !== 0xff; k++) r.push(gba.datos[ne + i * 11 + k]); return r.length ? r : null; };
       const c = ne >= 0 ? leerCasino3(gba.datos, esp, nombreDe) : [];
       if (c.length) encuentros3 = [...(encuentros3 ?? []), ...c];
     } catch { avisos.push('No se pudieron leer los premios del Casino.'); }
-    try { const t = leerIntercambios3(gba.datos, esp, texto3); if (t.length) encuentros3 = [...(encuentros3 ?? []), ...t]; } catch { avisos.push('No se pudieron leer los intercambios.'); }
+    try { const t = leerIntercambios3(gba.datos, esp, texto3, fam); if (t.length) encuentros3 = [...(encuentros3 ?? []), ...t]; } catch { avisos.push('No se pudieron leer los intercambios.'); }
   }
 
   // ---- Objetos del suelo y tiendas de Rojo Fuego y Esmeralda (v1.03)
@@ -780,7 +780,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   avisos.push('Naturalezas tomadas del juego oficial (no cambian en los hacks).');
   if (fam === 'b2w2') avisos.push('Los movimientos de los tutores de Negro 2/Blanco 2 aún no se leen de la ROM.');
   if (F.gen === 4) avisos.push('4.ª generación: los efectos secundarios de los movimientos se toman del juego oficial; los tutores aún no se leen de la ROM.');
-  if (F.gen === 3) avisos.push('3.ª generación: los efectos secundarios y las descripciones de movimientos y habilidades se toman del juego oficial; los tutores aún no se leen de la ROM.');
+  if (F.gen === 3) avisos.push(`3.ª generación: los efectos secundarios y las descripciones de movimientos y habilidades se toman del juego oficial${tut3 ? '' : '; los tutores aún no se leen de la ROM'}.`);
   const nuevos = { especies: especies.filter(e => e.nuevo_hack && !e.forma_de).length, movimientos: movimientos.filter(m => m.nuevo_hack).length, habilidades: habilidades.filter(h => h.nuevo_hack).length };
 
   // v1.14: mejoras del juego de un hack hecho por Fragua (Rojo Fuego / Verde Hoja)

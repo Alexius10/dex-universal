@@ -403,18 +403,18 @@ export function escribirGen5(buffer, base, editado) {
   }
 
   // ---- Tutores de Rojo Fuego / Verde Hoja (v1.12)
-  if (g3 && base.manifiesto.juego_base === 'frlg' && (base.tutores ?? []).length) {
+  if (g3 && ['frlg', 'e'].includes(base.manifiesto.juego_base) && (base.tutores ?? []).length) { // v1.32: Esmeralda
     const tut = e => (e.aprendizaje?.tutor ?? []).join();
     const bE = new Map(base.especies.map(e => [e.id, e]));
     if (!igual(editado.tutores ?? [], base.tutores) || editado.especies.some(e => bE.has(e.id) && tut(e) !== tut(bE.get(e.id)))) {
       const o = localizarTutores3(A.datos, base.manifiesto.codigo_juego, base.manifiesto.lectura?.tutores3 ?? -1);
       if (o < 0) noAplicados.push('Tutores: no se encontró su tabla en la ROM.');
-      else { const r = escribirTutores3(A.datos, A.poner, o, base, editado, { idxMov: id => iMov.get(id), idxEsp: id => iEsp.get(id) }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
+      else { const r = escribirTutores3(A.datos, A.poner, o, base, editado, { idxMov: id => iMov.get(id), idxEsp: id => iEsp.get(id), codigo: base.manifiesto.codigo_juego }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
     }
   }
 
   // ---- Combates fijos de Rojo Fuego / Verde Hoja (v1.10)
-  if (g3 && base.manifiesto.juego_base === 'frlg' && !igual(editado.encuentros ?? [], base.encuentros ?? [])) {
+  if (g3 && ['frlg', 'e'].includes(base.manifiesto.juego_base) && !igual(editado.encuentros ?? [], base.encuentros ?? [])) { // v1.32: Esmeralda
     const r = escribirEncuentros3(A.datos, base.encuentros, editado.encuentros, id => iEsp.get(id), A.poner);
     cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     const espN = new Map((editado.especies ?? []).map(e => [e.id, e]));
@@ -425,7 +425,7 @@ export function escribirGen5(buffer, base, editado) {
     });
     cambios.push(...c.cambios); noAplicados.push(...c.noAplicados);
     const t = escribirIntercambios3(A.datos, A.poner, base.encuentros, editado.encuentros, {
-      idx: id => iEsp.get(id),
+      idx: id => iEsp.get(id), juego: base.manifiesto.juego_base,
       nombreNuevo: id => { const e = espN.get(id), o = (base.especies ?? []).find(x => x.id === id); return e && o && e.nombre !== o.nombre ? codificarTexto3(e.nombre) : nombre3De(iEsp.get(id)) ?? codificarTexto3(id.toUpperCase()); },
     });
     cambios.push(...t.cambios); noAplicados.push(...t.noAplicados);
