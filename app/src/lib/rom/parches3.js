@@ -11,7 +11,12 @@ import { leerRecordador3, escribirRecordador3, RECORDADOR } from './recordador3.
 
 // Misti-ticket (Roca Ombligo: Lugia y Ho-Oh) y Ori-ticket (Isla Origen: Deoxys), con las banderas que pone el
 // evento de regalo misterioso del juego (FLAG_ENABLE_SHIP_NAVEL_ROCK / BIRTH_ISLAND)
-const TICKETS = { objetos: [[0x172, 1], [0x173, 1]], banderas: [0x84a, 0x84b] };
+const TICKETS_FR = { objetos: [[0x172, 1], [0x173, 1]], banderas: [0x84a, 0x84b] };
+// v1.33: Esmeralda: Ticket Eón (Isla del Sur), Misti-ticket (Roca Ombligo), Ori-ticket (Isla Origen) y Mapa Viejo (Isla
+// Suprema), con FLAG_ENABLE_SHIP_SOUTHERN_ISLAND / NAVEL_ROCK / BIRTH_ISLAND / FARAWAY_ISLAND
+const TICKETS_E = { objetos: [[0x113, 1], [0x172, 1], [0x173, 1], [0x178, 1]], banderas: [0x8b3, 0x8e0, 0x8d5, 0x8d6] };
+/** 'e' si el bolsillo de los objetos clave es el 5 (Esmeralda); 'frlg' si es el 2 */
+export const juegoDeTabla = (d, T) => (T > 0 && d[T + 0x105 * 44 + 26] === 5 ? 'e' : 'frlg');
 
 // ---- Parches pequeños (v1.15), localizados por patrón; cada uno devuelve [offset, bytes] por sitio o null
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
@@ -26,11 +31,16 @@ const P_TEXTO = [0x11, 0x7d, 0x08, 0x20, 0x40, 0x42, 0x08, 0x40, null, 0x21, 0x0
 const texto3 = d => { const r = buscar(d, P_TEXTO, 0, 0x200000); return r.length === 1 ? r[0] + 8 : -1; };
 // MT reutilizables: tras enseñar, «si objeto ≤ 0x152 (última MT) RemoveBagItem(objeto, 1)»: el bhi pasa a b (2 sitios)
 const P_MT = [0xa9, 0x20, 0x40, 0x00, 0x81, 0x42, null, null, 0x08, 0x1c, 0x01, 0x21];
-const mt3 = d => buscar(d, P_MT, 0, 0x200000).filter(i => d[i + 7] === 0xd8 || d[i + 7] === 0xe0).map(i => i + 7);
+// v1.33: Esmeralda tiene un solo sitio y con otro registro (cmp r4,r0; adds r0,r4). En Rojo Fuego hay también un sitio
+// así (0x125DF0, otra función) que no se toca: solo se busca la forma de Esmeralda si no está la de Rojo Fuego.
+const P_MT_E = [0xa9, 0x20, 0x40, 0x00, 0x84, 0x42, null, null, 0x20, 0x1c, 0x01, 0x21];
+const mt3 = d => { const f = P => buscar(d, P, 0, 0x200000).filter(i => d[i + 7] === 0xd8 || d[i + 7] === 0xe0).map(i => i + 7); const r = f(P_MT); return r.length ? r : f(P_MT_E); };
 // Obediencia: IsMonDisobedient (la que mira las medallas 0x827, 0x821, 0x823, 0x825) → «return 0»
 const P_OBED = [0x27, 0x08, 0, 0, 0x21, 0x08, 0, 0, 0x23, 0x08, 0, 0, 0x25, 0x08, 0, 0];
+const P_OBED_E = [0x6e, 0x08, 0, 0, 0x68, 0x08, 0, 0, 0x6a, 0x08, 0, 0, 0x6c, 0x08, 0, 0]; // v1.33: medallas de Esmeralda
 function obediencia3(d) {
-  const pools = buscar(d, P_OBED, 0, 0x200000);
+  let pools = buscar(d, P_OBED, 0, 0x200000);
+  if (!pools.length) pools = buscar(d, P_OBED_E, 0, 0x200000);
   if (pools.length !== 1) return -1;
   const p = pools[0];
   for (let k = p - 2; k > p - 0x400; k -= 2) {
@@ -76,7 +86,9 @@ function caramelo3(d) {
 // Correr en interiores: la comprobación «¿el mapa permite correr?» (ldrb r1,[gMapHeader,#0x19]; movs r0,#2; ands; cmp;
 // beq → no se puede) pasa a nop; sigue la de las baldosas (escaleras, hierba alta…), como en el juego original.
 const P_CORRER = [0x41, 0x7e, 0x02, 0x20, 0x08, 0x40, 0x00, 0x28, null, null];
-const correr3 = d => { const r = buscar(d, P_CORRER, 0x40000, 0x200000).filter(i => d[i + 9] === 0xd0 || (d[i + 8] === 0xc0 && d[i + 9] === 0x46)); return r.length === 1 ? r[0] + 8 : -1; };
+// v1.33: Esmeralda: allowRunning es el bit 2 del byte 0x1A de la cabecera del mapa (ldrb r1,[r0,#0x1a]; movs r0,#4)
+const P_CORRER_E = [0x81, 0x7e, 0x04, 0x20, 0x08, 0x40, 0x00, 0x28, null, null];
+const correr3 = d => { for (const P of [P_CORRER, P_CORRER_E]) { const r = buscar(d, P, 0x40000, 0x200000).filter(i => d[i + 9] === 0xd0 || (d[i + 8] === 0xc0 && d[i + 9] === 0x46)); if (r.length === 1) return r[0] + 8; } return -1; };
 
 /** Regla a partir de la ROM (hack hecho por Fragua) o null */
 export function leerParches3(d, tablaObjetos = -1) {
@@ -92,8 +104,9 @@ export function leerParches3(d, tablaObjetos = -1) {
   const m3 = mt3(d); if (m3.length && m3.every(o => d[o] === 0xe0)) r.mt = true;
   const ob = obediencia3(d); if (ob >= 0 && d[ob] === 0x00 && d[ob + 1] === 0x20 && d[ob + 2] === 0x70 && d[ob + 3] === 0x47) r.obediencia = true;
   const m = leerMochila3(d);
+  const TK = juegoDeTabla(d, tablaObjetos) === 'e' ? TICKETS_E : TICKETS_FR;
   const ca = caramelo3(d); if (ca >= 0 && u16(d, ca) === 0x46c0) r.caramelo = true;
-  if (m && TICKETS.objetos.every(([i]) => m.objetos.some(([j]) => j === i)) && TICKETS.banderas.every(b => m.banderas.includes(b))) r.tickets = true;
+  if (m && TK.objetos.every(([i]) => m.objetos.some(([j]) => j === i)) && TK.banderas.every(b => m.banderas.includes(b))) r.tickets = true;
   return Object.keys(r).length ? r : null;
 }
 
@@ -103,7 +116,8 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
   if (a === b) return [];
   const objetos = [], banderas = [], hechos = [];
   const cambia = k => !!regla?.[k] !== !!reglaBase?.[k];
-  if (regla?.tickets && !reglaBase?.tickets) { objetos.push(...TICKETS.objetos); banderas.push(...TICKETS.banderas); hechos.push('Tickets de evento en la mochila (Misti-ticket y Ori-ticket)'); }
+  const esE = juegoDeTabla(d, tablaObjetos) === 'e', TICKETS = esE ? TICKETS_E : TICKETS_FR;
+  if (regla?.tickets && !reglaBase?.tickets) { objetos.push(...TICKETS.objetos); banderas.push(...TICKETS.banderas); hechos.push(esE ? 'Tickets de evento en la mochila (Ticket Eón, Misti-ticket, Ori-ticket y Mapa Viejo)' : 'Tickets de evento en la mochila (Misti-ticket y Ori-ticket)'); }
   if (regla?.caramelo && !reglaBase?.caramelo) objetos.push([0x44, 1]); // un Caramelo Raro en la mochila al empezar
   if (regla?.repelente && !reglaBase?.repelente) objetos.push([REPEL, 1]);
   if (regla?.botiquin && !reglaBase?.botiquin) objetos.push([BOTIQUIN, 1]);
@@ -155,7 +169,7 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
     poner(t, [regla?.texto ? 0x02 : 0x01]); if (regla?.texto) hechos.push('Texto rápido');
   }
   if (cambia('mt')) {
-    const m = mt3(d); if (m.length !== 2) throw new Error('no se encontró dónde se gastan las MT');
+    const m = mt3(d); if (m.length !== (esE ? 1 : 2)) throw new Error('no se encontró dónde se gastan las MT');
     for (const o of m) poner(o, [regla?.mt ? 0xe0 : 0xd8]); if (regla?.mt) hechos.push('MT reutilizables');
   }
   if (cambia('obediencia')) {

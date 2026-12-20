@@ -9,7 +9,7 @@
   import { crearCodigo, leerCodigo, claveJuego } from '../lib/codigoRapido.js';
   let { ix, ed, hack, importados, irA } = $props();
 
-  const esCristal = hack.base.manifiesto.juego_base === 'cristal', esFRLG = hack.base.manifiesto.juego_base === 'frlg';
+  const esCristal = hack.base.manifiesto.juego_base === 'cristal', esFRLG = ['frlg', 'e'].includes(hack.base.manifiesto.juego_base), esE = hack.base.manifiesto.juego_base === 'e'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
   let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles'].map(k => [k, ['tickets', 'dobles'].includes(k) ? esFRLG : esCristal || esFRLG])) });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
@@ -134,8 +134,8 @@
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.repelente} /><span>Repelente infinito<small class="exp">Objeto clave que se activa y se quita a voluntad.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.botiquin} /><span>Botiquín<small class="exp">Un objeto que cura a todo el equipo fuera de combate, sin gastarse.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.recordador} /><span>Recordador de movimientos<small class="exp">Un objeto para recordar movimientos olvidados, gratis y en cualquier sitio.</small></span></label>
-    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.tickets} /><span>Tickets de evento<small class="exp">Ticket Misterioso y Ticket Aurora en la mochila desde el principio.</small></span></label>
-    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mo} /><span>MO sin enseñarlas<small class="exp">Corte, Surf, Fuerza, Golpe Roca y Cascada con solo tener la MO. Vuelo y Destello, no.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.tickets} /><span>Tickets de evento<small class="exp">{esE ? 'Ticket Eón, Misti-ticket, Ori-ticket y Mapa Viejo' : 'Misti-ticket y Ori-ticket'} en la mochila desde el principio.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mo} /><span>MO sin enseñarlas<small class="exp">Corte, Surf, Fuerza, Golpe Roca{esE ? ', Cascada y Buceo' : ' y Cascada'} con solo tener la MO. Vuelo y Destello, no.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.correr} /><span>Correr en interiores<small class="exp">Con las Deportivas también se corre dentro de edificios y cuevas.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mt} /><span>MT reutilizables<small class="exp">Enseñar una MT no la gasta.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.texto} /><span>Texto rápido por defecto<small class="exp">Las partidas nuevas empiezan con el texto en Rápido.</small></span></label>

@@ -2,7 +2,7 @@
 // 4.ª: HeartGold/SoulSilver. 5.ª: Negro/Blanco, Negro 2/Blanco 2.
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
-import { calcularHitos } from '../nivelmax.js';
+import { calcularHitos, capsDeRom } from '../nivelmax.js';
 import { leerRegalos3 } from './regalos3.js';
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
 import { leerParches3 } from './parches3.js';
@@ -387,7 +387,9 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   } else if (nHab.length > 256) avisos.push(`Este hack tiene ${nHab.length - 1} habilidades: las que pasan de la 255 pueden salir mal.`);
 
   // ---- tipos y tabla de tipos
-  const tipos = nTip.map((t, i) => ({ id: tipo(i), nombre: t || tipo(i) }));
+  // v1.33: en Esmeralda cada tipo lleva su categoría (regla de la 3.ª gen), para la división física/especial
+  const ESP_G3 = new Set(['fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark']);
+  const tipos = nTip.map((t, i) => ({ id: tipo(i), nombre: t || tipo(i), ...(fam === 'e' ? { categoria: ESP_G3.has(tipo(i)) ? 'especial' : 'fisico' } : {}) }));
   let tabla_tipos = {};
   const tablaRom = F.gen <= 4 ? null : await buscarTablaTipos(rom, tipos.length).catch(() => null);
   const tabla4 = F.gen <= 4 ? await buscarTablaTipos4(rom, tipos.length).catch(() => null) : null;
@@ -785,12 +787,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // v1.14: mejoras del juego de un hack hecho por Fragua (Rojo Fuego / Verde Hoja)
   let parches3 = null;
-  if (gba && fam === 'frlg') { try { parches3 = leerParches3(gba.datos, gba.o.objetos); } catch { parches3 = null; } }
+  if (gba && (fam === 'frlg' || fam === 'e')) { try { parches3 = leerParches3(gba.datos, gba.o.objetos); } catch { parches3 = null; } } // v1.33: Esmeralda
   // v1.29: coste del Recordador: el índice del objeto pasa a su id
   if (parches3?.recordador?.tipo === 'objeto') { const k = parches3.recordador.objetoIdx, id = idObjArr[k]?.id ?? mapa.objetos?.[k]; parches3.recordador = id ? { tipo: 'objeto', objeto: id } : { tipo: 'gratis' }; }
   // v1.24: división física/especial puesta por Fragua: la categoría sale del byte 10 de cada movimiento
   let division3 = false;
-  if (gba && fam === 'frlg') {
+  if (gba && (fam === 'frlg' || fam === 'e')) { // v1.33: Esmeralda
     try {
       const nM = movs.length, cats = leerCategorias3(gba.datos, gba.o.movs, nM);
       if (cats) {
@@ -803,8 +805,9 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   }
   // v1.23: topes leídos del límite de nivel: si coinciden con los automáticos (equipos de esta ROM), modo automático
   if (parches3?.leidos) {
-    const { caps, final } = parches3.leidos; delete parches3.leidos;
-    const auto = calcularHitos({ entrenadores }, {}, 'frlg');
+    const { caps: caps0, final } = parches3.leidos; delete parches3.leidos;
+    const auto = calcularHitos({ entrenadores }, {}, fam);
+    const caps = capsDeRom(caps0, auto.hitos) ?? caps0; // v1.33: los hitos partidos (rival de Esmeralda) ocupan dos entradas
     if (caps.length === auto.hitos.length && caps.every((c, k) => c === auto.hitos[k].tope) && final === auto.final.tope) parches3.topes = {};
     else { parches3.topes = Object.fromEntries(auto.hitos.map((h, k) => [h.id, caps[k] ?? h.tope])); parches3.final = final; }
   }

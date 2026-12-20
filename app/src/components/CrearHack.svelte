@@ -66,8 +66,8 @@
 
   // Versión del lector de ROMs: un juego leído con una versión anterior se puede volver a leer para tener
   // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30, objetos y tiendas desde v0.33, probabilidad de efectos desde v0.34, regalos desde v0.35, más espacio para entrenadores desde v0.37). Los cambios del hack no se tocan.
-  const LECTOR = 21; // 21: combates fijos, intercambios y tutores de Esmeralda (v1.32); 20: iniciales de Esmeralda sin objeto (v1.30); 19: jefes de Esmeralda por número de entrenador (v1.30); 18: ciclos de huevo en 3.ª-5.ª gen (v1.28); 17: tutores de Rojo Fuego/Verde Hoja y posiciones de Verde Hoja (v1.12); 16: premios del Casino e intercambios de Rojo Fuego/Verde Hoja (v1.11); 15: combates fijos de Rojo Fuego/Verde Hoja (v1.10); 14: IA y objetos de curación de los entrenadores y probabilidad de efectos en 3.ª gen (v1.06); 13: objetos y tiendas de 3.ª gen (v1.03); 12: iniciales y regalos de Rojo Fuego (v0.99); 8: ciclos de huevo (v0.49); 9: Pokémon salvajes de 3.ª gen (v0.79); 10: clases y jefes de 3.ª gen (v0.80); 11: encuentros fijos de Cristal (v0.85)
-  const RELEER = { cristal: 11, frlg: 18, e: 21 }; // versión del lector mínima con todos los datos de cada juego
+  const LECTOR = 22; // 22: mejoras del juego, división y categoría de los tipos de Esmeralda (v1.33); 21: combates fijos, intercambios y tutores de Esmeralda (v1.32); 20: iniciales de Esmeralda sin objeto (v1.30); 19: jefes de Esmeralda por número de entrenador (v1.30); 18: ciclos de huevo en 3.ª-5.ª gen (v1.28); 17: tutores de Rojo Fuego/Verde Hoja y posiciones de Verde Hoja (v1.12); 16: premios del Casino e intercambios de Rojo Fuego/Verde Hoja (v1.11); 15: combates fijos de Rojo Fuego/Verde Hoja (v1.10); 14: IA y objetos de curación de los entrenadores y probabilidad de efectos en 3.ª gen (v1.06); 13: objetos y tiendas de 3.ª gen (v1.03); 12: iniciales y regalos de Rojo Fuego (v0.99); 8: ciclos de huevo (v0.49); 9: Pokémon salvajes de 3.ª gen (v0.79); 10: clases y jefes de 3.ª gen (v0.80); 11: encuentros fijos de Cristal (v0.85)
+  const RELEER = { cristal: 11, frlg: 18, e: 22 }; // versión del lector mínima con todos los datos de cada juego
   const desactualizado = $derived(!!hack && RELEER[hack.base.manifiesto.juego_base] != null && (hack.base.manifiesto.lectura?.lector ?? 1) < RELEER[hack.base.manifiesto.juego_base]);
   let intentadoAct = null;
   async function actualizarBase(file, crcConocido = null) {
@@ -176,6 +176,7 @@
   }
   // ---- Entrenadores: tipo de combate
   const GBA = ['frlg', 'e'];
+  const nMejoras3 = pg => Object.keys(pg ?? {}).filter(k => !['topes', 'final'].includes(k) && pg[k]).length;
   const TODOS = [['individual', 'Individual'], ['doble', 'Doble'], ['triple', 'Triple'], ['rotatorio', 'Rotatorio']];
   // En 4.ª generación solo hay combates individuales y dobles
   const COMBATES = $derived(['hgss', 'pt', ...GBA].includes(hack?.base.manifiesto.juego_base) ? TODOS.slice(0, 2) : TODOS);
@@ -381,7 +382,7 @@
     ...((ix.p.encuentros ?? []).some(x => x.tipo !== 'concurso') ? [{ k: 'encuentros', t: (ix.p.encuentros ?? []).some(x => x.tipo === 'casino' || x.tipo === 'concurso') ? 'Combates fijos y premios' : 'Combates fijos e intercambios', d: `${(ix.p.encuentros ?? []).filter(x => x.tipo !== 'concurso').length} Pokémon`, c: nSec('encuentros') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
-    ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: ['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) ? 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' : 'Lo principal en una pantalla: aleatorio y dificultad' }] : []),
+    ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: ['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' : 'Lo principal en una pantalla: aleatorio y dificultad' }] : []),
     ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Equipos de líderes, rival y Alto Mando, en orden' }] : []),
     ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Qué hay en cada sitio: Pokémon, entrenadores, objetos y tiendas' }] : []),
     ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué Pokémon se pueden conseguir y dónde' }] : []),
@@ -389,11 +390,11 @@
     { k: 'bloque', t: 'En bloque', d: 'Cambia algo de todos los Pokémon a la vez: captura, huevos, niveles' },
     ...((ix.p.movimientos ?? []).length ? [{ k: 'actualizar', t: 'Regulación actual', d: 'Movimientos y Pokémon con los datos de los juegos nuevos' }] : []),
     ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'aleatorio', t: 'Aleatorio', d: (ix.p.regalos ?? []).length ? 'Cambia al azar salvajes, entrenadores e iniciales' : 'Cambia al azar salvajes, entrenadores y movimientos' }] : []),
-    ...(['cristal', 'frlg'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activado: cada ataque es físico o especial por sí mismo' : 'Que cada ataque sea físico o especial por sí mismo, no por su tipo' }] : []),
+    ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activado: cada ataque es físico o especial por sí mismo' : 'Que cada ataque sea físico o especial por sí mismo, no por su tipo' }] : []),
     ...((sinCombate && espacioEnt) || ['frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Quita los Revivir del mapa y da Poké Balls pronto' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Cómo evoluciona cada uno; quita las de intercambio' },
-    ...(hack.base.manifiesto.juego_base === 'frlg' ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = Object.keys(ix.reglas.parches_gba ?? {}).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: Object.keys(ix.reglas.parches_gba ?? {}).length }] : []),
+    ...(['frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = nMejoras3(ix.reglas.parches_gba); return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: nMejoras3(ix.reglas.parches_gba) }] : []), // v1.33: Esmeralda; topes/final no cuentan
     ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo, pc.recordador].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
     ...(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'sustituir', t: 'Sustituir', d: 'Cambia un Pokémon o un movimiento por otro en todo el juego' }] : []),
   ] : []);

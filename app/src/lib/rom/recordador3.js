@@ -44,14 +44,18 @@ function setupScript(d, t) {
   return c.length === 1 ? c[0] : -1;
 }
 /** Especiales del tutor de movimientos: elegir Pokémon, contar movimientos, enseñar */
+// v1.33: Esmeralda (Villa Raíz): «compare 0x8004, 0xFF; goto_if eq» en lugar de «compare 0x8004, 6; goto_if ge»
 function especialesTutor(d) {
-  const P = [0x27, 0x21, 0x04, 0x80, 0x06, 0x00, 0x06, 0x04];
-  for (let o = 0x100000; o < 0x400000; o++) {
-    if (d[o] !== 0x25 || !P.every((b, k) => d[o + 3 + k] === b) || d[o + 15] !== 0x25) continue;
-    if (!(d[o + 18] === 0x21 && d[o + 19] === 0x0d && d[o + 20] === 0x80)) continue;
-    for (let k = o + 20; k < o + 0x60; k++) {
-      if (d[k] === 0x25 && d[k + 3] === 0x27 && d[k + 4] === 0x21 && d[k + 5] === 0x04 && d[k + 6] === 0x80 && d[k + 7] === 0 && d[k + 8] === 0)
-        return { elegir: u16(d, o + 1), contar: u16(d, o + 16), ensenar: u16(d, k + 1) };
+  const FORMAS = [[0x06, 0x00, 0x06, 0x04], [0xff, 0x00, 0x06, 0x01]];
+  for (const F of FORMAS) {
+    const P = [0x27, 0x21, 0x04, 0x80, ...F];
+    for (let o = 0x100000; o < Math.min(d.length, 0x400000); o++) {
+      if (d[o] !== 0x25 || !P.every((b, k) => d[o + 3 + k] === b) || d[o + 15] !== 0x25) continue;
+      if (!(d[o + 18] === 0x21 && d[o + 19] === 0x0d && d[o + 20] === 0x80)) continue;
+      for (let k = o + 20; k < o + 0x60; k++) {
+        if (d[k] === 0x25 && d[k + 3] === 0x27 && d[k + 4] === 0x21 && d[k + 5] === 0x04 && d[k + 6] === 0x80 && d[k + 7] === 0 && d[k + 8] === 0)
+          return { elegir: u16(d, o + 1), contar: u16(d, o + 16), ensenar: u16(d, k + 1), nada: F };
+      }
     }
   }
   return null;
@@ -81,7 +85,7 @@ function construirScript(es, coste, codificar, base) {
   pon(0x69);
   if (tipo === 'dinero') pon(0x92, ...w32(cant), 0x00, 0x21, 0x0d, 0x80, 0x00, 0x00, 0x06, 0x01, { r: 'NOPAGO' }); // checkmoney
   if (tipo === 'objeto') pon(0x47, ...w16(obj), 0x01, 0x00, 0x21, 0x0d, 0x80, 0x00, 0x00, 0x06, 0x01, { r: 'NOPAGO' }); // checkitem
-  pon({ l: 'L' }, 0x25, ...w16(es.elegir), 0x27, 0x21, 0x04, 0x80, 0x06, 0x00, 0x06, 0x04, { r: 'FIN' });
+  pon({ l: 'L' }, 0x25, ...w16(es.elegir), 0x27, 0x21, 0x04, 0x80, ...(es.nada ?? [0x06, 0x00, 0x06, 0x04]), { r: 'FIN' });
   pon(0x25, ...w16(es.contar), 0x21, 0x0d, 0x80, 0x01, 0x00, 0x06, 0x01, { r: 'HUEVO' });
   pon(0x21, 0x05, 0x80, 0x00, 0x00, 0x06, 0x01, { r: 'NADA' });
   pon(0x25, ...w16(es.ensenar), 0x27, 0x21, 0x04, 0x80, 0x00, 0x00, 0x06, 0x01, { r: 'L' });
@@ -101,7 +105,7 @@ function construirScript(es, coste, codificar, base) {
 /** null si no lo lleva; si no, el coste: { tipo: 'gratis' | 'dinero', cantidad | 'objeto', objetoIdx } */
 export function leerRecordador3(d, T) {
   const e = T + RECORDADOR * 44;
-  if (!(NOMBRE.every((b, k) => d[e + k] === b) && d[e + 26] === 2)) return null;
+  if (!(NOMBRE.every((b, k) => d[e + k] === b) && (d[e + 26] === 2 || d[e + 26] === 5))) return null;
   const q = (u32(d, e + 28) & ~1) - PTR, s = u32(d, q + L_SCRIPT) - PTR;
   if (s <= 0 || s >= d.length) return { tipo: 'gratis' };
   if (d[s + 1] === 0x92) return { tipo: 'dinero', cantidad: u32(d, s + 2) };
@@ -139,14 +143,14 @@ export function escribirRecordador3(d, poner, reservar, T, codificar, coste = { 
   poner(q, [...cod, ...lits.flatMap(w32), ...construirScript(es, coste, codificar, s), ...desc]);
   // Datos del objeto: nombre, id, precio 0, descripción, importancia 1, bolsillo clave, tipo 2 (como el BUSCAOBJETOS)
   poner(e, [...NOMBRE, 0xff, ...Array(14 - NOMBRE.length - 1).fill(0)]);
-  poner(e + 14, [RECORDADOR, 0, 0, 0, 0, 0]); poner(e + 20, w32(de + PTR)); poner(e + 24, [1, 0, 2, 2]);
+  poner(e + 14, [RECORDADOR, 0, 0, 0, 0, 0]); poner(e + 20, w32(de + PTR)); poner(e + 24, [1, 0, d[T + BUSCAOBJETOS * 44 + 26] === 5 ? 5 : 2, 2]); // v1.33: bolsillo clave (5 en Esmeralda)
   poner(e + 28, w32(q + PTR + 1));
   const ic = iconos(d);
   if (ic > 0) poner(ic + RECORDADOR * 8, [...d.slice(ic + POKE_TELE * 8, ic + POKE_TELE * 8 + 8)]);
 }
 
 function iconos(d) {
-  for (let i = 0x300000; i < Math.min(d.length, 0x500000); i += 4) {
+  for (let i = 0x300000; i < Math.min(d.length, 0x800000); i += 4) { // v1.33: Esmeralda más allá
     let n = 0; while (n < 900) { const v = u32(d, i + 4 * n); if (v >= PTR && v < PTR + 0x1000000 && !(v & 3)) n++; else break; }
     if (n >= 700 && n <= 800) return i;
     i += 4 * n;

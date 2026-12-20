@@ -104,8 +104,9 @@ export function resumenJefes(p, variante = 1) {
   if (esFR(p)) {
     // v1.29: tope del límite de nivel de Rojo Fuego / Verde Hoja: el del hito de ese combate; los líderes por su orden de nivel
     const pg = p.reglas?.parches_gba;
-    const hf = pg?.limite && p.manifiesto?.juego_base === 'frlg' ? calcularHitos(p, pg, 'frlg') : null;
-    const lideres = [414, 415, 416, 417, 418, 420, 419, 350].map(f);
+    const jb = p.manifiesto?.juego_base;
+    const hf = pg?.limite ? calcularHitos(p, pg, jb) : null; // v1.33: también Esmeralda (sus líderes van en orden fijo y tienen su hito)
+    const lideres = jb === 'e' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
     const topeFR = id => {
       if (!hf) return null;
       const h = hf.hitos.find(x => x.ents?.includes(id)) ?? (lideres.includes(id) ? hf.hitos.find(x => x.id === `med${rango(lideres, id) + 1}`) : null);

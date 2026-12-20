@@ -10,9 +10,10 @@ import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 
 import { escribirRegalos3 } from './regalos3.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirParches3 } from './parches3.js';
+import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3 } from './nivel3.js';
 import { escribirCategorias3, leerCategorias3 } from './categorias3.js';
-import { calcularHitos } from '../nivelmax.js';
+import { calcularHitos, hitosParaRom } from '../nivelmax.js';
 import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
 import { escribirGB } from './gb.js';
@@ -203,7 +204,9 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- Movimientos
   // v1.24: división física/especial en Rojo Fuego / Verde Hoja (byte 10 de cada movimiento: 0 físico, 10 especial)
-  const divisionG3 = g3 && base.manifiesto.juego_base === 'frlg' && editado.reglas?.categoria_dano === 'por_movimiento';
+  const divisionG3 = g3 && ['frlg', 'e'].includes(base.manifiesto.juego_base) && editado.reglas?.categoria_dano === 'por_movimiento'; // v1.33: Esmeralda
+  // Sin categoría en el tipo (paquetes de Rojo Fuego leídos de la ROM) un movimiento sin categoría fija cuenta como físico,
+  // igual que en la pantalla Físico/Especial (así quedaron los hacks ya hechos). v1.33: Esmeralda trae la categoría en cada tipo.
   const catTipoG3 = new Map((base.tipos ?? []).map(t => [t.id, t.categoria]));
   const pseudoG3 = m => ((m.categoria === 'fisico' || m.categoria === 'especial' ? m.categoria : catTipoG3.get(m.tipo)) === 'especial' ? 10 : 0);
   for (const m of editado.movimientos) {
@@ -380,25 +383,28 @@ export function escribirGen5(buffer, base, editado) {
       escribirCategorias3(A.datos, A.poner, A.reservar, M, nM, ps);
       if (!antes) cambios.push(`División física/especial: ${editado.movimientos.filter(m => m.categoria !== 'estado' && pseudoG3(m) === 10).length} movimientos especiales, el resto físicos (cálculo de daño, objetos que potencian un tipo, Contraataque y Manto Espejo)`);
     } catch (err) { noAplicados.push(`División física/especial: ${err.message}.`); }
-  } else if (g3 && editado.reglas?.categoria_dano === 'por_movimiento' && base.reglas?.categoria_dano !== 'por_movimiento') noAplicados.push('División física/especial: en la 3.ª generación solo se puede añadir en Rojo Fuego y Verde Hoja.');
+  } else if (g3 && editado.reglas?.categoria_dano === 'por_movimiento' && base.reglas?.categoria_dano !== 'por_movimiento') noAplicados.push('División física/especial: en la 3.ª generación solo se puede añadir en Rojo Fuego, Verde Hoja y Esmeralda.');
 
   // ---- Mejoras del juego de Rojo Fuego / Verde Hoja (v1.14)
   // v1.23: el límite de nivel va aparte (sus topes dependen de los equipos y se reescriben siempre que esté activo)
   const sinLimite = r => { if (!r) return null; const { limite, topes, final, ...x } = r; return Object.keys(x).length ? x : null; };
-  if (g3 && base.manifiesto.juego_base === 'frlg' && !igual(sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba))) {
+  const jg3 = base.manifiesto.juego_base, conMejoras3 = jg3 === 'frlg' || jg3 === 'e'; // v1.33: también Esmeralda
+  // v1.33: el parche de dobles de v1.22 tapaba código al que el juego puede saltar: se arregla en cualquier hack que lo lleve
+  if (g3 && conMejoras3) { try { if (localizarDobles3(A.datos)?.antigua) { escribirDobles3(A.datos, A.poner, A.reservar); cambios.push('Combates dobles solo con 2 Pokémon: arreglado el parche de versiones anteriores de Fragua'); } } catch (err) { noAplicados.push(`Combates dobles: ${err.message}.`); } }
+  if (g3 && conMejoras3 && !igual(sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba))) {
     try { cambios.push(...escribirParches3(A.datos, A.poner, A.reservar, sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba), G3.o.objetos, id => iObj.get(id) ?? null)); }
     catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
   }
-  if (g3 && base.manifiesto.juego_base === 'frlg' && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) {
+  if (g3 && conMejoras3 && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) {
     const pg = editado.reglas?.parches_gba ?? {};
     if (base.reglas?.parches_gba?.limite && !pg.limite) noAplicados.push('Límite de nivel: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
     try {
-      const r = calcularHitos(editado, pg, 'frlg');
-      const hitos = r.hitos.map(h => ({ tipo: h.tipo, numero: h.numero, tope: h.tope, indices: h.tipo === 0 ? h.ents.map(id => Number(id.replace('entrenador-', ''))) : [] }));
+      const r = calcularHitos(editado, pg, jg3);
+      const hitos = hitosParaRom(r.hitos, r.final.tope);
       const antes = base.reglas?.parches_gba?.limite ? JSON.stringify(leerNivel3(A.datos)) : null;
-      escribirNivel3(A.datos, A.poner, A.reservar, hitos, r.final.tope);
+      escribirNivel3(A.datos, A.poner, A.reservar, hitos, r.final.tope, jg3 === 'e' ? 0x867 : 0x820);
       const ahora = JSON.stringify({ caps: hitos.map(h => h.tope), final: r.final.tope });
-      if (antes !== ahora) cambios.push(`Límite de nivel: ${hitos.length} hitos (de nivel ${hitos[0].tope} a ${hitos.at(-1).tope}; después, ${r.final.tope})`);
+      if (antes !== ahora) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);
     } catch (err) { noAplicados.push(`Límite de nivel: ${err.message}.`); }
   }
 

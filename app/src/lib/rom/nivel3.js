@@ -77,7 +77,7 @@ const tablaBytes = (hitos, final) => {
 };
 
 /** hitos: [{ tipo, numero?, indices: [n.º de entrenador], tope }], final */
-export function escribirNivel3(d, poner, reservar, hitos, final) {
+export function escribirNivel3(d, poner, reservar, hitos, final, medallas = 0x820) { // v1.33: medallas de Esmeralda en 0x867
   const m = localizarNivel3(d);
   if (!m) throw new Error('no se reconoce el código del nivel de los Pokémon');
   const tabla = tablaBytes(hitos, final);
@@ -90,7 +90,7 @@ export function escribirNivel3(d, poner, reservar, hitos, final) {
   const cod = hex(RUTINA), w32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24];
   const q = reservar(4 + TABLA + tabla.length), r = q + 4;
   const sitios = [...m.sitios.map(o => o + 4 + 1 + PTR), ...Array(8 - m.sitios.length).fill(0)];
-  const lits = [...w32(m.gmd + 8 + 1 + PTR), ...w32(m.flagGet + 1 + PTR), ...w32(0x820), ...w32(0x500), ...w32(0xffff)];
+  const lits = [...w32(m.gmd + 8 + 1 + PTR), ...w32(m.flagGet + 1 + PTR), ...w32(medallas), ...w32(0x500), ...w32(0xffff)];
   poner(q, [...MARCA, ...cod, ...lits, ...sitios.flatMap(w32), ...tabla]);
   poner(m.gmd, [0x00, 0x4b, 0x18, 0x47, ...w32(r + 1 + PTR)]);
 }

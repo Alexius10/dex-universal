@@ -6,7 +6,11 @@
   import TipoBadge from './TipoBadge.svelte';
   let { ix, ed, hack, cargarOficial } = $props();
 
-  const juego = $derived(hack.base.manifiesto.juego_base === 'frlg' ? 'Rojo Fuego y Verde Hoja' : 'Cristal');
+  const juego = $derived({ frlg: 'Rojo Fuego y Verde Hoja', e: 'Esmeralda' }[hack.base.manifiesto.juego_base] ?? 'Cristal');
+  // v1.33: en los paquetes de Rojo Fuego leídos de la ROM los tipos no traen categoría (cuenta como físico). Al activar
+  // sin las oficiales, los movimientos de los tipos especiales se fijan como especiales para que conserven la de su tipo.
+  const ESP_G3 = new Set(['fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark']);
+  const porTipoG3 = () => (hack.base.manifiesto.juego_base === 'frlg' ? daninos.filter(m => !m.categoria && ESP_G3.has(m.tipo) && catTipo(m.tipo) !== 'especial').map(m => ({ ...$state.snapshot(m), categoria: 'especial' })) : []);
   const activa = $derived(ix.reglas.categoria_dano === 'por_movimiento');
   const enBase = $derived(hack.base.reglas?.categoria_dano === 'por_movimiento');
   const baseMov = $derived(new Map(hack.base.movimientos.map(m => [m.id, m])));
@@ -31,7 +35,7 @@
   const conOficial = () => difOficial.map(m => ({ ...$state.snapshot(m), categoria: oficial.get(m.id) === catTipo(m.tipo) && !baseMov.get(m.id)?.categoria ? null : oficial.get(m.id) }));
   async function activar(conOf) {
     error = ''; msg = ''; ocupado = true;
-    try { await ed.division(true, conOf ? conOficial() : []); msg = conOf ? 'Activada con las categorías oficiales.' : 'Activada: de momento cada movimiento conserva la categoría de su tipo.'; }
+    try { await ed.division(true, conOf ? conOficial() : porTipoG3()); msg = conOf ? 'Activada con las categorías oficiales.' : 'Activada: de momento cada movimiento conserva la categoría de su tipo.'; }
     catch (e) { error = e.message; }
     ocupado = false;
   }
@@ -58,7 +62,7 @@
 
 {#if !activa}
   <div class="tarjeta">
-    <p>{#if hack.base.manifiesto.juego_base === 'frlg'}Al generar la ROM, Fragua guarda la categoría en los datos de cada movimiento y cambia las partes del combate que miraban el tipo: el cálculo de daño, los objetos que potencian un tipo, Contraataque y Manto Espejo. La IA del rival sigue mirando el tipo.{:else}Al generar la ROM, Fragua añade al juego una tabla con la categoría de cada movimiento y cambia las partes del combate que miraban el tipo: el cálculo de daño, los golpes críticos, Contraataque, Manto Espejo y la IA del rival con esos dos.{/if} La tabla de tipos y la bonificación por tipo no cambian.</p>
+    <p>{#if ['frlg', 'e'].includes(hack.base.manifiesto.juego_base)}Al generar la ROM, Fragua guarda la categoría en los datos de cada movimiento y cambia las partes del combate que miraban el tipo: el cálculo de daño, los objetos que potencian un tipo, Contraataque y Manto Espejo. La IA del rival sigue mirando el tipo.{:else}Al generar la ROM, Fragua añade al juego una tabla con la categoría de cada movimiento y cambia las partes del combate que miraban el tipo: el cálculo de daño, los golpes críticos, Contraataque, Manto Espejo y la IA del rival con esos dos.{/if} La tabla de tipos y la bonificación por tipo no cambian.</p>
     <div class="acciones">
       <button class="prim" disabled={ocupado || !oficial} onclick={() => activar(true)}>Activar con las categorías oficiales{oficial ? ` (${difOficial.length} cambian)` : '…'}</button>
       <button disabled={ocupado} onclick={() => activar(false)}>Activar y elegir a mano</button>

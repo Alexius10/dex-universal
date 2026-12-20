@@ -1,6 +1,5 @@
 <script>
-  // v1.14: mejoras del juego de Rojo Fuego / Verde Hoja (regla parches_gba). Empieza con los tickets de evento; el resto
-  // de la 3.ª tanda (límite de nivel, Caramelo Raro infinito…) se irá añadiendo aquí.
+  // v1.14: mejoras del juego de Rojo Fuego / Verde Hoja (regla parches_gba); v1.33: también Esmeralda.
   import { datosRepelente3 } from '../lib/mejoras.js';
   import { confirmar } from '../lib/dialogo.svelte.js';
   import { calcularHitos } from '../lib/nivelmax.js';
@@ -15,7 +14,8 @@
     try { await ed.reglaYDatos('parches_gba', Object.keys(nuevo).length ? nuevo : null, datos, restaurar); msg = 'Guardado.'; return true; } catch (e) { error = e.message; return false; }
   }
   // v1.23: límite de nivel (mismos dos modos que en Cristal: automático o personalizado)
-  const r = $derived(calcularHitos(ix.p, cfg, 'frlg'));
+  const esE = $derived(hack.base.manifiesto.juego_base === 'e');
+  const r = $derived(calcularHitos(ix.p, cfg, esE ? 'e' : 'frlg'));
   const personal = $derived(Object.keys(cfg.topes ?? {}).length > 0 || cfg.final != null);
   const limpiar = v => Math.max(1, Math.min(100, Math.round(Number(v))));
   const todos = () => Object.fromEntries(r.hitos.map(h => [h.id, h.tope]));
@@ -67,9 +67,9 @@
 {#if error}<p class="error">{error}</p>{/if}
 {#if msg}<p class="ok">{msg}</p>{/if}
 <label class="op"><input type="checkbox" checked={!!cfg.limite} disabled={!!enBase.limite} onchange={e => poner({ limite: e.currentTarget.checked, ...(e.currentTarget.checked ? {} : { topes: undefined, final: undefined }) })} />
-  <span><b>Límite de nivel</b><small>{enBase.limite ? 'La ROM base ya lo lleva: solo se pueden cambiar los topes.' : 'Tus Pokémon no pueden pasar del nivel del próximo combate importante (rival, líder, Giovanni o Alto Mando) hasta que lo ganes. Los topes se ven y se cambian abajo.'}</small></span></label>
+  <span><b>Límite de nivel</b><small>{enBase.limite ? 'La ROM base ya lo lleva: solo se pueden cambiar los topes.' : `Tus Pokémon no pueden pasar del nivel del próximo combate importante (${esE ? 'rival, líder, Blasco, Team Aqua, Team Magma o Alto Mando' : 'rival, líder, Giovanni o Alto Mando'}) hasta que lo ganes. Los topes se ven y se cambian abajo.`}</small></span></label>
 <label class="op"><input type="checkbox" checked={!!cfg.tickets} disabled={!!enBase.tickets} onchange={e => poner({ tickets: e.currentTarget.checked })} />
-  <span><b>Tickets de evento</b><small>{enBase.tickets ? 'La ROM base ya los lleva.' : 'El Misti-ticket y el Ori-ticket, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Carmín para viajar a Roca Ombligo (Lugia y Ho-Oh) e Isla Origen (Deoxys).'}</small></span></label>
+  <span><b>Tickets de evento</b><small>{enBase.tickets ? 'La ROM base ya los lleva.' : esE ? 'El Ticket Eón, el Misti-ticket, el Ori-ticket y el Mapa Viejo, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Calagua para viajar a Isla del Sur (Latios o Latias), Roca Ombligo (Lugia y Ho-Oh), Isla Origen (Deoxys) e Isla Suprema (Mew). Como en el juego original, el barco solo zarpa después de ganar la Liga.' : 'El Misti-ticket y el Ori-ticket, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Carmín para viajar a Roca Ombligo (Lugia y Ho-Oh) e Isla Origen (Deoxys).'}</small></span></label>
 <label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />
   <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : 'Un Repelente que no se gasta, en objetos clave desde el principio: úsalo para encenderlo y otra vez para apagarlo. Los Repelentes del suelo pasan a Superrepelente y deja de venderse.'}</small></span></label>
 {#each [
@@ -77,7 +77,7 @@
   ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: sin el límite de nivel puedes subir el equipo hasta el 100.'],
   ['recordador', 'Recordador de movimientos', 'Objeto clave nuevo que viene en la mochila: al usarlo eliges un Pokémon y le haces recordar un movimiento que haya olvidado, como con el tutor de movimientos del juego, en cualquier sitio y con el coste que elijas (gratis, dinero o un objeto).'],
   ['dobles', 'Combates dobles solo con 2 Pokémon', 'Si un entrenador de combate doble te reta cuando solo tienes un Pokémon que pueda luchar, el combate pasa a ser individual. Sin esto, el juego saca un segundo Pokémon tuyo «fantasma». Útil si usas «Hacer dobles».'],
-  ['mo', 'MO sin enseñarlas', 'Corte, Surf, Fuerza, Golpe Roca y Cascada se pueden usar con solo tener la MO en la mochila (y la medalla que pide el juego); las hace el primer Pokémon del equipo. Vuelo y Destello se usan desde el menú del equipo, así que siguen necesitando un Pokémon que los sepa.'],
+  ['mo', 'MO sin enseñarlas', (esE ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Buceo' : 'Corte, Surf, Fuerza, Golpe Roca y Cascada') + ' se pueden usar con solo tener la MO en la mochila (y la medalla que pide el juego); las hace el primer Pokémon del equipo. Vuelo y Destello se usan desde el menú del equipo, así que siguen necesitando un Pokémon que los sepa.'],
   ['correr', 'Correr en interiores', 'Con las Deportivas puedes correr también dentro de edificios, cuevas y Centros Pokémon.'],
   ['texto', 'Texto rápido', 'La velocidad del texto empieza en «Rápida» en vez de «Media». Se puede cambiar en Opciones.'],
   ['mt', 'MT reutilizables', 'Las MT no se gastan al enseñarlas, como en los juegos recientes. Ej.: con una MT Terremoto puedes enseñárselo a todo el equipo.'],
@@ -118,7 +118,7 @@
     {/each}
     <li class="final">
       <span class="n">✓</span>
-      <div class="t"><b>Después de todo</b><small>Tras la revancha del Campeón</small></div>
+      <div class="t"><b>Después de todo</b><small>{esE ? 'Después de ganar al Campeón' : 'Tras la revancha del Campeón'}</small></div>
       {#if personal}
         <label class="v"><input type="number" min="1" max="100" inputmode="numeric" value={r.final.tope} aria-label="Tope final" onchange={e => tFinal(e.currentTarget.value, e.currentTarget)} /></label>
       {:else}
@@ -128,7 +128,7 @@
   </ol>
   <p class="nota">Antes del primer combate, el tope es el del primero.</p>
 {/if}
-<details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto. No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.</p></details>
+<details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto.{esE ? '' : ' No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.'}</p></details>
 
 <style>
   .rec-coste { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: -4px 0 8px 34px; font-size: 0.92em; }

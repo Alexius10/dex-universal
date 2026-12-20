@@ -14,6 +14,8 @@ const hex = h => h.match(/../g).map(x => parseInt(x, 16));
 const MARCA = [0x46, 0x43, 0x41, 0x54]; // «FCAT»
 const RUTINA = '0cb404980c2148430d494018807a0da172460b68934203d0002b01d01031f8e70b7b984201d8486800e088688446487b0cbc012801d0484660474946604746c0';
 export const ESPECIAL = 10;
+// v1.33: Esmeralda: el tipo está en sl (r10), no en sb: al volver se hace «mov rX, sl». Misma rutina con esos dos cambios.
+const RUTINA_E = RUTINA.replace('48466047', '50466047').replace('49466047', '51466047');
 
 function buscar(d, p, desde, hasta) {
   const r = [];
@@ -27,6 +29,13 @@ const VENTANAS = [
   { p: [0x49, 0x46, 0x08, 0x29, 0x00, 0xd8, null, null], reg: 1, umbral: 8, fisicoSalta: true },   // objeto que potencia el tipo
   { p: [0x49, 0x46, 0x08, 0x29, 0x00, 0xd9, null, null], reg: 1, umbral: 8, fisicoSalta: false },  // bloque físico
   { p: [0x48, 0x46, 0x09, 0x28, 0x00, 0xd8, null, null], reg: 0, umbral: 9, fisicoSalta: true },   // bloque especial
+];
+// v1.33: Esmeralda: la primera comprobación (objeto que potencia el tipo) es corta: «mov r1,sl; cmp r1,#8; bls X» (6 bytes).
+// Se cambia por «ldr r1,=rutina; bl <un bx r1 cualquiera>»: lr = w+6 igual que en las otras.
+const VENTANAS_E = [
+  { p: [0x51, 0x46, 0x08, 0x29, null, 0xd9], reg: 1, umbral: 8, corta: true },
+  { p: [0x51, 0x46, 0x08, 0x29, 0x00, 0xd9, null, null], reg: 1, umbral: 8, fisicoSalta: false },
+  { p: [0x50, 0x46, 0x09, 0x28, 0x00, 0xd8, null, null], reg: 0, umbral: 9, fisicoSalta: true },
 ];
 const P_DHP = [0xc1, 0x7c, 0x00, 0x29, null, null, 0x40, 0x20, 0x08, 0x40, 0x00, 0x28, null, 0xd1, 0x3f, 0x26, 0x0e, 0x40];
 
@@ -61,7 +70,13 @@ function hueco(d, s, ini, fin, ocupados) {
 
 export function localizarCategorias3(d) {
   const dh = datahp(d); if (!dh || d[dh.beq] >= 0x80) return null;
-  const vs = VENTANAS.map(v => buscar(d, v.p, 0x30000, 0x50000));
+  let VS = VENTANAS, vs = VENTANAS.map(v => buscar(d, v.p, 0x30000, 0x50000));
+  if (!vs.every(x => x.length === 1)) {
+    VS = VENTANAS_E;
+    vs = VENTANAS_E.map(v => buscar(d, v.p, 0x50000, 0x80000).filter(w => !v.corta || d[w + 4] !== 0));
+    // la corta va antes que las otras dos y en la misma función
+    if (vs.every(x => x.length >= 1)) { const w2 = vs[1][0]; vs[0] = vs[0].filter(w => w < w2 && w > w2 - 0x400); }
+  }
   if (vs.every(x => x.length === 1)) {
     const s = vs.map(x => x[0]);
     const ini = Math.min(...s) - 0x400, fin = Math.max(...s) + 0x500;
@@ -70,20 +85,25 @@ export function localizarCategorias3(d) {
       const x = u16(d, o); let t = null;
       if ((x & 0xf000) === 0xd000 && (x & 0x0f00) < 0x0e00) { let off = (x & 0xff) << 1; if (off & 0x100) off -= 0x200; t = o + 4 + off; }
       else t = destinoB(d, o);
-      if (t != null && s.some(w => t > w && t < w + 8)) return null;
+      if (t != null && s.some((w, k) => t > w && t < w + (VS[k].corta ? 6 : 8))) return null;
     }
     const ventanas = s.map((w, k) => {
-      const v = VENTANAS[k], salta = destinoB(d, w + 6); // la b del final
+      const v = VS[k];
+      if (v.corta) { // bls X: físico → X; si no, sigue en w+6
+        const x = u16(d, w + 4); let off = (x & 0xff) << 1; if (off & 0x100) off -= 0x200;
+        return { w, reg: v.reg, umbral: v.umbral, siMenor: w + 4 + 4 + off, siMayor: w + 6, corta: true };
+      }
+      const salta = destinoB(d, w + 6); // la b del final
       if (salta == null) return null;
       // con «b<cond> +0» se salta la b y sigue en w+8; si no, va a «salta»
       const condFisico = v.fisicoSalta ? salta : w + 8, condOtro = v.fisicoSalta ? w + 8 : salta;
       return { w, reg: v.reg, umbral: v.umbral, siMenor: condFisico, siMayor: condOtro };
     });
     if (ventanas.some(x => !x)) return null;
-    return { parcheado: false, ventanas, ini, fin, dh };
+    return { parcheado: false, ventanas, ini, fin, dh, esE: VS === VENTANAS_E };
   }
   // parcheado: ventanas «ldr rX,[pc]; bl +0; bx rX»
-  const p = buscar(d, [null, 0x48, 0x00, 0xf0, 0x00, 0xf8, null, 0x47], 0x30000, 0x50000).concat(buscar(d, [null, 0x49, 0x00, 0xf0, 0x00, 0xf8, null, 0x47], 0x30000, 0x50000));
+  const p = buscar(d, [null, 0x48, 0x00, 0xf0, 0x00, 0xf8, null, 0x47], 0x30000, 0x80000).concat(buscar(d, [null, 0x49, 0x00, 0xf0, 0x00, 0xf8, null, 0x47], 0x30000, 0x80000));
   for (const w of p) {
     const a = ((w + 4) & ~3) + d[w] * 4, r = u32(d, a) - 1 - PTR;
     if (r > 4 && r < d.length && MARCA.every((b, k) => d[r - 4 + k] === b)) return { parcheado: true, r, dh };
@@ -106,7 +126,11 @@ export function escribirCategorias3(d, poner, reservar, movs, n, pseudo) {
   if (m.parcheado) return;
   const ocupados = new Set(), huecos = [];
   for (const v of m.ventanas) { const h = hueco(d, v.w, m.ini, m.fin, ocupados); if (!h) throw new Error('no hay sitio para el salto de la división física/especial'); ocupados.add(h.a); h.destinos.forEach(x => ocupados.add(x)); huecos.push(h); }
-  const cod = hex(RUTINA), w32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24];
+  const cod = hex(m.esE ? RUTINA_E : RUTINA), w32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24];
+  // v1.33: para la ventana corta, un «bx r1» ya existente cerca (a menos de 4 MB) al que saltar con bl
+  let bxR1 = -1;
+  if (m.ventanas.some(v => v.corta)) { const w = m.ventanas.find(v => v.corta).w; for (let o = w + 8; o < w + 0x40000 && bxR1 < 0; o += 2) if (u16(d, o) === 0x4708) bxR1 = o; if (bxR1 < 0) throw new Error('no hay sitio para el salto de la división física/especial'); }
+  const bl = (de, a) => { const off = a - (de + 4); return [((off >> 12) & 0xff), 0xf0 | ((off >> 20) & 0x07), ((off >> 1) & 0xff), 0xf8 | ((off >> 9) & 0x07)]; };
   const q = reservar(4 + cod.length + 4 + 16 * 3 + 4), r = q + 4;
   const sitios = m.ventanas.flatMap(v => [...w32(v.w + 6 + 1 + PTR), ...w32(v.siMenor + 1 + PTR), ...w32(v.siMayor + 1 + PTR), v.umbral, v.reg, 0, 0]);
   poner(q, [...MARCA, ...cod, ...w32(movs + PTR), ...sitios, 0, 0, 0, 0]);
@@ -115,8 +139,9 @@ export function escribirCategorias3(d, poner, reservar, movs, n, pseudo) {
     for (const [o, x] of h.cambios) poner(o, [x & 255, x >> 8]);
     poner(h.a, w32(r + 1 + PTR));
     const imm = (h.a - ((v.w + 4) & ~3)) / 4;
-    // ldr rX,[pc,#imm]; bl w+6; bx rX
-    poner(v.w, [imm, 0x48 | v.reg, 0x00, 0xf0, 0x00, 0xf8, (v.reg << 3), 0x47]);
+    // ldr rX,[pc,#imm]; bl w+6; bx rX   (corta: ldr r1,[pc,#imm]; bl <bx r1>)
+    if (v.corta) poner(v.w, [imm, 0x48 | v.reg, ...bl(v.w + 2, bxR1)]);
+    else poner(v.w, [imm, 0x48 | v.reg, 0x00, 0xf0, 0x00, 0xf8, (v.reg << 3), 0x47]);
   });
   // Contraataque / Manto Espejo: siempre el byte 10 del movimiento
   poner(m.dh.beq + 1, [0xe0]); // beq → b (el offset es el mismo)
