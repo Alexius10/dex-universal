@@ -12,7 +12,7 @@
 // }
 // Las mejoras del juego siguen siendo reglas del hack (hijo.reglas.parches_cristal) con sus datos en la capa a mano.
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
-import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS, azarHabilidades, azarObjetosSalvaje } from './aleatorio.js';
+import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS, azarHabilidades, azarObjetosSalvaje, azarFrente } from './aleatorio.js';
 import { obtenibles, viaPrincipal } from './obtenibles.js';
 import { azarAprendizaje, azarMT, azarTutores } from './aleatorioMovs.js';
 import { aplicarDificultad } from './dificultad.js';
@@ -70,7 +70,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     // v0.91: con v = 2 cada parte tiene su propia semilla (a.semillas[parte] o la general mezclada), para poder volver a
     // sortear solo una parte. Sin v (hacks anteriores y Hack rápido), lo de siempre: una sola secuencia para regalos,
     // salvajes y entrenadores. Combates fijos y aprendizaje ya iban aparte y salen igual en los dos modos.
-    const MEZCLA = { reg: 0x1e6a, salv: 0x5a17, ent: 0xe7e5, enc: 0xe4c0, movs: 0x5eed, mts: 0x3a7c, hab: 0x4ab1, objs: 0x0b1e, tut: 0x7e70 };
+    const MEZCLA = { reg: 0x1e6a, salv: 0x5a17, ent: 0xe7e5, enc: 0xe4c0, movs: 0x5eed, mts: 0x3a7c, hab: 0x4ab1, objs: 0x0b1e, tut: 0x7e70, fre: 0xf4e7 };
     const sem = k => (a.semillas?.[k] ?? ((a.semilla ?? 0) ^ MEZCLA[k])) >>> 0;
     const gen = k => (a.v === 2 ? generador(sem(k)) : rnd);
     let v = V();
@@ -89,6 +89,8 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
       R.encuentros = azarEncuentros(v, R.encuentros, generador(sem('enc')), { conseguible: ok });
       hecho.encuentros = R.encuentros.filter(x => x.tipo !== 'concurso').length;
     }
+    // v1.35: Frente Batalla de Esmeralda
+    if (a.fre && (R.frente ?? []).length) { R.frente = azarFrente(V(), R.frente, generador(sem('fre')), { libre: a.fre === 'libre' }); hecho.frente = R.frente.length; }
     // v0.95: «Que se puedan conseguir todos»: los que no salen por ningún sitio entran en huecos de salvaje
     if (a.salv && a.todos && (R.zonas ?? []).length) {
       v = V();
@@ -155,7 +157,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
   return { R, resumen };
 }
 
-const NOMBRE_SEC = { especies: 'Pokémon', movimientos: 'Movimientos', entrenadores: 'Entrenadores', zonas: 'Pokémon salvajes', regalos: 'Iniciales y regalos', encuentros: 'Combates fijos y premios' };
+const NOMBRE_SEC = { especies: 'Pokémon', movimientos: 'Movimientos', entrenadores: 'Entrenadores', zonas: 'Pokémon salvajes', regalos: 'Iniciales y regalos', encuentros: 'Combates fijos y premios', frente: 'Frente Batalla' };
 /** Cambios a mano (hijo[s]) en campos que cambian al pasar de la capa «antes» a «despues». */
 export function choquesConReceta(hijo, antes, despues) {
   const out = { n: 0, lista: [], campos: {}, sobran: {} };

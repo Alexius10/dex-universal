@@ -5,6 +5,7 @@
 import { calcularHitos, capsDeRom } from '../nivelmax.js';
 import { leerRegalos3 } from './regalos3.js';
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
+import { leerFrente3 } from './frente3.js';
 import { leerParches3 } from './parches3.js';
 import { leerCategorias3 } from './categorias3.js';
 import { leerEncuentros3, leerCasino3, leerIntercambios3, etiquetar as etiquetarEnc3 } from './encuentros3.js';
@@ -767,6 +768,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     try { const t = leerIntercambios3(gba.datos, esp, texto3, fam); if (t.length) encuentros3 = [...(encuentros3 ?? []), ...t]; } catch { avisos.push('No se pudieron leer los intercambios.'); }
   }
 
+  // ---- Frente Batalla de Esmeralda (v1.35)
+  let frente = null, objetosFrente = null;
+  if (gba && fam === 'e') {
+    try { const r = leerFrente3(gba.datos, { especie: esp, mov, obj }, nEsp.length, nMov.length); if (r) { frente = r.lista; objetosFrente = r.objetosFrente; } } catch { avisos.push('No se pudieron leer los Pokémon del Frente Batalla.'); }
+  }
+
   // ---- Objetos del suelo y tiendas de Rojo Fuego y Esmeralda (v1.03)
   let objetos_mapa = null, tiendas = null;
   if (gba && (fam === 'frlg' || fam === 'e')) {
@@ -816,9 +823,9 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     paquete: {
       manifiesto: { id: id ?? `rom-${rom.codigo.toLowerCase()}`, nombre: nombre ?? `ROM ${rom.titulo}`, version: '0.2.0', formato: '0.6', extiende: null,
         autor: 'Extraído de la ROM del usuario', comparar_con: F.oficial, juego_base: fam, codigo_juego: rom.codigo ?? null, // v1.08: BPRS, BPGS…
-        lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}), ...(salvajes3 >= 0 ? { salvajes3 } : {}), ...(tutores3 > 0 ? { tutores3 } : {}) }, notas: avisos.join(' ') },
+        lectura: { habilidades_dudosas: nHab.length > 256 && !habAltas, ...(habAltas ? { hab_altas: HAB_ALTAS } : {}), ...(vista ? { tmCompat: vista.tmCompat } : {}), ...(salvajes3 >= 0 ? { salvajes3 } : {}), ...(tutores3 > 0 ? { tutores3 } : {}), ...(objetosFrente ? { objetosFrente } : {}) }, notas: avisos.join(' ') },
       reglas: { ...structuredClone(oficial.reglas), habilidades: true, ...(parches3 ? { parches_gba: parches3 } : {}), ...(division3 ? { categoria_dano: 'por_movimiento' } : {}) },
-      tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas, ...(regalos ? { regalos } : {}), ...(encuentros3 ? { encuentros: encuentros3 } : {}), ...(objetos_mapa ? { objetos_mapa } : {}), ...(tiendas ? { tiendas } : {}),
+      tipos, tabla_tipos, especies, movimientos, habilidades, entrenadores, zonas, ...(regalos ? { regalos } : {}), ...(encuentros3 ? { encuentros: encuentros3 } : {}), ...(objetos_mapa ? { objetos_mapa } : {}), ...(frente ? { frente } : {}), ...(tiendas ? { tiendas } : {}),
       naturalezas: structuredClone(oficial.naturalezas), objetos, maquinas: listaMaq.filter(m => movIds.has(m.movimiento)), ...(tut3 ? { tutores: tut3.tutores.filter(t => t.movimiento) } : {}),
       indices_juego,
     },

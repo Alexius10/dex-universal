@@ -9,6 +9,7 @@ import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
+import { escribirFrente3 } from './frente3.js';
 import { escribirParches3 } from './parches3.js';
 import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3 } from './nivel3.js';
@@ -26,6 +27,7 @@ const GENERO = { 0: 0, 31: 0.125, 63: 0.25, 127: 0.5, 191: 0.75, 225: 0.875, 254
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const invertir = m => { const r = new Map(); for (const [k, v] of Object.entries(m ?? {})) if (v && !r.has(v)) r.set(v, +k); return r; };
 const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+const tope = (m, min) => Math.max(min, ...Object.keys(m ?? {}).map(Number).map(k => k + 1));
 
 /**
  * @param buffer ArrayBuffer con la ROM original (se modifica)
@@ -435,6 +437,15 @@ export function escribirGen5(buffer, base, editado) {
       nombreNuevo: id => { const e = espN.get(id), o = (base.especies ?? []).find(x => x.id === id); return e && o && e.nombre !== o.nombre ? codificarTexto3(e.nombre) : nombre3De(iEsp.get(id)) ?? codificarTexto3(id.toUpperCase()); },
     });
     cambios.push(...t.cambios); noAplicados.push(...t.noAplicados);
+  }
+
+  // ---- Frente Batalla de Esmeralda (v1.35)
+  if (g3 && editado.frente && !igual(editado.frente, base.frente ?? [])) {
+    if (base.manifiesto.juego_base !== 'e') noAplicados.push('Los cambios del Frente Batalla solo se escriben en Esmeralda.');
+    else {
+      const r = escribirFrente3(A.datos, A.poner, base.frente, editado.frente, { esp: id => iEsp.get(id), mov: id => iMov.get(id), obj: id => iObj.get(id) }, tope(ij.especies, 412), tope(ij.movimientos, 355));
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    }
   }
 
   // ---- Objetos del suelo y tiendas (v1.03)

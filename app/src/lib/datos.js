@@ -2,7 +2,7 @@ import { calcularReceta, recetaVacia, necesitaFuentes } from './receta.js';
 import { cargarFuentes } from './actualizar.js';
 // Carga, herencia y validación de paquetes (formato v0.4)
 
-export const SECCIONES = ['tipos', 'especies', 'movimientos', 'habilidades', 'naturalezas', 'objetos', 'maquinas', 'tutores', 'entrenadores', 'zonas', 'objetos_mapa', 'tiendas', 'regalos', 'encuentros'];
+export const SECCIONES = ['tipos', 'especies', 'movimientos', 'habilidades', 'naturalezas', 'objetos', 'maquinas', 'tutores', 'entrenadores', 'zonas', 'objetos_mapa', 'tiendas', 'regalos', 'encuentros', 'frente'];
 const DB = 'dex-universal', STORE = 'paquetes', COPIAS = 'copias';
 
 // ---------- almacenamiento de paquetes importados (IndexedDB, opcional)

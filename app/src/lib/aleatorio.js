@@ -7,7 +7,8 @@
 //   entrenadores con el mismo nombre (el rival, por ejemplo) usan el mismo cambio en todos sus combates.
 //   Si también cambian los iniciales, el rival lleva la línea del inicial nuevo que corresponda.
 // Todo parte de los datos originales y usa una semilla: con la misma semilla sale lo mismo.
-import { LEGENDARIOS, mejoresMovimientos, movsDe } from './dificultad.js';
+import { LEGENDARIOS, mejoresMovimientos, movimientosJefe, movsDe } from './dificultad.js';
+import { rolEspecie } from './aleatorioMovs.js';
 
 /** Generador con semilla (mulberry32) */
 export function generador(semilla) {
@@ -312,4 +313,31 @@ export function azarObjetosSalvaje(p, rnd) {
     return { ...e, objetos_salvaje: { comun: os.comun ? elegir() : null, raro: os.raro ? elegir() : null } };
   });
   return { especies, n };
+}
+
+// v1.35: Frente Batalla de Esmeralda (rivales, alquiler y Ases). Cada Pokémon por otro de fuerza parecida (en `libre`,
+// cualquiera sin legendarios); en cada equipo de As, sin repetir. Movimientos: los mejores que puede aprender (nivel 100,
+// MT y tutores incluidos). Naturaleza y reparto de esfuerzo según sea físico o especial; el objeto se conserva.
+const NAT_ROL = { fisico: ['adamant', 'jolly'], especial: ['modest', 'timid'], mixto: ['hardy', 'naive', 'hasty'] };
+const EV_ROL = { fisico: 2 | 8, especial: 16 | 8 }; // bits: PS 1, Ataque 2, Defensa 4, Velocidad 8, At. Esp. 16, Def. Esp. 32
+export function azarFrente(p, frente, rnd, { libre = false } = {}) {
+  const ctx = preparar(p), movs = movsDe(p);
+  const porEquipo = new Map();
+  return frente.map(x0 => {
+    const x = structuredClone(x0);
+    const grupo = x.tipo === 'as' ? x.id.split('-').slice(0, 3).join('-') : x.id;
+    if (!porEquipo.has(grupo)) porEquipo.set(grupo, { esp: new Set(), estado: new Set() });
+    const eq = porEquipo.get(grupo);
+    let n;
+    if (libre) { const c = ctx.pool.filter(e => !eq.esp.has(e.id)); n = c.length ? c[Math.floor(rnd() * c.length)].id : x.especie; }
+    else n = parecida(ctx, x.especie, rnd, { evitar: eq.esp });
+    eq.esp.add(n); x.especie = n;
+    const e = ctx.esp.get(n);
+    const m = movimientosJefe(e, 100, movs, { modo: 'logicos', mt: true }, rnd, [], eq.estado);
+    x.movimientos = [...m, null, null, null, null].slice(0, 4);
+    const rol = rolEspecie(e, 15), nat = NAT_ROL[rol];
+    x.naturaleza = nat[Math.floor(rnd() * nat.length)];
+    if (x.tipo === 'frente') x.evs = EV_ROL[rol] ?? (2 | 16 | 8);
+    return x;
+  });
 }

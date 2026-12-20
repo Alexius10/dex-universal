@@ -1,0 +1,131 @@
+<script>
+  import { especiesJuego, movimientosJuego } from '../lib/ui.js';
+  import ElegirPokemon from './ElegirPokemon.svelte';
+  // v1.35: Frente Batalla de Esmeralda. Los 882 Pokémon de los rivales (de ahí salen también los de alquiler de la
+  // Fábrica Batalla) y los equipos de los 7 Ases. Se edita el Pokémon, los movimientos, el objeto y la naturaleza; el
+  // nivel lo pone cada instalación (50 o el del equipo del jugador).
+  let { ix, ed, hack } = $props();
+
+  const NAT = { hardy: 'Fuerte', lonely: 'Huraña', brave: 'Audaz', adamant: 'Firme', naughty: 'Pícara', bold: 'Osada', docile: 'Dócil', relaxed: 'Plácida', impish: 'Agitada', lax: 'Floja', timid: 'Miedosa', hasty: 'Activa', serious: 'Seria', jolly: 'Alegre', naive: 'Ingenua', modest: 'Modesta', mild: 'Afable', quiet: 'Mansa', bashful: 'Tímida', rash: 'Alocada', calm: 'Serena', gentle: 'Amable', sassy: 'Grosera', careful: 'Cauta', quirky: 'Rara' };
+  const EV = [[1, 'PS'], [2, 'Ataque'], [4, 'Defensa'], [8, 'Velocidad'], [16, 'At. Esp.'], [32, 'Def. Esp.']];
+  const ASES = ['Torre Batalla', 'Cúpula Batalla', 'Palacio Batalla', 'Dojo Batalla', 'Fábrica Batalla', 'Sierpe Batalla', 'Pirámide Batalla'];
+
+  const todos = $derived(ix.p.frente ?? []);
+  const base = $derived(new Map((hack.base.frente ?? []).map(x => [x.id, x])));
+  const nomEsp = $derived(new Map(ix.p.especies.map(e => [e.id, e.nombre])));
+  const lista = $derived(especiesJuego(ix).filter(e => !e.forma_de));
+  const idEsp = $derived(new Map(lista.map(e => [e.nombre.toLowerCase(), e.id])));
+  const nomMov = $derived(new Map(ix.p.movimientos.map(m => [m.id, m.nombre])));
+  const idMov = $derived(new Map(ix.p.movimientos.map(m => [m.nombre.toLowerCase(), m.id])));
+  const nomObj = $derived(new Map((ix.p.objetos ?? []).map(o => [o.id, o.nombre])));
+  const idObj = $derived(new Map((ix.p.objetos ?? []).map(o => [o.nombre.toLowerCase(), o.id])));
+  // Los rivales solo pueden llevar los objetos de la tabla del Frente; los Ases, cualquiera
+  const objFrente = $derived((hack.base.manifiesto.lectura?.objetosFrente ?? []).filter(id => nomObj.has(id)));
+
+  let grupo = $state('frente'), busca = $state(''), cuantos = $state(20), abierto = $state(null);
+  let error = $state(''), msg = $state('');
+  const filtrados = $derived.by(() => {
+    const q = busca.trim().toLowerCase();
+    return todos.filter(x => (grupo === 'frente' ? x.tipo === 'frente' : x.id.startsWith(`as-${grupo}-`)) &&
+      (!q || (nomEsp.get(x.especie) ?? x.especie).toLowerCase().includes(q) || x.movimientos.some(m => m && (nomMov.get(m) ?? '').toLowerCase().includes(q))));
+  });
+  $effect(() => { grupo; busca; cuantos = 20; });
+  const titulo = x => (x.tipo === 'as' ? x.lugar : `N.º ${Number(x.id.slice(3)) + 1}`);
+  const cambiado = x => { const b = base.get(x.id); return b && JSON.stringify(b) !== JSON.stringify(x); };
+
+  let f = $state(null);
+  function abrir(x) {
+    error = ''; msg = '';
+    if (abierto === x.id) { abierto = null; return; }
+    abierto = x.id;
+    f = { esp: nomEsp.get(x.especie) ?? x.especie, movs: [0, 1, 2, 3].map(k => (x.movimientos[k] ? nomMov.get(x.movimientos[k]) ?? x.movimientos[k] : '')), obj: x.objeto ? nomObj.get(x.objeto) ?? x.objeto : '', nat: x.naturaleza, evs: x.evs ?? 0 };
+  }
+  async function guardar(x) {
+    error = ''; msg = '';
+    const esp = idEsp.get(f.esp.trim().toLowerCase());
+    if (!esp) { error = `«${f.esp}» no existe en este juego.`; return; }
+    const movimientos = [];
+    for (const s of f.movs) { if (!s.trim()) continue; const id = idMov.get(s.trim().toLowerCase()); if (!id) { error = `El movimiento «${s}» no existe.`; return; } if (movimientos.includes(id)) { error = `«${s}» está repetido.`; return; } movimientos.push(id); }
+    if (!movimientos.length) { error = 'Pon al menos un movimiento.'; return; }
+    while (movimientos.length < 4) movimientos.push(null);
+    let objeto = null;
+    if (f.obj.trim()) {
+      objeto = idObj.get(f.obj.trim().toLowerCase());
+      if (!objeto) { error = `El objeto «${f.obj}» no existe.`; return; }
+      if (x.tipo === 'frente' && !objFrente.includes(objeto)) { error = `Los rivales del Frente no pueden llevar ${f.obj}: elige uno de la lista.`; return; }
+    }
+    if (x.tipo === 'frente' && !f.evs) { error = 'Marca al menos una estadística para el esfuerzo.'; return; }
+    const nuevo = { ...$state.snapshot(x), especie: esp, movimientos, objeto, naturaleza: f.nat, ...(x.tipo === 'frente' ? { evs: f.evs } : {}) };
+    try { await ed.guardar('frente', nuevo); msg = `${titulo(x)}: guardado.`; abierto = null; } catch (e) { error = e.message; }
+  }
+  async function volver(x) { error = ''; try { await ed.restaurar('frente', x.id); abierto = null; msg = `${titulo(x)}: como en el original.`; } catch (e) { error = e.message; } }
+  const resumenMovs = x => x.movimientos.filter(Boolean).map(m => nomMov.get(m) ?? m).join(' · ');
+</script>
+
+<p class="nota">Los rivales de todas las instalaciones salen de una misma lista de {todos.filter(x => x.tipo === 'frente').length} Pokémon, y de ella también los de alquiler de la Fábrica Batalla: un cambio aquí afecta a todos los sitios donde sale. Los Ases tienen sus equipos aparte. El nivel no se elige: lo pone cada instalación (nivel 50 o el de tu equipo en el modo libre).</p>
+<div class="filtros">
+  <label>Grupo<select bind:value={grupo}>
+    <option value="frente">Rivales y alquiler</option>
+    {#each ASES as a, k}<option value={String(k)}>As de la {a}</option>{/each}
+  </select></label>
+  <label class="bus">Buscar<input type="search" bind:value={busca} placeholder="Pokémon o movimiento" /></label>
+</div>
+<p class="cuenta">{filtrados.length} Pokémon{todos.filter(cambiado).length ? ` · ${todos.filter(cambiado).length} cambiados` : ''}</p>
+<datalist id="fre-mov">{#each movimientosJuego(ix) as m}<option value={m.nombre}></option>{/each}</datalist>
+<datalist id="fre-obj-as">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>
+<datalist id="fre-obj">{#each objFrente as o}<option value={nomObj.get(o)}></option>{/each}</datalist>
+<ul class="reg">
+  {#each filtrados.slice(0, cuantos) as x (x.id)}
+    {@const b = base.get(x.id)}
+    <li>
+      <button class="fila-btn" aria-expanded={abierto === x.id} onclick={() => abrir(x)}>
+        <span><b>{nomEsp.get(x.especie) ?? x.especie}</b> <small>{titulo(x)}{x.objeto ? ` · ${nomObj.get(x.objeto) ?? x.objeto}` : ''} · {NAT[x.naturaleza] ?? x.naturaleza}</small></span>
+        <small class="movs">{resumenMovs(x)}</small>
+        {#if cambiado(x)}<small class="cambiado">antes {nomEsp.get(b.especie) ?? b.especie}: {resumenMovs(b)}</small>{/if}
+      </button>
+      {#if abierto === x.id && f}
+        <form class="form" onsubmit={e => { e.preventDefault(); guardar(x); }}>
+          <div class="esp"><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon de {titulo(x)}" {lista} /></div>
+          <div class="movs4">{#each [0, 1, 2, 3] as k}<input list="fre-mov" bind:value={f.movs[k]} placeholder="Movimiento {k + 1}" aria-label="Movimiento {k + 1}" />{/each}</div>
+          <label>Objeto<input list={x.tipo === 'frente' ? 'fre-obj' : 'fre-obj-as'} bind:value={f.obj} placeholder="Ninguno" /></label>
+          <label>Naturaleza<select bind:value={f.nat}>{#each Object.entries(NAT) as [id, n]}<option value={id}>{n}</option>{/each}</select></label>
+          {#if x.tipo === 'frente'}
+            <fieldset class="ev"><legend>Esfuerzo (se reparte entre las marcadas)</legend>
+              {#each EV as [bit, n]}<label class="chk"><input type="checkbox" checked={(f.evs & bit) !== 0} onchange={e => (f.evs = e.currentTarget.checked ? f.evs | bit : f.evs & ~bit)} />{n}</label>{/each}
+            </fieldset>
+          {/if}
+          <div class="botones"><button class="guardar">Guardar</button>{#if cambiado(x) || ed.modificado('frente', x.id)}<button type="button" onclick={() => volver(x)}>Volver al original</button>{/if}</div>
+        </form>
+      {/if}
+    </li>
+  {/each}
+</ul>
+{#if filtrados.length > cuantos}<button class="mas" onclick={() => (cuantos += 40)}>Ver más ({filtrados.length - cuantos} más)</button>{/if}
+{#if error}<p class="error">{error}</p>{/if}
+{#if msg}<p class="ok">{msg}</p>{/if}
+{#if grupo === 'frente'}<p class="nota">Objetos: los rivales solo pueden llevar los {objFrente.length} objetos de la tabla del Frente (Restos, Cinta Elegida, bayas…). Si un equipo acaba con dos Pokémon iguales o con el mismo objeto, el juego elige otro Pokémon de la lista.</p>{/if}
+
+<style>
+  .filtros { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+  .filtros label { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
+  .bus { flex: 1 1 200px; }
+  select, input { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; min-width: 0; }
+  .cuenta { font-size: 13px; color: var(--sub); margin: 4px 0; }
+  .reg { list-style: none; padding: 0; margin: 4px 0; display: grid; }
+  .reg li { border-bottom: 1px solid var(--line); }
+  .fila-btn { all: unset; box-sizing: border-box; width: 100%; padding: 10px 0; display: grid; gap: 3px; cursor: pointer; }
+  .fila-btn:focus-visible { outline: 2px solid var(--ink); }
+  .movs { color: var(--sub); }
+  .form { display: grid; gap: 8px; padding: 4px 0 12px; }
+  .form label { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
+  .movs4 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ev { border: 1px solid var(--line); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 10px; }
+  .ev legend { font-size: 13px; color: var(--sub); }
+  .chk { display: inline-flex !important; align-items: center; gap: 6px; color: var(--ink) !important; font-size: 14px !important; }
+  .chk input { min-height: 0; }
+  .botones { display: flex; gap: 8px; flex-wrap: wrap; }
+  button:not(.fila-btn) { padding: 8px 12px; min-height: 44px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
+  .mas { width: 100%; margin-top: 8px; }
+  .ok { font-size: 14px; color: var(--sub); }
+  .cambiado { color: var(--warn); }
+</style>

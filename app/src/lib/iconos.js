@@ -62,3 +62,5 @@ export const ICONOS = {
   llama: '<path d="M12 2c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-5 1 1.5 2 2 2 3.5 1-2 1-5 1-8.5z"/><circle cx="12" cy="15" r="2.2"/>',
 };
 ICONOS.mejoras3 = ICONOS.nivel;
+// v1.35: Frente Batalla (una torre)
+ICONOS.frente = '<path d="M7 21V9h10v12"/><path d="M5 21h14"/><path d="M7 9 6 5h3v2h2V5h2v2h2V5h3l-1 4"/><path d="M11 21v-4h2v4"/>';

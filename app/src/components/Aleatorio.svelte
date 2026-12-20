@@ -5,7 +5,7 @@
   // Aleatorio de salvajes, entrenadores, iniciales y regalos (parte de los datos originales; semilla reproducible)
   let { ix, ed, hack, solo = false } = $props();
 
-  let salv = $state(true), ent = $state(true), reg = $state(true), enc = $state(true), libre = $state(false), modoSalv = $state('zona'), todos = $state(false), modoIni = $state('parecida'), mts = $state(false), tut = $state(false), hab = $state(false), habFijas = $state(false), objs = $state(false);
+  let salv = $state(true), ent = $state(true), reg = $state(true), enc = $state(true), libre = $state(false), modoSalv = $state('zona'), todos = $state(false), modoIni = $state('parecida'), mts = $state(false), tut = $state(false), hab = $state(false), habFijas = $state(false), objs = $state(false), fre = $state(false), freLibre = $state(false);
   // v0.61: movimientos que aprenden
   let movs = $state(false), mo = $state({ modo: 'estadisticas', umbral: 15, progresiva: true, stab1: true, pctStab: 30, pctEstado: 20, sinFulminantes: true, mt: false });
   const porTipo = $derived((ix.reglas.categoria_dano ?? 'por_tipo') === 'por_tipo');
@@ -16,11 +16,11 @@
 
   // v0.83: el aleatorio es una capa de la receta (se calcula desde el original, antes de las evoluciones y la dificultad)
   const previo = hack.hijo.receta?.aleatorio;
-  if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; enc = !!previo.enc; libre = !!previo.libre; modoSalv = previo.modoSalv ?? 'zona'; todos = !!previo.todos; modoIni = previo.modoIni ?? 'parecida'; mts = !!previo.mts; tut = !!previo.tut; hab = !!previo.hab; habFijas = !!previo.habFijas; objs = !!previo.objs; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
+  if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; enc = !!previo.enc; libre = !!previo.libre; modoSalv = previo.modoSalv ?? 'zona'; todos = !!previo.todos; modoIni = previo.modoIni ?? 'parecida'; mts = !!previo.mts; tut = !!previo.tut; hab = !!previo.hab; habFijas = !!previo.habFijas; objs = !!previo.objs; fre = !!previo.fre; freLibre = previo.fre === 'libre'; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
   // v0.91: «Sortear otra vez» da semilla nueva solo a lo marcado; lo no marcado queda como estaba (si el aleatorio se
   // hizo antes de la v0.91 todo usa una sola secuencia, y la primera vez cambia también lo demás)
   const conCasino = $derived((hack.base.encuentros ?? []).some(x => x.tipo === 'casino'));
-  const PARTES = { salv: 'Pokémon salvajes', ent: 'Entrenadores', reg: 'Iniciales y regalos', enc: 'Combates fijos, Casino e intercambios', mts: 'Qué enseña cada MT', tut: 'Qué enseña cada tutor', hab: 'Habilidades', objs: 'Objetos de los salvajes', movs: 'Movimientos que aprenden' };
+  const PARTES = { salv: 'Pokémon salvajes', ent: 'Entrenadores', reg: 'Iniciales y regalos', enc: 'Combates fijos, Casino e intercambios', mts: 'Qué enseña cada MT', tut: 'Qué enseña cada tutor', hab: 'Habilidades', objs: 'Objetos de los salvajes', fre: 'Frente Batalla', movs: 'Movimientos que aprenden' };
   async function aplicar(resortear = null) {
     msg = ''; error = '';
     const sem = Number(semilla);
@@ -30,15 +30,16 @@
     if (tut && hay('tutores')) a.tut = true;
     if (hab && conHab) { a.hab = true; if (habFijas) a.habFijas = true; }
     if (objs && conObjs) a.objs = true;
+    if (fre && hay('frente')) a.fre = freLibre ? 'libre' : 'parecida';
     if (a.ent && libre) a.libre = true;
     if (a.salv && modoSalv !== 'zona') a.modoSalv = modoSalv;
     if (a.salv && todos) a.todos = true;
     if (a.reg && modoIni !== 'parecida') a.modoIni = modoIni;
-    if (!a.salv && !a.ent && !a.reg && !a.enc && !a.movs && !a.mts && !a.tut && !a.hab && !a.objs) { error = 'Marca al menos una opción.'; return; }
+    if (!a.salv && !a.ent && !a.reg && !a.enc && !a.movs && !a.mts && !a.tut && !a.hab && !a.objs && !a.fre) { error = 'Marca al menos una opción.'; return; }
     if (a.movs) a.mo = { ...$state.snapshot(mo), umbral: Number(mo.umbral) || 0, pctStab: Number(mo.pctStab) || 0, pctEstado: Number(mo.pctEstado) || 0 };
     const actual = hack.hijo.receta?.aleatorio;
     // Sortear otra vez una parte: el resto de opciones, como están en la receta (no como estén marcadas ahora)
-    if (resortear && actual) { for (const k of ['salv', 'modoSalv', 'todos', 'ent', 'libre', 'reg', 'modoIni', 'enc', 'mts', 'tut', 'hab', 'habFijas', 'objs', 'movs', 'mo', 'semilla']) { if (actual[k] !== undefined) a[k] = structuredClone($state.snapshot(actual[k])); else delete a[k]; } }
+    if (resortear && actual) { for (const k of ['salv', 'modoSalv', 'todos', 'ent', 'libre', 'reg', 'modoIni', 'enc', 'mts', 'tut', 'hab', 'habFijas', 'objs', 'fre', 'movs', 'mo', 'semilla']) { if (actual[k] !== undefined) a[k] = structuredClone($state.snapshot(actual[k])); else delete a[k]; } }
     const antiguo = actual && actual.v !== 2;
     if (!actual || !antiguo || resortear) {
       a.v = 2;
@@ -59,13 +60,13 @@
   let nombreCfg = $state(''), msgCfg = $state('');
   function cargarCfg(x) {
     const c = x.cfg;
-    salv = !!c.salv; modoSalv = c.modoSalv ?? 'zona'; todos = !!c.todos; ent = !!c.ent; libre = !!c.libre; reg = !!c.reg; modoIni = c.modoIni ?? 'parecida'; enc = c.enc !== undefined ? !!c.enc : enc; movs = !!c.movs; mts = !!c.mts; tut = !!c.tut; hab = !!c.hab; habFijas = !!c.habFijas; objs = !!c.objs;
+    salv = !!c.salv; modoSalv = c.modoSalv ?? 'zona'; todos = !!c.todos; ent = !!c.ent; libre = !!c.libre; reg = !!c.reg; modoIni = c.modoIni ?? 'parecida'; enc = c.enc !== undefined ? !!c.enc : enc; movs = !!c.movs; mts = !!c.mts; tut = !!c.tut; hab = !!c.hab; habFijas = !!c.habFijas; objs = !!c.objs; fre = !!c.fre; freLibre = c.fre === 'libre';
     if (c.mo) mo = { ...mo, ...c.mo };
     msgCfg = `Cargada «${x.nombre}». Pulsa ${hack.hijo.receta?.aleatorio ? '«Actualizar aleatorio»' : '«Hacer aleatorio»'} para aplicarla.`;
   }
   function guardarCfg() {
     msgCfg = '';
-    try { guardarConfigAzar(nombreCfg, { salv, modoSalv, todos, ent, libre, reg, modoIni, enc, mts, tut, hab, habFijas, objs, movs, mo: $state.snapshot(mo) }); msgCfg = `Guardada «${nombreCfg.trim()}» en este dispositivo.`; nombreCfg = ''; }
+    try { guardarConfigAzar(nombreCfg, { salv, modoSalv, todos, ent, libre, reg, modoIni, enc, mts, tut, hab, habFijas, objs, ...(fre ? { fre: freLibre ? 'libre' : 'parecida' } : {}), movs, mo: $state.snapshot(mo) }); msgCfg = `Guardada «${nombreCfg.trim()}» en este dispositivo.`; nombreCfg = ''; }
     catch (e) { msgCfg = e.message; }
   }
   async function borrarCfg(x) { if (await confirmar({ titulo: `¿Borrar «${x.nombre}»?`, texto: 'Se borra solo la configuración guardada; tus hacks no cambian.', si: 'Borrar', peligro: true })) borrarConfigAzar(x.id); }
@@ -113,6 +114,12 @@
     {#if hay('maquinas') && ['cristal', 'frlg', 'e'].includes(hack.base.manifiesto?.juego_base)}<label class="chk ex"><input type="checkbox" bind:checked={mts} /><span>Qué enseña cada MT<small class="exp">Cada MT enseña otro movimiento: una de ataque, otro ataque; una de estado, otro de estado. Lo aprenden los de su tipo y los que ya lo sabían (si es Normal, casi todos). Las MO no cambian.</small></span></label>{/if}
     {#if hay('tutores')}<label class="chk ex"><input type="checkbox" bind:checked={tut} /><span>Qué enseña cada tutor<small class="exp">Los tutores de movimientos enseñan otros: uno de ataque, otro ataque; uno de estado, otro de estado. Lo aprenden los de su tipo y los que ya lo sabían.{hack.base.manifiesto?.juego_base === 'frlg' ? ' Planta Feroz, Anillo Ígneo e Hidrocañón no cambian.' : ''}</small></span></label>{/if}
     {#if hay('encuentros')}<label class="chk ex"><input type="checkbox" bind:checked={enc} /><span>{conCasino ? 'Combates fijos, Casino e intercambios' : 'Combates fijos e intercambios'}<small class="exp">Los Pokémon de los combates fijos ({hack.base.manifiesto?.juego_base === 'e' ? 'Kecleon, Electrode, los legendarios…' : 'Snorlax, los legendarios…'}){conCasino ? ', los premios del Casino' : ''} y los de los intercambios. Los legendarios solo cambian por otros legendarios.</small></span></label>{/if}
+    {#if hay('frente')}<label class="chk ex"><input type="checkbox" bind:checked={fre} /><span>Frente Batalla<small class="exp">Los Pokémon de los rivales, los de alquiler de la Fábrica Batalla y los equipos de los Ases cambian por otros. Llevan los mejores movimientos que pueden aprender (también por MT y tutor) y una naturaleza acorde a si son físicos o especiales; el objeto se conserva.</small></span></label>
+      {#if fre}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambia el Frente Batalla">
+        <label class="chk ex"><input type="radio" name="modo-fre" checked={!freLibre} onchange={() => (freLibre = false)} /><span>De fuerza parecida<small class="exp">Cada Pokémon por otro de estadísticas parecidas. Ej.: Sunkern por Caterpie, Metagross por Salamence.</small></span></label>
+        <label class="chk ex"><input type="radio" name="modo-fre" checked={freLibre} onchange={() => (freLibre = true)} /><span>Cualquiera<small class="exp">Cualquier Pokémon sin legendarios. Desequilibra: puede tocar un Sunkern en la última ronda o un Slaking en la primera.</small></span></label>
+      </div>{/if}
+    {/if}
     <label class="chk ex"><input type="checkbox" bind:checked={movs} /><span>Movimientos que aprenden<small class="exp">Lo que aprende cada Pokémon al subir de nivel cambia por otros movimientos al azar.</small></span></label>
   </div>
   {#if movs}
