@@ -61,7 +61,7 @@
       {/if}
       {#if editando}{#key e.id}<EditorEspecie {ix} {e} orig={ed.original?.('especies', e.id)} guardar={x => { ed.guardar('especies', x); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
     {/if}
-    {#if dif?.tipos}<p class="cambio">Tipo cambiado · oficial: <span class="tipos">{#each dif.tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span></p>{/if}
+    {#if dif?.tipos}<p class="cambio">Tipo cambiado · {ix.refEtiqueta ?? 'oficial'}: <span class="tipos">{#each dif.tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span></p>{/if}
     {#if dif}<p class="leyenda-cambio">Los datos en ámbar cambian respecto a {dif.refNombre ?? ix.refNombre}.</p>{/if}
     {#if e.forma_de}<p class="sub">Forma de <button class="enlace" onclick={() => abrir('especie', e.forma_de)}>{nombreDe(ix.especies, e.forma_de)}</button></p>{/if}
   </header>
@@ -74,9 +74,9 @@
           {@const o = dif?.stats?.[s]}
           <tr><th>{STAT_NOMBRE[s] ?? s}</th><td class="n" class:cambiado={o !== undefined}>{e.stats[s] ?? '—'}</td>
             <td class="bar"><span style:width={Math.min(100, (e.stats[s] ?? 0) / 2.55) + '%'} class:alta={(e.stats[s] ?? 0) >= 120} class:media={(e.stats[s] ?? 0) >= 80 && (e.stats[s] ?? 0) < 120} class:baja={(e.stats[s] ?? 0) < 50}></span></td>
-            {#if dif?.stats}<td class="ofi">{#if o !== undefined}<span class:sube={e.stats[s] > o}>{e.stats[s] > o ? '▲' : '▼'} oficial {o}</span>{/if}</td>{/if}</tr>
+            {#if dif?.stats}<td class="ofi">{#if o !== undefined}<span class:sube={e.stats[s] > o}>{e.stats[s] > o ? '▲' : '▼'} {ix.refEtiqueta ?? 'oficial'} {o}</span>{/if}</td>{/if}</tr>
         {/each}
-        <tr class="total"><th>Total</th><td class="n" class:cambiado={!!dif?.stats}>{total}</td><td></td>{#if dif?.stats}{@const ot = Object.entries(e.stats).reduce((a, [s, v]) => a + (dif.stats[s] ?? v), 0)}<td class="ofi">{ot !== total ? `oficial ${ot}` : ''}</td>{/if}</tr>
+        <tr class="total"><th>Total</th><td class="n" class:cambiado={!!dif?.stats}>{total}</td><td></td>{#if dif?.stats}{@const ot = Object.entries(e.stats).reduce((a, [s, v]) => a + (dif.stats[s] ?? v), 0)}<td class="ofi">{ot !== total ? `${ix.refEtiqueta ?? 'oficial'} ${ot}` : ''}</td>{/if}</tr>
       </tbody>
     </table>
   </section>
@@ -114,11 +114,11 @@
         {/each}
       </ul>
       {#if dif?.evoluciones}
-        <p class="cambio">Evolución cambiada · oficial: {dif.evoluciones.length ? dif.evoluciones.map(v => `${nombreDe(ix.especies, v.a)} (${textoEvolucion(ix, v)})`).join('; ') : 'no evoluciona'}</p>
+        <p class="cambio">Evolución cambiada · {ix.refEtiqueta ?? 'oficial'}: {dif.evoluciones.length ? dif.evoluciones.map(v => `${nombreDe(ix.especies, v.a)} (${textoEvolucion(ix, v)})`).join('; ') : 'no evoluciona'}</p>
       {/if}
     </section>
   {:else if dif?.evoluciones?.length}
-    <section><h2>Evolución</h2><p class="cambio">En el oficial evoluciona: {dif.evoluciones.map(v => `${nombreDe(ix.especies, v.a)} (${textoEvolucion(ix, v)})`).join('; ')}. En este juego no evoluciona.</p></section>
+    <section><h2>Evolución</h2><p class="cambio">En el {ix.refEtiqueta ?? 'oficial'} evoluciona: {dif.evoluciones.map(v => `${nombreDe(ix.especies, v.a)} (${textoEvolucion(ix, v)})`).join('; ')}. En este juego no evoluciona.</p></section>
   {/if}
 
   {#if formas.length}
@@ -155,7 +155,7 @@
     </table>
     {#if dif}
       {@const quit = pestana === 'nivel' ? dif.nivelQuitado.map(x => x[1]) : dif[pestana + 'Quitado'] ?? []}
-      {#if quit.length}<p class="cambio">Quitados respecto al oficial: {quit.map(x => nombreDe(ix.movimientos, x)).join(', ')}</p>{/if}
+      {#if quit.length}<p class="cambio">Quitados respecto al {ix.refEtiqueta ?? 'oficial'}: {quit.map(x => nombreDe(ix.movimientos, x)).join(', ')}</p>{/if}
     {/if}
   </section>
 </article>

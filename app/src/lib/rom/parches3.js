@@ -8,6 +8,7 @@ import { leerMO3, escribirMO3 } from './mo3.js';
 import { leerNivel3 } from './nivel3.js';
 import { leerDobles3, escribirDobles3 } from './dobles3.js';
 import { leerRecordador3, escribirRecordador3, RECORDADOR } from './recordador3.js';
+import { leerTutoresReut3, escribirTutoresReut3 } from './tutoresReut3.js';
 
 // Misti-ticket (Roca Ombligo: Lugia y Ho-Oh) y Ori-ticket (Isla Origen: Deoxys), con las banderas que pone el
 // evento de regalo misterioso del juego (FLAG_ENABLE_SHIP_NAVEL_ROCK / BIRTH_ISLAND)
@@ -99,6 +100,7 @@ export function leerParches3(d, tablaObjetos = -1) {
   if (leerMO3(d)) r.mo = true;
   const nv = leerNivel3(d); if (nv) { r.limite = true; r.leidos = nv; } // gen5.js lo pasa a topes (automático o personalizado)
   if (leerDobles3(d)) r.dobles = true;
+  if (leerTutoresReut3(d)) r.tutores = true; // v1.34: Esmeralda
   const t = texto3(d); if (t >= 0 && d[t] === 0x02) r.texto = true;
   const co = correr3(d); if (co >= 0 && d[co] === 0xc0 && d[co + 1] === 0x46) r.correr = true;
   const m3 = mt3(d); if (m3.length && m3.every(o => d[o] === 0xe0)) r.mt = true;
@@ -158,6 +160,10 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
   if (cambia('mo')) {
     if (!regla?.mo) throw new Error('las MO sin enseñar no se pueden quitar de una ROM que ya las tiene');
     escribirMO3(d, poner, reservar); hechos.push('MO sin enseñarlas (basta con tenerlas en la mochila)');
+  }
+  if (cambia('tutores')) { // v1.34: Esmeralda
+    if (!regla?.tutores) throw new Error('los tutores reutilizables no se pueden quitar de una ROM que ya los tiene');
+    escribirTutoresReut3(d, poner); hechos.push('Tutores de movimientos reutilizables');
   }
   if (cambia('correr')) {
     const o = correr3(d); if (o < 0) throw new Error('no se encontró la comprobación de correr');

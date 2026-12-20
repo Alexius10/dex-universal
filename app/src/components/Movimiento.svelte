@@ -47,7 +47,7 @@
   <section class="cifras">
     {#each [['potencia', 'Potencia'], ['precision', 'Precisión'], ['pp', 'PP'], ['prioridad', 'Prioridad']] as [k, t]}
       {@const v = k === 'prioridad' ? `${m.prioridad > 0 ? '+' : ''}${m.prioridad}` : m[k] ?? '—'}
-      <div class:cambiado={dif && k in dif}><span>{t}</span><b>{v}</b>{#if dif && k in dif}<small>oficial {dif[k] ?? '—'}</small>{/if}</div>
+      <div class:cambiado={dif && k in dif}><span>{t}</span><b>{v}</b>{#if dif && k in dif}<small>{ix.refEtiqueta ?? 'oficial'} {dif[k] ?? '—'}</small>{/if}</div>
     {/each}
   </section>
   {#if m.descripcion}
@@ -58,7 +58,7 @@
   {:else}<p class="sub">Sin descripción en español.</p>{/if}
   <!-- El paquete oficial no recoge todos los efectos (p. ej. bajadas de estadísticas): si allí no hay efecto, no se marca como cambio -->
   {#if m.efecto}<p class:cambiado={dif && 'efecto' in dif && dif.efecto}>Efecto: {EFECTO[m.efecto.codigo] ?? m.efecto.codigo}{#if m.efecto.probabilidad != null}{' '}({m.efecto.probabilidad} %){/if}</p>{/if}
-  {#if dif && 'efecto' in dif && (dif.efecto || !m.efecto)}<p class="cambio">Efecto oficial: {dif.efecto ? `${EFECTO[dif.efecto.codigo] ?? dif.efecto.codigo}${dif.efecto.probabilidad != null ? ` (${dif.efecto.probabilidad} %)` : ''}` : 'ninguno'}</p>{/if}
+  {#if dif && 'efecto' in dif && (dif.efecto || !m.efecto)}<p class="cambio">Efecto {ix.refEtiqueta ?? 'oficial'}: {dif.efecto ? `${EFECTO[dif.efecto.codigo] ?? dif.efecto.codigo}${dif.efecto.probabilidad != null ? ` (${dif.efecto.probabilidad} %)` : ''}` : 'ninguno'}</p>{/if}
   {#if mq}<p>Máquina: {mq.nombre}</p>{/if}
   <section>
     <h2>Quién lo aprende</h2>

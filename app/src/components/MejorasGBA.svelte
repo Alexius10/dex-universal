@@ -82,6 +82,7 @@
   ['texto', 'Texto rápido', 'La velocidad del texto empieza en «Rápida» en vez de «Media». Se puede cambiar en Opciones.'],
   ['mt', 'MT reutilizables', 'Las MT no se gastan al enseñarlas, como en los juegos recientes. Ej.: con una MT Terremoto puedes enseñárselo a todo el equipo.'],
   ['obediencia', 'Obediencia total', 'Los Pokémon intercambiados te obedecen aunque no tengas las medallas. Útil si cambias los regalos o los intercambios por Pokémon de nivel alto.'],
+  ...(esE ? [['tutores', 'Tutores reutilizables', 'Los 10 tutores que en Esmeralda enseñan una sola vez (Contoneo, Desenrollar, Corte Furia, Mimético, Metrónomo, Sonámbulo, Sustituto, Puño Dinámico, Doble Filo y Explosión) enseñan siempre que quieras, sin el aviso de «solo una vez». En una partida guardada con alguno ya usado, ese tutor vuelve a enseñar.']] : []),
 ] as [k, t, d] (k)}
   <label class="op"><input type="checkbox" checked={!!cfg[k]} disabled={!!enBase[k]} onchange={e => poner({ [k]: e.currentTarget.checked ? (k === 'recordador' ? { tipo: 'gratis' } : true) : false })} />
     <span><b>{t}</b><small>{enBase[k] ? `La ROM base ya lo lleva.${k === 'recordador' ? ' Puedes cambiar lo que cuesta.' : ''}` : d}</small></span></label>

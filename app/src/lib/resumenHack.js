@@ -18,6 +18,7 @@ export function resumenHack(hack, reglas) {
   if (pg.texto) mejoras.push('Texto rápido');
   if (pg.mt) mejoras.push('MT reutilizables');
   if (pg.obediencia) mejoras.push('Obediencia total');
+  if (pg.tutores) mejoras.push('Tutores reutilizables');
   const nMejoras = mejoras.length; // las de «Mejoras del juego» (la IA y las curas van en Dificultad)
   if (jc.ia) mejoras.push('IA de los jefes');
   if (jc.curas) mejoras.push('Más curas de los jefes');

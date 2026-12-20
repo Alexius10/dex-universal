@@ -6,6 +6,7 @@
   import AvisoSprites from './components/AvisoSprites.svelte';
   import { onMount } from 'svelte';
   import { difEspecie, difMovimiento } from './lib/diferencias.js';
+  import { esLimpia } from './lib/resumenHack.js';
   import { capaDe, resumenReceta, cargarResuelto, validar, indexar, listarImportados, guardarImportado, borrarImportado, olvidarCrudo, resolver, fijarEntidad, restaurarEntidad, fijarCelda, nuevoHijo, eliminarEntidad, restaurarEliminado, idLibre, aprendizajeDe, listarCopias, guardarCopia, borrarCopias } from './lib/datos.js';
   import Pokedex from './components/Pokedex.svelte';
   import Especie from './components/Especie.svelte';
@@ -117,13 +118,21 @@
   const cacheRef = new Map();
   async function conReferencia(x) {
     const m = x.p.manifiesto;
-    const refId = m.comparar_con ?? (m.autor === 'Extraído de la ROM del usuario' ? 'negro-blanco' : null);
-    x.ref = null; x.difEsp = new Map(); x.difMov = new Map();
+    // v1.34: un hack hecho con Fragua sobre una ROM se compara con esa ROM (lo ámbar = lo que cambia tu hack); una ROM
+    // limpia verificada no se compara con nada (sus diferencias con los datos de referencia no son cambios); el resto
+    // (ROM de un hack ajeno, juegos sin ROM) sigue comparándose con el juego oficial.
+    const imp = importados.find(y => y.manifiesto.id === m.id);
+    const baseRom = imp?.manifiesto.extiende ? importados.find(y => y.manifiesto.id === imp.manifiesto.extiende && y.manifiesto.lectura) : null;
+    const leida = m.autor === 'Extraído de la ROM del usuario' && !imp?.manifiesto.extiende;
+    let refId = baseRom ? baseRom.manifiesto.id : m.comparar_con ?? (leida ? 'negro-blanco' : null);
+    if (leida && esLimpia(m.lectura?.crc32)) refId = null;
+    x.ref = null; x.difEsp = new Map(); x.difMov = new Map(); x.refEtiqueta = baseRom ? 'original' : 'oficial';
     if (!refId || refId === m.id) return x;
     try {
-      if (!cacheRef.has(refId)) cacheRef.set(refId, indexar(await cargarResuelto(refId, importados)));
-      const ref = cacheRef.get(refId);
-      x.ref = ref; x.refNombre = x.nombreJuego(refId);
+      const clave = baseRom ? `${refId}@${baseRom.manifiesto.lectura?.lector ?? 0}` : refId;
+      if (!cacheRef.has(clave)) cacheRef.set(clave, indexar(await cargarResuelto(refId, importados)));
+      const ref = cacheRef.get(clave);
+      x.ref = ref; x.refNombre = baseRom ? 'tu ROM original' : x.nombreJuego(refId);
       // Lo que no existe en el juego de referencia (p. ej. Pokémon de generaciones posteriores en un hack)
       // se compara con el juego oficial más reciente que lo tenga
       const extra = [];
