@@ -50,6 +50,15 @@
     try { await ed.guardar('movimientos', { ...$state.snapshot(m), categoria: c === catTipo(m.tipo) && !baseMov.get(m.id)?.categoria ? null : c }); }
     catch (e) { error = e.message; }
   }
+  // v1.36: ataques de los entrenadores y del Frente según su categoría (sin azar), marcado por defecto
+  const ajuste = $derived(ix.reglas.ajustar_categoria !== false);
+  const cifrasAjuste = $derived.by(() => { hack.hijo; return ed.resumenReceta().ajuste ?? null; });
+  async function cambiarAjuste(v) {
+    error = ''; msg = ''; ocupado = true;
+    try { await ed.fijarReceta({}, { reglas: { ajustar_categoria: v ? null : false } }); }
+    catch (e) { error = e.message; }
+    ocupado = false;
+  }
   async function desactivar() {
     if (!await preguntar({ titulo: '¿Desactivar físico/especial por movimiento?', texto: 'Cada movimiento vuelve a usar la categoría de su tipo. Podrás deshacerlo.', si: 'Desactivar' })) return;
     ocupado = true;
@@ -77,6 +86,8 @@
     {#if oficial && difOficial.length}<button class="prim" disabled={ocupado} onclick={aplicarOficial}>Aplicar las categorías oficiales ({difOficial.length})</button>{:else if oficial}<span class="ok-of"><Icono n="hecho" tam={18} grosor={2.4} />Coinciden con las oficiales</span>{/if}
     {#if !enBase}<button disabled={ocupado} onclick={desactivar}>Desactivar</button>{/if}
   </div>
+  <label class="chk-ajuste"><input type="checkbox" checked={ajuste} disabled={ocupado} onchange={e => cambiarAjuste(e.currentTarget.checked)} /><span>Ajustar los ataques de los entrenadores{hack.base.manifiesto.juego_base === 'e' ? ' y del Frente Batalla' : ''} a su categoría
+    <small>Un Pokémon físico (Ataque mayor que At. Esp. en más de un 15 %) que lleva un ataque especial lo cambia por uno físico que pueda aprender, del mismo tipo si lo hay; y al revés. Ej.: el Gyarados de Plubio cambia Surf por Cascada. Sin azar: siempre sale lo mismo. Los Pokémon mixtos, los ataques de estado y tus cambios a mano no se tocan.{#if ajuste && cifrasAjuste} Ahora: {[cifrasAjuste.entrenadores && `${cifrasAjuste.entrenadores} entrenadores`, cifrasAjuste.frente && `${cifrasAjuste.frente} Pokémon del Frente`].filter(Boolean).join(' y ')}.{/if}</small></span></label>
   <div class="filtros">
     <input type="search" placeholder="Buscar movimiento" bind:value={busca} aria-label="Buscar movimiento" />
     <label class="chk"><input type="checkbox" bind:checked={soloCambian} /> Solo los distintos de su tipo</label>
@@ -100,6 +111,9 @@
 {#if error}<p class="error">{error}</p>{/if}
 
 <style>
+  .chk-ajuste { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
+  .chk-ajuste input { margin-top: 3px; width: 20px; height: 20px; flex: none; }
+  .chk-ajuste small { display: block; color: var(--sub); font-size: 13px; margin-top: 2px; }
   .tarjeta { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; box-shadow: var(--sombra); }
   .tarjeta p { margin: 0 0 12px; line-height: 1.5; }
   .resumen { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }

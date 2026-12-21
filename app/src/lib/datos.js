@@ -1,4 +1,4 @@
-import { calcularReceta, recetaVacia, necesitaFuentes } from './receta.js';
+import { calcularReceta, recetaVacia, necesitaFuentes, ajusteCategoria } from './receta.js';
 import { cargarFuentes } from './actualizar.js';
 // Carga, herencia y validación de paquetes (formato v0.4)
 
@@ -147,12 +147,15 @@ export async function cargarResuelto(id, importados, cadena = []) {
 const cacheCapa = new WeakMap();
 let fuentesRecientes = null;
 export async function capaDe(base, hijo, importados) {
-  const r = hijo?.receta;
-  if (!base || recetaVacia(r)) return base;
-  const reglas = combinar(base.reglas, hijo.reglas);
+  const r = hijo?.receta ?? {};
+  if (!base) return base;
+  const reglas = combinar(base.reglas, hijo?.reglas);
+  // v1.36: con la división física/especial hay capa aunque la receta esté vacía (ajuste de ataques)
+  const ajuste = ajusteCategoria(reglas);
+  if (recetaVacia(r) && !ajuste) return base;
   // v0.91: el aleatorio y la dificultad ven los Pokémon, movimientos, tipos y reglas con los cambios a mano
-  const mano = r.aleatorio || r.dificultad ? { manifiesto: hijo.manifiesto, reglas: hijo.reglas ?? {}, especies: hijo.especies ?? [], movimientos: hijo.movimientos ?? [], tipos: hijo.tipos ?? [] } : null;
-  const clave = JSON.stringify([r, reglas.categoria_dano ?? null, mano && [mano.reglas, mano.especies, mano.movimientos, mano.tipos]]);
+  const mano = r.aleatorio || r.dificultad || ajuste ? { manifiesto: hijo.manifiesto, reglas: hijo.reglas ?? {}, especies: hijo.especies ?? [], movimientos: hijo.movimientos ?? [], tipos: hijo.tipos ?? [] } : null;
+  const clave = JSON.stringify([r, reglas.categoria_dano ?? null, ajuste, mano && [mano.reglas, mano.especies, mano.movimientos, mano.tipos]]);
   let m = cacheCapa.get(base);
   if (!m) cacheCapa.set(base, (m = new Map()));
   if (!m.has(clave)) {
@@ -165,11 +168,13 @@ export async function capaDe(base, hijo, importados) {
 }
 /** Qué hace cada capa de la receta (cifras), si ya se ha calculado. */
 export function resumenReceta(base, hijo) {
-  const r = hijo?.receta;
-  if (!base || recetaVacia(r)) return {};
-  const reglas = combinar(base.reglas, hijo.reglas);
-  const mano = r.aleatorio || r.dificultad ? [hijo.reglas ?? {}, hijo.especies ?? [], hijo.movimientos ?? [], hijo.tipos ?? []] : null;
-  return cacheCapa.get(base)?.get(JSON.stringify([r, reglas.categoria_dano ?? null, mano]))?.resumen ?? {};
+  const r = hijo?.receta ?? {};
+  if (!base) return {};
+  const reglas = combinar(base.reglas, hijo?.reglas);
+  const ajuste = ajusteCategoria(reglas);
+  if (recetaVacia(r) && !ajuste) return {};
+  const mano = r.aleatorio || r.dificultad || ajuste ? [hijo.reglas ?? {}, hijo.especies ?? [], hijo.movimientos ?? [], hijo.tipos ?? []] : null;
+  return cacheCapa.get(base)?.get(JSON.stringify([r, reglas.categoria_dano ?? null, ajuste, mano]))?.resumen ?? {};
 }
 
 // ---------- validación

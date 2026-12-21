@@ -62,20 +62,55 @@ const encaja = (e, m) => !m?.cat || m.cat === 'estado' || (e?.stats ? ((r => r =
 const deSuCategoria = (e, ids, movs) => { const f = ids.filter(id => encaja(e, movs.get(id))); return f.length ? f : ids; };
 
 /** v0.91: cambia los ataques de la otra categoría (un físico con ataques especiales o al revés) por otros de la suya que
- *  pueda aprender (por nivel, MT, MO o tutor); si no hay ninguno, se quedan. Los de estado no se tocan. */
+ *  pueda aprender (por nivel, MT, MO o tutor); si no hay ninguno, se quedan. Los de estado no se tocan.
+ *  v1.36 (decisión del usuario): primero uno del mismo tipo (Surf → Cascada); si no hay, de cualquier tipo. En los dos casos
+ *  el de potencia más parecida al que sustituye, para no cambiar la dificultad. */
+function ajustarMovs(e, nivel, lista, movs) {
+  if (!e?.stats || !lista?.length) return lista;
+  const rol = rolEspecie(e, 15);
+  if (rol === 'mixto') return lista;
+  const malo = id => { const x = id && movs.get(id); return !!x && x.cat !== 'estado' && x.cat !== rol && (x.potencia ?? 0) > 1; };
+  if (!lista.some(malo)) return lista;
+  // Para no cambiar la dificultad, el de potencia más parecida (no el más fuerte): Placaje no pasa a Rayo por MT.
+  // A igual diferencia, mejor uno que aprenda por nivel que por MT o tutor.
+  const pot = id => { const x = movs.get(id); return (x.potencia ?? 0) * ((x.precision ?? 100) / 100); };
+  const porNivel = new Set((e.aprendizaje?.nivel ?? []).filter(([n]) => n <= nivel).map(([, m]) => m));
+  const usados = new Set(lista.filter(Boolean));
+  const libres = aprendibles(e, nivel, movs, true).filter(id => { const x = movs.get(id); return x.cat === rol && (x.potencia ?? 0) > 1 && !usados.has(id) && !MO_MAPA.has(id); });
+  return lista.map(id => {
+    if (!malo(id) || !libres.length) return id;
+    const tipo = movs.get(id).tipo, p0 = pot(id);
+    const orden = (x, y) => Math.abs(pot(x) - p0) - Math.abs(pot(y) - p0) || porNivel.has(y) - porNivel.has(x) || pot(x) - pot(y);
+    // Del mismo tipo, si no se aleja mucho en potencia (Lengüetazo no pasa a Bola Sombra en el 4.º gimnasio)
+    const cerca = c => Math.abs(pot(c) - p0) <= Math.max(30, p0 * 0.5);
+    const mismo = libres.filter(c => movs.get(c).tipo === tipo && cerca(c)).sort(orden);
+    const n = mismo[0] ?? [...libres].sort(orden)[0];
+    libres.splice(libres.indexOf(n), 1);
+    return n;
+  });
+}
 function ajustarCategoria(t, { esp, movs }) {
-  for (const m of t.equipo) {
-    const e = esp.get(m.especie);
-    if (!e?.stats || !m.movimientos?.length) continue;
-    const rol = rolEspecie(e, 15);
-    if (rol === 'mixto') continue;
-    const malo = id => { const x = movs.get(id); return x && x.cat !== 'estado' && x.cat !== rol; };
-    if (!m.movimientos.some(malo)) continue;
-    const valor = id => { const x = movs.get(id); return (x.potencia ?? 0) * ((x.precision ?? 100) / 100) * (e.tipos.includes(x.tipo) ? 1.5 : 1); };
-    const libres = aprendibles(e, m.nivel, movs, true).filter(id => { const x = movs.get(id); return x.cat === rol && !m.movimientos.includes(id) && !MO_MAPA.has(id); }).sort((a, b) => valor(b) - valor(a));
-    m.movimientos = m.movimientos.map(id => (malo(id) && libres.length ? libres.shift() : id));
-  }
+  for (const m of t.equipo) m.movimientos = ajustarMovs(esp.get(m.especie), m.nivel, m.movimientos, movs);
   return t;
+}
+/** v1.36: con la división física/especial activa, ajuste sin azar de los entrenadores con ataques propios y del Frente
+ *  Batalla (nivel 100, el más alto al que pueden llegar). Devuelve { entrenadores, frente, n } (n = cuántos cambian). */
+export function ajustarAFisicoEspecial(p, entrenadores, frente) {
+  const esp = new Map(p.especies.map(e => [e.id, e])), movs = movsDe(p);
+  let n = 0;
+  const ent = (entrenadores ?? []).map(t => {
+    if (!t.con_movimientos || t.sin_uso || !t.equipo) return t;
+    const nt = ajustarCategoria(structuredClone(t), { esp, movs });
+    if (JSON.stringify(nt.equipo) !== JSON.stringify(t.equipo)) { n++; return nt; }
+    return t;
+  });
+  let nf = 0;
+  const fre = frente && frente.map(x => {
+    const ms = ajustarMovs(esp.get(x.especie), 100, x.movimientos, movs);
+    if (ms === x.movimientos || JSON.stringify(ms) === JSON.stringify(x.movimientos)) return x;
+    nf++; return { ...x, movimientos: ms };
+  });
+  return { entrenadores: ent, frente: fre, n, nf };
 }
 
 // v0.92 (petición del usuario): no todos llevan un movimiento de estado y no se repiten en el equipo. Más o menos la

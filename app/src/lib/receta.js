@@ -15,7 +15,7 @@ import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspeci
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS, azarHabilidades, azarObjetosSalvaje, azarFrente } from './aleatorio.js';
 import { obtenibles, viaPrincipal } from './obtenibles.js';
 import { azarAprendizaje, azarMT, azarTutores } from './aleatorioMovs.js';
-import { aplicarDificultad } from './dificultad.js';
+import { aplicarDificultad, ajustarAFisicoEspecial } from './dificultad.js';
 import { sinIntercambio } from './evoluciones.js';
 
 export const CAPAS = [
@@ -25,6 +25,8 @@ export const CAPAS = [
   ['dificultad', 'Dificultad'],
 ];
 
+/** v1.36: el ajuste de ataques va con la división física/especial salvo que se quite (reglas.ajustar_categoria = false) */
+export const ajusteCategoria = reglas => reglas?.categoria_dano === 'por_movimiento' && reglas?.ajustar_categoria !== false;
 export const recetaVacia = r => !r || !(r.regulacion || r.aleatorio || r.evo || r.dificultad);
 export const necesitaFuentes = r => !!(r?.regulacion && (r.regulacion.movs || r.regulacion.esp));
 
@@ -153,6 +155,12 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     R.entrenadores = aplicarDificultad(V(), antes, { porcentaje: Number(d.porcentaje) || 0, evolucionar: d.evolucionar !== false, jefes, semilla: d.semilla ?? 1, libre: !!(r.aleatorio?.ent && r.aleatorio.libre) });
     if (base.manifiesto?.juego_base === 'cristal' && d.modo === 'tramos' && (d.jefes?.ia || d.jefes?.curas)) R.reglas = { ...(R.reglas ?? {}), jefes_cristal: { ia: !!d.jefes.ia, curas: !!d.jefes.curas } };
     resumen.dificultad = { entrenadores: R.entrenadores.filter((t, i) => JSON.stringify(t) !== JSON.stringify(antes[i])).length, nombre: d.nombre };
+  }
+  // 5 v1.36: ataques de cada Pokémon de su categoría (con la división física/especial; sin azar)
+  if (ajusteCategoria(reglas)) {
+    const a = ajustarAFisicoEspecial(V(), R.entrenadores, R.frente);
+    R.entrenadores = a.entrenadores; if (a.frente) R.frente = a.frente;
+    if (a.n || a.nf) resumen.ajuste = { entrenadores: a.n, frente: a.nf };
   }
   return { R, resumen };
 }

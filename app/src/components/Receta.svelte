@@ -24,6 +24,9 @@
     { k: 'dificultad', ir: 'dificultad', t: 'Dificultad', vacia: 'Sube niveles y refuerza a los jefes.',
       on: !!r.dificultad, estado: r.dificultad ? (r.dificultad.nombre ?? nom[r.dificultad.perfil] ?? 'Personalizada') : '',
       d: r.dificultad ? [r.dificultad.porcentaje ? `Niveles +${r.dificultad.porcentaje} %` : 'Mismos niveles', r.dificultad.modo === 'tramos' ? 'jefes por tramos' : r.dificultad.modo === 'sencillo' ? 'refuerzo sencillo de jefes' : 'jefes sin reforzar', cifras.dificultad && pl(cifras.dificultad.entrenadores, 'entrenador cambiado', 'entrenadores cambiados')].filter(Boolean).join(' · ') : '' },
+    // v1.36: va con la división física/especial (no es una capa que se quite aquí: se quita en Físico/Especial)
+    ...(cifras.ajuste ? [{ k: 'ajuste', ir: 'categorias', t: 'Ataques según Físico/Especial', vacia: '', fija: true, on: true, estado: 'Con la división',
+      d: [cifras.ajuste.entrenadores && pl(cifras.ajuste.entrenadores, 'entrenador', 'entrenadores'), cifras.ajuste.frente && pl(cifras.ajuste.frente, 'Pokémon del Frente Batalla', 'Pokémon del Frente Batalla')].filter(Boolean).join(' · ') }] : []),
   ].filter(c => disponibles.includes(c.ir)));
 
   async function quitar(c) {
@@ -47,7 +50,7 @@
       </div>
       <div class="acc">
         <button class="sec" onclick={() => abrir(c.ir)}>{c.on ? 'Cambiar' : 'Añadir'}</button>
-        {#if c.on}<button class="enlace" disabled={ocupado} onclick={() => quitar(c)}>Quitar</button>{/if}
+        {#if c.on && !c.fija}<button class="enlace" disabled={ocupado} onclick={() => quitar(c)}>Quitar</button>{/if}
       </div>
     </li>
   {/each}
