@@ -101,6 +101,8 @@
 {#if msg}<p class="ok">{msg}</p>{/if}
 {#if ix.p.manifiesto?.juego_base === 'frlg'}
 <p class="nota">Los tres iniciales comparten nivel en el juego, igual que Hitmonlee y Hitmonchan: al cambiar uno cambian todos.</p><details class="mas-info"><summary>Más información</summary><p>Los textos de la elección del inicial y del Dojo Karate se reescriben con el nombre nuevo. El resto (el vendedor de Magikarp, los empleados de Silph, el Prof. Oak más adelante…) sigue nombrando al Pokémon original. Los Pokémon del Casino de Azulona y los combates fijos (Snorlax, legendarios…) aún no se cambian aquí.</p></details>
+{:else if ['e', 'rs'].includes(ix.p.manifiesto?.juego_base)}
+<p class="nota">Los tres iniciales comparten nivel en el juego y no pueden llevar objeto: al cambiar el nivel de uno cambian todos. Algunos textos del juego pueden seguir nombrando al Pokémon original.</p>
 {:else}
 <p class="nota">Los textos del juego no cambian: el Prof. Elm, por ejemplo, seguirá diciendo el nombre del inicial original.</p><details class="mas-info"><summary>Más información</summary><p>Si cambias el Huevo, el Prof. Elm no reconocerá al Pokémon que nace y no te dará la Piedraeterna. El Shuckle de Ciudad Orquídea, el Huevo Raro y el Spearow de Kenya los da el código del juego o dependen de la especie, así que no se cambian aquí.</p></details>
 {/if}

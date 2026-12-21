@@ -59,6 +59,7 @@ export function detectarGBA(titulo, codigo) {
   const t = (titulo || '').toUpperCase(), c = (codigo || '').slice(0, 3);
   if (/^POKEMON (FIRE|LEAF)/.test(t) || c === 'BPR' || c === 'BPG') return 'frlg';
   if (/^POKEMON EMER/.test(t) || c === 'BPE') return 'e';
+  if (/^POKEMON (RUBY|SAPP)/.test(t) || c === 'AXV' || c === 'AXP') return 'rs'; // v1.37
   return null;
 }
 
@@ -69,6 +70,9 @@ const N_ESP = 412, N_MOV = 355, N_HAB = 78;
 const POSICIONES = {
   BPRS: { nombresEsp: 0x24164c, stats: 0x24ff4c, movs: 0x24c3cc, nombresMov: 0x242800, nombresHab: 0x24b408, tipos: 0x24a90c, objetos: 0x3d4f50, mt: 0x454c1c, evos: 0x254f1c, aprend: 0x258f7c, huevo: 0x25a6d4, entrenadores: 0x23a234, nEntrenadores: 743, tmCompat: 0x24e390 },
   BPGS: { nombresEsp: 0x241628, stats: 0x24ff28, movs: 0x24c3a8, nombresMov: 0x2427dc, nombresHab: 0x24b3e4, tipos: 0x24a8e8, objetos: 0x3d4d8c, mt: 0x4543ac, evos: 0x254efc, aprend: 0x258f5c, huevo: 0x25a6b4, entrenadores: 0x23a210, nEntrenadores: 743, tmCompat: 0x24e36c }, // v1.12: Verde Hoja
+  // v1.37: Rubí y Zafiro españoles (v1.0)
+  AXVS: { nombresEsp: 0x1fbe8c, stats: 0x203994, movs: 0x1ffea8, nombresMov: 0x1fd040, nombresHab: 0x1fefc4, tipos: 0x1fe590, objetos: 0x3c8ffc, mt: 0x379a9c, evos: 0x2088e4, aprend: 0x20c944, huevo: 0x20df58, entrenadores: 0x1f521c, nEntrenadores: 694, tmCompat: 0x201e6c },
+  AXPS: { nombresEsp: 0x1fbe1c, stats: 0x203924, movs: 0x1ffe38, nombresMov: 0x1fcfd0, nombresHab: 0x1fef54, tipos: 0x1fe520, objetos: 0x3c8d38, mt: 0x379a2c, evos: 0x208874, aprend: 0x20c8d4, huevo: 0x20dee8, entrenadores: 0x1f51ac, nEntrenadores: 694, tmCompat: 0x201dfc },
   BPES: { nombresEsp: 0x31e82c, stats: 0x326688, movs: 0x322b54, nombresMov: 0x31f9e0, nombresHab: 0x321999, tipos: 0x32109c, objetos: 0x58639c, mt: 0x6189d4, evos: 0x32b5d8, aprend: 0x32f638, huevo: 0x331094, entrenadores: 0x316294, nEntrenadores: 855, tmCompat: 0x324b54 },
 };
 

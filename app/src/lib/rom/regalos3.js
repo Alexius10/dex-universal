@@ -52,6 +52,12 @@ const REG = [
   { id: 'e-johto-cyndaquil', nombre: 'Cyndaquil del Prof. Abedul (tras la Pokédex de Hoenn)', firma: [0x16, 0x01, 0x40, ...sp(155), 0x79, ...sp(155), 5, 0, 0, ...Z9], esp: [3, 6], nivel: 8, objeto: 9 },
   { id: 'e-johto-totodile', nombre: 'Totodile del Prof. Abedul (tras la Pokédex de Hoenn)', firma: [0x16, 0x01, 0x40, ...sp(158), 0x79, ...sp(158), 5, 0, 0, ...Z9], esp: [3, 6], nivel: 8, objeto: 9 },
   { id: 'e-huevo-wynaut', nombre: 'Huevo de Wynaut (Pueblo Lavacalda)', huevo: true, firma: [0x7a, ...sp(360), 0x6c], esp: [1] },
+  // v1.37: Rubí/Zafiro (pret/pokeruby): el givemon va sin «setvar 0x4001» delante. Se usan solo si no está el de Esmeralda
+  // (su firma está dentro de la de Esmeralda).
+  { id: 'rs-regalo-castform', alt: 'e-regalo-castform', nombre: 'Castform del Instituto Meteorológico (Ruta 119)', firma: [0x79, ...sp(385), 25, _, _, ...Z9], esp: [1], nivel: 3, objeto: 4 },
+  { id: 'rs-fosil-lileep', alt: 'e-fosil-lileep', nombre: 'Lileep del Fósil Raíz (Devon S.A., Ciudad Férrica)', firma: [0x79, ...sp(388), 20, 0, 0, ...Z9], esp: [1], nivel: 3, objeto: 4 },
+  { id: 'rs-fosil-anorith', alt: 'e-fosil-anorith', nombre: 'Anorith del Fósil Garra (Devon S.A., Ciudad Férrica)', firma: [0x79, ...sp(390), 20, 0, 0, ...Z9], esp: [1], nivel: 3, objeto: 4 },
+  { id: 'rs-regalo-beldum', alt: 'e-regalo-beldum', nombre: 'Beldum de la casa de Máximo (Ciudad Algaria)', firma: [0x79, ...sp(398), 5, 0, 0, ...Z9], esp: [1], nivel: 3, objeto: 4 },
 ];
 // Esmeralda: nivel de los iniciales tras «bl GetStarterPokemon» (lsls, lsrs, movs r1,#0, str ×2, movs r1,#nivel)
 const NIVEL_INI_E = [0x00, 0x04, 0x00, 0x0c, 0x00, 0x21, 0x00, 0x91, 0x01, 0x91, _, 0x21];
@@ -82,6 +88,7 @@ export function localizarRegalos3(d) {
   const r = {};
   const ini = [];
   for (const g of REG) {
+    if (g.alt && r[g.alt]) continue;
     const h = todos(d, g.firma);
     if (h.length !== 1) continue;
     const o = h[0], pos = { esp: g.esp.map(x => o + x) };
@@ -123,7 +130,7 @@ export function leerRegalos3(d, { especie, objeto }) {
       id: g.id, nombre: g.nombre, especie: especie(u16(d, x.pos.esp[0])), nivel: x.pos.nivel ? d[x.pos.nivel[0]] : 5,
       ...(g.huevo ? { huevo: true } : { objeto: x.pos.objeto && u16(d, x.pos.objeto[0]) ? objeto(u16(d, x.pos.objeto[0])) : null }),
       ...(g.inicial != null || g.inicialE != null ? { inicial: true } : {}),
-      ...(g.inicialE != null ? { sin_objeto: true } : {}), // v1.30: los iniciales de Esmeralda no pueden llevar objeto
+      ...(g.inicialE != null ? { sin_objeto: true } : {}), // v1.30: estos iniciales no pueden llevar objeto
       ...(!x.pos.nivel ? { sin_nivel: true } : {}),
       ...(g.inicial != null || g.inicialE != null || g.dojo ? { nivel_comun: g.inicial != null || g.inicialE != null ? 'iniciales' : 'dojo' } : {}),
     };
@@ -177,7 +184,7 @@ export function escribirRegalos3(d, poner, base, editado, { ixEsp, ixObj, reserv
         }
       }
       if (!g.huevo && (x.objeto ?? null) !== (b.objeto ?? null)) {
-        if (g.inicialE != null) throw new Error('los iniciales de Esmeralda no pueden llevar objeto');
+        if (g.inicialE != null) throw new Error('estos iniciales no pueden llevar objeto');
         if (!g.pos.objeto) throw new Error('a este regalo no se le puede poner objeto');
         const it = x.objeto ? ixObj(x.objeto) : 0;
         if (it == null) throw new Error(`el objeto «${x.objeto}» no existe en este juego`);

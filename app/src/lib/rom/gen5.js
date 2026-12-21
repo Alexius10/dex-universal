@@ -31,6 +31,17 @@ const E_OTROS = new Set([656, 519, ...rangoE(657, 660), 804]); // Blasco y Máxi
 const E_TRAMO0 = new Set([265, 266, 267, 520, 521, 523, 524, 526, 527, 529, 530, 532, 533, 535, 536, 592, 593, 599, 600, 768, 769, 853, 854, 656]);
 // tras la Liga: revanchas de líderes y de Blasco, Máximo
 const E_TRAMO2 = new Set([...rangoE(770, 801), ...rangoE(657, 660), 804]);
+// v1.37: Rubí/Zafiro (pret/pokeruby). Rival: Bruno 520-528 y Aura 529-537 (Rutas 103, 110 y 119), Ciudad Calagua 661-666.
+// Equipos Aqua (Aquiles, Matías, Silvina) y Magma (Magno, Tatiano, Carola): en cada versión solo se lucha contra uno.
+// Blasco: Malvalona 656, Calle Victoria 519, revanchas 657-660. Máximo (335) es el Campeón.
+const RS = {
+  rival: new Set([...rangoE(520, 537), ...rangoE(661, 666)]),
+  equipos: new Set([30, 31, 32, 33, 34, 35, 596, 597, 599, 600, 601, 602]),
+  otros: new Set([519, ...rangoE(656, 660)]),
+  t0: new Set([265, 266, 267, 520, 521, 523, 524, 526, 527, 529, 530, 532, 533, 535, 536, 656]),
+  t2: new Set(rangoE(657, 660)), // revanchas de Blasco en la Calle Victoria
+};
+const FAM_JEFES = { e: { rival: E_RIVAL, equipos: E_EQUIPOS, otros: E_OTROS, t0: E_TRAMO0, t2: E_TRAMO2 }, rs: RS };
 const G5 = {
   gen: 5, rutaTextos: 'a/0/0/2', personal: 'a/0/1/6', aprend: 'a/0/1/8', evos: 'a/0/1/9', movs: 'a/0/2/1',
   p: { min: 0x38, genero: 0x12, crecimiento: 0x15, habs: [0x18, 0x19, 0x1a], mt: 0x28 }, offCombate: 2,
@@ -50,6 +61,7 @@ const G3 = {
 };
 export const FAMILIAS = {
   frlg: { ...G3, nombre: 'Rojo Fuego / Verde Hoja', oficial: 'rojofuego-verdehoja', max: { especies: 411, movimientos: 354, habilidades: 77, objetos: 374 } },
+  rs: { ...G3, nombre: 'Rubí / Zafiro', oficial: 'rubi-zafiro', max: { especies: 411, movimientos: 354, habilidades: 77, objetos: 348 } }, // v1.37
   e: { ...G3, nombre: 'Esmeralda', oficial: 'esmeralda', max: { especies: 411, movimientos: 354, habilidades: 77, objetos: 376 } },
   pt: {
     ...G4, nombre: 'Platino', oficial: 'platino', rutaTextos: 'msgdata/pl_msg.narc',
@@ -259,7 +271,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     rom = await abrirNDS(leer);
     fam = detectarFamilia(rom.titulo, rom.codigo);
   }
-  if (!fam) throw new Error(`Esta ROM ("${rom.titulo}", ${rom.codigo}) no es de un juego base admitido. Por ahora: Rojo Fuego/Verde Hoja, Esmeralda, Platino, HeartGold/SoulSilver, Negro/Blanco y Negro 2/Blanco 2.`);
+  if (!fam) throw new Error(`Esta ROM ("${rom.titulo}", ${rom.codigo}) no es de un juego base admitido. Por ahora: Rojo Fuego/Verde Hoja, Rubí/Zafiro, Esmeralda, Platino, HeartGold/SoulSilver, Negro/Blanco y Negro 2/Blanco 2.`);
   const F = FAMILIAS[fam];
   if (typeof mapa === 'function') mapa = await mapa(F.gen);
   const oficial = await cargarOficial(F.oficial);
@@ -390,7 +402,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // ---- tipos y tabla de tipos
   // v1.33: en Esmeralda cada tipo lleva su categoría (regla de la 3.ª gen), para la división física/especial
   const ESP_G3 = new Set(['fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark']);
-  const tipos = nTip.map((t, i) => ({ id: tipo(i), nombre: t || tipo(i), ...(fam === 'e' ? { categoria: ESP_G3.has(tipo(i)) ? 'especial' : 'fisico' } : {}) }));
+  const tipos = nTip.map((t, i) => ({ id: tipo(i), nombre: t || tipo(i), ...(fam === 'e' || fam === 'rs' ? { categoria: ESP_G3.has(tipo(i)) ? 'especial' : 'fisico' } : {}) }));
   let tabla_tipos = {};
   const tablaRom = F.gen <= 4 ? null : await buscarTablaTipos(rom, tipos.length).catch(() => null);
   const tabla4 = F.gen <= 4 ? await buscarTablaTipos4(rom, tipos.length).catch(() => null) : null;
@@ -678,15 +690,16 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         const k = sinAcentos(cl ?? '').toUpperCase();
         // v1.30: en Esmeralda los rivales (Bruno/Aura), Blasco, Máximo y los líderes y administradores de los equipos Aqua y
         // Magma tienen clases propias o la genérica «ENTRENADOR»: van por número de entrenador
-        const jefeE = fam === 'e' && !ent.sin_uso && (E_RIVAL.has(i) || E_EQUIPOS.has(i) || E_OTROS.has(i));
+        const FJ = FAM_JEFES[fam]; // v1.37: Esmeralda y Rubí/Zafiro
+        const jefeE = !!FJ && !ent.sin_uso && (FJ.rival.has(i) || FJ.equipos.has(i) || FJ.otros.has(i));
         const jefe = (/^(LIDER|LIDERESA|ALTO MANDO|CAMPEON|CAMPEONA|RIVAL|JEFE|BOSS|LEADER|ELITE FOUR|CHAMPION)$/.test(k) && !ent.sin_uso) || jefeE;
         const maxN = Math.max(0, ...(ent.equipo ?? []).map(m => m.nivel));
         // v1.13: en Rojo Fuego / Verde Hoja el tramo va por el número de entrenador (hasta la 3.ª medalla: rival del
         // laboratorio, Ruta 22, Puente Pepita y S.S. Anne, Brock, Misty y Surge). Por nivel, un hack hecho sobre otro con la
         // dificultad subida cambiaba de tramo al rival.
-        const T0 = fam === 'frlg' ? (i >= 326 && i <= 334) || (i >= 426 && i <= 428) || (i >= 414 && i <= 416) : fam === 'e' ? E_TRAMO0.has(i) : null;
-        const T2 = fam === 'e' && E_TRAMO2.has(i);
-        ent.jefe = jefe ? { ...(fam === 'e' && E_RIVAL.has(i) ? { rival: true } : {}), tramo: T2 || /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : T0 != null ? (T0 ? 0 : 1) : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) || (fam === 'e' && (E_RIVAL.has(i) || E_EQUIPOS.has(i) || E_OTROS.has(i))) } : null;
+        const T0 = fam === 'frlg' ? (i >= 326 && i <= 334) || (i >= 426 && i <= 428) || (i >= 414 && i <= 416) : FJ ? FJ.t0.has(i) : null;
+        const T2 = !!FJ && FJ.t2.has(i);
+        ent.jefe = jefe ? { ...(FJ?.rival.has(i) ? { rival: true } : {}), tramo: T2 || /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : T0 != null ? (T0 ? 0 : 1) : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) || (!!FJ && (FJ.rival.has(i) || FJ.equipos.has(i) || FJ.otros.has(i))) } : null;
       }
       entrenadores.push(ent);
     });
@@ -752,14 +765,14 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // ---- Iniciales y regalos de Rojo Fuego (v0.99)
   let regalos = null;
-  if (gba && (fam === 'frlg' || fam === 'e')) { // v1.30: también Esmeralda
+  if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) { // v1.30: también Esmeralda; v1.37: Rubí/Zafiro
     try { const r = leerRegalos3(gba.datos, { especie: esp, objeto: obj }); if (r.length) regalos = r; } catch { avisos.push('No se pudieron leer los regalos.'); }
   }
 
   // ---- Combates fijos de Rojo Fuego / Verde Hoja (v1.10)
   let encuentros3 = null;
-  if (gba && (fam === 'frlg' || fam === 'e')) { // v1.32: también Esmeralda (sin premios Pokémon en su Casino)
-    try { const r = leerEncuentros3(gba.datos, esp); if (r.length) encuentros3 = etiquetarEnc3(r, null, fam); } catch { avisos.push('No se pudieron leer los combates fijos.'); }
+  if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) { // v1.32: también Esmeralda (sin premios Pokémon en su Casino); v1.37: R/Z
+    try { const r = leerEncuentros3(gba.datos, esp); if (r.length) encuentros3 = etiquetarEnc3(r, null, fam === 'rs' ? (rom.codigo.startsWith('AXP') ? 'rs-z' : 'rs-r') : fam); } catch { avisos.push('No se pudieron leer los combates fijos.'); }
     if (fam === 'frlg') try {
       const ne = gba.o.nombresEsp, nombreDe = i => { const r = []; for (let k = 0; k < 11 && gba.datos[ne + i * 11 + k] !== 0xff; k++) r.push(gba.datos[ne + i * 11 + k]); return r.length ? r : null; };
       const c = ne >= 0 ? leerCasino3(gba.datos, esp, nombreDe) : [];
@@ -776,8 +789,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // ---- Objetos del suelo y tiendas de Rojo Fuego y Esmeralda (v1.03)
   let objetos_mapa = null, tiendas = null;
-  if (gba && (fam === 'frlg' || fam === 'e')) {
-    try { const r = leerObjetos3(gba.datos, { objeto: obj, prefijo: fam === 'e' ? 'em' : 'fr' }); if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa; if (r.tiendas.length) tiendas = r.tiendas; avisos.push(...r.avisos); } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
+  if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) {
+    try { const r = leerObjetos3(gba.datos, { objeto: obj, prefijo: fam === 'e' ? 'em' : fam === 'rs' ? 'rs' : 'fr' }); if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa; if (r.tiendas.length) tiendas = r.tiendas; avisos.push(...r.avisos); } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
   }
 
   // ---- sprites (solo para este dispositivo)
@@ -789,7 +802,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   avisos.push('Naturalezas tomadas del juego oficial (no cambian en los hacks).');
   if (fam === 'b2w2') avisos.push('Los movimientos de los tutores de Negro 2/Blanco 2 aún no se leen de la ROM.');
   if (F.gen === 4) avisos.push('4.ª generación: los efectos secundarios de los movimientos se toman del juego oficial; los tutores aún no se leen de la ROM.');
-  if (F.gen === 3) avisos.push(`3.ª generación: los efectos secundarios y las descripciones de movimientos y habilidades se toman del juego oficial${tut3 ? '' : '; los tutores aún no se leen de la ROM'}.`);
+  if (F.gen === 3) avisos.push(`3.ª generación: los efectos secundarios y las descripciones de movimientos y habilidades se toman del juego oficial${tut3 || fam === 'rs' ? '' : '; los tutores aún no se leen de la ROM'}.`);
   const nuevos = { especies: especies.filter(e => e.nuevo_hack && !e.forma_de).length, movimientos: movimientos.filter(m => m.nuevo_hack).length, habilidades: habilidades.filter(h => h.nuevo_hack).length };
 
   // v1.14: mejoras del juego de un hack hecho por Fragua (Rojo Fuego / Verde Hoja)

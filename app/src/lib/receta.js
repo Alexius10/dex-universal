@@ -46,8 +46,8 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     const { movs, esp } = r.regulacion;
     if (movs) {
       const porMovimiento = (reglas.categoria_dano ?? R.reglas?.categoria_dano ?? 'por_tipo') !== 'por_tipo';
-      const campos = new Set((movs.campos ?? Object.keys(CAMPOS_MOV)).filter(k => (k !== 'categoria' || porMovimiento) && (k !== 'probabilidad' || ['cristal', 'frlg', 'e'].includes(base.manifiesto?.juego_base))));
-      const prop = proponerMovimientos(R, fuentes, { porMovimiento, probabilidad: ['cristal', 'frlg', 'e'].includes(base.manifiesto?.juego_base) })
+      const campos = new Set((movs.campos ?? Object.keys(CAMPOS_MOV)).filter(k => (k !== 'categoria' || porMovimiento) && (k !== 'probabilidad' || ['cristal', 'frlg', 'e', 'rs'].includes(base.manifiesto?.juego_base))));
+      const prop = proponerMovimientos(R, fuentes, { porMovimiento, probabilidad: ['cristal', 'frlg', 'e', 'rs'].includes(base.manifiesto?.juego_base) })
         .map(x => ({ ...x, cambios: x.cambios.filter(c => campos.has(c.campo)) })).filter(x => x.cambios.length);
       const m = new Map(prop.map(x => [x.id, x]));
       R.movimientos = R.movimientos.map(mv => (m.has(mv.id) ? aplicarMovimiento(mv, m.get(mv.id).cambios, campos) : mv));

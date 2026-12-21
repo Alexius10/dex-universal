@@ -87,7 +87,31 @@ export const ORDEN_E = [
   { lugar: 'Liga Pokémon', ids: () => [f(261), f(262), f(263), f(264), f(335)] },
   { lugar: 'Cascada Meteoro (Máximo)', ids: () => [f(804)] },
 ];
-const esFR = p => ['frlg', 'e'].includes(p.manifiesto?.juego_base);
+// v1.37: Rubí/Zafiro (pret/pokeruby). Rival: Aura (Bruno si juegas con chica), mismos equipos; en Rubí luchas contra el
+// Equipo Magma y en Zafiro contra el Aqua.
+const ORDEN_RS = z => [
+  { lugar: 'Ruta 103 (rival)', ids: rivalE(529, 532, 535) },
+  { lugar: 'Gimnasio de Ciudad Férrica', ids: () => [f(265)] },
+  { lugar: 'Gimnasio de Pueblo Azuliza', ids: () => [f(266)] },
+  { lugar: 'Ruta 110 (rival)', ids: rivalE(530, 533, 536) },
+  { lugar: 'Ciudad Malvalona (Blasco)', ids: () => [f(656)] },
+  { lugar: 'Gimnasio de Ciudad Malvalona', ids: () => [f(267)] },
+  { lugar: `Monte Cenizo (Equipo ${z ? 'Aqua' : 'Magma'})`, ids: () => (z ? [f(31), f(35)] : [f(597), f(602)]) },
+  { lugar: 'Gimnasio de Pueblo Lavacalda', ids: () => [f(268)] },
+  { lugar: 'Gimnasio de Ciudad Petalia', ids: () => [f(269)] },
+  { lugar: `Instituto Meteorológico (Equipo ${z ? 'Aqua' : 'Magma'})`, ids: () => [f(z ? 32 : 599)] },
+  { lugar: 'Ruta 119 (rival)', ids: rivalE(531, 534, 537) },
+  { lugar: 'Gimnasio de Ciudad Arborada', ids: () => [f(270)] },
+  { lugar: 'Ciudad Calagua (rival)', ids: rivalE(664, 665, 666) },
+  { lugar: `Guarida del Equipo ${z ? 'Aqua' : 'Magma'}`, ids: () => [f(z ? 30 : 596)] },
+  { lugar: 'Gimnasio de Ciudad Algaria', ids: () => [f(271)] },
+  { lugar: `Caverna Abisal (Equipo ${z ? 'Aqua' : 'Magma'})`, ids: () => (z ? [f(33), f(34)] : [f(600), f(601)]) },
+  { lugar: 'Gimnasio de Arrecípolis', ids: () => [f(272)] },
+  { lugar: 'Calle Victoria (Blasco)', ids: () => [f(519)] },
+  { lugar: 'Liga Pokémon', ids: () => [f(261), f(262), f(263), f(264), f(335)] },
+];
+const esZafiro = p => /^AXP/.test(p.manifiesto?.codigo_juego ?? '');
+const esFR = p => ['frlg', 'e', 'rs'].includes(p.manifiesto?.juego_base);
 
 /**
  * p: paquete del hack; variante: 1-3 (inicial del jugador para el rival).
@@ -106,13 +130,13 @@ export function resumenJefes(p, variante = 1) {
     const pg = p.reglas?.parches_gba;
     const jb = p.manifiesto?.juego_base;
     const hf = pg?.limite ? calcularHitos(p, pg, jb) : null; // v1.33: también Esmeralda (sus líderes van en orden fijo y tienen su hito)
-    const lideres = jb === 'e' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
+    const lideres = jb === 'e' || jb === 'rs' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
     const topeFR = id => {
       if (!hf) return null;
       const h = hf.hitos.find(x => x.ents?.includes(id)) ?? (lideres.includes(id) ? hf.hitos.find(x => x.id === `med${rango(lideres, id) + 1}`) : null);
       return h?.tope ?? null;
     };
-    for (const b of p.manifiesto?.juego_base === 'e' ? ORDEN_E : ORDEN_FRLG) {
+    for (const b of jb === 'e' ? ORDEN_E : jb === 'rs' ? ORDEN_RS(esZafiro(p)) : ORDEN_FRLG) {
       const ents = b.ids(variante).map(id => E.get(id)).filter(t => t?.equipo?.length).map(t => ({ t, tramo: t.jefe?.tramo ?? null, tope: topeFR(t.id) }));
       if (ents.length) out.push({ lugar: b.lugar, entrenadores: ents });
     }
@@ -136,6 +160,6 @@ export function resumenJefes(p, variante = 1) {
 
 /** Nombre del inicial con el que el rival sale en la variante v (su primer combate) */
 export function inicialRival(p, v) {
-  const t = (p.entrenadores ?? []).find(x => x.id === (p.manifiesto?.juego_base === 'e' ? f([529, 532, 535][v - 1]) : esFR(p) ? f(326 + v - 1) : rival(1, v)));
+  const t = (p.entrenadores ?? []).find(x => x.id === (['e', 'rs'].includes(p.manifiesto?.juego_base) ? f([529, 532, 535][v - 1]) : esFR(p) ? f(326 + v - 1) : rival(1, v)));
   return t?.equipo?.at(-1)?.especie ?? null;
 }

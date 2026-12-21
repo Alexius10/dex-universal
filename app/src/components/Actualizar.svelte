@@ -8,7 +8,7 @@
 
   const porMovimiento = $derived(ix.reglas.categoria_dano !== 'por_tipo');
   const esCristal = $derived(hack.base.manifiesto.juego_base === 'cristal');
-  const conProb = $derived(['cristal', 'frlg', 'e'].includes(hack.base.manifiesto.juego_base)); // v1.06
+  const conProb = $derived(['cristal', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base)); // v1.06
   let fuentes = $state.raw(null), cargando = $state(false), error = $state(''), msg = $state('');
   let campos = $state(Object.fromEntries(Object.keys(CAMPOS_MOV).map(k => [k, true])));
   let verLista = $state(false);
