@@ -206,7 +206,7 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- Movimientos
   // v1.24: división física/especial en Rojo Fuego / Verde Hoja (byte 10 de cada movimiento: 0 físico, 10 especial)
-  const divisionG3 = g3 && ['frlg', 'e'].includes(base.manifiesto.juego_base) && editado.reglas?.categoria_dano === 'por_movimiento'; // v1.33: Esmeralda
+  const divisionG3 = g3 && ['frlg', 'e', 'rs'].includes(base.manifiesto.juego_base) && editado.reglas?.categoria_dano === 'por_movimiento'; // v1.33: Esmeralda
   // Sin categoría en el tipo (paquetes de Rojo Fuego leídos de la ROM) un movimiento sin categoría fija cuenta como físico,
   // igual que en la pantalla Físico/Especial (así quedaron los hacks ya hechos). v1.33: Esmeralda trae la categoría en cada tipo.
   const catTipoG3 = new Map((base.tipos ?? []).map(t => [t.id, t.categoria]));
@@ -390,7 +390,7 @@ export function escribirGen5(buffer, base, editado) {
   // ---- Mejoras del juego de Rojo Fuego / Verde Hoja (v1.14)
   // v1.23: el límite de nivel va aparte (sus topes dependen de los equipos y se reescriben siempre que esté activo)
   const sinLimite = r => { if (!r) return null; const { limite, topes, final, ...x } = r; return Object.keys(x).length ? x : null; };
-  const jg3 = base.manifiesto.juego_base, conMejoras3 = jg3 === 'frlg' || jg3 === 'e'; // v1.33: también Esmeralda
+  const jg3 = base.manifiesto.juego_base, conMejoras3 = jg3 === 'frlg' || jg3 === 'e' || jg3 === 'rs'; // v1.33: también Esmeralda; v1.37: Rubí/Zafiro
   // v1.33: el parche de dobles de v1.22 tapaba código al que el juego puede saltar: se arregla en cualquier hack que lo lleve
   if (g3 && conMejoras3) { try { if (localizarDobles3(A.datos)?.antigua) { escribirDobles3(A.datos, A.poner, A.reservar); cambios.push('Combates dobles solo con 2 Pokémon: arreglado el parche de versiones anteriores de Fragua'); } } catch (err) { noAplicados.push(`Combates dobles: ${err.message}.`); } }
   if (g3 && conMejoras3 && !igual(sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba))) {
@@ -401,10 +401,10 @@ export function escribirGen5(buffer, base, editado) {
     const pg = editado.reglas?.parches_gba ?? {};
     if (base.reglas?.parches_gba?.limite && !pg.limite) noAplicados.push('Límite de nivel: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
     try {
-      const r = calcularHitos(editado, pg, jg3);
+      const r = calcularHitos({ ...editado, manifiesto: { ...editado.manifiesto, codigo_juego: base.manifiesto.codigo_juego } }, pg, jg3);
       const hitos = hitosParaRom(r.hitos, r.final.tope);
       const antes = base.reglas?.parches_gba?.limite ? JSON.stringify(leerNivel3(A.datos)) : null;
-      escribirNivel3(A.datos, A.poner, A.reservar, hitos, r.final.tope, jg3 === 'e' ? 0x867 : 0x820);
+      escribirNivel3(A.datos, A.poner, A.reservar, hitos, r.final.tope, jg3 === 'e' ? 0x867 : jg3 === 'rs' ? 0x807 : 0x820);
       const ahora = JSON.stringify({ caps: hitos.map(h => h.tope), final: r.final.tope });
       if (antes !== ahora) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);
     } catch (err) { noAplicados.push(`Límite de nivel: ${err.message}.`); }

@@ -17,6 +17,8 @@ export const REPEL = 0x56;
 // v1.33: Esmeralda (fuente: asm/repelente3e.s). VAR_REPEL_STEP_COUNT es 0x4021 y la función de uso es distinta.
 const RUTINA_E = '10b50006040e1748174b00f01af80004002807d1a0000019c00014490918144808600be00f480021124b00f00af8201c0121114a114b124c00f004f810bc01bc00471847204700b50e4800880e490f4bfff7f7ff0e480f490f4bfff7f2ff01bc0047c046';
 const USADO_E = 0x46;
+// v1.37: Rubí/Zafiro (fuente: asm/repelente3rs.s). Sustituye a ItemUseOutOfBattle_Repel entera; 13 literales.
+const RUTINA_RS = '30b50006040e1648164b00f027f80004002814d11248fa21134b00f01ff8134b00f01cf8124800881249134b00f016f812481349134b00f011f8104905e008480021094b00f00af80f49201c0f4a01230f4d00f004f830bc01bc004718472847';
 // «El REPELENTE se ha desactivado.» + esperar botón + fin
 const TEXTO_OFF = [...hex('bfe000ccbfcabfc6bfc8cebf00e7d900dcd500d8d9e7d5d7e8ddead5d8e3ad'), 0xfc, 0x09, 0xff];
 
@@ -41,6 +43,7 @@ export function localizarRepelente3(d, tablaObjetos) {
   const e = tablaObjetos + REPEL * 44;
   const fn = (u32(d, e + 28) & ~1) - PTR;
   if (fn <= 0 || fn >= d.length) return null;
+  const rs = localizarRS(d, fn, e); if (rs) return rs; // v1.37: Rubí/Zafiro
   if (d[e + 26] === 5 || literales(d, fn, fn + 0x10)[0] === 0x4021) return localizarE(d, fn, e); // v1.33: Esmeralda
   const cont = contador(d);
   // ¿Ya parcheado?
@@ -68,6 +71,28 @@ export function localizarRepelente3(d, tablaObjetos) {
     lits: [0x4020, varGet + PTR + 1, playSE + PTR + 1, tasks, taskfn, varSet + PTR + 1, 0 /* texto */, cb, disp + PTR + 1,
       LU[0], LU[1], BU[5][1] + PTR + 1, LU[2], LU[3], BU[6][1] + PTR + 1],
   };
+}
+
+// v1.37: Rubí/Zafiro: ItemUseOutOfBattle_Repel hace todo ella misma (VarGet, VarSet, PrepareItemUseMessage, que gasta el
+// objeto, y DisplayItemMessageOnField(taskId, texto, CleanUpItemMenuMessage, 1))
+function localizarRS(d, fn, e) {
+  if (VENEER.every((b, k) => d[fn + k] === b)) {
+    const r = u32(d, fn + 4) - 1 - PTR, c = hex(RUTINA_RS);
+    if (!c.every((b, k) => d[r + k] === b)) return null;
+    return { fn, parcheado: MARCA.every((b, k) => d[r - 4 + k] === b), cont: contador(d, 0x4021), esRS: true, e, rutina: r };
+  }
+  const B = bls(d, fn, 0x60), L = literales(d, fn, fn + 0x60);
+  if (B.length < 6 || L[0] !== 0x4021) return null;
+  const prep = B[3][1];
+  // PrepareItemUseMessage: push {r4,lr}; ldr r4,=gSpecialVar_ItemId; ldrh r0,[r4]; movs r1,#1; bl RemoveBagItem; bl …
+  if (!(u16(d, prep) === 0xb510 && (u16(d, prep + 2) & 0xff00) === 0x4c00 && u16(d, prep + 4) === 0x8820 && u16(d, prep + 6) === 0x2101)) return null;
+  const BP = bls(d, prep, 0x24), LP = literales(d, prep, prep + 0x20);
+  if (BP.length < 4 || LP.length < 4) return null;
+  const [itemId, sv2, sv4, txt] = LP;
+  const cb = L.find(v => v >>> 24 === 0x08 && (v & 1));
+  if (!cb) return null;
+  return { fn, parcheado: false, cont: contador(d, 0x4021), esRS: true, e,
+    lits: [0x4021, B[0][1] + PTR + 1, B[2][1] + PTR + 1, BP[1][1] + PTR + 1, itemId, sv2, BP[2][1] + PTR + 1, sv4, txt, BP[3][1] + PTR + 1, 0 /* texto */, cb, B[4][1] + PTR + 1] };
 }
 
 // v1.33: Esmeralda
@@ -111,6 +136,15 @@ export function escribirRepelente3(d, poner, reservar, tablaObjetos) {
   if (m.parcheado) return;
   if (m.cont < 0) throw new Error('no se encontró el contador de pasos del Repelente');
   if (m.fn % 4) throw new Error('posición inesperada del uso del Repelente');
+  if (m.esRS) { // v1.37: Rubí/Zafiro: un solo salto; el Repelente no se gasta porque la rutina no llama a RemoveBagItem
+    const cod = hex(RUTINA_RS), q = reservar(4 + cod.length + 13 * 4 + TEXTO_OFF.length), r = q + 4, texto = r + cod.length + 52;
+    const w32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24];
+    poner(q, [...MARCA, ...cod, ...m.lits.map((v, k) => (k === 10 ? texto + PTR : v)).flatMap(w32), ...TEXTO_OFF]);
+    poner(m.fn, [...VENEER, ...w32(r + PTR + 1)]);
+    poner(m.cont, [0x04, 0x1c]);
+    poner(m.e + 16, [0, 0]); poner(m.e + 24, [1]); poner(m.e + 26, [5]);
+    return;
+  }
   const cod = hex(m.esE ? RUTINA_E : RUTINA), nL = m.esE ? 14 : 15;
   const q = reservar(4 + cod.length + 4 * nL + TEXTO_OFF.length);
   const r = q + 4, texto = r + cod.length + 4 * nL;
@@ -133,6 +167,7 @@ export function escribirRepelente3(d, poner, reservar, tablaObjetos) {
 export function mensajeObjeto3(d, tablaObjetos) {
   const m = localizarRepelente3(d, tablaObjetos);
   if (!m) return null;
+  if (m.esRS) { const L = (m.parcheado ? m.rutina + hex(RUTINA_RS).length : -1); return { cb: m.parcheado ? u32(d, L + 11 * 4) : m.lits[11], disp: m.parcheado ? u32(d, L + 12 * 4) : m.lits[12], esRS: true }; }
   if (m.esE) {
     if (m.parcheado) { const r = u32(d, m.fn + 4) - 1 - PTR, L = r + hex(RUTINA_E).length; return { cb: u32(d, L + 6 * 4), disp: u32(d, L + 7 * 4), esE: true }; }
     return { cb: m.lits[6], disp: m.lits[7], esE: true };

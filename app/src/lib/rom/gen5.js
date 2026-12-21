@@ -807,12 +807,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // v1.14: mejoras del juego de un hack hecho por Fragua (Rojo Fuego / Verde Hoja)
   let parches3 = null;
-  if (gba && (fam === 'frlg' || fam === 'e')) { try { parches3 = leerParches3(gba.datos, gba.o.objetos); } catch { parches3 = null; } } // v1.33: Esmeralda
+  if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) { try { parches3 = leerParches3(gba.datos, gba.o.objetos); } catch { parches3 = null; } } // v1.33: Esmeralda
   // v1.29: coste del Recordador: el índice del objeto pasa a su id
   if (parches3?.recordador?.tipo === 'objeto') { const k = parches3.recordador.objetoIdx, id = idObjArr[k]?.id ?? mapa.objetos?.[k]; parches3.recordador = id ? { tipo: 'objeto', objeto: id } : { tipo: 'gratis' }; }
   // v1.24: división física/especial puesta por Fragua: la categoría sale del byte 10 de cada movimiento
   let division3 = false;
-  if (gba && (fam === 'frlg' || fam === 'e')) { // v1.33: Esmeralda
+  if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) { // v1.33: Esmeralda
     try {
       const nM = movs.length, cats = leerCategorias3(gba.datos, gba.o.movs, nM);
       if (cats) {
@@ -826,7 +826,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // v1.23: topes leídos del límite de nivel: si coinciden con los automáticos (equipos de esta ROM), modo automático
   if (parches3?.leidos) {
     const { caps: caps0, final } = parches3.leidos; delete parches3.leidos;
-    const auto = calcularHitos({ entrenadores }, {}, fam);
+    const auto = calcularHitos({ entrenadores, manifiesto: { codigo_juego: rom.codigo } }, {}, fam);
     const caps = capsDeRom(caps0, auto.hitos) ?? caps0; // v1.33: los hitos partidos (rival de Esmeralda) ocupan dos entradas
     if (caps.length === auto.hitos.length && caps.every((c, k) => c === auto.hitos[k].tope) && final === auto.final.tope) parches3.topes = {};
     else { parches3.topes = Object.fromEntries(auto.hitos.map((h, k) => [h.id, caps[k] ?? h.tope])); parches3.final = final; }

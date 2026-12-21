@@ -39,8 +39,11 @@ const VENTANAS_E = [
 ];
 const P_DHP = [0xc1, 0x7c, 0x00, 0x29, null, null, 0x40, 0x20, 0x08, 0x40, 0x00, 0x28, null, 0xd1, 0x3f, 0x26, 0x0e, 0x40];
 
+// v1.37: Rubí/Zafiro: dynamicMoveType se lee con ldrb r1,[r0,#0] (el puntero ya va a ese campo)
+const P_DHP_RS = [0x01, 0x78, ...P_DHP.slice(2)];
 function datahp(d) {
-  const r = buscar(d, P_DHP, 0x10000, 0x60000).filter(o => d[o + 5] === 0xd0 || d[o + 5] === 0xe0);
+  let r = buscar(d, P_DHP, 0x10000, 0x60000).filter(o => d[o + 5] === 0xd0 || d[o + 5] === 0xe0);
+  if (!r.length) r = buscar(d, P_DHP_RS, 0x10000, 0x60000).filter(o => d[o + 5] === 0xd0 || d[o + 5] === 0xe0);
   if (r.length !== 1) return null;
   const o = r[0];
   for (let k = o + 18; k < o + 0x40; k += 2) if (u16(d, k) === 0x7886 || u16(d, k) === 0x7a86) return { beq: o + 4, ldrb: k };

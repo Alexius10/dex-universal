@@ -17,6 +17,9 @@ const RUTINA = '70b5061c307e002828d00025164c201c0b210022154b00f026f8002817d0201c
 const ORIGINAL_E = hex('104a0f49089b059c1819c0004018017e1068084310600a48089a059bd118c900091820310878');
 // ldr r0,[sp,#0x20]; ldr r3,[sp,#0x14]; adds r0,r3; lsls r0,#3; ldr r1,=gTrainers (+imm); adds r0,r1; ldr r3,=rutina;
 // bl bx_r3; b → ldrb r0,[r1]; bx r3; nop; .word rutina; 4 nop
+// v1.37: Rubí/Zafiro: como Rojo Fuego, pero gBattleTypeFlags es de 16 bits (ldrb r0,[r0,#0x18]; ldrh r1,[r2]; orrs; strh)
+const ORIGINAL_RS = hex('104a0e49089c059be018c0004018007e1188084310800948089c059aa118c900091820310878');
+const RUTINA_RS = RUTINA.replace('07490868012210430860', '07490888012210430880');
 const nuevoE = imm => [0x08, 0x98, 0x05, 0x9b, 0xc0, 0x18, 0xc0, 0x00, imm, 0x49, 0x40, 0x18, 0x02, 0x4b, 0x00, 0xf0, 0x01, 0xf8, 0x07, 0xe0, 0x18, 0x47, 0xc0, 0x46];
 function buscar(d, p, desde, hasta) {
   const r = [];
@@ -28,13 +31,13 @@ function partyYDatos(d) {
   for (let i = 0x100000; i < Math.min(d.length, 0x400000); i += 4) {
     let n = 0;
     while (n < 260) { const v = u32(d, i + 4 * n); if (v >= PTR + 1 && v < PTR + 0x2000000 && v & 1) n++; else break; }
-    if (n < 200 || n > 230) { i += 4 * n; continue; }
+    if (n < 190 || n > 230) { i += 4 * n; continue; }
     const h = (u32(d, i + 4 * 0x7c) & ~1) - PTR;
     if (d[h - 0x42 - 4] === 0x46 && d[h - 0x42 - 3] === 0x4d && d[h - 0x42 - 2] === 0x4f && d[h - 0x42 - 1] === 0x53) {
       const L = h - 0x42 + 252; return { gmd: u32(d, L + 12), party: u32(d, L + 24) }; // rutina de mo3.js
     }
     let party = null;
-    for (let o = h; o < h + 0x78; o += 2) { const x = u16(d, o); if ((x & 0xf800) === 0x4800) { const v = u32(d, ((o + 4) & ~3) + (x & 0xff) * 4); if (v >>> 16 === 0x0202) party = v; } }
+    for (let o = h; o < h + 0x78; o += 2) { const x = u16(d, o); if ((x & 0xf800) === 0x4800) { const v = u32(d, ((o + 4) & ~3) + (x & 0xff) * 4); if (v >>> 16 === 0x0202 || v >>> 16 === 0x0300) party = v; } } // v1.37: en Rubí/Zafiro, IWRAM
     // 2.º bl del manejador = GetMonData
     const b = []; for (let o = h; o < h + 0x78 && b.length < 2; o += 2) { const x = u16(d, o), y = u16(d, o + 2); if ((x & 0xf800) === 0xf000 && (y & 0xf800) === 0xf800) { let off = ((x & 0x7ff) << 12) | ((y & 0x7ff) << 1); if (off & 0x400000) off -= 0x800000; b.push(o + 4 + off); o += 2; } }
     const gmd = b[1] != null ? b[1] + PTR + 1 : null;
@@ -66,11 +69,13 @@ export function localizarDobles3(d) {
   for (const o of buscar(d, ORIGINAL, 0x8000, 0x80000)) candidatos.push({ o, esE: false });
   const PE = ORIGINAL_E.map((b, k) => ([0, 2, 22].includes(k) ? null : b));
   for (const o of buscar(d, PE, 0x8000, 0x80000)) candidatos.push({ o, esE: true });
+  const PRS = ORIGINAL_RS.map((b, k) => ([0, 2, 22].includes(k) ? null : b));
+  for (const o of buscar(d, PRS, 0x8000, 0x80000)) candidatos.push({ o, esRS: true });
   if (candidatos.length === 1) {
-    const { o, esE } = candidatos[0];
+    const { o, esE, esRS } = candidatos[0];
     const aFl = litDe(d, o), aTr = litDe(d, o + 2), flags = u32(d, aFl);
     if (flags >>> 16 !== 0x0202) return null;
-    return { parcheado: false, o, flags, aFl, aTr, esE };
+    return { parcheado: false, o, flags, aFl, aTr, esE, esRS: !!esRS };
   }
   // forma de v1.22 (Rojo Fuego): se puede reparar
   const n = buscar(d, NUEVO, 0x8000, 0x80000);
@@ -108,7 +113,8 @@ export function escribirDobles3(d, poner, reservar) {
   if (!pd) throw new Error('no se encontró el equipo del jugador');
   const i1 = imm(m.aTr, m.o + 8), i2 = imm(m.aFl, m.o + 12);
   if (i1 == null || i2 == null) throw new Error('posición inesperada del inicio de los combates dobles');
-  const cod = hex(RUTINA);
+  const cod = hex(m.esRS ? RUTINA_RS : RUTINA);
+  if (cod.length !== hex(RUTINA).length || (m.esRS && RUTINA_RS === RUTINA)) throw new Error('rutina de los combates dobles inesperada');
   const q = reservar(4 + cod.length + 12), r = q + 4;
   poner(q, [...MARCA, ...cod, ...w32(pd.party), ...w32(pd.gmd), ...w32(m.flags)]);
   poner(m.aFl, w32(r + PTR + 1)); // el literal de gBattleTypeFlags pasa a ser la dirección de la rutina

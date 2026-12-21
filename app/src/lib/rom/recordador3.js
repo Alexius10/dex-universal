@@ -22,7 +22,7 @@ function tablaComandos(d) {
   for (let i = 0x100000; i < Math.min(d.length, 0x400000); i += 4) {
     let n = 0;
     while (n < 260) { const v = u32(d, i + 4 * n); if (v >= PTR + 1 && v < PTR + 0x2000000 && v & 1) n++; else break; }
-    if (n >= 200 && n <= 230) return i;
+    if (n >= 190 && n <= 230) return i;
     i += 4 * n;
   }
   return -1;
@@ -131,10 +131,10 @@ export function escribirRecordador3(d, poner, reservar, T, codificar, coste = { 
   const fb = fnObjeto(d, T, BUSCAOBJETOS), bb = bls(d, fb, 0x20), lb = ldrs(d, fb, 0x20);
   const fc = fnObjeto(d, T, CANA_VIEJA), lc = ldrs(d, fc, 0x40).find(v => v >>> 24 === 8 && v & 1);
   const destroy = lc ? bls(d, (lc & ~1) - PTR, 0x20).at(-1) : null;
-  const vcb = lb.find(v => v >>> 24 === 2);
+  const vcb = lb.find(v => v >>> 24 === 2 || v >>> 24 === 3); // v1.37: en Rubí/Zafiro va en la IWRAM (0x03…)
   if (ss < 0 || bb.length < 2 || !vcb || destroy == null) throw new Error('no se encontró lo necesario para el Recordador');
   const setup = bb[1];
-  const desc = [...codificar('Hace que un POKéMON'), 0xfe, ...codificar('recuerde movimientos.'), 0xff];
+  const desc = juegoRS(d, T) ? [...codificar('Hace que un'), 0xfe, ...codificar('POKéMON recuerde'), 0xfe, ...codificar('movimientos.'), 0xff] : [...codificar('Hace que un POKéMON'), 0xfe, ...codificar('recuerde movimientos.'), 0xff]; // v1.37: R/Z, más estrecha
   const cod = hex(RUTINA);
   const nS = construirScript(es, coste, codificar, 0).length;
   const q = reservar(cod.length + 24 + nS + desc.length);
@@ -145,10 +145,12 @@ export function escribirRecordador3(d, poner, reservar, T, codificar, coste = { 
   poner(e, [...NOMBRE, 0xff, ...Array(14 - NOMBRE.length - 1).fill(0)]);
   poner(e + 14, [RECORDADOR, 0, 0, 0, 0, 0]); poner(e + 20, w32(de + PTR)); poner(e + 24, [1, 0, d[T + BUSCAOBJETOS * 44 + 26] === 5 ? 5 : 2, 2]); // v1.33: bolsillo clave (5 en Esmeralda)
   poner(e + 28, w32(q + PTR + 1));
-  const ic = iconos(d);
+  const ic = juegoRS(d, T) ? -1 : iconos(d); // v1.37: Rubí/Zafiro no tienen iconos de objetos
   if (ic > 0) poner(ic + RECORDADOR * 8, [...d.slice(ic + POKE_TELE * 8, ic + POKE_TELE * 8 + 8)]);
 }
 
+// Rubí/Zafiro: bolsillo clave 5 pero sin los objetos clave de Esmeralda (0x172, 0x173, 0x178)
+const juegoRS = (d, T) => d[T + 0x105 * 44 + 26] === 5 && ![0x172, 0x173, 0x178].every(i => d[T + i * 44 + 26] === 5);
 function iconos(d) {
   for (let i = 0x300000; i < Math.min(d.length, 0x800000); i += 4) { // v1.33: Esmeralda más allá
     let n = 0; while (n < 900) { const v = u32(d, i + 4 * n); if (v >= PTR && v < PTR + 0x1000000 && !(v & 3)) n++; else break; }

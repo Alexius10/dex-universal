@@ -91,6 +91,32 @@ export const HITOS_E = [
   { id: 'am4', tipo: 0, nombre: 'Alto Mando 4', ents: entG(264) },
   { id: 'campeon', tipo: 0, nombre: 'Campeón', ents: entG(335) },
 ];
+// v1.37: Rubí/Zafiro (pret/pokeruby). z: Zafiro (Equipo Aqua) o Rubí (Equipo Magma).
+export const HITOS_RS = z => [
+  { id: 'rival-r103', tipo: 0, nombre: 'Rival en la Ruta 103', ents: RIV([529, 532, 535], [520, 523, 526]) },
+  { id: 'med1', tipo: 1, numero: 1, nombre: '1.ª medalla', ents: entG(265) },
+  { id: 'med2', tipo: 1, numero: 2, nombre: '2.ª medalla', ents: entG(266) },
+  { id: 'rival-r110', tipo: 0, nombre: 'Rival en la Ruta 110', ents: RIV([530, 533, 536], [521, 524, 527]) },
+  { id: 'blasco1', tipo: 0, nombre: 'Blasco en Ciudad Malvalona', ents: entG(656) },
+  { id: 'med3', tipo: 1, numero: 3, nombre: '3.ª medalla', ents: entG(267) },
+  { id: 'equipo-cenizo', tipo: 0, nombre: `Equipo ${z ? 'Aqua' : 'Magma'} en el Monte Cenizo`, ents: z ? entG(31, 35) : entG(597, 602) },
+  { id: 'med4', tipo: 1, numero: 4, nombre: '4.ª medalla', ents: entG(268) },
+  { id: 'med5', tipo: 1, numero: 5, nombre: '5.ª medalla', ents: entG(269) },
+  { id: 'equipo-instituto', tipo: 0, nombre: `Equipo ${z ? 'Aqua' : 'Magma'} en el Instituto Meteorológico`, ents: entG(z ? 32 : 599) },
+  { id: 'rival-r119', tipo: 0, nombre: 'Rival en la Ruta 119', ents: RIV([531, 534, 537], [522, 525, 528]) },
+  { id: 'med6', tipo: 1, numero: 6, nombre: '6.ª medalla', ents: entG(270) },
+  { id: 'rival-calagua', tipo: 0, nombre: 'Rival en Ciudad Calagua', ents: RIV([664, 665, 666], [661, 662, 663]) },
+  { id: 'equipo-guarida', tipo: 0, nombre: `Guarida del Equipo ${z ? 'Aqua' : 'Magma'}`, ents: entG(z ? 30 : 596) },
+  { id: 'med7', tipo: 1, numero: 7, nombre: '7.ª medalla', ents: entG(271) },
+  { id: 'abisal', tipo: 0, nombre: `Equipo ${z ? 'Aqua' : 'Magma'} en la Caverna Abisal`, ents: z ? entG(33, 34) : entG(600, 601) },
+  { id: 'med8', tipo: 1, numero: 8, nombre: '8.ª medalla', ents: entG(272) },
+  { id: 'blasco2', tipo: 0, nombre: 'Blasco en la Calle Victoria', ents: entG(519) },
+  { id: 'am1', tipo: 0, nombre: 'Alto Mando 1', ents: entG(261) },
+  { id: 'am2', tipo: 0, nombre: 'Alto Mando 2', ents: entG(262) },
+  { id: 'am3', tipo: 0, nombre: 'Alto Mando 3', ents: entG(263) },
+  { id: 'am4', tipo: 0, nombre: 'Alto Mando 4', ents: entG(264) },
+  { id: 'campeon', tipo: 0, nombre: 'Campeón', ents: entG(335) },
+];
 /** v1.33: hitos para la tabla de la ROM (3.ª gen): cada entrada admite 3 entrenadores. Un hito con más (el rival de
  *  Esmeralda: Aura y Bruno) se parte en dos entradas seguidas: la segunda lleva el tope del hito siguiente, así que ganar
  *  a cualquiera de los dos deja el tope del siguiente hito (la rutina toma el tope de la entrada siguiente a la última ganada). */
@@ -120,7 +146,7 @@ const maxNv = t => Math.max(0, ...(t?.equipo ?? []).map(m => m.nivel ?? 0));
  * cfg = { topes: {id: n}, final: n|null } (reglas.parches_cristal). Devuelve { hitos: [...], final: {auto, tope, quien} }.
  */
 export function calcularHitos(p, cfg = {}, juego = 'cristal') {
-  const LISTA = juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : HITOS_CRISTAL, FIN = juego === 'frlg' || juego === 'e' ? [] : FINAL;
+  const LISTA = juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : HITOS_CRISTAL, FIN = ['frlg', 'e', 'rs'].includes(juego) ? [] : FINAL;
   const E = new Map((p.entrenadores ?? []).map(t => [t.id, t]));
   const nombreDe = ids => [...new Set(ids.map(id => E.get(id)?.nombre).filter(Boolean))].map(n => n.replace(/ n\.º.*$/, '')).join(' / ');
   // Grupos: el n-ésimo de cada grupo es el n-ésimo combate más flojo

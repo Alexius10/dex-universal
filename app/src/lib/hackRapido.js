@@ -93,7 +93,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   if (reglaJefes !== undefined) reglas.jefes_cristal = reglaJefes;
   const mj = o.mejoras ?? {};
   // v1.25: Rojo Fuego / Verde Hoja: las mejoras van en reglas.parches_gba
-  if (['frlg', 'e'].includes(base.manifiesto?.juego_base)) { // v1.33: también Esmeralda
+  if (['frlg', 'e', 'rs'].includes(base.manifiesto?.juego_base)) { // v1.33: también Esmeralda; v1.37: Rubí/Zafiro
     const pgAntes = p0.reglas?.parches_gba, pgBase = base.reglas?.parches_gba;
     if (!mj.repelente && pgAntes?.repelente && !pgBase?.repelente) {
       const dr = datosRepelente3(structuredClone(base));

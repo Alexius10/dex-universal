@@ -92,7 +92,7 @@ function combinar(a, b) {
 export function resolver(base, hijo) {
   // El hijo hereda del base los datos de lectura (juego base, índices internos, juego de referencia)
   const heredado = {};
-  for (const k of ['comparar_con', 'juego_base', 'lectura']) if (base.manifiesto?.[k] !== undefined) heredado[k] = base.manifiesto[k];
+  for (const k of ['comparar_con', 'juego_base', 'lectura', 'codigo_juego']) if (base.manifiesto?.[k] !== undefined) heredado[k] = base.manifiesto[k];
   const out = { manifiesto: { ...heredado, ...hijo.manifiesto }, reglas: combinar(base.reglas, hijo.reglas) };
   for (const k of ['indices_juego']) if (base[k] !== undefined) out[k] = hijo[k] ?? base[k];
   const tabla = combinar(base.tabla_tipos, hijo.tabla_tipos);

@@ -22,7 +22,7 @@ function tablaComandos(d) {
   for (let i = 0x100000; i < Math.min(d.length, 0x400000); i += 4) {
     let n = 0;
     while (n < 260) { const v = u32(d, i + 4 * n); if (v >= PTR + 1 && v < PTR + 0x2000000 && v & 1) n++; else break; }
-    if (n >= 200 && n <= 230) return i;
+    if (n >= 190 && n <= 230) return i;
     i += 4 * n;
   }
   return -1;
@@ -38,8 +38,9 @@ export function localizarMO3(d) {
   if (b.length < 3) return null;
   const [leerHw, getMonData, sabe] = b;
   const l = ldrs(d, h, 0x78);
-  const res = l[0], v8004 = l.find(v => v !== res && v >>> 16 === res >>> 16), party = l.find(v => v >>> 16 === 0x0202);
-  if (res >>> 16 !== 0x0203 || !v8004 || !party) return null;
+  // v1.37: en Rubí/Zafiro gSpecialVar_Result va en 0x0202xxxx y gPlayerParty en la IWRAM (0x03004370)
+  const res = l[0], v8004 = l.find(v => v !== res && v >>> 16 === res >>> 16), party = l.find(v => v !== res && v !== v8004 && (v >>> 16 === 0x0202 || v >>> 16 === 0x0300));
+  if ((res >>> 16 !== 0x0203 && res >>> 16 !== 0x0202) || !v8004 || !party) return null;
   const chk = bls(d, (u32(d, t + 4 * 0x47) & ~1) - PTR, 0x40)[4];
   // PartyHasMonWithSurf: «movs r1,#57; bl MonKnowsMove» y, antes, push {r4,r5,lr}; movs r0,#8; bl TestPlayerAvatarFlags
   let surf = -1;

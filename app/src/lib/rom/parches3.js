@@ -16,8 +16,11 @@ const TICKETS_FR = { objetos: [[0x172, 1], [0x173, 1]], banderas: [0x84a, 0x84b]
 // v1.33: Esmeralda: Ticket Eón (Isla del Sur), Misti-ticket (Roca Ombligo), Ori-ticket (Isla Origen) y Mapa Viejo (Isla
 // Suprema), con FLAG_ENABLE_SHIP_SOUTHERN_ISLAND / NAVEL_ROCK / BIRTH_ISLAND / FARAWAY_ISLAND
 const TICKETS_E = { objetos: [[0x113, 1], [0x172, 1], [0x173, 1], [0x178, 1]], banderas: [0x8b3, 0x8e0, 0x8d5, 0x8d6] };
-/** 'e' si el bolsillo de los objetos clave es el 5 (Esmeralda); 'frlg' si es el 2 */
-export const juegoDeTabla = (d, T) => (T > 0 && d[T + 0x105 * 44 + 26] === 5 ? 'e' : 'frlg');
+// v1.37: Rubí/Zafiro: solo el Ticket Eón (Isla del Sur), con FLAG_SYS_HAS_EON_TICKET (pret/pokeruby)
+const TICKETS_RS = { objetos: [[0x113, 1]], banderas: [0x853] };
+/** 'e' si el bolsillo de los objetos clave es el 5 (Esmeralda); 'frlg' si es el 2; v1.37: 'rs' si es el 5 pero no existen
+ *  los objetos clave de Esmeralda (Misti-ticket, Ori-ticket, Mapa Viejo) */
+export const juegoDeTabla = (d, T) => (T > 0 && d[T + 0x105 * 44 + 26] === 5 ? ([0x172, 0x173, 0x178].every(i => d[T + i * 44 + 26] === 5) ? 'e' : 'rs') : 'frlg');
 
 // ---- Parches pequeños (v1.15), localizados por patrón; cada uno devuelve [offset, bytes] por sitio o null
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
@@ -29,7 +32,10 @@ function buscar(d, patron, desde = 0, hasta = Math.min(d.length, 0x800000)) {
 }
 // Texto rápido: SetDefaultOptions pone la velocidad de texto (bits 0-2 del byte 0x14 de SaveBlock2) a 1 (media) → 2 (rápida)
 const P_TEXTO = [0x11, 0x7d, 0x08, 0x20, 0x40, 0x42, 0x08, 0x40, null, 0x21, 0x08, 0x43, 0x10, 0x75];
-const texto3 = d => { const r = buscar(d, P_TEXTO, 0, 0x200000); return r.length === 1 ? r[0] + 8 : -1; };
+// v1.37: Rubí/Zafiro: movs r0,#1; strb r0,[r2,#0x14] (el byte entero, velocidad media y marco 0); ldrb r1,[r2,#0x15]; subs r0,#3
+// (r0 = -2 es la máscara siguiente: con 2 hay que restar 4)
+const P_TEXTO_RS = [null, 0x4a, null, 0x20, 0x10, 0x75, 0x51, 0x7d, null, 0x38, 0x08, 0x40];
+const texto3 = d => { const r = buscar(d, P_TEXTO, 0, 0x200000); if (r.length === 1) return r[0] + 8; const q = buscar(d, P_TEXTO_RS, 0, 0x200000).filter(i => (d[i + 2] === 1 && d[i + 8] === 3) || (d[i + 2] === 2 && d[i + 8] === 4)); return q.length === 1 ? q[0] + 2 : -1; };
 // MT reutilizables: tras enseñar, «si objeto ≤ 0x152 (última MT) RemoveBagItem(objeto, 1)»: el bhi pasa a b (2 sitios)
 const P_MT = [0xa9, 0x20, 0x40, 0x00, 0x81, 0x42, null, null, 0x08, 0x1c, 0x01, 0x21];
 // v1.33: Esmeralda tiene un solo sitio y con otro registro (cmp r4,r0; adds r0,r4). En Rojo Fuego hay también un sitio
@@ -39,9 +45,11 @@ const mt3 = d => { const f = P => buscar(d, P, 0, 0x200000).filter(i => d[i + 7]
 // Obediencia: IsMonDisobedient (la que mira las medallas 0x827, 0x821, 0x823, 0x825) → «return 0»
 const P_OBED = [0x27, 0x08, 0, 0, 0x21, 0x08, 0, 0, 0x23, 0x08, 0, 0, 0x25, 0x08, 0, 0];
 const P_OBED_E = [0x6e, 0x08, 0, 0, 0x68, 0x08, 0, 0, 0x6a, 0x08, 0, 0, 0x6c, 0x08, 0, 0]; // v1.33: medallas de Esmeralda
+const P_OBED_RS = [0x0e, 0x08, 0, 0, 0x08, 0x08, 0, 0, 0x0a, 0x08, 0, 0, 0x0c, 0x08, 0, 0]; // v1.37: Rubí/Zafiro
 function obediencia3(d) {
   let pools = buscar(d, P_OBED, 0, 0x200000);
   if (!pools.length) pools = buscar(d, P_OBED_E, 0, 0x200000);
+  if (!pools.length) pools = buscar(d, P_OBED_RS, 0, 0x200000);
   if (pools.length !== 1) return -1;
   const p = pools[0];
   for (let k = p - 2; k > p - 0x400; k -= 2) {
@@ -61,7 +69,7 @@ const blDest = (d, o) => { const h = u16(d, o), l = u16(d, o + 2); if ((h & 0xf8
 function removeBagItem(d) {
   for (let i = 0x100000; i < 0x400000; i += 4) {
     let n = 0; while (n < 240) { const v = (d[i + 4 * n] | (d[i + 4 * n + 1] << 8) | (d[i + 4 * n + 2] << 16) | (d[i + 4 * n + 3] << 24)) >>> 0; if (v >= PTR + 1 && v < PTR + 0x2000000 && v & 1) n++; else break; }
-    if (n >= 200 && n <= 230) {
+    if (n >= 190 && n <= 230) {
       const h = ((d[i + 0x45 * 4] | (d[i + 0x45 * 4 + 1] << 8) | (d[i + 0x45 * 4 + 2] << 16)) & ~1);
       const b = []; for (let o = h; o < h + 60 && b.length < 5; o += 2) { const t = blDest(d, o); if (t != null) { b.push(t); o += 2; } }
       return b.length === 5 ? b[4] : -1;
@@ -74,7 +82,7 @@ function caramelo3(d) {
   const rb = removeBagItem(d);
   if (rb < 0) return -1;
   const r = [];
-  for (const i of buscar(d, [0x38, 0x21, null, null, null, null, 0x64, 0x28], 0x100000, 0x200000)) {
+  for (const i of buscar(d, [0x38, 0x21, null, null, null, null, 0x64, 0x28], 0x40000, 0x200000)) {
     if (!((d[i + 3] & 0xf8) === 0xf0 && (d[i + 5] & 0xf8) === 0xf8)) continue;
     for (let o = i + 8; o < i + 0x140; o += 2) {
       // ldrh r0,[rX]; movs r1,#1; bl RemoveBagItem   (o apunta al bl; o los dos nop si ya está parcheado)
@@ -89,6 +97,10 @@ function caramelo3(d) {
 const P_CORRER = [0x41, 0x7e, 0x02, 0x20, 0x08, 0x40, 0x00, 0x28, null, null];
 // v1.33: Esmeralda: allowRunning es el bit 2 del byte 0x1A de la cabecera del mapa (ldrb r1,[r0,#0x1a]; movs r0,#4)
 const P_CORRER_E = [0x81, 0x7e, 0x04, 0x20, 0x08, 0x40, 0x00, 0x28, null, null];
+// v1.37: Rubí/Zafiro (IsRunningDisallowed): ldr r0,=gMapHeader; ldrb r0,[r0,#0x17]; cmp r0,#8 (interior); bne → se puede.
+// El bne pasa a b (siempre se puede, salvo por las baldosas, que se miran antes).
+const P_CORRER_RS = [null, 0x48, 0xc0, 0x7d, 0x08, 0x28, null, null, 0x01, 0x20];
+const correrRS = d => { const r = buscar(d, P_CORRER_RS, 0x40000, 0x200000).filter(i => d[i + 7] === 0xd1 || d[i + 7] === 0xe0); return r.length === 1 ? r[0] + 6 : -1; };
 const correr3 = d => { for (const P of [P_CORRER, P_CORRER_E]) { const r = buscar(d, P, 0x40000, 0x200000).filter(i => d[i + 9] === 0xd0 || (d[i + 8] === 0xc0 && d[i + 9] === 0x46)); if (r.length === 1) return r[0] + 8; } return -1; };
 
 /** Regla a partir de la ROM (hack hecho por Fragua) o null */
@@ -103,10 +115,11 @@ export function leerParches3(d, tablaObjetos = -1) {
   if (leerTutoresReut3(d)) r.tutores = true; // v1.34: Esmeralda
   const t = texto3(d); if (t >= 0 && d[t] === 0x02) r.texto = true;
   const co = correr3(d); if (co >= 0 && d[co] === 0xc0 && d[co + 1] === 0x46) r.correr = true;
+  const cr = co < 0 ? correrRS(d) : -1; if (cr >= 0 && d[cr + 1] === 0xe0) r.correr = true;
   const m3 = mt3(d); if (m3.length && m3.every(o => d[o] === 0xe0)) r.mt = true;
   const ob = obediencia3(d); if (ob >= 0 && d[ob] === 0x00 && d[ob + 1] === 0x20 && d[ob + 2] === 0x70 && d[ob + 3] === 0x47) r.obediencia = true;
   const m = leerMochila3(d);
-  const TK = juegoDeTabla(d, tablaObjetos) === 'e' ? TICKETS_E : TICKETS_FR;
+  const jT = juegoDeTabla(d, tablaObjetos), TK = jT === 'e' ? TICKETS_E : jT === 'rs' ? TICKETS_RS : TICKETS_FR;
   const ca = caramelo3(d); if (ca >= 0 && u16(d, ca) === 0x46c0) r.caramelo = true;
   if (m && TK.objetos.every(([i]) => m.objetos.some(([j]) => j === i)) && TK.banderas.every(b => m.banderas.includes(b))) r.tickets = true;
   return Object.keys(r).length ? r : null;
@@ -118,8 +131,8 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
   if (a === b) return [];
   const objetos = [], banderas = [], hechos = [];
   const cambia = k => !!regla?.[k] !== !!reglaBase?.[k];
-  const esE = juegoDeTabla(d, tablaObjetos) === 'e', TICKETS = esE ? TICKETS_E : TICKETS_FR;
-  if (regla?.tickets && !reglaBase?.tickets) { objetos.push(...TICKETS.objetos); banderas.push(...TICKETS.banderas); hechos.push(esE ? 'Tickets de evento en la mochila (Ticket Eón, Misti-ticket, Ori-ticket y Mapa Viejo)' : 'Tickets de evento en la mochila (Misti-ticket y Ori-ticket)'); }
+  const jT = juegoDeTabla(d, tablaObjetos), esE = jT === 'e', esRS = jT === 'rs', TICKETS = esE ? TICKETS_E : esRS ? TICKETS_RS : TICKETS_FR;
+  if (regla?.tickets && !reglaBase?.tickets) { objetos.push(...TICKETS.objetos); banderas.push(...TICKETS.banderas); hechos.push(esE ? 'Tickets de evento en la mochila (Ticket Eón, Misti-ticket, Ori-ticket y Mapa Viejo)' : esRS ? 'Ticket Eón en la mochila' : 'Tickets de evento en la mochila (Misti-ticket y Ori-ticket)'); }
   if (regla?.caramelo && !reglaBase?.caramelo) objetos.push([0x44, 1]); // un Caramelo Raro en la mochila al empezar
   if (regla?.repelente && !reglaBase?.repelente) objetos.push([REPEL, 1]);
   if (regla?.botiquin && !reglaBase?.botiquin) objetos.push([BOTIQUIN, 1]);
@@ -166,16 +179,17 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
     escribirTutoresReut3(d, poner); hechos.push('Tutores de movimientos reutilizables');
   }
   if (cambia('correr')) {
-    const o = correr3(d); if (o < 0) throw new Error('no se encontró la comprobación de correr');
+    const o = correr3(d), o2 = o < 0 ? correrRS(d) : -1; if (o < 0 && o2 < 0) throw new Error('no se encontró la comprobación de correr');
     if (!regla?.correr) throw new Error('correr en interiores no se puede quitar de una ROM que ya lo tiene');
-    poner(o, [0xc0, 0x46]); hechos.push('Correr en interiores');
+    if (o >= 0) poner(o, [0xc0, 0x46]); else poner(o2 + 1, [0xe0]); hechos.push('Correr en interiores');
   }
   if (cambia('texto')) {
     const t = texto3(d); if (t < 0) throw new Error('no se encontró la velocidad del texto');
-    poner(t, [regla?.texto ? 0x02 : 0x01]); if (regla?.texto) hechos.push('Texto rápido');
+    poner(t, [regla?.texto ? 0x02 : 0x01]); if (d[t + 1] === 0x20 && d[t + 2] === 0x10 && d[t + 3] === 0x75) poner(t + 6, [regla?.texto ? 0x04 : 0x03]); // v1.37: Rubí/Zafiro
+    if (regla?.texto) hechos.push('Texto rápido');
   }
   if (cambia('mt')) {
-    const m = mt3(d); if (m.length !== (esE ? 1 : 2)) throw new Error('no se encontró dónde se gastan las MT');
+    const m = mt3(d); if (m.length !== (esE || esRS ? 1 : 2)) throw new Error('no se encontró dónde se gastan las MT');
     for (const o of m) poner(o, [regla?.mt ? 0xe0 : 0xd8]); if (regla?.mt) hechos.push('MT reutilizables');
   }
   if (cambia('obediencia')) {

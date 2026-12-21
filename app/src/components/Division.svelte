@@ -6,7 +6,7 @@
   import TipoBadge from './TipoBadge.svelte';
   let { ix, ed, hack, cargarOficial } = $props();
 
-  const juego = $derived({ frlg: 'Rojo Fuego y Verde Hoja', e: 'Esmeralda' }[hack.base.manifiesto.juego_base] ?? 'Cristal');
+  const juego = $derived({ frlg: 'Rojo Fuego y Verde Hoja', e: 'Esmeralda', rs: 'Rubí y Zafiro' }[hack.base.manifiesto.juego_base] ?? 'Cristal');
   // v1.33: en los paquetes de Rojo Fuego leídos de la ROM los tipos no traen categoría (cuenta como físico). Al activar
   // sin las oficiales, los movimientos de los tipos especiales se fijan como especiales para que conserven la de su tipo.
   const ESP_G3 = new Set(['fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark']);
@@ -71,7 +71,7 @@
 
 {#if !activa}
   <div class="tarjeta">
-    <p>{#if ['frlg', 'e'].includes(hack.base.manifiesto.juego_base)}Al generar la ROM, Fragua guarda la categoría en los datos de cada movimiento y cambia las partes del combate que miraban el tipo: el cálculo de daño, los objetos que potencian un tipo, Contraataque y Manto Espejo. La IA del rival sigue mirando el tipo.{:else}Al generar la ROM, Fragua añade al juego una tabla con la categoría de cada movimiento y cambia las partes del combate que miraban el tipo: el cálculo de daño, los golpes críticos, Contraataque, Manto Espejo y la IA del rival con esos dos.{/if} La tabla de tipos y la bonificación por tipo no cambian.</p>
+    <p>{#if ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base)}Al generar la ROM, Fragua guarda la categoría en los datos de cada movimiento y cambia las partes del combate que miraban el tipo: el cálculo de daño, los objetos que potencian un tipo, Contraataque y Manto Espejo. La IA del rival sigue mirando el tipo.{:else}Al generar la ROM, Fragua añade al juego una tabla con la categoría de cada movimiento y cambia las partes del combate que miraban el tipo: el cálculo de daño, los golpes críticos, Contraataque, Manto Espejo y la IA del rival con esos dos.{/if} La tabla de tipos y la bonificación por tipo no cambian.</p>
     <div class="acciones">
       <button class="prim" disabled={ocupado || !oficial} onclick={() => activar(true)}>Activar con las categorías oficiales{oficial ? ` (${difOficial.length} cambian)` : '…'}</button>
       <button disabled={ocupado} onclick={() => activar(false)}>Activar y elegir a mano</button>
