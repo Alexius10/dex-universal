@@ -21,15 +21,22 @@ const PAREJAS = {
     ['oddish', 'roselia', /^Ruta 117\b/, 'hierba'], ['marill', 'surskit', /^Ruta 117\b/, 'surf'],
     ['mawile', 'meditite', /^Calle Victoria/], ['sableye', 'medicham', /^Calle Victoria/],
   ],
+  // v1.39: [Rubí, Zafiro]. Comparando las tablas de salvajes de las dos ROMs españolas: los 6 de cada versión salen en
+  // los mismos huecos que su pareja, así que no hace falta zona. (Duskull/Shuppet, Plusle/Minun, Volbeat/Illumise y
+  // Koffing/Grimer salen en las dos, solo cambia la proporción: no se tocan.)
+  rs: [
+    ['seedot', 'lotad'], ['nuzleaf', 'lombre'], ['zangoose', 'seviper'], ['solrock', 'lunatone'],
+    ['mawile', 'sableye'], ['dusclops', 'banette'],
+  ],
 };
-const VERSIONES = { frlg: ['Rojo Fuego', 'Verde Hoja'], e: ['Esmeralda', 'Rubí y Zafiro'] };
-const EJEMPLO = { frlg: 'en la Ruta 24, Oddish y Bellsprout', e: 'en la Ruta 114, Seviper y Zangoose' };
+const VERSIONES = { frlg: ['Rojo Fuego', 'Verde Hoja'], e: ['Esmeralda', 'Rubí y Zafiro'], rs: ['Rubí', 'Zafiro'] };
+const EJEMPLO = { frlg: 'en la Ruta 24, Oddish y Bellsprout', e: 'en la Ruta 114, Seviper y Zangoose', rs: 'en la Ruta 114, Zangoose y Seviper' };
 
 /** Datos de la otra versión para el juego del hack, o null si no hay pareja de versión */
 export function otraVersion(manifiesto) {
   const base = manifiesto?.juego_base, par = PAREJAS[base];
   if (!par) return null;
-  const lado = claveJuego(manifiesto) === 'vh' ? 1 : 0;
+  const lado = ['vh', 'zafiro'].includes(claveJuego(manifiesto)) ? 1 : 0; // v1.39: Zafiro
   return {
     esta: VERSIONES[base][lado], otra: VERSIONES[base][1 - lado], ejemplo: EJEMPLO[base],
     // propio → de la otra versión
@@ -37,7 +44,7 @@ export function otraVersion(manifiesto) {
     // v1.30: parejas que solo cuentan en unas zonas (Esmeralda); y si se ofrece «Como en la otra versión»
     zonas: new Map(par.filter(p => p[2]).map(p => [p[lado], p[2]])),
     metodos: new Map(par.filter(p => p[3]).map(p => [p[lado], p[3]])),
-    conOtra: base === 'frlg',
+    conOtra: base === 'frlg' || base === 'rs',
   };
 }
 
