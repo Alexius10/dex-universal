@@ -4,7 +4,8 @@
   import ElegirPokemon from './ElegirPokemon.svelte';
   import Paso from './Paso.svelte';
   import Icono from './Icono.svelte';
-  let { z, ix, guardar, cerrar, orig = null, restaurar = null, txtRestaurar = 'Volver al original' } = $props();
+  import { autoguardar } from '../lib/autoguardar.svelte.js';
+  let { z, ix, guardar, cerrar, deshacerPaso = null, orig = null, restaurar = null, txtRestaurar = 'Volver al original' } = $props();
 
   const copia = $state.snapshot(z);
   const elegibles = especiesJuego(ix);
@@ -12,7 +13,7 @@
   const idEsp = new Map(elegibles.map(e => [e.nombre.toLowerCase(), e.id]));
   const uid = Math.random().toString(36).slice(2);
 
-  let met = $state(0), error = $state(''), guardando = $state(false);
+  let met = $state(0);
   // Texto visible y niveles de cada ranura, por forma de encuentro
   let filas = $state(copia.metodos.map(m => m.ranuras.map(r => ({ esp: r.especie ? nomEsp.get(r.especie) ?? r.especie : '', min: r.nivel_min, max: r.nivel_max }))));
   const m = $derived(copia.metodos[met]);
@@ -31,8 +32,9 @@
   }
 
   const inicio = $state.snapshot(filas);
+  let previas = structuredClone(inicio);
   const tocado = $derived(JSON.stringify($state.snapshot(filas)) !== JSON.stringify(inicio));
-  function deshacer() { filas = structuredClone(inicio); error = ''; }
+  function deshacer() { filas = structuredClone(inicio); }
   // Si la zona comparte ranuras de pesca con otra, restaurar solo una las dejaría distintas: no se ofrece
   const distinto = $derived(!z.metodos.some(x => x.nombre.includes('compartido')));
   // «antes» de cada ranura respecto al juego original
@@ -43,8 +45,8 @@
     const mismo = (f.esp ?? '').trim().toLowerCase() === (nomEsp.get(r.especie) ?? '').toLowerCase() && Number(f.min) === r.nivel_min && Number(f.max) === r.nivel_max;
     return mismo ? null : `antes: ${nomEsp.get(r.especie) ?? '—'} ${m.sin_nivel ? '' : r.nivel_min === r.nivel_max || m.nivel_unico ? `nv. ${r.nivel_min}` : `nv. ${r.nivel_min}-${r.nivel_max}`}`.trim();
   }
-  async function enviar(ev) {
-    ev.preventDefault(); error = '';
+  // Devuelve un texto si algo no vale; si no, guarda
+  function enviar() {
     const metodos = [];
     for (let k = 0; k < copia.metodos.length; k++) {
       const mm = copia.metodos[k];
@@ -53,21 +55,23 @@
         const f = filas[k][j], r = mm.ranuras[j];
         const t = f.esp.trim();
         const e = t ? idEsp.get(t.toLowerCase()) ?? (nomEsp.get(r.especie) === t ? r.especie : null) : null;
-        if (t && !e) { met = k; return (error = `${mm.nombre}, ranura ${j + 1}: «${t}» no existe en este juego.`); }
-        if (!e && r.especie) { met = k; return (error = `${mm.nombre}, ranura ${j + 1}: elige un Pokémon (las ranuras no pueden quedar vacías).`); }
+        if (t && !e) { met = k; return `${mm.nombre}, ranura ${j + 1}: «${t}» no existe en este juego.`; }
+        if (!e && r.especie) { met = k; return `${mm.nombre}, ranura ${j + 1}: elige un Pokémon (las ranuras no pueden quedar vacías).`; }
+        // Mínimo por encima del máximo (o al revés): manda el que acabas de cambiar y el otro le sigue
+        if (Number(f.min) > Number(f.max)) { if (Number(f.min) !== previas[k][j].min) f.max = f.min; else f.min = f.max; }
         const min = Number(f.min), max = Number(f.max);
-        if (e && !(Number.isInteger(min) && Number.isInteger(max) && min >= 1 && max <= 100 && min <= max)) { met = k; return (error = `${mm.nombre}, ranura ${j + 1}: niveles entre 1 y 100, el mínimo no mayor que el máximo.`); }
+        if (e && !(Number.isInteger(min) && Number.isInteger(max) && min >= 1 && max <= 100 && min <= max)) { met = k; return `${mm.nombre}, ranura ${j + 1}: niveles entre 1 y 100, el mínimo no mayor que el máximo.`; }
         ranuras.push({ ...r, especie: e, nivel_min: min, nivel_max: max, crudo: e === r.especie ? r.crudo : { forma: 0 } });
       }
       metodos.push({ ...mm, ranuras });
     }
-    guardando = true;
-    try { await guardar({ ...copia, metodos }); cerrar(); } catch (e) { error = e.message; }
-    guardando = false;
+    previas = $state.snapshot(filas);
+    return guardar({ ...copia, metodos });
   }
+  const auto = autoguardar({ firma: () => JSON.stringify(filas), guardar: enviar, deshacer: deshacerPaso, titulo: () => copia.nombre });
 </script>
 
-<form class="zona" onsubmit={enviar}>
+<form class="zona" use:auto.nodo>
   <datalist id="espz-{uid}">{#each elegibles as e}<option value={e.nombre}></option>{/each}</datalist>
   {#if z.descripcion}<p class="nota">{z.descripcion}</p>{/if}
   {#if copia.metodos.length > 1}
@@ -94,13 +98,12 @@
       </div>
     {/each}
   </div>
-  {#if error}<p class="error">{error}</p>{/if}
+  {#if auto.error}<p class="error" role="alert">{auto.error} No se guarda hasta que lo corrijas.</p>{/if}
   <div class="acciones">
     <button type="button" onclick={rellenar}>Poner el primero en todas</button>
     {#if tocado}<button type="button" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}
-    {#if distinto && restaurar}<button type="button" onclick={() => { restaurar(); cerrar(); }}><Icono n="original" tam={18} />{txtRestaurar}</button>{/if}
-    <button type="button" onclick={cerrar}>Cancelar</button>
-    <button class="prim" disabled={guardando}>Guardar zona</button>
+    {#if distinto && restaurar}<button type="button" onclick={() => { auto.asentar(); restaurar(); cerrar(); }}><Icono n="original" tam={18} />{txtRestaurar}</button>{/if}
+    <button type="button" class="prim" onclick={cerrar}>Listo</button>
   </div>
 </form>
 

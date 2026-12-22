@@ -27,7 +27,7 @@
   });
   $effect(() => { opciones; marca = 0; });
 
-  function elegir(e) { texto = e.nombre; abierto = false; }
+  function elegir(e) { texto = e.nombre; abierto = false; queueMicrotask(() => campo?.dispatchEvent(new CustomEvent('elegido', { bubbles: true }))); }
   function tecla(ev) {
     if (!opciones.length) return;
     if (ev.key === 'ArrowDown') { ev.preventDefault(); marca = (marca + 1) % opciones.length; }

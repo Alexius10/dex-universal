@@ -2,6 +2,7 @@
   import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   import EditorEquipo from './EditorEquipo.svelte';
   import Icono from './Icono.svelte';
+  import { pendiente } from '../lib/autoguardar.svelte.js'; // v1.47
   import Portada from './Portada.svelte'; // v1.46
   import JuegosAdmitidos from './JuegosAdmitidos.svelte';
   import { hayFormulario, enlaceFormulario } from '../lib/opiniones.js';
@@ -163,6 +164,7 @@
   async function generar(file) {
     error = ''; soltarResultado();
     try {
+      await pendiente.p; // v1.47: lo último que se estuviera guardando
       // Copia de lo que va en esta ROM, para poder volver a ella
       await ed.copia(`ROM generada (${new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })})`);
       const crcBase = hack.base.manifiesto.lectura?.crc32;
@@ -418,28 +420,37 @@
     ...(['cristal', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Equipos de líderes, rival y Alto Mando, en orden' }] : []),
     ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Qué hay en cada sitio: Pokémon, entrenadores, objetos y tiendas' }] : []),
     ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué Pokémon se pueden conseguir y dónde' }] : []),
-    { k: 'plantillas', t: 'Plantillas', d: 'Ajustes ya preparados, como el Nuzlocke, en un toque' },
     { k: 'bloque', t: 'En bloque', d: 'Cambia algo de todos los Pokémon a la vez: captura, huevos, niveles' },
     ...((ix.p.movimientos ?? []).length ? [{ k: 'actualizar', t: 'Regulación actual', d: 'Movimientos y Pokémon con los datos de los juegos nuevos' }] : []),
     ...(['cristal', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'aleatorio', t: 'Aleatorio', d: (ix.p.regalos ?? []).length ? 'Cambia al azar salvajes, entrenadores e iniciales' : 'Cambia al azar salvajes, entrenadores y movimientos' }] : []),
     ...(['cristal', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activado: cada ataque es físico o especial por sí mismo' : 'Que cada ataque sea físico o especial por sí mismo, no por su tipo' }] : []),
     ...((sinCombate && espacioEnt) || ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),
-    ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Quita los Revivir del mapa y da Poké Balls pronto' }] : []),
+    ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto y sin intercambios' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Cómo evoluciona cada uno; quita las de intercambio' },
     ...(['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = nMejoras3(ix.reglas.parches_gba); return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: nMejoras3(ix.reglas.parches_gba) }] : []), // v1.33: Esmeralda; topes/final no cuentan
     ...(hack.base.manifiesto.juego_base === 'cristal' && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo, pc.recordador].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
     ...(['cristal', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'sustituir', t: 'Sustituir', d: 'Cambia un Pokémon o un movimiento por otro en todo el juego' }] : []),
   ] : []);
-  // Grupos de la pantalla del hack (v0.71)
-  const GRUPO_DE = { rapido: 'herr', aleatorio: 'herr', dificultad: 'herr', actualizar: 'herr', bloque: 'herr', plantillas: 'herr', sustituir: 'herr', nivel: 'reglas', mejoras3: 'reglas', categorias: 'reglas', evoluciones: 'reglas', nuzlocke: 'reglas', jefes: 'revisar', guia: 'revisar', dex: 'revisar' };
-  const ORDEN = ['rapido', 'aleatorio', 'dificultad', 'actualizar', 'bloque', 'plantillas', 'sustituir', 'nivel', 'mejoras3', 'categorias', 'evoluciones', 'nuzlocke', 'cambios', 'jefes', 'guia', 'dex'];
-  const grupos = $derived(hack ? [
-    { k: 'herr', t: 'Herramientas', d: 'Para hacer muchos cambios de una vez' },
-    { k: 'reglas', t: 'Reglas del juego', d: 'Cómo se juega la partida' },
-    { k: 'revisar', t: 'Revisar', d: 'Antes de generar' },
-  ].map(g => ({ ...g, lista: [...herramientas, { k: 'cambios', t: 'Cambios', d: nCambios ? 'Lista de cambios, copias y resumen para compartir' : 'Copias de seguridad y duplicar' }]
-    .filter(x => (GRUPO_DE[x.k] ?? (x.k === 'cambios' ? 'revisar' : 'herr')) === g.k)
-    .sort((a, b) => ORDEN.indexOf(a.k) - ORDEN.indexOf(b.k)) })).filter(g => g.lista.length) : []);
+  // v1.47: el inicio del hack en tres pestañas: lo que cambia mucho de una vez, lo que se toca uno a uno y lo que se mira
+  const DE_PEST = { sustituir: 'mano', jefes: 'revisar', guia: 'revisar', dex: 'revisar' };
+  const ORDEN = ['rapido', 'dificultad', 'aleatorio', 'nuzlocke', 'nivel', 'mejoras3', 'evoluciones', 'actualizar', 'categorias', 'bloque', 'receta', 'cambios', 'jefes', 'guia', 'dex'];
+  const pests = $derived.by(() => {
+    if (!hack) return [];
+    const h = herramientas.map(x => ({ ...x, p: DE_PEST[x.k] ?? 'rapido' })).sort((a, b) => ORDEN.indexOf(a.k) - ORDEN.indexOf(b.k));
+    return [
+      { k: 'rapido', t: 'Rápido', i: 'rapido', d: 'Muchos cambios de una vez', lista: [...h.filter(x => x.p === 'rapido'), { k: 'receta', t: 'Receta del hack', d: `${capasActivas.length ? capasActivas.join(' → ') : 'Lo que has aplicado de esta lista, en orden'}${manuales.n ? ` · ${manuales.n} a mano` : ''}` }] },
+      { k: 'mano', t: 'A mano', i: 'editar', d: 'Uno a uno, lo que quieras', lista: [...secciones, ...h.filter(x => x.p === 'mano')] },
+      { k: 'revisar', t: 'Revisar', i: 'guia', d: 'Cómo está quedando', lista: [{ k: 'cambios', t: 'Cambios', d: nCambios ? 'Lista de cambios, copias y resumen para compartir' : 'Copias de seguridad y duplicar', c: nCambios }, ...h.filter(x => x.p === 'revisar')] },
+    ];
+  });
+  let pest = $state((() => { try { return sessionStorage.getItem('fragua-pest'); } catch { return null; } })());
+  const pestVista = $derived(pest ?? (herramientas.some(x => x.k === 'rapido') ? 'rapido' : 'mano'));
+  function irPest(k) { pest = k; try { sessionStorage.setItem('fragua-pest', k); } catch { /* sin almacenamiento */ } }
+  function teclaPest(e) {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+    e.preventDefault(); const l = pests.map(p => p.k); irPest(l[(l.indexOf(pestVista) + d + l.length) % l.length]);
+    e.currentTarget.querySelectorAll('button')[l.indexOf(pestVista)]?.focus();
+  }
   const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
 </script>
 
@@ -530,7 +541,7 @@
       </div>
     {:else if !seccion}
       {@const ultimaInfo = [...secciones, ...herramientas].find(x => x.k === ultima && !x.ir)}
-      <Escena />
+      <Escena baja titulo="" />
       <div class="inicio">
         <div class="ini-cab">
           <div class="ini-fila">
@@ -551,11 +562,6 @@
           {#if herramientas.some(x => x.k === 'nivel' || x.k === 'mejoras3')}<button onclick={() => abrir(herramientas.some(x => x.k === 'nivel') ? 'nivel' : 'mejoras3')}><b>{resumen.nMejoras}</b><small>{resumen.nMejoras === 1 ? 'mejora' : 'mejoras'}</small></button>{/if}
           {#if herramientas.some(x => x.k === 'dificultad')}<button onclick={() => abrir('dificultad')}><b class="txt">{resumen.dificultad}</b><small>dificultad</small></button>{/if}
         </div>
-        <button class="receta-ini" onclick={() => abrir('receta')}>
-          <span class="t-ico"><Icono n="receta" tam={22} /></span>
-          <span class="r-txt"><b>Receta del hack</b><small>{capasActivas.length ? capasActivas.join(' → ') : 'Aún vacía: regulación, aleatorio, evoluciones y dificultad, siempre en ese orden'}{manuales.n ? ` · ${manuales.n} a mano` : ''}</small></span>
-          <span class="ir">Ver</span>
-        </button>
         <button class="gen-inicio" onclick={() => abrir('generar')}><Icono n="generar" tam={20} />Generar ROM y parche</button>
       </div>
       {#if avisos.length}
@@ -565,47 +571,28 @@
           <span class="ir">Revisar</span>
         </button>
       {/if}
-      {#if ultimaInfo || herramientas.some(x => x.k === 'rapido')}
-        <h2 class="grupo">Seguir trabajando</h2>
-        <div class="teselas herr seguir">
-          {#if ultimaInfo}<button class="tesela" onclick={() => abrir(ultimaInfo.k)}><span class="t-ico"><Icono n={ultimaInfo.k} tam={24} /></span><span class="t-txt"><b>{ultimaInfo.t}</b><small>Donde lo dejaste</small></span></button>{/if}
-          {#if ultima !== 'rapido' && herramientas.some(x => x.k === 'rapido')}<button class="tesela" onclick={() => abrir('rapido')}><span class="t-ico"><Icono n="rapido" tam={24} /></span><span class="t-txt"><b>Hack rápido</b><small>Todo en una pantalla</small></span></button>{/if}
-        </div>
-      {/if}
+      {#if ultimaInfo}<button class="sigue" onclick={() => abrir(ultimaInfo.k)}><Icono n={ultimaInfo.k} tam={18} /><span>Seguir con <b>{ultimaInfo.t}</b></span></button>{/if}
       <Buscador {ix} {abrirFicha} irA={(k, q = '') => { abrir(k); if (k === 'entrenadores') buscaEnt = q; if (k === 'salvajes') buscaZona = q; }} />
-      <h2 class="grupo">Editar<small>Datos del juego, uno a uno</small></h2>
-      <div class="teselas">
-        {#each secciones as x (x.k)}
-          <button class="tesela" onclick={() => (x.ir ? irVista(x.ir) : abrir(x.k))}>
-            <span class="t-ico"><Icono n={x.k} tam={24} /></span>
-            <span class="t-txt"><b>{x.t}</b><small>{x.d}</small></span>
-            {#if x.c}<span class="t-cambios" title="Cambios en esta sección">{x.c}</span>{/if}
-          </button>
-        {/each}
+      <div class="pests" role="tablist" aria-label="Qué quieres hacer" tabindex="-1" onkeydown={teclaPest}>
+        {#each pests as p (p.k)}<button role="tab" id="pe-{p.k}" aria-selected={pestVista === p.k} aria-controls="pp-{p.k}" tabindex={pestVista === p.k ? 0 : -1} class:on={pestVista === p.k} onclick={() => irPest(p.k)}><Icono n={p.i} tam={18} />{p.t}</button>{/each}
       </div>
-      {#each grupos as g (g.k)}
-        <h2 class="grupo">{g.t}<small>{g.d}</small></h2>
-        <div class="teselas herr">
-          {#each g.lista as x (x.k)}
-            <button class="tesela" onclick={() => abrir(x.k)}>
+      {#each pests as p (p.k)}
+        <div class="teselas" role="tabpanel" id="pp-{p.k}" data-pest={p.k} aria-labelledby="pe-{p.k}" hidden={pestVista !== p.k}>
+          {#each p.lista as x (x.k)}
+            <button class="tesela" onclick={() => (x.ir ? irVista(x.ir) : abrir(x.k))}>
               <span class="t-ico"><Icono n={x.k} tam={24} /></span>
               <span class="t-txt"><b>{x.t}</b><small>{x.d}</small></span>
-              {#if x.k === 'cambios' && nCambios}<span class="t-cambios" title="Cambios en el hack">{nCambios}</span>{/if}
+              {#if x.c}<span class="t-cambios" title="Cambios en esta sección">{x.c}</span>{/if}
             </button>
           {/each}
         </div>
       {/each}
-      {#if espacioEnt}
+      {#if espacioEnt && pestVista === 'mano'}
         <div class="espacio" class:lleno={usadoEnt > espacioEnt}>
           <div class="medidor"><span style:width="{Math.min(100, (usadoEnt / espacioEnt) * 100)}%"></span></div>
           <small>Espacio para equipos de entrenadores: {usadoEnt > espacioEnt ? `no caben todos` : `${Math.round((1 - usadoEnt / espacioEnt) * 100)} % libre`}</small>
         </div>
       {/if}
-      <details class="que-se">
-        <summary><Icono n="aviso" tam={18} />Qué se puede cambiar en cada juego</summary>
-        <p class="nota">Se escriben en la ROM: los Pokémon salvajes (en Cristal, la 3.ª generación, Platino, HeartGold/SoulSilver y la 5.ª generación); el equipo de los entrenadores (en Cristal y de la 3.ª a la 5.ª generación) y su tipo de combate; los objetos del suelo y las tiendas (en Cristal, Rojo Fuego, Verde Hoja, Rubí, Zafiro y Esmeralda); los iniciales y los regalos (en Cristal y esos juegos de 3.ª generación); la IA y los objetos de curación de los entrenadores (en Rojo Fuego y Esmeralda); estadísticas, tipos, habilidades, ratio de captura, género, crecimiento, movimientos por nivel, compatibilidad con MT y evoluciones de los Pokémon; tipo, categoría, potencia, precisión, PP y prioridad de los movimientos, y en Cristal, Rojo Fuego y Esmeralda la probabilidad de su efecto secundario; en Rojo Fuego y Esmeralda, también los nombres. Aún no: las descripciones, el tipo de efecto de los movimientos y Pokémon o movimientos nuevos.</p>
-
-      </details>
       <p class="sub otro"><button class="enlace" onclick={() => elegir(hack.base.manifiesto.comparar_con ?? 'negro2-blanco2')}>Salir del hack</button> · <button class="enlace" onclick={() => abrir('cambios')}>Copias, duplicar y empezar de nuevo</button></p>
     {:else}
       {@const info = [...secciones, ...herramientas, { k: 'generar', t: 'Generar ROM', d: '' }, { k: 'cambios', t: 'Cambios', d: '' }, { k: 'receta', t: 'Receta del hack', d: '' }].find(x => x.k === seccion)}
@@ -627,19 +614,25 @@
             <details class="mas-info"><summary>Más información</summary><p>{usadoEnt > espacioEnt ? `Te pasas en ${usadoEnt - espacioEnt} bytes.` : `Quedan ${espacioEnt - usadoEnt} bytes.`} Cada Pokémon ocupa 2 bytes, 1 más si lleva objeto y 4 más si tiene movimientos propios.{espacioBanco && espacioEnt > espacioBanco ? (usadoEnt > espacioBanco ? ' Los equipos ya no caben en su sitio original: al generar la ROM se mueven a una zona libre.' : ` Si pasan de ${espacioBanco} bytes, al generar la ROM se mueven a una zona libre.`) : ''}</p></details>
           </div>
         {/if}
-      {:else}
-        <p class="sub">{cuenta.individual} individuales · {cuenta.doble} dobles{#if COMBATES.length > 2}{' · '}{cuenta.triple} triples · {cuenta.rotatorio} rotatorios{/if}</p>
+      {/if}
+      <div class="filtros-ent">
+        <input type="search" placeholder="Buscar entrenador, número o Pokémon" bind:value={buscaEnt} aria-label="Buscar entrenador" />
+      </div>
+        {#if !sinCombate}<p class="sub">{cuenta.individual} individuales · {cuenta.doble} dobles{#if COMBATES.length > 2}{' · '}{cuenta.triple} triples · {cuenta.rotatorio} rotatorios{/if}</p>{/if}
+      <details class="mas-info ops" open={soloEsp || verSinUso}>
+        <summary>{sinCombate ? 'Filtros' : 'Filtros y combates dobles'}</summary>
+        <div>
+        <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> {sinCombate ? 'Solo con cambios' : 'Solo combates no individuales o con cambios'}</label>
+        {#if nSinUso}<label class="chk"><input type="checkbox" bind:checked={verSinUso} /> Mostrar los {nSinUso} registros sin usar <small class="sub">(el juego no los usa; ninguna herramienta los cambia)</small></label>{/if}
+        {#if !sinCombate}
         <div class="acciones">
           <button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => t.combate !== 'individual'), 'individual')}>Hacer todos individuales</button>
           {#if GBA.includes(hack.base.manifiesto.juego_base)}<button disabled={guardandoEnt || !paraDobles.length} onclick={() => cambiarCombate(paraDobles, 'doble')}>Hacer dobles los de 2 o más Pokémon</button>{/if}
         </div>
         {#if GBA.includes(hack.base.manifiesto.juego_base)}<p class="nota">Dobles: el entrenador saca dos Pokémon a la vez. Ej.: Brock con Geodude y Onix juntos. Necesitas llevar al menos dos Pokémon: con uno solo, el juego muestra un segundo Pokémon tuyo que no existe{['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? ' (se arregla con la mejora «Combates dobles solo con 2 Pokémon»)' : ''}. Por eso el primer combate contra el rival no cambia.</p>{/if}
-      {/if}
-      <div class="filtros-ent">
-        <input type="search" placeholder="Buscar entrenador, número o Pokémon" bind:value={buscaEnt} aria-label="Buscar entrenador" />
-        <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> {sinCombate ? 'Solo con cambios' : 'Solo combates no individuales o con cambios'}</label>
-        {#if nSinUso}<label class="chk"><input type="checkbox" bind:checked={verSinUso} /> Mostrar los {nSinUso} registros sin usar <small class="sub">(el juego no los usa; ninguna herramienta los cambia)</small></label>{/if}
-      </div>
+        {/if}
+        </div>
+      </details>
       {@const entAbierto = pantalla.ancha && editando ? listaEnt.find(x => x.id === editando) ?? ix.p.entrenadores.find(x => x.id === editando) : null}
       <div class="lado-lado" class:dos={!!entAbierto}>
       <ul class="ents">
@@ -658,14 +651,14 @@
               {/if}
               {#if t.equipo}<button class="mini" onclick={() => (editando = editando === t.id ? null : t.id)} aria-expanded={editando === t.id}>{editando === t.id ? 'Cerrar' : 'Equipo'}</button>{/if}
             </div>
-            {#if editando === t.id && !pantalla.ancha}<EditorEquipo {t} {ix} orig={o} restaurar={ed.modificado('entrenadores', t.id) ? () => ed.restaurar('entrenadores', t.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/if}
+            {#if editando === t.id && !pantalla.ancha}{#key ed.revision}<EditorEquipo {t} {ix} deshacerPaso={() => ed.deshacer()} orig={o} restaurar={ed.modificado('entrenadores', t.id) ? () => ed.restaurar('entrenadores', t.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={ent => ed.guardar('entrenadores', { ...ent, combate: ix.p.entrenadores.find(y => y.id === ent.id)?.combate ?? ent.combate })} cerrar={() => (editando = null)} />{/key}{/if}
           </li>
         {:else}<li class="vacio-lista">Ningún entrenador coincide con la búsqueda.</li>{/each}
       </ul>
       {#if entAbierto}
         <aside class="panel-lado" aria-label="Equipo de {entAbierto.nombre}">
           <h3>{nombreCompleto(entAbierto)} {#if !entAbierto.nombre.includes(`n.º ${entAbierto.indice}`)}<small>n.º {entAbierto.indice}</small>{/if}</h3>
-          {#key entAbierto.id}<EditorEquipo t={entAbierto} {ix} orig={baseEnt.get(entAbierto.id)} restaurar={ed.modificado('entrenadores', entAbierto.id) ? () => ed.restaurar('entrenadores', entAbierto.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/key}
+          {#key `${entAbierto.id}:${ed.revision}`}<EditorEquipo t={entAbierto} {ix} deshacerPaso={() => ed.deshacer()} orig={baseEnt.get(entAbierto.id)} restaurar={ed.modificado('entrenadores', entAbierto.id) ? () => ed.restaurar('entrenadores', entAbierto.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={ent => ed.guardar('entrenadores', { ...ent, combate: ix.p.entrenadores.find(y => y.id === ent.id)?.combate ?? ent.combate })} cerrar={() => (editando = null)} />{/key}
         </aside>
       {/if}
       </div>
@@ -676,6 +669,9 @@
       {:else if seccion === 'salvajes'}
     {#if zonas.length}
       <p class="sub">{zonas.length} zonas{#if zonas.filter(zonaCambiada).length}{' · '}{zonas.filter(zonaCambiada).length} con cambios{/if}</p>
+      <div class="filtros-ent">
+        <input type="search" placeholder="Buscar zona o Pokémon" bind:value={buscaZona} aria-label="Buscar zona o Pokémon salvaje" />
+      </div>
       {#if ovExc}
         <details class="exc">
           <summary>Pokémon de {ovExc.otra}</summary>
@@ -687,9 +683,6 @@
           <details class="mas-info"><summary>Más información</summary><p>Se guarda como cambio a mano en cada zona, sobre lo que ves ahora: si después haces el aleatorio de salvajes, estas zonas se quedan como estaban aquí. Con los salvajes ya al azar no hace falta: si algún Pokémon de {ovExc.otra} ya sale en algún sitio, su pareja se da por hecha. Para deshacerlo, «Volver al original» en cada zona o Deshacer.</p></details>
         </details>
       {/if}
-      <div class="filtros-ent">
-        <input type="search" placeholder="Buscar zona o Pokémon" bind:value={buscaZona} aria-label="Buscar zona o Pokémon salvaje" />
-      </div>
       {@const zonaAbierta = pantalla.ancha && editandoZ ? zonas.find(x => x.id === editandoZ) : null}
       <div class="lado-lado" class:dos={!!zonaAbierta}>
       <ul class="ents">
@@ -701,14 +694,14 @@
                 <small class="resumen">{z.metodos.map(m => m.nombre.replace(/ \(.*$/, '')).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: {resumenZona(z)}</small></span>
               <button class="mini" onclick={() => (editandoZ = editandoZ === z.id ? null : z.id)} aria-expanded={editandoZ === z.id}>{editandoZ === z.id ? 'Cerrar' : 'Editar'}</button>
             </div>
-            {#if editandoZ === z.id && !pantalla.ancha}<EditorZona {z} {ix} orig={baseZona.get(z.id)} restaurar={ed.modificado('zonas', z.id) ? () => ed.restaurar('zonas', z.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/if}
+            {#if editandoZ === z.id && !pantalla.ancha}{#key ed.revision}<EditorZona {z} {ix} deshacerPaso={() => ed.deshacer()} orig={baseZona.get(z.id)} restaurar={ed.modificado('zonas', z.id) ? () => ed.restaurar('zonas', z.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/key}{/if}
           </li>
         {:else}<li class="vacio-lista">Ninguna zona coincide con la búsqueda.</li>{/each}
       </ul>
       {#if zonaAbierta}
         <aside class="panel-lado" aria-label="Pokémon salvajes de {zonaAbierta.nombre}">
           <h3>{zonaAbierta.nombre}</h3>
-          {#key zonaAbierta.id}<EditorZona z={zonaAbierta} {ix} orig={baseZona.get(zonaAbierta.id)} restaurar={ed.modificado('zonas', zonaAbierta.id) ? () => ed.restaurar('zonas', zonaAbierta.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/key}
+          {#key `${zonaAbierta.id}:${ed.revision}`}<EditorZona z={zonaAbierta} {ix} deshacerPaso={() => ed.deshacer()} orig={baseZona.get(zonaAbierta.id)} restaurar={ed.modificado('zonas', zonaAbierta.id) ? () => ed.restaurar('zonas', zonaAbierta.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={guardarZona} cerrar={() => (editandoZ = null)} />{/key}
         </aside>
       {/if}
       </div>
@@ -811,6 +804,8 @@
           {#if herramientas.some(x => x.k === 'jefes')}<button class="sec-link" onclick={() => abrir('jefes')}><Icono n="jefes" tam={18} />Ver la gráfica de dificultad</button>{/if}
         </div>
       {:else if seccion === 'nuzlocke'}
+        <Plantillas {ix} {ed} />
+        <p class="nota">¿Quieres un tope de nivel hasta cada medalla? Está en <button class="enlace" onclick={() => abrir(esCristal ? 'nivel' : 'mejoras3')}>Mejoras del juego</button>.</p>
         <ObjetosMapa {ix} {ed} {hack} parte="nuzlocke" />
       {:else if seccion === 'evoluciones'}
         <EvolucionesFaciles {ix} {ed} solo />
@@ -937,11 +932,6 @@
   .progreso li.activo .pr-ico { border: 3px solid var(--red-suave); border-top-color: var(--red); animation: girar .8s linear infinite; }
   @keyframes girar { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .progreso li.activo .pr-ico { animation: none; } }
-  .receta-ini { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; margin: 10px 0 0; padding: 12px; border: 1.5px solid var(--line2); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; min-height: 60px; }
-  .receta-ini .r-txt { flex: 1; display: grid; gap: 2px; min-width: 0; }
-  .receta-ini small { color: var(--sub); font-size: 13px; }
-  .receta-ini .t-ico { color: var(--red); }
-  .receta-ini .ir { color: var(--red2); font-weight: 600; font-size: 14px; }
   .sec-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line2); background: var(--card); color: var(--ink); font: 600 14.5px var(--texto); cursor: pointer; }
   .sec-link :global(svg) { color: var(--red); }
   .sec-link:disabled { opacity: .5; cursor: default; }
@@ -1004,21 +994,17 @@
   @media (max-width: 480px) { .cambios-n { display: none; } .n-movil { display: inline; } .base-txt { display: none; } }
   .hack-cab { margin-top: 6px; }
   /* Teselas de secciones y herramientas */
-  .hack h2.grupo { display: flex; flex-direction: column; gap: 1px; font: 700 19px/1.2 var(--display); color: var(--ink); margin: 26px 2px 10px; letter-spacing: -.01em; }
-  .hack h2.grupo small { font: 500 13.5px var(--texto); color: var(--sub); letter-spacing: 0; }
   .teselas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
   @media (max-width: 520px) { .teselas { grid-template-columns: 1fr 1fr; } }
   .tesela { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: var(--r); padding: 14px; min-height: 112px; cursor: pointer; box-shadow: var(--sombra); transition: border-color var(--t-rapida), transform var(--t-rapida) var(--curva), background-color var(--t-rapida); }
   .tesela:hover { border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
   .tesela:active { transform: scale(.97); }
   .t-ico { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--red-suave); color: var(--red2); flex: none; }
-  .herr .t-ico { background: var(--warn-suave); color: var(--warn); }
   .t-txt { display: grid; gap: 2px; line-height: 1.25; }
   .t-txt b { font: 700 16px var(--display); }
   .t-txt small { color: var(--sub); font-size: 13px; }
   .t-cambios { position: absolute; top: 12px; right: 12px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; background: var(--warn-suave); color: var(--warn); font: 700 12.5px var(--texto); border: 1px solid color-mix(in srgb, var(--ambar) 50%, transparent); }
   .hack h2.sec-tit { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
-  .que-se { margin-top: 18px; }
   .avisos-gen { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--warn-suave); border: 1px solid color-mix(in srgb, var(--ambar) 45%, var(--line)); font-size: 14px; }
   .avisos-gen b { display: flex; align-items: center; gap: 6px; color: var(--warn); }
   .avisos-gen ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; }
@@ -1049,8 +1035,6 @@
   .p-txt small { color: var(--sub); font-size: 14px; line-height: 1.4; }
   .p-txt .acciones { margin-top: 6px; }
   .gen-grande, .con-ico { display: inline-flex !important; align-items: center; gap: 8px; }
-  .que-se summary { display: flex; align-items: center; gap: 10px; color: var(--sub); }
-  .que-se .nota { margin: 0 16px 14px; }
 
   .espacio { display: grid; gap: 4px; margin: 14px 0 10px; }
   .espacio .medidor { height: 8px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line); overflow: hidden; }
@@ -1119,4 +1103,11 @@
   .port-tx p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--sub); max-width: 62ch; }
   .leyendo { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; padding: 10px 14px; box-sizing: border-box; background: var(--card2); border: 2px solid var(--red); font: 700 15px var(--texto); }
   .oculto { display: none; }
+  .pests { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 18px 0 8px; }
+  .pests button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 6px 4px; border: 0; background: var(--card2); color: var(--ink); font: 400 18px var(--display); cursor: pointer; box-shadow: 0 4px 0 var(--sombra-px); }
+  .pests button.on { background: var(--red); color: var(--sobre-on); transform: translateY(4px); box-shadow: none; }
+  .teselas[hidden] { display: none !important; }
+  .sigue { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 14px 0 10px; padding: 8px 14px; border: 2px solid var(--line2); background: var(--card2); color: var(--ink); font: 400 15px var(--texto); text-align: left; cursor: pointer; }
+  .ops { margin: 4px 0 10px !important; }
+  .ops .chk { margin: 6px 0; }
 </style>

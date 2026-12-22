@@ -2,8 +2,9 @@
   import { STAT_NOMBRE } from '../lib/ui.js';
   import TipoBadge from './TipoBadge.svelte';
   import Icono from './Icono.svelte';
+  import { autoguardar } from '../lib/autoguardar.svelte.js';
   // v0.42: barras de estadísticas, total y «antes» respecto al juego base (orig)
-  let { ix, e, guardar, cerrar, orig = null } = $props();
+  let { ix, e, guardar, cerrar, deshacerPaso = null, orig = null } = $props();
   // Copia editable (se inicializa una vez al abrir el editor)
   let f = $state(structuredClone($state.snapshot(e)));
   let t1 = $state(e.tipos[0] ?? ''), t2 = $state(e.tipos[1] ?? '');
@@ -16,31 +17,30 @@
   const normales = (e.habilidades ?? []).filter(x => !x.oculta);
   let h = $state([normales[0]?.id ?? '', normales[1]?.id ?? '']);
   let ho = $state((e.habilidades ?? []).find(x => x.oculta)?.id ?? '');
-  let error = $state('');
   // Las habilidades ocultas existen desde la 5.ª generación
   const conOculta = Number(String(ix.reglas.motor ?? 'gen9').replace(/\D/g, '')) >= 5;
   const inicioH = [...h], inicioHo = ho;
-  function deshacer() { f = structuredClone(inicio.f); t1 = inicio.t1; t2 = inicio.t2; h = [...inicioH]; ho = inicioHo; error = ''; }
+  function deshacer() { f = structuredClone(inicio.f); t1 = inicio.t1; t2 = inicio.t2; h = [...inicioH]; ho = inicioHo; }
   // Mismos cortes que la ficha: < 50 rojo, 50-79 ámbar, 80-119 verde claro, ≥ 120 verde
   const color = v => (v >= 120 ? 'alta' : v >= 80 ? 'media' : v >= 50 ? 'baja' : 'muybaja');
-  function enviar(ev) {
-    ev.preventDefault(); error = '';
-    if (!f.nombre.trim()) return (error = 'El nombre no puede estar vacío.');
-    if (!t1) return (error = 'Elige al menos un tipo.');
-    if (t2 === t1) return (error = 'Los dos tipos no pueden ser iguales.');
+  function enviar() {
+    if (!f.nombre.trim()) return 'El nombre no puede estar vacío.';
+    if (!t1) return 'Elige al menos un tipo.';
+    if (t2 === t1) return 'Los dos tipos no pueden ser iguales.';
     for (const s of ix.reglas.stats) {
       const v = Number(f.stats[s]);
-      if (!Number.isInteger(v) || v < 1 || v > 255) return (error = `${STAT_NOMBRE[s] ?? s}: entero entre 1 y 255.`);
+      if (!Number.isInteger(v) || v < 1 || v > 255) return `${STAT_NOMBRE[s] ?? s}: entero entre 1 y 255.`;
       f.stats[s] = v;
     }
     const out = { ...$state.snapshot(f), nombre: f.nombre.trim(), tipos: t2 ? [t1, t2] : [t1] };
     if (ix.reglas.habilidades) {
       out.habilidades = [...h.filter(Boolean).map(id => ({ id, oculta: false })), ...(ho && conOculta ? [{ id: ho, oculta: true }] : [])];
     }
-    guardar(out);
+    return guardar(out);
   }
+  const auto = autoguardar({ firma: () => JSON.stringify([f, t1, t2, h, ho]), guardar: enviar, deshacer: deshacerPaso, titulo: () => f.nombre });
 </script>
-<form class="editor" novalidate onsubmit={enviar}>
+<form class="editor" novalidate use:auto.nodo>
   <label>Nombre <input bind:value={f.nombre} /></label>
   <div class="fila2">
     <label>Tipo 1 <select bind:value={t1}>{#each ix.p.tipos as t}<option value={t.id}>{t.nombre}</option>{/each}</select></label>
@@ -77,8 +77,8 @@
     </div>
     <p class="sub">Lo que puede llevar cuando lo encuentras salvaje. Ej.: Pikachu con Bola Luminosa. Si pones el mismo objeto en los dos, lo lleva siempre.</p>
   {/if}
-  {#if error}<p class="error">{error}</p>{/if}
-  <div class="acciones"><button type="submit" class="prim">Guardar</button>{#if tocado}<button type="button" class="con-ico" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}<button type="button" onclick={cerrar}>Cancelar</button></div>
+  {#if auto.error}<p class="error" role="alert">{auto.error} No se guarda hasta que lo corrijas.</p>{/if}
+  <div class="acciones"><button type="button" class="prim" onclick={cerrar}>Listo</button>{#if tocado}<button type="button" class="con-ico" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}</div>
 </form>
 
 <style>

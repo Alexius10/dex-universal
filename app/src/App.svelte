@@ -1,5 +1,6 @@
 <script>
   import Avisos from './components/Avisos.svelte'; // v1.45
+  import { grupo } from './lib/autoguardar.svelte.js'; // v1.47
   import { contexto, textoInforme, fallo } from './lib/informe.js';
   import { avisar, ui, cerrarDialogo } from './lib/dialogo.svelte.js';
   import { alCambiarEnOtraPestana, hayAlmacen } from './lib/datos.js';
@@ -87,7 +88,7 @@
       const p = await cargarResuelto(id, importados);
       validacion = validar(p);
       if (validacion.errores.length) { error = `El paquete tiene ${validacion.errores.length} errores; revisa Paquetes.`; }
-      ix = await conReferencia(conJuegos(indexar(p))); actual = id; pila = [];
+      ix = await conReferencia(conJuegos(indexar(p))); actual = id; pila = []; revision++;
       pasado = []; futuro = [];
       const imp = importados.find(x => x.manifiesto.id === id);
       if (imp?.manifiesto.extiende) { edHijo = imp; edBase = await cargarResuelto(imp.manifiesto.extiende, importados); edCapa = await capaDe(edBase, imp, importados); }
@@ -173,17 +174,27 @@
   // ---- edición
   // Historial para deshacer y rehacer (v0.48): estados anteriores del hack activo, solo en esta sesión
   let pasado = $state.raw([]), futuro = $state.raw([]);
+  // v1.47: revision cambia cuando los datos cambian por fuera de un editor (deshacer, receta, otra pestaña…): los editores abiertos se
+  // vuelven a crear con lo nuevo. Los guardados automáticos de un mismo editor se juntan en un paso de deshacer (grupo.clave).
+  let revision = $state(0), ultClave = null, porFuera = false;
   async function aplicar(nuevo, { historial = true } = {}) {
-    const id = nuevo.manifiesto.id;
-    const capa = await capaDe(edBase, nuevo, importados);
-    if (historial && edHijo && edHijo.manifiesto.id === id) { pasado = [...pasado.slice(-39), edHijo]; futuro = []; }
+    const id = nuevo.manifiesto.id, clave = historial ? grupo.clave : null, previo = edHijo;
+    if (historial && edHijo && edHijo.manifiesto.id === id) { if (!clave || clave !== ultClave) pasado = [...pasado.slice(-39), edHijo]; futuro = []; }
+    ultClave = clave; if (!clave) porFuera = true;
+    // Desde aquí el siguiente cambio ya parte de este, aunque el cálculo de abajo no haya terminado (antes, dos seguidos podían pisarse)
+    edHijo = nuevo; olvidarCrudo(id);
+    let capa;
+    try { capa = await capaDe(edBase, nuevo, importados); } catch (e) { if (edHijo === nuevo) edHijo = previo; throw e; }
+    if (edHijo !== nuevo) return; // ya hay otro cambio más nuevo, que incluye este
     importados = importados.map(p => (p.manifiesto.id === id ? nuevo : p));
-    olvidarCrudo(id); edHijo = nuevo; edCapa = capa;
+    edCapa = capa;
     const p = resolver(capa, nuevo);
     validacion = validar(p); ix = await conReferencia(conJuegos(indexar(p)));
+    if (porFuera) { porFuera = false; revision++; }
     try { await guardarImportado(nuevo); } catch { error = 'No se pudo guardar en este navegador; exporta el .json para no perder los cambios.'; }
   }
   const ed = $derived({
+    revision,
     activo: !!edHijo,
     // Hack sobre una ROM leída: no se pueden añadir Pokémon ni movimientos (solo sustituir los que hay)
     deRom: !!edHijo && edBase?.manifiesto?.lectura != null,

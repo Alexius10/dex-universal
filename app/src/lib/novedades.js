@@ -1,5 +1,6 @@
 // Novedades para la pantalla Ajustes (v0.73): lo más reciente primero, en lenguaje de usuario
 export const NOVEDADES = [
+  ['v1.47', 'Todo se guarda solo: ya no hay que pulsar Guardar ni se pierde nada al salir de una sección, y cada cambio trae su «Deshacer». Inicio del hack en tres pestañas: Rápido, A mano y Revisar. El buscador de entrenadores y zonas, lo primero. Corregido: en Esmeralda, Rubí y Zafiro, cambiar un inicial a mano ya cambia también al rival.'],
   ['v1.46', 'Portada para quien llega por primera vez: qué se puede hacer, con ejemplos reales de antes y después, qué se puede cambiar en cada juego y preguntas frecuentes. Logo dibujado en píxeles.'],
   ['v1.45', 'Revisión completa. «Atrás» en el móvil ya no te saca de la app. La ROM puede ir dentro de un .zip y, si el archivo no sirve, la app te dice por qué. Los juegos de GBA se abren unas tres veces más rápido. Las versiones nuevas avisan en vez de recargar solas. Letra más legible y botones, casillas y listas arreglados en todas las pantallas.'],
   ['v1.44', 'Forja en píxeles (fase 2): iconos dibujados en píxeles en toda la app; letra de píxeles nueva (Tiny5), más clara: con la anterior la «C» parecía una «O» y «fi» se leía «A». La escena de la fragua ocupa el ancho de la ventana en PC.'],

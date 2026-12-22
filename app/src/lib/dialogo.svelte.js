@@ -17,7 +17,7 @@ export function cerrarDialogo(valor) {
 // avisar(texto, { deshacer, tipo }) → aviso breve abajo; con deshacer muestra el botón «Deshacer»
 export function avisar(texto, op = {}) {
   clearTimeout(temporizador);
-  ui.aviso = { texto, tipo: op.tipo ?? 'ok', deshacer: op.deshacer ?? null, id: Date.now() };
+  ui.aviso = { texto, tipo: op.tipo ?? 'ok', deshacer: op.deshacer ?? null, id: op.id ?? Date.now() };
   temporizador = setTimeout(() => (ui.aviso = null), op.deshacer ? 7000 : 3500);
 }
 export function cerrarAviso() { clearTimeout(temporizador); ui.aviso = null; }

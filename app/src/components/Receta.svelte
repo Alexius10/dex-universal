@@ -66,7 +66,7 @@
   <span class="txt"><b>Tus cambios a mano<span class="est">{manuales.n}</span></b><small>{manuales.n ? `Van encima de la receta y mandan siempre: ${manuales.texto}.` : 'Lo que cambies uno a uno (un Pokémon, un entrenador, una zona…) irá aquí.'}</small></span>
   <span class="ir">Ver y quitar</span>
 </button>
-<p class="nota">Nuzlocke, Plantillas, En bloque y Sustituir cambian los datos directamente: cuentan como cambios a mano.</p>
+<p class="nota">Nuzlocke, En bloque y Sustituir cambian los datos directamente: cuentan como cambios a mano.</p>
 
 <style>
   .receta { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }

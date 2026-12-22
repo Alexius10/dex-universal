@@ -168,3 +168,10 @@ details:not(.mas-info,.solo)[open]>summary::after{transform:scaleY(-1)}
 input[type=number]{appearance:textfield;-moz-appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
 .ayuda button:disabled{background:none!important;border-color:transparent!important;color:var(--good)!important;font-weight:700}
+/* v1.47: cabecera del hack más baja, para que las pestañas queden a la vista */
+.inicio{padding-top:12px!important}
+.inicio .ini-fila{align-items:center}
+.inicio .ini-fila h2{margin:0!important;padding:0}
+.inicio .cifras div,.inicio .cifras button{min-height:52px!important;padding:6px 10px!important}
+.inicio .cifras{margin:10px 0!important}
+.inicio .gen-inicio{margin-top:4px!important}

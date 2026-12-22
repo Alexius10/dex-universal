@@ -1,6 +1,8 @@
 <script>
+  import { untrack } from 'svelte';
   import { especiesJuego, movimientosJuego } from '../lib/ui.js';
   import ElegirPokemon from './ElegirPokemon.svelte';
+  import { autoguardar, pendiente } from '../lib/autoguardar.svelte.js';
   import { torreViable } from '../lib/rom/torre3.js';
   // v1.40: también la Torre Batalla de Rubí y Zafiro (tipo 'torre': listas de nivel 50 y 100, sin Ases)
   // v1.35: Frente Batalla de Esmeralda. Los 882 Pokémon de los rivales (de ahí salen también los de alquiler de la
@@ -38,35 +40,44 @@
   const cambiado = x => { const b = base.get(x.id); return b && JSON.stringify(b) !== JSON.stringify(x); };
 
   let f = $state(null);
-  function abrir(x) {
+  async function abrir(x) {
+    auto.ya(); await pendiente.p; // lo que faltase del que estaba abierto
     error = ''; msg = '';
     if (abierto === x.id) { abierto = null; return; }
     abierto = x.id;
     f = { esp: nomEsp.get(x.especie) ?? x.especie, movs: [0, 1, 2, 3].map(k => (x.movimientos[k] ? nomMov.get(x.movimientos[k]) ?? x.movimientos[k] : '')), obj: x.objeto ? nomObj.get(x.objeto) ?? x.objeto : '', nat: x.naturaleza, evs: x.evs ?? 0 };
+    auto.asentar();
   }
   async function guardar(x) {
-    error = ''; msg = '';
     const esp = idEsp.get(f.esp.trim().toLowerCase());
-    if (!esp) { error = `«${f.esp}» no existe en este juego.`; return; }
+    if (!esp) return `«${f.esp}» no existe en este juego.`;
     const movimientos = [];
-    for (const s of f.movs) { if (!s.trim()) continue; const id = idMov.get(s.trim().toLowerCase()); if (!id) { error = `El movimiento «${s}» no existe.`; return; } if (movimientos.includes(id)) { error = `«${s}» está repetido.`; return; } movimientos.push(id); }
-    if (!movimientos.length) { error = 'Pon al menos un movimiento.'; return; }
+    for (const s of f.movs) { if (!s.trim()) continue; const id = idMov.get(s.trim().toLowerCase()); if (!id) return `El movimiento «${s}» no existe.`; if (movimientos.includes(id)) return `«${s}» está repetido.`; movimientos.push(id); }
+    if (!movimientos.length) return 'Pon al menos un movimiento.';
     while (movimientos.length < 4) movimientos.push(null);
     let objeto = null;
     if (f.obj.trim()) {
       objeto = idObj.get(f.obj.trim().toLowerCase());
-      if (!objeto) { error = `El objeto «${f.obj}» no existe.`; return; }
-      if (conLista(x) && !objFrente.includes(objeto)) { error = `Los rivales ${esTorre ? 'de la Torre' : 'del Frente'} no pueden llevar ${f.obj}: elige uno de la lista.`; return; }
+      if (!objeto) return `El objeto «${f.obj}» no existe.`;
+      if (conLista(x) && !objFrente.includes(objeto)) return `Los rivales ${esTorre ? 'de la Torre' : 'del Frente'} no pueden llevar ${f.obj}: elige uno de la lista.`;
     }
-    if (conLista(x) && !f.evs) { error = 'Marca al menos una estadística para el esfuerzo.'; return; }
+    if (conLista(x) && !f.evs) return 'Marca al menos una estadística para el esfuerzo.';
     const nuevo = { ...$state.snapshot(x), especie: esp, movimientos, objeto, naturaleza: f.nat, ...(conLista(x) ? { evs: f.evs } : {}) };
     if (x.tipo === 'torre') { // v1.40: que todos los entrenadores puedan seguir formando equipo
       const malos = torreViable(todos.map(y => (y.id === x.id ? nuevo : $state.snapshot(y))), hack.base.manifiesto.lectura?.torreEquipos);
-      if (malos.length) { error = `Con este cambio, ${malos.length} entrenador${malos.length === 1 ? '' : 'es'} de la Torre no podría${malos.length === 1 ? '' : 'n'} formar un equipo de 3 Pokémon distintos con objetos distintos y el juego se quedaría colgado. Elige otro Pokémon u otro objeto.`; return; }
+      if (malos.length) return `Con este cambio, ${malos.length} entrenador${malos.length === 1 ? '' : 'es'} de la Torre no podría${malos.length === 1 ? '' : 'n'} formar un equipo de 3 Pokémon distintos con objetos distintos y el juego se quedaría colgado. Elige otro Pokémon u otro objeto.`;
     }
-    try { await ed.guardar('frente', nuevo); msg = `${titulo(x)}: guardado.`; abierto = null; } catch (e) { error = e.message; }
+    if (JSON.stringify(nuevo) === JSON.stringify($state.snapshot(x))) return false;
+    await ed.guardar('frente', nuevo);
   }
-  async function volver(x) { error = ''; try { await ed.restaurar('frente', x.id); abierto = null; msg = `${titulo(x)}: como en el original.`; } catch (e) { error = e.message; } }
+  const auto = autoguardar({
+    firma: () => JSON.stringify([abierto, f]), deshacer: () => ed.deshacer(), titulo: () => f?.esp ?? '',
+    guardar: () => { const x = abierto && todos.find(y => y.id === abierto); if (!x || !f) return false; auto.fila(x.id); return guardar(x); },
+  });
+  // Los datos han cambiado por fuera (deshacer, receta…): se cierra la ficha abierta para no pisarlos
+  let rev = ed.revision;
+  $effect(() => { if (ed.revision !== rev) { rev = ed.revision; untrack(() => { abierto = null; auto.asentar(); }); } });
+  async function volver(x) { error = ''; auto.asentar(); try { await ed.restaurar('frente', x.id); abierto = null; msg = `${titulo(x)}: como en el original.`; } catch (e) { error = e.message; } }
   const resumenMovs = x => x.movimientos.filter(Boolean).map(m => nomMov.get(m) ?? m).join(' · ');
 </script>
 
@@ -93,7 +104,7 @@
         {#if cambiado(x)}<small class="cambiado">antes {nomEsp.get(b.especie) ?? b.especie}: {resumenMovs(b)}</small>{/if}
       </button>
       {#if abierto === x.id && f}
-        <form class="form" onsubmit={e => { e.preventDefault(); guardar(x); }}>
+        <form class="form" use:auto.nodo>
           <div class="esp"><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon de {titulo(x)}" {lista} /></div>
           <div class="movs4">{#each [0, 1, 2, 3] as k}<input list="fre-mov" bind:value={f.movs[k]} placeholder="Movimiento {k + 1}" aria-label="Movimiento {k + 1}" />{/each}</div>
           <label>Objeto<input list={conLista(x) ? 'fre-obj' : 'fre-obj-as'} bind:value={f.obj} placeholder="Ninguno" /></label>
@@ -103,7 +114,8 @@
               {#each EV as [bit, n]}<label class="chk"><input type="checkbox" checked={(f.evs & bit) !== 0} onchange={e => (f.evs = e.currentTarget.checked ? f.evs | bit : f.evs & ~bit)} />{n}</label>{/each}
             </fieldset>
           {/if}
-          <div class="botones"><button class="guardar">Guardar</button>{#if cambiado(x) || ed.modificado('frente', x.id)}<button type="button" onclick={() => volver(x)}>Volver al original</button>{/if}</div>
+          {#if auto.error}<p class="error" role="alert">{auto.error} No se guarda hasta que lo corrijas.</p>{/if}
+          <div class="botones"><button type="button" class="guardar" onclick={() => abrir(x)}>Listo</button>{#if cambiado(x) || ed.modificado('frente', x.id)}<button type="button" onclick={() => volver(x)}>Volver al original</button>{/if}</div>
         </form>
       {/if}
     </li>

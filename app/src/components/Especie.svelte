@@ -59,7 +59,7 @@
           <div class="acciones"><button class="prim peligro" onclick={() => { confirmar = false; ed.eliminar('especies', e.id); }}>Eliminar</button><button onclick={() => (confirmar = false)}>Cancelar</button></div>
         </div>
       {/if}
-      {#if editando}{#key e.id}<EditorEspecie {ix} {e} orig={ed.original?.('especies', e.id)} guardar={x => { ed.guardar('especies', x); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
+      {#if editando}{#key `${e.id}:${ed.revision}`}<EditorEspecie {ix} {e} orig={ed.original?.('especies', e.id)} deshacerPaso={() => ed.deshacer()} guardar={x => { const a = $state.snapshot(ix.especies.get(x.id)); return ed.guardar('especies', { ...x, ...(a && 'aprendizaje' in a ? { aprendizaje: a.aprendizaje } : {}), ...(a && 'evoluciones' in a ? { evoluciones: a.evoluciones } : {}) }); }} cerrar={() => (editando = false)} />{/key}{/if}
     {/if}
     {#if dif?.tipos}<p class="cambio">Tipo cambiado · {ix.refEtiqueta ?? 'oficial'}: <span class="tipos">{#each dif.tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span></p>{/if}
     {#if dif}<p class="leyenda-cambio">Los datos en ámbar cambian respecto a {dif.refNombre ?? ix.refNombre}.</p>{/if}
@@ -132,7 +132,7 @@
     {#if ap.heredado}<p class="sub">Usa los movimientos de {nombreDe(ix.especies, ap.heredado)}.</p>{/if}
     {#if ed.activo}
       <div class="edbar"><button class="peq" onclick={() => (editandoAp = !editandoAp)}>{editandoAp ? 'Cerrar editor de movimientos' : 'Editar movimientos'}</button></div>
-      {#if editandoAp}{#key e.id}<EditorAprendizaje {ix} {e} {ap} guardar={x => { ed.guardar('especies', x); editandoAp = false; }} cerrar={() => (editandoAp = false)} />{/key}{/if}
+      {#if editandoAp}{#key `${e.id}:${ed.revision}`}<EditorAprendizaje {ix} {e} {ap} deshacerPaso={() => ed.deshacer()} guardar={ap2 => ed.guardar('especies', { ...$state.snapshot(ix.especies.get(e.id) ?? e), aprendizaje: ap2 })} cerrar={() => (editandoAp = false)} />{/key}{/if}
     {/if}
     <div class="pestanas" role="tablist">
       {#each metodos as [k, t]}<button role="tab" aria-selected={pestana === k} class:on={pestana === k} onclick={() => (pestana = k)}>{t} <small>{(ap[k] ?? []).length}</small></button>{/each}

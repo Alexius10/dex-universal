@@ -1,7 +1,7 @@
 <script>
   import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   // Objetos del suelo (visibles y ocultos) y tiendas de un hack de Cristal, Rojo Fuego o Esmeralda, con las ayudas de Nuzlocke y el aleatorio
-  import { azarSuelo, quitarRevivir, ballsPrimeraTienda, REVIVIR } from '../lib/objetosAzar.js';
+  import { azarSuelo } from '../lib/objetosAzar.js';
   import { MAX_TIENDA } from '../lib/rom/objetos2.js';
   let { ix, ed, hack, parte = 'todo' } = $props();
   import Icono from './Icono.svelte';
@@ -15,11 +15,7 @@
   const idDe = $derived(new Map(objs.map(o => [o.nombre.toLowerCase(), o.id])));
   const baseSuelo = $derived(new Map((hack.base.objetos_mapa ?? []).map(x => [x.id, x])));
   const baseTiendas = $derived(new Map((hack.base.tiendas ?? []).map(x => [x.id, x])));
-  const nRevSuelo = $derived(suelo.filter(x => REVIVIR.has(x.objeto)).length);
-  const nRevTienda = $derived(tiendas.filter(t => t.objetos.some(i => REVIVIR.has(i))).length);
-  const ballsYa = $derived(!!tiendas[0]?.objetos.includes('poke-ball'));
   const esCristal = $derived(ix.p.manifiesto?.juego_base === 'cristal');
-  const primera = $derived(tiendas[0]?.nombre ?? 'la primera tienda');
 
   let busca = $state(''), soloCambios = $state(false), sinRev = $state(true), error = $state(''), msg = $state(''), ocupado = $state(false);
   const lista = $derived.by(() => {
@@ -39,13 +35,6 @@
     try { msg = await f(); } catch (e) { error = e.message; }
     ocupado = false;
   }
-  const quitarRev = () => hacer(async () => {
-    const enSuelo = nRevSuelo, enTiendas = nRevTienda;
-    const r = quitarRevivir(ix.p, $state.snapshot(suelo), $state.snapshot(tiendas));
-    await guardar('objetos_mapa', r.suelo, suelo); await guardar('tiendas', r.tiendas, tiendas);
-    return `Quitados: ${enSuelo} del suelo (cambiados por otros de valor parecido) y de ${enTiendas} tiendas.`;
-  });
-  const balls = () => hacer(async () => { await guardar('tiendas', ballsPrimeraTienda($state.snapshot(tiendas), MAX_TIENDA), tiendas); return `La tienda de ${primera} vende Poké Balls desde el principio.`; });
   const azar = () => hacer(async () => {
     const tocados = suelo.filter(x => baseSuelo.get(x.id)?.objeto !== x.objeto).length;
     if (tocados && !await confirmar({ titulo: '¿Sustituir los objetos del suelo cambiados?', texto: `Has cambiado ${tocados} objetos del suelo. El aleatorio parte de los originales y los sustituye.`, si: 'Sustituir' })) return '';
@@ -80,23 +69,14 @@
 <datalist id="objm-{uid}">{#each objs as o}<option value={o.nombre}></option>{/each}</datalist>
 
 {#if parte !== 'objetos'}
-<details class="caja" class:solo={parte === 'nuzlocke'} open={parte === 'nuzlocke'}>
-  <summary>Ayudas para Nuzlocke y aleatorio</summary>
-  <div class="ayuda">
-    <p><b>Quitar Revivir y Revivir Máx.</b> <small>Hay {nRevSuelo} en el suelo y {nRevTienda} tiendas los venden. Los del suelo se cambian por otro objeto de valor parecido.</small></p>
-    <button disabled={ocupado || (!nRevSuelo && !nRevTienda)} onclick={quitarRev}>Quitar</button>
-  </div>
-  <div class="ayuda">
-    <p><b>Poké Balls desde el principio</b> <small>{esCristal ? 'La tienda de Ciudad Cerezo las vende antes de tener la Pokédex.' : `La tienda de ${primera} las vende desde que abre.`}</small></p>
-    <button disabled={ocupado || ballsYa} onclick={balls}>{ballsYa ? 'Hecho' : 'Activar'}</button>
-  </div>
+<div class="caja-azar">
   <div class="ayuda">
     <p><b>Objetos del suelo al azar</b> <small>Cada uno por otro de precio parecido (entre la mitad y el doble). Se hace sobre los originales; las MT, MO y objetos clave no cambian.</small></p>
     <label class="chk"><input type="checkbox" bind:checked={sinRev} /> Sin Revivir</label>
     <button disabled={ocupado} onclick={azar}>Hacer aleatorios</button>
   </div>
   {#if msg}<p class="ok">{msg}</p>{/if}
-</details>
+</div>
 {/if}
 {#if error}<p class="error">{error}</p>{/if}
 {#if parte !== 'nuzlocke'}
@@ -147,11 +127,6 @@
 {/if}
 
 <style>
-  .caja { margin: 8px 0; border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px; background: var(--card2); }
-  summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; gap: 10px; }
-  summary :global(.icono) { color: var(--red2); }
-  .caja.solo { border: 0; background: none; padding: 0; margin: 0; }
-  .caja.solo > summary { display: none; }
   .ayuda { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .ayuda p { margin: 0; flex: 1 1 220px; font-size: 14.5px; }
   .ayuda small { display: block; color: var(--sub); }

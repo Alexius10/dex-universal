@@ -4,13 +4,13 @@
   import ElegirPokemon from './ElegirPokemon.svelte';
   import Paso from './Paso.svelte';
   import Icono from './Icono.svelte';
+  import { autoguardar } from '../lib/autoguardar.svelte.js';
   import TipoBadge from './TipoBadge.svelte';
-  let { t, ix, guardar, cerrar, orig = null, restaurar = null, txtRestaurar = 'Volver al original' } = $props();
+  let { t, ix, guardar, cerrar, deshacerPaso = null, orig = null, restaurar = null, txtRestaurar = 'Volver al original' } = $props();
 
   const copia = $state.snapshot(t);
   let conMov = $state(!!copia.con_movimientos), conObj = $state(!!copia.con_objetos);
   let equipo = $state(copia.equipo.map(m => ({ ...m, movimientos: [...(m.movimientos ?? [])] })));
-  let error = $state(''), guardando = $state(false);
   // v1.06 (3.ª gen): objetos que el entrenador usa en combate (hasta 4) y si piensa como un líder (IA)
   const conIA = copia.ia != null;
   let piensa = $state(conIA && (copia.ia & 7) === 7);
@@ -43,11 +43,12 @@
     if (equipo.length >= 6) return;
     const ult = equipo[equipo.length - 1];
     equipo.push({ especie: ult?.especie ?? elegibles[0].id, nivel: ult?.nivel ?? 5, objeto: null, movimientos: [], iv: ult?.iv ?? 0 });
-    txt.push({ esp: txt[txt.length - 1]?.esp ?? elegibles[0].nombre, obj: '', movs: ['', '', '', ''] });
+    // «propios» sin tocar: siguen a la especie y al nivel hasta que escribas uno
+    txt.push({ esp: txt[txt.length - 1]?.esp ?? elegibles[0].nombre, obj: '', movs: ['', '', '', ''], solos: true });
   }
   // Deshacer: vuelve a como estaba al abrir el editor
   const inicioTxt = $state.snapshot(txt), inicioEq = $state.snapshot(equipo);
-  function deshacer() { curasTxt = [...curasIni]; piensa = piensaIni; equipo = structuredClone(inicioEq); txt = structuredClone(inicioTxt); conMov = !!copia.con_movimientos; conObj = !!copia.con_objetos; error = ''; }
+  function deshacer() { curasTxt = [...curasIni]; piensa = piensaIni; equipo = structuredClone(inicioEq); txt = structuredClone(inicioTxt); conMov = !!copia.con_movimientos; conObj = !!copia.con_objetos; }
   const curasIni = $state.snapshot(curasTxt), piensaIni = piensa;
   const tocado = $derived(JSON.stringify($state.snapshot(curasTxt)) !== JSON.stringify(curasIni) || piensa !== piensaIni || JSON.stringify($state.snapshot(equipo)) !== JSON.stringify(inicioEq) || JSON.stringify($state.snapshot(txt)) !== JSON.stringify(inicioTxt) || conMov !== !!copia.con_movimientos || conObj !== !!copia.con_objetos);
   // «antes»: lo que había en el juego original en ese hueco del equipo
@@ -62,38 +63,37 @@
   const tiposDe = k => ix.especies.get(idEsp.get((txt[k]?.esp ?? '').trim().toLowerCase()))?.tipos ?? [];
   function quitar(k) { if (equipo.length > 1) { equipo.splice(k, 1); txt.splice(k, 1); } }
 
-  async function enviar(ev) {
-    ev.preventDefault(); error = '';
+  // Devuelve un texto si algo no vale; si no, guarda
+  function enviar() {
     const nuevo = [];
     for (let k = 0; k < equipo.length; k++) {
       const x = txt[k], m = equipo[k];
       const e = idEsp.get(x.esp.trim().toLowerCase()) ?? (nomEsp.get(m.especie) === x.esp ? m.especie : null);
-      if (!e) return (error = `Pokémon ${k + 1}: «${x.esp}» no existe en este juego.`);
+      if (!e) return `Pokémon ${k + 1}: «${x.esp}» no existe en este juego.`;
       const nivel = Number(m.nivel);
-      if (!Number.isInteger(nivel) || nivel < 1 || nivel > 100) return (error = `Pokémon ${k + 1}: el nivel debe estar entre 1 y 100.`);
+      if (!Number.isInteger(nivel) || nivel < 1 || nivel > 100) return `Pokémon ${k + 1}: el nivel debe estar entre 1 y 100.`;
       let objeto = null, movimientos = null;
-      if (conObj && x.obj.trim()) { objeto = idObj.get(x.obj.trim().toLowerCase()); if (!objeto) return (error = `Pokémon ${k + 1}: el objeto «${x.obj}» no existe.`); }
+      if (conObj && x.obj.trim()) { objeto = idObj.get(x.obj.trim().toLowerCase()); if (!objeto) return `Pokémon ${k + 1}: el objeto «${x.obj}» no existe.`; }
       if (conMov) {
+        if (x.solos) { const d = porDefecto(e, nivel); x.movs = [0, 1, 2, 3].map(j => (d[j] ? nomMov.get(d[j]) : '')); }
         movimientos = [];
-        for (const s of x.movs) { if (!s.trim()) continue; const id = idMov.get(s.trim().toLowerCase()); if (!id) return (error = `Pokémon ${k + 1}: el movimiento «${s}» no existe.`); movimientos.push(id); }
-        if (!movimientos.length) return (error = `Pokémon ${k + 1}: pon al menos un movimiento.`);
+        for (const s of x.movs) { if (!s.trim()) continue; const id = idMov.get(s.trim().toLowerCase()); if (!id) return `Pokémon ${k + 1}: el movimiento «${s}» no existe.`; movimientos.push(id); }
+        if (!movimientos.length) return `Pokémon ${k + 1}: pon al menos un movimiento.`;
       }
-      nuevo.push({ ...$state.snapshot(m), especie: e, nivel, objeto, movimientos, crudo: e === copia.equipo[k]?.especie ? copia.equipo[k].crudo : undefined });
+      nuevo.push({ ...$state.snapshot(m), especie: e, nivel, objeto, movimientos, crudo: e === m.especie ? $state.snapshot(m).crudo : undefined });
     }
-    guardando = true;
     let extra = {};
     if (conIA) {
       const curas = [];
-      for (const n of curasTxt) { if (!n.trim()) continue; const id = idObj.get(n.trim().toLowerCase()); if (!id) return (error = `El objeto «${n}» no existe.`); curas.push(id); }
+      for (const n of curasTxt) { if (!n.trim()) continue; const id = idObj.get(n.trim().toLowerCase()); if (!id) return `El objeto «${n}» no existe.`; curas.push(id); }
       extra = { curas, ia: piensa ? copia.ia | 7 : (copia.ia & 7) === 7 ? (copia.ia & ~6) >>> 0 : copia.ia };
     }
-    try { await guardar({ ...copia, ...extra, equipo: nuevo, con_objetos: conObj, con_movimientos: conMov, n_pokemon: nuevo.length }); cerrar(); }
-    catch (e) { error = e.message; }
-    guardando = false;
+    return guardar({ ...copia, ...extra, equipo: nuevo, con_objetos: conObj, con_movimientos: conMov, n_pokemon: nuevo.length });
   }
+  const auto = autoguardar({ firma: () => JSON.stringify([equipo, txt, conMov, conObj, piensa, curasTxt]), guardar: enviar, deshacer: deshacerPaso, titulo: () => copia.nombre });
 </script>
 
-<form class="eq" onsubmit={enviar}>
+<form class="eq" use:auto.nodo>
   <datalist id="mov-{uid}">{#each movimientosJuego(ix) as m}<option value={m.nombre}></option>{/each}</datalist>
   {#if conObj}<datalist id="obj-{uid}">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>{/if}
   <div class="opc">
@@ -115,7 +115,7 @@
       {#if a}<p class="antes" class:nuevo={a === 'nuevo'}>{a === 'nuevo' ? 'Nuevo en el equipo' : a}</p>{/if}
       {#if conObj}<label class="campo"><Icono n="objetos" tam={18} /><input list="obj-{uid}" bind:value={txt[k].obj} placeholder="Sin objeto" aria-label="Objeto del Pokémon {k + 1}" /></label>{/if}
       {#if conMov}
-        <div class="movs">{#each [0, 1, 2, 3] as j}<input list="mov-{uid}" bind:value={txt[k].movs[j]} placeholder="Movimiento {j + 1}" aria-label="Movimiento {j + 1} del Pokémon {k + 1}" />{/each}</div>
+        <div class="movs">{#each [0, 1, 2, 3] as j}<input list="mov-{uid}" bind:value={txt[k].movs[j]} oninput={() => (txt[k].solos = false)} placeholder="Movimiento {j + 1}" aria-label="Movimiento {j + 1} del Pokémon {k + 1}" />{/each}</div>
       {/if}
     </div>
   {/each}
@@ -130,12 +130,11 @@
       <div class="curas">{#each curasTxt as _, k (k)}<input list="cura-{uid}" bind:value={curasTxt[k]} placeholder="Objeto {k + 1}" aria-label="Objeto de combate {k + 1}" />{/each}</div>
     </div>
   {/if}
-  {#if error}<p class="error">{error}</p>{/if}
+  {#if auto.error}<p class="error" role="alert">{auto.error} No se guarda hasta que lo corrijas.</p>{/if}
   <div class="acciones">
     {#if tocado}<button type="button" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}
-    {#if restaurar}<button type="button" onclick={() => { restaurar(); cerrar(); }}><Icono n="original" tam={18} />{txtRestaurar}</button>{/if}
-    <button type="button" onclick={cerrar}>Cancelar</button>
-    <button class="prim" disabled={guardando}>Guardar equipo</button>
+    {#if restaurar}<button type="button" onclick={() => { auto.asentar(); restaurar(); cerrar(); }}><Icono n="original" tam={18} />{txtRestaurar}</button>{/if}
+    <button type="button" class="prim" onclick={cerrar}>Listo</button>
   </div>
 </form>
 

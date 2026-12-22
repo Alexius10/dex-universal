@@ -1,8 +1,10 @@
 <script>
+  import { untrack } from 'svelte';
   import { especiesJuego } from '../lib/ui.js';
   import ElegirPokemon from './ElegirPokemon.svelte';
   import Paso from './Paso.svelte';
   import Icono from './Icono.svelte';
+  import { autoguardar, mezclarCampos } from '../lib/autoguardar.svelte.js';
   // Pokémon iniciales y regalos (Cristal; Rojo Fuego desde v0.99). Al cambiar un inicial se puede ajustar también al rival, que lleva
   // el inicial que tiene ventaja sobre el tuyo: sus Pokémon de la línea antigua pasan a la línea nueva, con la
   // evolución que corresponda a su nivel.
@@ -16,7 +18,7 @@
   const idEsp = $derived(new Map(especiesJuego(ix).filter(e => !e.forma_de).map(e => [e.nombre.toLowerCase(), e.id])));
   const nomObj = $derived(new Map((ix.p.objetos ?? []).map(o => [o.id, o.nombre])));
   const idObj = $derived(new Map((ix.p.objetos ?? []).map(o => [o.nombre.toLowerCase(), o.id])));
-  let rival = $state(true), error = $state(''), msg = $state('');
+  let rival = $state(true), errores = $state({}), notas = $state({});
 
   // Línea evolutiva (la especie y todo lo que sale de ella)
   function linea(id) {
@@ -36,17 +38,17 @@
   }
 
   async function guardar(x, f) {
-    error = ''; msg = '';
     const esp = idEsp.get(f.esp.trim().toLowerCase());
-    if (!esp) { error = `${x.nombre}: «${f.esp}» no existe en este juego.`; return; }
+    if (!esp) return `${x.nombre}: «${f.esp}» no existe en este juego.`;
     // v0.81: en Cristal, un Unown de regalo cuelga el juego al enseñarlo (su letra depende de datos que aún no existen)
-    if (esp === 'unown' && ix.p.manifiesto?.juego_base === 'cristal' && esp !== x.especie) { error = `${x.nombre}: Unown no puede ser inicial ni regalo en Cristal; el juego se cuelga al enseñarlo.`; return; }
+    if (esp === 'unown' && ix.p.manifiesto?.juego_base === 'cristal' && esp !== x.especie) return `${x.nombre}: Unown no puede ser inicial ni regalo en Cristal; el juego se cuelga al enseñarlo.`;
     const nivel = x.sin_nivel ? x.nivel : Number(f.nivel);
-    if (!Number.isInteger(nivel) || nivel < 1 || nivel > 100) { error = `${x.nombre}: el nivel debe estar entre 1 y 100.`; return; }
+    if (!Number.isInteger(nivel) || nivel < 1 || nivel > 100) return `${x.nombre}: el nivel debe estar entre 1 y 100.`;
     let objeto = null;
-    if (!x.huevo && !x.sin_objeto && f.obj.trim()) { objeto = idObj.get(f.obj.trim().toLowerCase()); if (!objeto) { error = `${x.nombre}: el objeto «${f.obj}» no existe.`; return; } }
+    if (!x.huevo && !x.sin_objeto && f.obj.trim()) { objeto = idObj.get(f.obj.trim().toLowerCase()); if (!objeto) return `${x.nombre}: el objeto «${f.obj}» no existe.`; }
+    if (esp === x.especie && nivel === x.nivel && (x.huevo || x.sin_objeto || objeto === (x.objeto ?? null))) return false;
     const nuevo = { ...$state.snapshot(x), especie: esp, nivel, ...(x.huevo ? {} : { objeto }) };
-    try {
+    {
       // v0.99: en Rojo Fuego los tres iniciales comparten nivel (y Hitmonlee y Hitmonchan también)
       const grupo = x.nivel_comun && nivel !== x.nivel ? regalos.filter(y => y.id !== x.id && y.nivel_comun === x.nivel_comun).map(y => ({ ...$state.snapshot(y), nivel })) : [];
       if (grupo.length) await ed.guardarVarios('regalos', [nuevo, ...grupo]); else await ed.guardar('regalos', nuevo);
@@ -55,7 +57,7 @@
         const vieja = linea(x.especie), movs = movsDe(ix.p);
         const cambiados = [];
         for (const t of ix.p.entrenadores ?? []) {
-          if (!(/^Rival\b/.test(t.nombre) || /^(Rival|Campeón)$/.test(t.clase ?? '')) || !t.equipo?.some(m => vieja.has(m.especie))) continue;
+          if (!(/^Rival\b/.test(t.nombre) || /^(Rival|Campeón)$/.test(t.clase ?? '') || t.jefe?.rival) || !t.equipo?.some(m => vieja.has(m.especie))) continue;
           const c = $state.snapshot(t);
           for (const m of c.equipo) if (vieja.has(m.especie)) {
             m.especie = evolucionada(esp, m.nivel);
@@ -66,39 +68,54 @@
         if (cambiados.length) await ed.guardarVarios('entrenadores', cambiados);
         n = cambiados.length;
       }
-      msg = `${x.nombre}: guardado.${grupo.length ? ` El nivel es común: también ${grupo.map(y => y.nombre.replace(/^Inicial: /, '')).join(' y ')}.` : ''}${n ? ` También se han cambiado ${n} equipos del rival.` : ''}`;
-    } catch (e) { error = e.message; }
+      notas[x.id] = `${grupo.length ? `El nivel es común: también ${grupo.map(y => y.nombre.replace(/^Inicial: /, '')).join(' y ')}.` : ''}${n ? ` También se han cambiado ${n} equipos del rival.` : ''}`.trim();
+    }
   }
   // Campos editables de cada fila
+  const inicial = x => ({ esp: nomEsp.get(x.especie) ?? x.especie, nivel: x.nivel, obj: x.objeto ? nomObj.get(x.objeto) ?? x.objeto : '' });
   let campos = $state({});
   // Se rellenan de nuevo cuando el dato cambia por otra vía (aleatorio, restaurar…)
-  const visto = {};
-  $effect(() => { for (const x of regalos) { const k = JSON.stringify(x); if (visto[x.id] !== k) { visto[x.id] = k; campos[x.id] = { esp: nomEsp.get(x.especie) ?? x.especie, nivel: x.nivel, obj: x.objeto ? nomObj.get(x.objeto) ?? x.objeto : '' }; } } });
+  const visto = {}, puestos = {};
+  $effect(() => { for (const x of regalos) { const k = JSON.stringify(x); if (visto[x.id] !== k) { visto[x.id] = k; const n = inicial(x); campos[x.id] = mezclarCampos(untrack(() => campos[x.id]), puestos[x.id], n); puestos[x.id] = n; } } });
+  // v1.47: se guardan solas las filas que han cambiado
+  const auto = autoguardar({
+    firma: () => JSON.stringify(campos), deshacer: () => ed.deshacer(),
+    guardar: async () => {
+      let algo = false, mal = '';
+      for (const x of $state.snapshot(regalos)) {
+        const f = campos[x.id]; if (!f) continue;
+        if (JSON.stringify(f) === JSON.stringify(inicial(x))) { errores[x.id] = ''; continue; }
+        auto.fila(x.id);
+        const r = await guardar(x, $state.snapshot(f));
+        errores[x.id] = typeof r === 'string' ? r : '';
+        if (errores[x.id]) mal ||= errores[x.id]; else if (r !== false) algo = true;
+      }
+      return mal || (algo ? undefined : false);
+    },
+  });
 </script>
 
 {#if titulo}<h2>Iniciales y regalos</h2>{/if}
 <datalist id="espr-{uid}">{#each especiesJuego(ix).filter(e => !e.forma_de) as e}<option value={e.nombre}></option>{/each}</datalist>
 <datalist id="objr-{uid}">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>
 <label class="chk"><input type="checkbox" bind:checked={rival} /> Al cambiar un inicial, cambiar también al rival</label>
-<ul class="reg">
+<ul class="reg" use:auto.nodo>
   {#each regalos as x (x.id)}
     {@const b = base.get(x.id)}
     {@const f = campos[x.id]}
     {#if f}
       <li>
         <b>{x.nombre}</b>{#if b && (b.especie !== x.especie || b.nivel !== x.nivel || b.objeto !== x.objeto)} <small class="cambiado">antes {nomEsp.get(b.especie)} nv. {b.nivel}</small>{/if}
-        <form class="fila" onsubmit={e => { e.preventDefault(); guardar(x, f); }}>
+        <div class="fila">
           <div class="esp"><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon de {x.nombre}" lista={especiesJuego(ix).filter(e => !e.forma_de)} /></div>
           {#if !x.sin_nivel}<span class="nv"><span class="et">Nivel</span><Paso bind:valor={f.nivel} etiqueta="Nivel de {x.nombre}" /></span>{/if}
           {#if !x.huevo && !x.sin_objeto}<label class="ob"><Icono n="objetos" tam={18} /><input list="objr-{uid}" bind:value={f.obj} placeholder="Sin objeto" aria-label="Objeto de {x.nombre}" /></label>{/if}
-          <button class="guardar">Guardar</button>
-        </form>
+        </div>
+        {#if errores[x.id]}<p class="error" role="alert">{errores[x.id]}</p>{:else if notas[x.id]}<small class="ok">{notas[x.id]}</small>{/if}
       </li>
     {/if}
   {/each}
 </ul>
-{#if error}<p class="error">{error}</p>{/if}
-{#if msg}<p class="ok">{msg}</p>{/if}
 {#if ix.p.manifiesto?.juego_base === 'frlg'}
 <p class="nota">Los tres iniciales comparten nivel en el juego, igual que Hitmonlee y Hitmonchan: al cambiar uno cambian todos.</p><details class="mas-info"><summary>Más información</summary><p>Los textos de la elección del inicial y del Dojo Karate se reescriben con el nombre nuevo. El resto (el vendedor de Magikarp, los empleados de Silph, el Prof. Oak más adelante…) sigue nombrando al Pokémon original. Los Pokémon del Casino de Azulona y los combates fijos (Snorlax, legendarios…) aún no se cambian aquí.</p></details>
 {:else if ['e', 'rs'].includes(ix.p.manifiesto?.juego_base)}
@@ -115,13 +132,11 @@
   .et { font-size: 13px; color: var(--sub); }
   .ob { display: flex !important; align-items: center; gap: 8px; border: 1px solid var(--borde-ctl); border-radius: var(--r-ctl); background: var(--card2); padding: 0 10px; min-height: 46px; }
   .ob input, .ob input:focus { border: 0 !important; box-shadow: none !important; padding: 0 !important; background: none !important; flex: 1; outline: none; }
-  .guardar { min-height: 46px !important; }
   label { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
   .chk { display: flex; gap: 6px; align-items: center; font-size: 14px; min-height: 38px; }
   .esp { flex: 1 1 220px; min-width: 0; }
   .ob { flex: 1 1 160px; }
   input { padding: 7px; border: 1px solid var(--borde-ctl); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 40px; min-width: 0; }
-  button { padding: 8px 12px; min-height: 40px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
   .ok { font-size: 14px; color: var(--sub); }
   .cambiado { color: var(--warn); }
 </style>
