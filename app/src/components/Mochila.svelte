@@ -1,4 +1,6 @@
 <script>
+  import Objeto from './Objeto.svelte'; // v1.48
+  import ElegirObjeto from './ElegirObjeto.svelte'; // v1.48
   import { untrack } from 'svelte';
   let { ix, mapa, mochila, guardar } = $props();
   const nombreObj = ind => ix.objetos.get(mapa.objetos[ind])?.nombre ?? `Objeto ${ind}`;
@@ -6,7 +8,7 @@
   let pestana = $state('objetos'), nuevo = $state(''), nuevoN = $state(1), error = $state(''), sucio = $state(false);
   const b = $derived(bols.find(x => x.id === pestana));
   const inv = new Map(Object.entries(mapa.objetos).map(([k, v]) => [v, Number(k)]));
-  const opciones = $derived([...ix.objetos.values()].filter(o => inv.has(o.id) && mapa.bolsillos[inv.get(o.id)] === pestana).map(o => o.nombre).sort((a, c) => a.localeCompare(c, 'es')));
+  const opciones = $derived([...ix.objetos.values()].filter(o => inv.has(o.id) && mapa.bolsillos[inv.get(o.id)] === pestana).sort((a, c) => a.nombre.localeCompare(c.nombre, 'es')));
   const porNombre = new Map([...ix.objetos.values()].map(o => [o.nombre.toLowerCase(), o]));
 
   function anadir() {
@@ -39,9 +41,8 @@
   <div class="pestanas" role="tablist">
     {#each bols as x}<button role="tab" aria-selected={pestana === x.id} class:on={pestana === x.id} onclick={() => { pestana = x.id; error = ''; }}>{x.nombre} <small>{x.items.length}</small></button>{/each}
   </div>
-  <datalist id="dl-mochila">{#each opciones as o}<option value={o}></option>{/each}</datalist>
   <div class="filamov">
-    <input list="dl-mochila" placeholder="Añadir objeto a {b.nombre}" aria-label="Objeto a añadir" bind:value={nuevo} onkeydown={e => { if (e.key === 'Enter') { e.preventDefault(); anadir(); } }} />
+    <ElegirObjeto {ix} bind:texto={nuevo} vacio="Añadir objeto a {b.nombre}" etiqueta="Objeto a añadir" lista={opciones} />
     <button type="button" onclick={anadir}>Añadir</button>
   </div>
   {#if error}<p class="error">{error}</p>{/if}
@@ -49,7 +50,7 @@
   <table class="movs">
     <tbody>
       {#each b.items as it, i (it.indice)}
-        <tr><td>{nombreObj(it.indice)}</td>
+        <tr><td><Objeto {ix} id={mapa.objetos[it.indice]} /> {nombreObj(it.indice)}</td>
           <td class="n">{#if b.max > 1}<input class="cant" type="number" inputmode="numeric" aria-label={`Cantidad de ${nombreObj(it.indice)}`} bind:value={it.cantidad} oninput={() => (sucio = true)} />{:else}1{/if}</td>
           <td class="n"><button class="peq" aria-label={`Quitar ${nombreObj(it.indice)}`} onclick={() => { b.items.splice(i, 1); sucio = true; }}>Quitar</button></td></tr>
       {:else}<tr><td class="sub">Vacío.</td></tr>{/each}

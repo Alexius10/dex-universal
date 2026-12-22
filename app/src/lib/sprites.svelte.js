@@ -5,6 +5,7 @@ const DB = 'dex-universal-sprites', STORE = 'sprites', TAM = 4608 + 64;
 
 export const sprites = $state({ id: null, conjunto: null, web: null });
 const cache = new Map();
+let crudo = null; // el conjunto tal cual, sin envolver (para volver a guardarlo)
 
 function abrir() {
   return new Promise((ok, mal) => {
@@ -39,7 +40,25 @@ export async function borrarSprites(id) {
 
 function activar(id, conjunto) {
   cache.clear();
-  sprites.id = id; sprites.conjunto = conjunto ? { formato: conjunto.formato ?? 1, indice: conjunto.indice, datos: conjunto.datos, anims: conjunto.anims ?? {} } : null;
+  crudo = conjunto; sprites.id = id; sprites.conjunto = conjunto ? { formato: conjunto.formato ?? 1, indice: conjunto.indice, datos: conjunto.datos, anims: conjunto.anims ?? {}, objetos: conjunto.objetos ?? null } : null;
+}
+
+/** v1.48: icono de un objeto sacado de la ROM (24×24, centrado en 30×30 como los de internet), o null */
+export function urlObjeto(id) {
+  const c = sprites.conjunto?.objetos, e = c?.indice[id];
+  if (!e) return null;
+  const clave = `obj:${id}`;
+  if (cache.has(clave)) return cache.get(clave);
+  const [off, w, h] = e, d = c.datos, img = new ImageData(w, h);
+  for (let i = 0; i < w * h; i++) { const v = d[off + 96 + i]; if (v === 255) continue; img.data[i * 4] = d[off + v * 3]; img.data[i * 4 + 1] = d[off + v * 3 + 1]; img.data[i * 4 + 2] = d[off + v * 3 + 2]; img.data[i * 4 + 3] = 255; }
+  const cv = document.createElement('canvas'); cv.width = cv.height = 30; cv.getContext('2d').putImageData(img, 3, 3);
+  const u = cv.toDataURL('image/png'); cache.set(clave, u); return u;
+}
+
+/** Añade los iconos de objetos a los sprites ya guardados de un juego */
+export async function guardarIconos(id, objetos) {
+  if (sprites.id !== id || !sprites.conjunto) return;
+  await guardarSprites(id, { ...crudo, objetos });
 }
 
 /** Animación del sprite: { n (fotogramas), secuencia [[fotograma, duración en 1/60 s]] } o null */

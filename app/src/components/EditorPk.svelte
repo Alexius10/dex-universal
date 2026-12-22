@@ -1,4 +1,5 @@
 <script>
+  import ElegirObjeto from './ElegirObjeto.svelte'; // v1.48
   import { untrack } from 'svelte';
   import { STAT_NOMBRE, nombreDe, etiquetaNat } from '../lib/ui.js';
   import { aprendizajeDe } from '../lib/datos.js';
@@ -33,7 +34,7 @@
     .map(m => m.nombre).sort((a, b) => a.localeCompare(b, 'es')));
   const movPorNombre = new Map([...ix.movimientos.values()].map(m => [m.nombre.toLowerCase(), m]));
   const objPorNombre = new Map([...ix.objetos.values()].map(o => [o.nombre.toLowerCase(), o]));
-  const opcionesObj = [...ix.objetos.values()].filter(o => idxObj.has(o.id)).map(o => o.nombre).sort((a, b) => a.localeCompare(b, 'es'));
+  const opcionesObj = [...ix.objetos.values()].filter(o => idxObj.has(o.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const naturalezas = mapa.naturalezas.map((id, i) => ({ i, nombre: etiquetaNat(nombreDe(ix.naturalezas, id), i) }));
   const totalEV = $derived(ORDEN.reduce((a, s) => a + (Number(ev[s]) || 0), 0));
 
@@ -100,7 +101,6 @@
   </div>
   {#if eSel && eSel.id !== e.id}<p class="nota">Al cambiar de especie se recalculan la experiencia (según su ritmo de crecimiento), el género, la habilidad y las estadísticas. Los movimientos se conservan: revísalos.</p>{/if}
   <datalist id="dl-movs-pk">{#each opcionesMov as o}<option value={o}></option>{/each}</datalist>
-  <datalist id="dl-objs">{#each opcionesObj as o}<option value={o}></option>{/each}</datalist>
   <div class="fila2">
     <label>Mote <input bind:value={mote} maxlength="10" /></label>
     <label>Nivel <input type="number" inputmode="numeric" bind:value={nivel} /></label>
@@ -110,7 +110,7 @@
     {#if ix.reglas.habilidades}
       <label>Habilidad <select bind:value={habSel}>{#each habsEsp as h, i}<option value={i}>{nombreDe(ix.habilidades, h.id)}{h.oculta ? ' (oculta)' : ''}</option>{/each}</select></label>
     {/if}
-    <label>Objeto <input list="dl-objs" bind:value={objTxt} placeholder="Ninguno" /></label>
+    <div class="ob-c"><span>Objeto</span><ElegirObjeto {ix} bind:texto={objTxt} etiqueta="Objeto" vacio="Ninguno" lista={opcionesObj} /></div>
   </div>
   <h3>Movimientos</h3>
   <label class="chk"><input type="checkbox" bind:checked={soloAprendibles} /> Solo aprendibles en este hack</label>

@@ -175,3 +175,13 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .inicio .cifras div,.inicio .cifras button{min-height:52px!important;padding:6px 10px!important}
 .inicio .cifras{margin:10px 0!important}
 .inicio .gen-inicio{margin-top:4px!important}
+/* v1.48: objetos con su dibujo */
+.ob-c{display:grid;gap:4px;min-width:0}
+.ob-c>span{font-size:14px;font-weight:600}
+.elegir.obje input,.elegir.obje input:focus{border:0!important;min-width:0;width:auto}
+.mtl li b{display:inline-flex;align-items:center;gap:6px}
+.elegir .opciones li.sel,.elegir .opciones li.sel .n,.elegir .opciones li .n{color:#24193a!important;font-family:var(--texto)!important}
+.filas .elegir .opciones{left:auto!important;right:0!important;width:max-content;max-width:86vw}
+.mtl li{grid-template-columns:92px 1fr!important}
+.lugar ul{list-style:none!important;padding-left:0!important}
+.lugar li{display:flex;align-items:center;gap:8px;min-height:34px}

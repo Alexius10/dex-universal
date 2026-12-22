@@ -5,9 +5,10 @@
   import { MAX_TIENDA } from '../lib/rom/objetos2.js';
   let { ix, ed, hack, parte = 'todo' } = $props();
   import Icono from './Icono.svelte';
+  import Objeto from './Objeto.svelte'; // v1.48
+  import ElegirObjeto from './ElegirObjeto.svelte'; // v1.48
   let pestana = $state('suelo');
 
-  const uid = Math.random().toString(36).slice(2);
   const suelo = $derived(ix.p.objetos_mapa ?? []);
   const tiendas = $derived(ix.p.tiendas ?? []);
   const objs = $derived(ix.p.objetos ?? []);
@@ -53,20 +54,19 @@
     error = '';
     await ed.guardar('tiendas', { ...$state.snapshot(t), objetos: t.objetos.filter((_, i) => i !== k) });
   }
-  async function anadirATienda(t, input) {
+  async function anadirATienda(t, texto) {
+    if (!texto.trim()) return;
     error = '';
-    const id = idDe.get(input.value.trim().toLowerCase());
-    if (!id) { error = `${t.nombre}: «${input.value}» no es un objeto de este juego.`; return; }
+    const id = idDe.get(texto.trim().toLowerCase());
+    if (!id) { error = `${t.nombre}: «${texto}» no es un objeto de este juego.`; return; }
     if (t.objetos.length >= MAX_TIENDA) { error = `${t.nombre}: como mucho ${MAX_TIENDA} objetos.`; return; }
     if (t.objetos.includes(id)) { error = `${t.nombre}: ya lo vende.`; return; }
     await ed.guardar('tiendas', { ...$state.snapshot(t), objetos: [...t.objetos, id] });
-    input.value = '';
   }
 </script>
 
 
 {#if parte !== 'nuzlocke'}<p class="sub">{suelo.length} objetos en los mapas ({suelo.filter(x => x.oculto).length} ocultos) · {tiendas.length} tiendas</p>{/if}
-<datalist id="objm-{uid}">{#each objs as o}<option value={o.nombre}></option>{/each}</datalist>
 
 {#if parte !== 'objetos'}
 <div class="caja-azar">
@@ -96,7 +96,7 @@
       {@const b = baseSuelo.get(x.id)}
       <li>
         <span class="lug">{x.lugar}{#if x.oculto} <small>oculto</small>{/if}{#if b && b.objeto !== x.objeto} <small class="cambiado">antes {nom.get(b.objeto) ?? b.objeto}</small>{/if}</span>
-        <span class="campo-obj"><Icono n="objetos" tam={16} /><input list="objm-{uid}" value={nom.get(x.objeto) ?? x.objeto} aria-label="Objeto en {x.lugar}" onchange={e => cambiarSuelo(x, e.currentTarget.value)} /></span>
+        <ElegirObjeto {ix} valor={x.objeto} cambia={v => cambiarSuelo(x, v)} etiqueta="Objeto en {x.lugar}" vacio="Elige un objeto" />
       </li>
     {:else}<li class="sub">Ninguno.</li>{/each}
   </ul>
@@ -111,12 +111,10 @@
       <li>
         <b>{t.nombre}</b>{#if b && JSON.stringify(b.objetos) !== JSON.stringify(t.objetos)} <small class="cambiado">con cambios</small>{/if}
         <div class="chips">
-          {#each t.objetos as o, k}<span class="chip">{nom.get(o) ?? o}<button aria-label="Quitar {nom.get(o) ?? o} de {t.nombre}" onclick={() => quitarDeTienda(t, k)}>×</button></span>{/each}
+          {#each t.objetos as o, k}<span class="chip"><Objeto {ix} id={o} />{nom.get(o) ?? o}<button aria-label="Quitar {nom.get(o) ?? o} de {t.nombre}" onclick={() => quitarDeTienda(t, k)}>×</button></span>{/each}
         </div>
         {#if t.objetos.length < MAX_TIENDA}
-          <form class="anadir" onsubmit={e => { e.preventDefault(); anadirATienda(t, e.currentTarget.elements.obj); }}>
-            <input name="obj" list="objm-{uid}" placeholder="Añadir objeto" aria-label="Añadir objeto a {t.nombre}" /><button>Añadir</button>
-          </form>
+          {#key t.objetos.length}<ElegirObjeto {ix} valor={null} cambia={v => anadirATienda(t, v)} etiqueta="Añadir objeto a {t.nombre}" vacio="Añadir objeto" lista={objs.filter(o => !t.objetos.includes(o.id))} />{/key}
         {/if}
       </li>
     {/each}
@@ -144,16 +142,12 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border: 1px solid var(--line2); border-radius: 99px; font-size: 13.5px; background: var(--card); }
   .chip button { border: 0; background: none; min-height: 30px; padding: 0 8px; font-size: 16px; }
-  .anadir { display: flex; gap: 6px; }
-  .anadir input { flex: 1; }
   .ok { font-size: 14px; color: var(--sub); }
   .cambiado { color: var(--warn); }
   .pestanas { display: flex; gap: 4px; padding: 4px; background: var(--hundido); border: 1px solid var(--line); border-radius: 14px; margin: 6px 0 12px; }
   .pestanas button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; background: none; color: var(--sub); border-radius: 10px; min-height: 42px; font-weight: 600; }
   .pestanas button.activa { background: var(--card); color: var(--ink); box-shadow: var(--sombra); }
   .pestanas button.activa :global(.icono) { color: var(--red2); }
-  .campo-obj { display: flex; align-items: center; gap: 6px; border: 1px solid var(--borde-ctl); border-radius: 10px; background: var(--card); padding: 0 8px; color: var(--sub); min-width: 0; }
-  .campo-obj input, .campo-obj input:focus { border: 0; box-shadow: none; padding: 0; background: none; flex: 1; min-height: 40px; }
   .tiendas li { background: var(--card2); border: 1px solid var(--line) !important; border-radius: 14px; padding: 10px 12px !important; }
   .filas li .lug { line-height: 1.3; }
 </style>

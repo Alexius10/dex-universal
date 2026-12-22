@@ -1,4 +1,5 @@
 <script>
+  import Objeto from './Objeto.svelte'; // v1.48
   // Resumen de jefes (v0.69, Cristal; v0.98, Rojo Fuego): todos los jefes en orden de partida para revisar el equilibrio de un vistazo.
   import Sprite from './Sprite.svelte';
   import { sprites } from '../lib/sprites.svelte.js';
@@ -49,7 +50,7 @@
           <li>
             {#if conSprites}<Sprite id={m.especie} numero={e?.numero} tam={36} />{/if}
             <div class="pk">
-              <span class="n"><b>{e?.nombre ?? m.especie}</b> Nv {m.nivel}{#if m.objeto}<em>&nbsp;· {nom.get(m.objeto) ?? m.objeto}</em>{/if}</span>
+              <span class="n"><b>{e?.nombre ?? m.especie}</b> Nv {m.nivel}{#if m.objeto}<em>&nbsp;· <Objeto {ix} id={m.objeto} tam={24} /> {nom.get(m.objeto) ?? m.objeto}</em>{/if}</span>
               <span class="mv">{t.con_movimientos && m.movimientos?.length ? m.movimientos.filter(Boolean).map(x => nom.get(x) ?? x).join(' · ') : 'Movimientos por nivel'}</span>
             </div>
           </li>

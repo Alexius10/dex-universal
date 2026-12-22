@@ -71,3 +71,11 @@ export function recortar(url) {
   recortes.set(url, p);
   return p;
 }
+
+// v1.48: objetos. El id de la app es el de PokeAPI; las MT van por el tipo del movimiento
+const RAIZ_OBJ = RAIZ.replace('pokemon/', 'items/');
+export function urlsObjetoWeb(id, tipo = null) {
+  if (!id || !/^[a-z0-9-]+$/.test(id) || id.startsWith('hack-')) return [];
+  if (/^(tm|hm|tr)\d+$/.test(id)) return [...(tipo && id.startsWith('hm') ? [`${RAIZ_OBJ}hm-${tipo}.png`] : []), ...(tipo ? [`${RAIZ_OBJ}tm-${tipo}.png`] : []), `${RAIZ_OBJ}tm-normal.png`];
+  return [`${RAIZ_OBJ}${id}.png`];
+}

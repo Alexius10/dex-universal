@@ -49,7 +49,7 @@
   {#if opciones.length}
     <ul class="opciones" id="op-{uid}" role="listbox">
       {#each opciones as e, k (e.id)}
-        <li role="option" aria-selected={k === marca} class:marca={k === marca} onmousedown={ev => { ev.preventDefault(); elegir(e); }}>
+        <li role="option" aria-selected={k === marca} class:sel={k === marca} onmousedown={ev => { ev.preventDefault(); elegir(e); }}>
           {#if conSprites}<Sprite id={e.id} numero={e.numero} tam={32} />{/if}
           <span class="n">{e.nombre}</span>
           <span class="tipos">{#each e.tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span>
@@ -69,7 +69,7 @@
   .tipos { display: flex; gap: 4px; flex: none; }
   .opciones { position: absolute; z-index: 30; left: -1px; right: -1px; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; background: var(--card); border: 1px solid var(--line2); border-radius: var(--r-ctl); box-shadow: var(--sombra-alta); max-height: 340px; overflow: auto; }
   .opciones li { display: flex; align-items: center; gap: 10px; padding: 4px 8px; min-height: 44px; border-radius: 10px; cursor: pointer; }
-  .opciones li.marca, .opciones li:hover { background: var(--red-suave); }
+  .opciones li.sel, .opciones li:hover { background: var(--red-suave); }
   .opciones .n { flex: 1; font-weight: 600; }
   @media (max-width: 420px) { .elegir > .tipos { display: none; } }
 </style>

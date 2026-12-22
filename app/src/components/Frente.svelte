@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { especiesJuego, movimientosJuego } from '../lib/ui.js';
   import ElegirPokemon from './ElegirPokemon.svelte';
+  import ElegirObjeto from './ElegirObjeto.svelte'; // v1.48
   import { autoguardar, pendiente } from '../lib/autoguardar.svelte.js';
   import { torreViable } from '../lib/rom/torre3.js';
   // v1.40: también la Torre Batalla de Rubí y Zafiro (tipo 'torre': listas de nivel 50 y 100, sin Ases)
@@ -92,8 +93,6 @@
 </div>
 <p class="cuenta">{filtrados.length} Pokémon{todos.filter(cambiado).length ? ` · ${todos.filter(cambiado).length} cambiados` : ''}</p>
 <datalist id="fre-mov">{#each movimientosJuego(ix) as m}<option value={m.nombre}></option>{/each}</datalist>
-<datalist id="fre-obj-as">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>
-<datalist id="fre-obj">{#each objFrente as o}<option value={nomObj.get(o)}></option>{/each}</datalist>
 <ul class="reg">
   {#each filtrados.slice(0, cuantos) as x (x.id)}
     {@const b = base.get(x.id)}
@@ -107,7 +106,7 @@
         <form class="form" use:auto.nodo>
           <div class="esp"><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon de {titulo(x)}" {lista} /></div>
           <div class="movs4">{#each [0, 1, 2, 3] as k}<input list="fre-mov" bind:value={f.movs[k]} placeholder="Movimiento {k + 1}" aria-label="Movimiento {k + 1}" />{/each}</div>
-          <label>Objeto<input list={conLista(x) ? 'fre-obj' : 'fre-obj-as'} bind:value={f.obj} placeholder="Ninguno" /></label>
+          <div class="ob-c"><span>Objeto</span><ElegirObjeto {ix} bind:texto={f.obj} etiqueta="Objeto" vacio="Ninguno" lista={conLista(x) ? objFrente : null} /></div>
           <label>Naturaleza<select bind:value={f.nat}>{#each Object.entries(NAT) as [id, n]}<option value={id}>{n}</option>{/each}</select></label>
           {#if conLista(x)}
             <fieldset class="ev"><legend>Esfuerzo (se reparte entre las marcadas)</legend>

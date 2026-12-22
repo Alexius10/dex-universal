@@ -4,6 +4,7 @@
   import ElegirPokemon from './ElegirPokemon.svelte';
   import Paso from './Paso.svelte';
   import Icono from './Icono.svelte';
+  import ElegirObjeto from './ElegirObjeto.svelte'; // v1.48
   import { autoguardar } from '../lib/autoguardar.svelte.js';
   import TipoBadge from './TipoBadge.svelte';
   let { t, ix, guardar, cerrar, deshacerPaso = null, orig = null, restaurar = null, txtRestaurar = 'Volver al original' } = $props();
@@ -95,7 +96,6 @@
 
 <form class="eq" use:auto.nodo>
   <datalist id="mov-{uid}">{#each movimientosJuego(ix) as m}<option value={m.nombre}></option>{/each}</datalist>
-  {#if conObj}<datalist id="obj-{uid}">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>{/if}
   <div class="opc">
     <label class="interruptor"><input type="checkbox" checked={conMov} onchange={e => activarMov(e.currentTarget.checked)} /><span></span> Movimientos propios</label>
     <label class="interruptor"><input type="checkbox" bind:checked={conObj} /><span></span> Objetos</label>
@@ -113,7 +113,7 @@
         {#if equipo.length > 1}<button type="button" class="quitar" onclick={() => quitar(k)} aria-label="Quitar Pokémon {k + 1}" title="Quitar"><Icono n="cerrar" tam={18} /></button>{/if}
       </div>
       {#if a}<p class="antes" class:nuevo={a === 'nuevo'}>{a === 'nuevo' ? 'Nuevo en el equipo' : a}</p>{/if}
-      {#if conObj}<label class="campo"><Icono n="objetos" tam={18} /><input list="obj-{uid}" bind:value={txt[k].obj} placeholder="Sin objeto" aria-label="Objeto del Pokémon {k + 1}" /></label>{/if}
+      {#if conObj}<ElegirObjeto {ix} bind:texto={txt[k].obj} etiqueta="Objeto del Pokémon {k + 1}" />{/if}
       {#if conMov}
         <div class="movs">{#each [0, 1, 2, 3] as j}<input list="mov-{uid}" bind:value={txt[k].movs[j]} oninput={() => (txt[k].solos = false)} placeholder="Movimiento {j + 1}" aria-label="Movimiento {j + 1} del Pokémon {k + 1}" />{/each}</div>
       {/if}
@@ -122,12 +122,11 @@
   {#if equipo.length < 6}<button type="button" class="anadir" onclick={anadir}><Icono n="mas" tam={20} />Añadir Pokémon</button>{/if}
   </div>
   {#if conIA}
-    <datalist id="cura-{uid}">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>
     <div class="combate-ent">
       <p class="paso-t">En combate</p>
       <label class="chk ex"><input type="checkbox" bind:checked={piensa} /><span>Piensa como un líder<small class="exp">Elige ataques eficaces según los tipos y evita los que no sirven.</small></span></label>
       <p class="nota">Objetos que usa durante el combate (hasta 4), como pociones. Ej.: dos Superpociones.</p>
-      <div class="curas">{#each curasTxt as _, k (k)}<input list="cura-{uid}" bind:value={curasTxt[k]} placeholder="Objeto {k + 1}" aria-label="Objeto de combate {k + 1}" />{/each}</div>
+      <div class="curas">{#each curasTxt as _, k (k)}<ElegirObjeto {ix} bind:texto={curasTxt[k]} vacio="Objeto {k + 1}" etiqueta="Objeto de combate {k + 1}" />{/each}</div>
     </div>
   {/if}
   {#if auto.error}<p class="error" role="alert">{auto.error} No se guarda hasta que lo corrijas.</p>{/if}
@@ -153,8 +152,6 @@
   .fila > .quitar { margin-left: auto; }
   .antes { margin: 0; font-size: 13px; color: var(--warn); }
   .antes.nuevo { color: var(--good); }
-  .campo { display: flex; align-items: center; gap: 8px; border: 1px solid var(--borde-ctl); border-radius: var(--r-ctl); background: var(--card); padding: 0 10px; color: var(--sub); }
-  .campo input, .campo input:focus { border: 0; box-shadow: none; padding: 0; background: none; flex: 1; min-height: 42px; font: inherit; color: var(--ink); outline: none; min-width: 0; }
   .movs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .movs input { padding: 8px 10px; border: 1px solid var(--borde-ctl); border-radius: 10px; font: 14px var(--texto); color: var(--ink); background: var(--card); min-height: 40px; min-width: 0; }
   .anadir { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; border: 1.5px dashed var(--line2); border-radius: 14px; background: none; color: var(--sub); font: 600 15px var(--texto); cursor: pointer; }
@@ -169,5 +166,4 @@
   .interruptor input:focus-visible + span { outline: 2px solid var(--red); outline-offset: 2px; }
   .combate-ent { margin-top: 12px; }
   .curas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .curas input { min-width: 0; }
 </style>

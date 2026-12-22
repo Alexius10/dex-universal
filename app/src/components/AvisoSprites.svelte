@@ -1,10 +1,11 @@
 <script>
   // Si el juego activo viene de una ROM y no tiene sprites (hack creado antes de v0.24, o el navegador los borró),
   // se leen de la ROM: automáticamente si está guardada en este dispositivo; si no, pidiéndola una vez.
-  import { sprites, guardarSprites } from '../lib/sprites.svelte.js';
+  import { sprites, guardarSprites, guardarIconos } from '../lib/sprites.svelte.js';
   import { listarRoms, leerRomGuardada, guardarRom } from '../lib/biblioteca.js';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { comprobarRom } from '../lib/rom/comprobar.js';
+  import { extraerIconos3 } from '../lib/rom/iconos3.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
   import { crc32Archivo } from '../lib/rom/nds-escritura.js';
   let { base, mapaBase, cargarNombres, cargarOficial } = $props();
@@ -31,6 +32,21 @@
     } catch (e) { error = e.message; }
     paso = '';
   }
+
+  // v1.48: juegos leídos antes de haber iconos de objetos: se sacan de la ROM guardada, sin preguntar y sin volver a leer lo demás
+  let iconosDe = null;
+  $effect(() => {
+    if (!base || crcBase == null || !['frlg', 'e'].includes(base.manifiesto.juego_base) || sprites.id !== base.manifiesto.id || !sprites.conjunto || sprites.conjunto.objetos || iconosDe === sprites.id) return;
+    const id = iconosDe = base.manifiesto.id, indices = base.indices_juego?.objetos;
+    (async () => {
+      try {
+        if (!indices || !(await listarRoms()).some(x => x.crc === hex(crcBase))) return;
+        const f = await leerRomGuardada(hex(crcBase)); if (!f) return;
+        const o = extraerIconos3(new Uint8Array(await f.arrayBuffer()), indices);
+        if (o) await guardarIconos(id, o);
+      } catch { /* se quedan los de internet */ }
+    })();
+  });
 
   // Automático si la ROM está guardada en este dispositivo (una vez por juego)
   $effect(() => {

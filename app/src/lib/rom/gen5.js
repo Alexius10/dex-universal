@@ -14,6 +14,7 @@ import { leerEncuentros3, leerCasino3, leerIntercambios3, etiquetar as etiquetar
 import { leerObjetos3, atributosObjetos3 } from './objetos3.js';
 import { extraerSprites5 } from './sprites5.js';
 import { extraerSprites3 } from './sprites3.js';
+import { extraerIconos3 } from './iconos3.js';
 import { extraerSprites2 } from './sprites2.js';
 import { extraerSprites1 } from './sprites1.js';
 import { extraerSprites4 } from './sprites4.js';
@@ -804,6 +805,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   if (F.gen === 5) try { sprites = extraerSprites5(narc(await rom.archivo('a/0/0/4')), fam, paraSprites); } catch { sprites = null; }
   if (F.gen === 4) try { sprites = extraerSprites4(narc(await rom.archivo(fam === 'pt' ? 'poketool/pokegra/pl_pokegra.narc' : 'a/0/0/4')), paraSprites); } catch { sprites = null; }
   if (F.gen === 3) try { sprites = extraerSprites3(gba.datos, paraSprites); } catch { sprites = null; }
+  if (F.gen === 3 && sprites) try { sprites.objetos = extraerIconos3(gba.datos, indices_juego.objetos); } catch { /* sin iconos: se usan los de internet */ }
 
   avisos.push('Naturalezas tomadas del juego oficial (no cambian en los hacks).');
   if (fam === 'b2w2') avisos.push('Los movimientos de los tutores de Negro 2/Blanco 2 aún no se leen de la ROM.');

@@ -1,6 +1,7 @@
 <script>
   // Buscador global del hack (v0.50): un nombre y todo lo que lo toca, con enlaces a cada sección.
   import Icono from './Icono.svelte';
+  import Objeto from './Objeto.svelte'; // v1.48
   import Sprite from './Sprite.svelte';
   import { sprites } from '../lib/sprites.svelte.js';
   import { especiesJuego, movimientosJuego } from '../lib/ui.js';
@@ -56,7 +57,7 @@
         <div class="fila"><span class="ico"><Icono n="movimientos" tam={18} /></span><b>{m.nombre}</b><span class="acc"><span class="dato">lo aprenden {aprenden}</span><button onclick={() => abrirFicha('movimiento', m.id)}>Ficha</button></span></div>
       {/each}
       {#each res.objs as { o, suelo, tiendas } (o.id)}
-        <div class="fila"><span class="ico"><Icono n="objetos" tam={18} /></span><b>{o.nombre}</b><span class="acc"><button onclick={() => irA('objetos')}>{suelo ? pl(suelo, 'en el suelo', 'en el suelo') : ''}{suelo && tiendas ? ' · ' : ''}{tiendas ? pl(tiendas, 'tienda', 'tiendas') : ''}</button></span></div>
+        <div class="fila"><Objeto {ix} id={o.id} /><b>{o.nombre}</b><span class="acc"><button onclick={() => irA('objetos')}>{suelo ? pl(suelo, 'en el suelo', 'en el suelo') : ''}{suelo && tiendas ? ' · ' : ''}{tiendas ? pl(tiendas, 'tienda', 'tiendas') : ''}</button></span></div>
       {/each}
       {#each res.ents as [nombre, n] (nombre)}
         <div class="fila"><span class="ico"><Icono n="entrenadores" tam={18} /></span><b>{nombre}</b><span class="acc"><button onclick={() => irA('entrenadores', nombre)}>{pl(n, 'combate', 'combates')}</button></span></div>

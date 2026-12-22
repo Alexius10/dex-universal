@@ -2,6 +2,7 @@
   import { STAT_NOMBRE } from '../lib/ui.js';
   import TipoBadge from './TipoBadge.svelte';
   import Icono from './Icono.svelte';
+  import ElegirObjeto from './ElegirObjeto.svelte'; // v1.48
   import { autoguardar } from '../lib/autoguardar.svelte.js';
   // v0.42: barras de estadísticas, total y «antes» respecto al juego base (orig)
   let { ix, e, guardar, cerrar, deshacerPaso = null, orig = null } = $props();
@@ -23,6 +24,9 @@
   function deshacer() { f = structuredClone(inicio.f); t1 = inicio.t1; t2 = inicio.t2; h = [...inicioH]; ho = inicioHo; }
   // Mismos cortes que la ficha: < 50 rojo, 50-79 ámbar, 80-119 verde claro, ≥ 120 verde
   const color = v => (v >= 120 ? 'alta' : v >= 80 ? 'media' : v >= 50 ? 'baja' : 'muybaja');
+  const porNomObj = new Map((ix.p.objetos ?? []).map(o => [o.nombre.toLowerCase(), o.id]));
+  let malObj = $state('');
+  function ponerObj(k, v) { const t = v.trim(), id = t ? porNomObj.get(t.toLowerCase()) : null; malObj = id === undefined ? `El objeto «${t}» no existe.` : ''; if (!malObj) f.objetos_salvaje[k] = id; }
   function enviar() {
     if (!f.nombre.trim()) return 'El nombre no puede estar vacío.';
     if (!t1) return 'Elige al menos un tipo.';
@@ -72,11 +76,12 @@
   {#if f.objetos_salvaje}
     {@const objs = [...(ix.p.objetos ?? [])].filter(o => o.bolsillo !== 'clave').sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))}
     <div class="fila2">
-      <label>Objeto que lleva (50 %) <select bind:value={f.objetos_salvaje.comun}><option value={null}>—</option>{#each objs as o}<option value={o.id}>{o.nombre}</option>{/each}</select></label>
-      <label>Objeto raro (5 %) <select bind:value={f.objetos_salvaje.raro}><option value={null}>—</option>{#each objs as o}<option value={o.id}>{o.nombre}</option>{/each}</select></label>
+      <div class="ob-c"><span>Objeto que lleva (50 %)</span><ElegirObjeto {ix} valor={f.objetos_salvaje.comun} cambia={v => ponerObj('comun', v)} etiqueta="Objeto que lleva (50 %)" vacio="Ninguno" lista={objs} /></div>
+      <div class="ob-c"><span>Objeto raro (5 %)</span><ElegirObjeto {ix} valor={f.objetos_salvaje.raro} cambia={v => ponerObj('raro', v)} etiqueta="Objeto raro (5 %)" vacio="Ninguno" lista={objs} /></div>
     </div>
     <p class="sub">Lo que puede llevar cuando lo encuentras salvaje. Ej.: Pikachu con Bola Luminosa. Si pones el mismo objeto en los dos, lo lleva siempre.</p>
   {/if}
+  {#if malObj}<p class="error" role="alert">{malObj}</p>{/if}
   {#if auto.error}<p class="error" role="alert">{auto.error} No se guarda hasta que lo corrijas.</p>{/if}
   <div class="acciones"><button type="button" class="prim" onclick={cerrar}>Listo</button>{#if tocado}<button type="button" class="con-ico" onclick={deshacer}><Icono n="deshacer" tam={18} />Deshacer</button>{/if}</div>
 </form>

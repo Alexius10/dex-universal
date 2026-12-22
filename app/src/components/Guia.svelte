@@ -3,6 +3,7 @@
   // Rutas (salvajes por zona y método, con % y niveles), jefes (equipos), objetos del suelo y tiendas.
   import { tick } from 'svelte';
   import Icono from './Icono.svelte';
+  import Objeto from './Objeto.svelte'; // v1.48
   import Sprite from './Sprite.svelte';
   import TipoBadge from './TipoBadge.svelte';
   import { sprites } from '../lib/sprites.svelte.js';
@@ -128,7 +129,7 @@
             {#if conSprites && e}<Sprite id={e.id} numero={e.numero} tam={40} />{/if}
             <div class="m-txt">
               <b>{j.variantes && k === j.equipo.length - 1 ? j.variantes.map(v => nEsp(v.especie)).join(' / ') : nEsp(m.especie)}</b>
-              <small>nv. {m.nivel}{j.objetos && m.objeto ? ` · ${nObj(m.objeto)}` : ''}</small>
+              <small>nv. {m.nivel}{#if j.objetos && m.objeto} · <Objeto {ix} id={m.objeto} tam={24} /> {nObj(m.objeto)}{/if}</small>
               {#if j.movs && (m.movimientos ?? []).some(Boolean)}<small class="lin-movs">{m.movimientos.filter(Boolean).map(nMov).join(', ')}</small>{/if}
             </div>
           </li>
@@ -141,14 +142,14 @@
   {#each objetosVis as g (g.lugar)}
     <div class="lugar">
       <b>{g.lugar}</b>
-      <ul>{#each g.l as x (x.id)}<li>{nObj(x.objeto)}{#if x.oculto}<span class="oculto">oculto</span>{/if}</li>{/each}</ul>
+      <ul>{#each g.l as x (x.id)}<li><Objeto {ix} id={x.objeto} />{nObj(x.objeto)}{#if x.oculto}<span class="oculto">oculto</span>{/if}</li>{/each}</ul>
     </div>
   {:else}<p class="nota">Ningún objeto coincide.</p>{/each}
 {:else if pest === 'tiendas'}
   {#each tiendasVis as t (t.id)}
     <div class="lugar">
       <b>{t.nombre}</b>
-      <ul>{#each t.objetos as o}<li>{nObj(o)}{#if precio(o) != null}<span class="precio">{precio(o)}</span>{/if}</li>{/each}</ul>
+      <ul>{#each t.objetos as o}<li><Objeto {ix} id={o} />{nObj(o)}{#if precio(o) != null}<span class="precio">{precio(o)}</span>{/if}</li>{/each}</ul>
     </div>
   {:else}<p class="nota">Ninguna tienda coincide.</p>{/each}
 {/if}

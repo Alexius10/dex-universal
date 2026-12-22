@@ -3,7 +3,7 @@
   import { especiesJuego } from '../lib/ui.js';
   import ElegirPokemon from './ElegirPokemon.svelte';
   import Paso from './Paso.svelte';
-  import Icono from './Icono.svelte';
+  import ElegirObjeto from './ElegirObjeto.svelte'; // v1.48
   import { autoguardar, mezclarCampos } from '../lib/autoguardar.svelte.js';
   // Pokémon iniciales y regalos (Cristal; Rojo Fuego desde v0.99). Al cambiar un inicial se puede ajustar también al rival, que lleva
   // el inicial que tiene ventaja sobre el tuyo: sus Pokémon de la línea antigua pasan a la línea nueva, con la
@@ -97,7 +97,6 @@
 
 {#if titulo}<h2>Iniciales y regalos</h2>{/if}
 <datalist id="espr-{uid}">{#each especiesJuego(ix).filter(e => !e.forma_de) as e}<option value={e.nombre}></option>{/each}</datalist>
-<datalist id="objr-{uid}">{#each ix.p.objetos ?? [] as o}<option value={o.nombre}></option>{/each}</datalist>
 <label class="chk"><input type="checkbox" bind:checked={rival} /> Al cambiar un inicial, cambiar también al rival</label>
 <ul class="reg" use:auto.nodo>
   {#each regalos as x (x.id)}
@@ -109,7 +108,7 @@
         <div class="fila">
           <div class="esp"><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon de {x.nombre}" lista={especiesJuego(ix).filter(e => !e.forma_de)} /></div>
           {#if !x.sin_nivel}<span class="nv"><span class="et">Nivel</span><Paso bind:valor={f.nivel} etiqueta="Nivel de {x.nombre}" /></span>{/if}
-          {#if !x.huevo && !x.sin_objeto}<label class="ob"><Icono n="objetos" tam={18} /><input list="objr-{uid}" bind:value={f.obj} placeholder="Sin objeto" aria-label="Objeto de {x.nombre}" /></label>{/if}
+          {#if !x.huevo && !x.sin_objeto}<div class="ob-c"><ElegirObjeto {ix} bind:texto={f.obj} etiqueta="Objeto de {x.nombre}" /></div>{/if}
         </div>
         {#if errores[x.id]}<p class="error" role="alert">{errores[x.id]}</p>{:else if notas[x.id]}<small class="ok">{notas[x.id]}</small>{/if}
       </li>
@@ -130,12 +129,10 @@
   .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .nv { display: inline-flex; align-items: center; gap: 8px; }
   .et { font-size: 13px; color: var(--sub); }
-  .ob { display: flex !important; align-items: center; gap: 8px; border: 1px solid var(--borde-ctl); border-radius: var(--r-ctl); background: var(--card2); padding: 0 10px; min-height: 46px; }
-  .ob input, .ob input:focus { border: 0 !important; box-shadow: none !important; padding: 0 !important; background: none !important; flex: 1; outline: none; }
   label { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
   .chk { display: flex; gap: 6px; align-items: center; font-size: 14px; min-height: 38px; }
   .esp { flex: 1 1 220px; min-width: 0; }
-  .ob { flex: 1 1 160px; }
+  .ob-c { flex: 1 1 180px; min-width: 0; }
   input { padding: 7px; border: 1px solid var(--borde-ctl); border-radius: 10px; font: inherit; color: var(--ink); background: var(--card2); min-height: 40px; min-width: 0; }
   .ok { font-size: 14px; color: var(--sub); }
   .cambiado { color: var(--warn); }

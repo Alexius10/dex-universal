@@ -1,4 +1,5 @@
 <script>
+  import Objeto from './Objeto.svelte'; // v1.48
   import { untrack } from 'svelte';
   import { movimientosJuego } from '../lib/ui.js';
   import { autoguardar } from '../lib/autoguardar.svelte.js';
@@ -61,7 +62,7 @@
     <ul class="mtl" use:auto.nodo>
       {#each lista as m (m.id)}
         <li>
-          <b>{m.nombre}</b>
+          <b>{#if seccion === 'maquinas'}<Objeto {ix} id={m.id} />{/if}{m.nombre}</b>
           <input list="movs-mt" bind:value={texto[m.id]} aria-label="Movimiento de {m.nombre}" />
           {#if base.get(m.id) && base.get(m.id) !== m.movimiento}<small class="cambiado">antes {nomMov(base.get(m.id))}{notas[m.id] ? ` · ${notas[m.id]}` : ''}</small>{/if}
           {#if errores[m.id]}<small class="error" role="alert">{errores[m.id]}</small>{/if}
