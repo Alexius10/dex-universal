@@ -39,6 +39,8 @@ export const LEGENDARIOS3 = new Set(['articuno', 'zapdos', 'moltres', 'mewtwo', 
   'regirock', 'regice', 'registeel', 'kyogre', 'groudon', 'rayquaza', 'latios', 'latias', 'mew']);
 const EVENTO = new Set(['lugia', 'ho-oh', 'deoxys', 'latios', 'latias', 'mew']);
 
+// v1.40: registro de 12 bytes de gBattleMoves: efecto, potencia, tipo, precisión, PP, prob. de efecto, objetivo, prioridad, banderas, 3 libres
+const pareceMovimiento = (d, o) => d[o] <= 214 && d[o + 2] <= 17 && d[o + 3] <= 100 && d[o + 4] && d[o + 4] <= 40 && d[o + 5] <= 100 && d[o + 6] <= 0x40 && (d[o + 7] <= 5 || d[o + 7] >= 0xf9) && d[o + 10] <= 17 && d[o + 11] === 0; // byte 10: tipo de la categoría con Físico/Especial
 /** Busca los combates fijos. maxEsp: número de especies internas válidas. Devuelve [{ off, forma, especie (índice), nivel, extra: [offs] }] */
 export function localizarEncuentros3(d, maxEsp = 412) {
   const out = [];
@@ -49,6 +51,7 @@ export function localizarEncuentros3(d, maxEsp = 412) {
       if (sp < 1 || sp >= maxEsp || lv < 2 || lv > 100 || it > 400) continue;
       if (!d[i - 1] && !d[i - 2] && !d[i - 3]) continue; // relleno, no un script
       if (d[i + 8] === 0xb6 || d[i - 8] === 0xb6) continue; // v1.32: tabla de punteros (0x08B6xxxx cada 8 bytes), no un script
+      if (pareceMovimiento(d, i - 12) && pareceMovimiento(d, i) && pareceMovimiento(d, i + 12)) continue; // v1.40: la tabla de movimientos (Fuerza Bruta tiene el efecto 0xB6; con Físico/Especial su byte libre deja de ser 0)
       // detrás, a poca distancia: dowildbattle (0xB7) o un special (0x25 xx 0x01: combate de legendario, Marowak fantasma)
       let j = -1;
       // v1.37: hasta 100 bytes (el Kecleon común de Rubí/Zafiro tiene 7 comprobaciones entre medias)
