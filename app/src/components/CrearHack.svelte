@@ -2,6 +2,7 @@
   import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   import EditorEquipo from './EditorEquipo.svelte';
   import Icono from './Icono.svelte';
+  import Escena from './Escena.svelte'; // v1.43
   import Cambios from './Cambios.svelte';
   import Division from './Division.svelte';
   import Sustituir from './Sustituir.svelte';
@@ -156,6 +157,7 @@
       const crc = await huella(f);
       if (crcBase != null && crc !== crcBase) { romSesion = null; throw new Error('Esta ROM no es la misma con la que empezaste el hack. Elige la ROM original (sin modificar).'); }
       paso = 'Escribiendo los cambios…';
+      const t0 = performance.now(); // v1.43: el martillo da al menos un par de golpes
       await new Promise(r => setTimeout(r, 30));
       const buffer = await f.arrayBuffer();
       const base = await cargarResuelto(hack.base.manifiesto.id, importados);
@@ -165,6 +167,8 @@
       const parche = crearBPSPaginas(r.rom, r.paginas, crc);
       const jb = hack.base.manifiesto.juego_base;
       const ext = GBA.includes(jb) ? 'gba' : jb === 'cristal' || jb === 'oro-plata' ? 'gbc' : jb === 'amarillo' || jb === 'rojo-azul' ? 'gb' : 'nds';
+      const falta = 1300 - (performance.now() - t0);
+      if (falta > 0 && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) await new Promise(r => setTimeout(r, falta));
       const limpio = hack.hijo.manifiesto.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'hack';
       resultado = {
         cambios: r.cambios, noAplicados: r.noAplicados,
@@ -494,6 +498,7 @@
       </div>
     {:else if !seccion}
       {@const ultimaInfo = [...secciones, ...herramientas].find(x => x.k === ultima && !x.ir)}
+      <Escena />
       <div class="inicio">
         <div class="ini-cab">
           <div class="ini-fila">
@@ -823,6 +828,7 @@
             <div class="p-txt">
               <b>Generar y descargar</b>
               <small>Se crea una ROM nueva y un parche .bps; la ROM original no se toca.</small>
+              {#if fase >= 0 && !resultado}<div class="forja"><Escena forjando titulo="FORJANDO…" /></div>{/if}
               {#if fase >= 0}
                 <ol class="progreso" aria-label="Progreso">
                   {#each ['Abrir la ROM', 'Escribir los cambios', 'Crear el parche'] as t, i}
@@ -888,6 +894,7 @@
   .lleva dl > div:first-child { border-top: 0; }
   .lleva dt { color: var(--sub); flex: none; }
   .lleva dd { margin: 0; font-weight: 700; text-align: right; }
+  .forja { margin: 10px 0 6px; } /* v1.43: el martillo golpea mientras se genera */
   .progreso { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 10px; }
   .progreso li { display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--sub); }
   .progreso li.hecho, .progreso li.activo { color: var(--ink); }
