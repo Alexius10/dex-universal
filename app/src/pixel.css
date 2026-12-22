@@ -1,12 +1,10 @@
 /* v1.43 — Fragua «Forja en píxeles» (dirección D, elegida por el usuario el 22-12-2026)
    La fragua de la dirección A con el alma de cartucho de la B: ventanas con marco de píxeles y esquinas en escalón,
-   menús con cursor en vez de tarjetas, botones que se hunden, letra de píxeles (Pixelify Sans) en títulos, menús y
+   menús con cursor en vez de tarjetas, botones que se hunden, letra de píxeles (Tiny5; Pixelify Sans se descartó porque su «C» parecía una «O») en títulos, menús y
    botones y letra muy legible (Atkinson Hyperlegible) en el texto y los datos pequeños. Lo que se mueve, se mueve a
    saltos (steps), como en un juego de GBA; con «reducir movimiento» no se mueve nada.
    Va DESPUÉS de app.css y lo sobreescribe: los nombres de variables y clases de siempre siguen valiendo. */
-@import '@fontsource/pixelify-sans/400.css';
-@import '@fontsource/pixelify-sans/600.css';
-@import '@fontsource/pixelify-sans/700.css';
+@import '@fontsource/tiny5/400.css'; /* v1.43: Tiny5 en vez de Pixelify Sans (su «C» parecía una «O») */
 @import '@fontsource/atkinson-hyperlegible/400.css';
 @import '@fontsource/atkinson-hyperlegible/700.css';
 
@@ -20,10 +18,10 @@
   --ink:#24193a;--sub:#55496b;--line:#d6cbb2;--line2:#9d8f73;
   --red:#c2410c;--red2:#9a3412;--red-suave:#fbe3d3;--sobre-acento:#fff;--borde-ctl:#9d8f73;
   --good:#1f7a3f;--good-suave:#dff2e4;--warn:#8f5700;--warn-suave:#fff1d6;--ambar:#c98a12;
-  --campo:#fffdf7;--campo-txt:#24193a;--sombra-px:#24193a;--brasa:#c2410c;
+  --campo:#fffdf7;--sobre-on:#fff;--campo-txt:#24193a;--sombra-px:#24193a;--brasa:#c2410c;
   --brillo:none;--sombra:none;--sombra-alta:none;
   --marco:var(--marco-cla_crema);--marco-claro:var(--marco-cla_crema);--ventana-clara:#fbf7ee;--ventana-clara-txt:#24193a;
-  --display:'Pixelify Sans',system-ui,sans-serif;
+  --display:'Tiny5',system-ui,sans-serif;
   --texto:'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif;
   --r:0px;--r-ctl:0px;
 }
@@ -31,7 +29,7 @@
   --ink:#efe6ff;--sub:#c9b8ec;--line:#4d3a6e;--line2:#6a539a;
   --red:#ff8a2b;--red2:#ffb067;--red-suave:#3d2218;--sobre-acento:#24193a;--borde-ctl:#9d8f73;
   --good:#9ee39e;--good-suave:#1f3324;--warn:#ffd28a;--warn-suave:#3a2c1a;--ambar:#f2b233;
-  --campo:#f3efe4;--campo-txt:#24193a;--sombra-px:#0c0810;--brasa:#ffd28a;
+  --campo:#f3efe4;--sobre-on:#24193a;--campo-txt:#24193a;--sombra-px:#0c0810;--brasa:#ffd28a;
   --brillo:none;--sombra:none;--sombra-alta:none;
   --marco:var(--marco-osc_morado);--marco-claro:var(--marco-osc_crema);--ventana-clara:#f3efe4;--ventana-clara-txt:#24193a;
   color-scheme:dark; }
@@ -39,7 +37,7 @@
   --ink:#efe6ff;--sub:#c9b8ec;--line:#4d3a6e;--line2:#6a539a;
   --red:#ff8a2b;--red2:#ffb067;--red-suave:#3d2218;--sobre-acento:#24193a;--borde-ctl:#9d8f73;
   --good:#9ee39e;--good-suave:#1f3324;--warn:#ffd28a;--warn-suave:#3a2c1a;--ambar:#f2b233;
-  --campo:#f3efe4;--campo-txt:#24193a;--sombra-px:#0c0810;--brasa:#ffd28a;
+  --campo:#f3efe4;--sobre-on:#24193a;--campo-txt:#24193a;--sombra-px:#0c0810;--brasa:#ffd28a;
   --brillo:none;--sombra:none;--sombra-alta:none;
   --marco:var(--marco-osc_morado);--marco-claro:var(--marco-osc_crema);--ventana-clara:#f3efe4;--ventana-clara-txt:#24193a;
   color-scheme:dark; } }
@@ -67,7 +65,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 :root[data-theme=dark] .acciones .prim,:root[data-theme=dark] .gen-btn,:root[data-theme=dark] .gen-inicio{color:#24193a!important}
 .acciones button:active:not(:disabled),.boton:active,.peq:active,.gen-btn:active,.gen-inicio:active,.nuevo button:active,.pestanas button:active,.chips-juego button:active,.ico-btn:active,.filtros label.chk:active{transform:translateY(4px)!important;box-shadow:none!important}
 .acciones button:disabled{opacity:1;background:color-mix(in srgb,var(--card2) 60%,var(--bg));color:var(--sub);box-shadow:none!important}
-.pestanas button.on,.seg-datos button.on,.filtros label.chk:has(input:checked){background:var(--red2)!important;color:#24193a!important}
+.pestanas button.on,.seg-datos button.on,.filtros label.chk:has(input:checked){background:var(--red2)!important;color:var(--sobre-on)!important}
 .boton-archivo{border:2px dashed var(--line2)!important;box-shadow:none!important;background:var(--card2)}
 .peligro{color:var(--red2)}
 
@@ -106,9 +104,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 /* Dentro de la ventana clara del inicio, todo en claro */
 .inicio{--card:#ebe2cf;--card2:#e2d7bf;--hundido:#d8ccb1;--line:#cfc3a8;--line2:#9d8f73;--marco:var(--marco-claro);--red2:#9a3412;--red:#c2410c;--warn:#8f5700;--good:#1f7a3f}
 .inicio .gen-inicio{background:#e0503f!important;color:#fff!important}
-/* Pixelify Sans junta «fi» en un signo que se lee «A» («Combates Ajos»): sin ligaduras en ningún sitio */
-*{font-variant-ligatures:none}
+/* Sin ligaduras en ningún sitio (con Pixelify «fi» se leía «A»; se deja por si vuelve otra letra de píxeles) */
+*{font-variant-ligatures:none!important}
 ::placeholder{color:color-mix(in srgb,var(--campo-txt) 55%,transparent)!important}
-/* En negrita 700 la «C» de Pixelify se cierra y parece una «O»: títulos a 600 */
+/* Títulos a 600 (Tiny5 tiene un solo grosor: el navegador lo engrosa, y así se distinguen los títulos) */
 h1,h2,h3,.pag-cab h1,b,strong{font-weight:600}
 h1 b,h2 b{font-weight:600}
+
+/* Iconos de píxeles: tamaño entero (16 o 32) aunque otra regla diga otra cosa */
+svg.px16{width:16px!important;height:16px!important}svg.px32{width:32px!important;height:32px!important}

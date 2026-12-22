@@ -13,7 +13,7 @@
 </div>
 
 <style>
-  .escena { position: relative; width: 100%; max-width: 576px; margin: 0 auto; image-rendering: pixelated; }
+  .escena { position: relative; width: 100%; margin: 0 auto; image-rendering: pixelated; }
   svg { display: block; width: 100%; height: auto; }
   .placa { position: absolute; left: 2%; top: 5%; padding: 2px 8px; background: #140e1a; color: #ffb067; font: 700 clamp(14px, 4.5vw, 22px) var(--display); letter-spacing: 2px; }
   :global(.escena .f1), :global(.escena .f2), :global(.escena .f3) { animation: llama .5s steps(2) infinite; }
