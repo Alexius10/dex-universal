@@ -2,6 +2,10 @@
   import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   import EditorEquipo from './EditorEquipo.svelte';
   import Icono from './Icono.svelte';
+  import Portada from './Portada.svelte'; // v1.46
+  import JuegosAdmitidos from './JuegosAdmitidos.svelte';
+  import { hayFormulario, enlaceFormulario } from '../lib/opiniones.js';
+  import { textoInforme } from '../lib/informe.js';
   import Escena from './Escena.svelte'; // v1.43
   import Cambios from './Cambios.svelte';
   import Division from './Division.svelte';
@@ -53,7 +57,9 @@
 
   // ---- Juegos base guardados en este dispositivo
   let roms = $state([]), guardarEnDispositivo = $state(true), avisoBiblio = $state('');
-  const refrescarRoms = async () => { roms = await listarRoms(); };
+  let romsLeidas = $state(false);
+  const refrescarRoms = async () => { roms = await listarRoms(); romsLeidas = true; };
+  const nuevoAqui = $derived(romsLeidas && !roms.length && !hacks.length); // v1.46: primera visita → portada
   $effect(() => { refrescarRoms(); });
   let verSello = $state(false);
   const idiomaRom = $derived(otroIdioma(hack?.base.manifiesto.codigo_juego));
@@ -439,10 +445,15 @@
 
 <section class="hack">
   {#if !hack}
+    {#if nuevoAqui}
+      <div class="port"><Escena /></div>
+      <div class="port-tx"><h1>Crea tu propio hack de Pokémon</h1><p>Elige tu juego, cambia lo que quieras y descarga el resultado. Gratis, en español y sin instalar nada. Tu ROM no sale de tu dispositivo.</p></div>
+    {:else}
     <header class="pag-cab">
       <span class="t-ico"><Icono n="hack" tam={24} /></span>
       <div><h1>Crear hack</h1><small>Cambia un juego a tu gusto y descarga la ROM modificada. Todo se hace en tu dispositivo: la ROM no se sube a ningún sitio.</small></div>
     </header>
+    {/if}
     <ol class="como" aria-label="Cómo funciona">
       <li><span class="c-ico"><Icono n="rom" tam={22} /></span><b>Elige tu ROM</b><small>La original, sin modificar</small></li>
       <li><span class="c-ico"><Icono n="editar" tam={22} /></span><b>Cambia lo que quieras</b><small>Pokémon, entrenadores, salvajes…</small></li>
@@ -478,9 +489,8 @@
         {/each}
       </ul>
     {/if}
-    <h3 class="compat-tit">Juegos compatibles</h3>
-    <ul class="compat">{#each ['Amarillo', 'Cristal', 'Rojo Fuego / Verde Hoja', 'Rubí / Zafiro', 'Esmeralda', 'Platino', 'HeartGold / SoulSilver', 'Negro / Blanco', 'Negro 2 / Blanco 2'] as j}<li>{j}</li>{/each}</ul>
-    <p class="sub">También sirven los hacks hechos sobre estos juegos.</p>
+    {#if nuevoAqui}<Portada />{/if}
+    <JuegosAdmitidos />
   {:else}
     {#if seccion}
     <div class="hack-cab">
@@ -872,6 +882,7 @@
               <a class="boton con-ico" href={resultado.parche} download={resultado.nombreParche}><Icono n="descargar" tam={18} />Descargar parche (.bps, {kb(resultado.tamParche)})</a>
             </div>
             <p class="nota">El parche .bps sirve para compartir el hack sin compartir el juego: se aplica a la misma ROM original con Floating IPS u otro parcheador. Prueba la ROM en un emulador antes de jugar en serio.</p>
+            {#if hayFormulario()}<p class="nota">¿Algo no va bien o echas algo en falta? <a href={enlaceFormulario(textoInforme())} target="_blank" rel="noopener">Cuéntamelo</a>.</p>{/if}
             {#if resultado.cambios.length}<details><summary>Qué se ha escrito</summary><ul>{#each resultado.cambios as c}<li>{c}</li>{/each}</ul></details>{/if}
           </div>
         {/if}
@@ -1102,6 +1113,10 @@
   .exc { margin: 8px 0 12px; }
   .exc > summary { cursor: pointer; font-weight: 600; }
   .exc button { margin-top: 6px; }
+  .port { margin: 0 0 14px; }
+  .port-tx { margin: 0 0 16px; }
+  .port-tx h1 { margin: 0 0 6px; font: 400 clamp(30px, 8vw, 44px)/1.05 var(--display); text-wrap: balance; }
+  .port-tx p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--sub); max-width: 62ch; }
   .leyendo { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; padding: 10px 14px; box-sizing: border-box; background: var(--card2); border: 2px solid var(--red); font: 700 15px var(--texto); }
   .oculto { display: none; }
 </style>

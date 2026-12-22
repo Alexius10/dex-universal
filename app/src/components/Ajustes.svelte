@@ -3,6 +3,7 @@
   import { VERSION } from '../lib/version.js';
   import { NOVEDADES } from '../lib/novedades.js';
   let { tema = $bindable() } = $props();
+  import { hayFormulario, enlaceFormulario } from '../lib/opiniones.js';
   import { ui } from '../lib/dialogo.svelte.js';
   // v1.45: instalar como app. En iPhone/iPad no hay botón: se explica cómo (y Safari borra los datos de webs sin usar unos días)
   const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -32,6 +33,14 @@
     <p>Se abre como una app, con su icono, y funciona sin conexión. No ocupa casi nada.</p>
     <button class="prim" onclick={instalar}>Instalar</button>
   {/if}
+</section>
+{/if}
+
+{#if hayFormulario()}
+<section class="aj">
+  <h2><Icono n="editar" tam={20} />Fallos e ideas</h2>
+  <p>¿Algo no funciona o echas algo en falta? Se abre un formulario con los datos técnicos ya puestos (versión, juego y navegador). No se envía tu ROM ni tu hack.</p>
+  <a class="boton prim" href={enlaceFormulario(textoInforme())} target="_blank" rel="noopener">Escribir</a>
 </section>
 {/if}
 

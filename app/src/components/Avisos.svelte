@@ -2,6 +2,7 @@
   // v1.45: avisos fijos de abajo: versión nueva lista y fallo inesperado (con informe para copiar)
   import { ui } from '../lib/dialogo.svelte.js';
   import { copiarTexto } from '../lib/informe.js';
+  import { hayFormulario, enlaceFormulario } from '../lib/opiniones.js';
   import Icono from './Icono.svelte';
   let copiado = $state('');
   async function copiar() { copiado = (await copiarTexto(ui.fallo.informe)) ? 'Copiado' : 'No se ha podido copiar'; }
@@ -13,7 +14,7 @@
     <div><b>Algo ha fallado</b>
       <p>Tus cambios guardados siguen a salvo. Si se repite, recarga la página y envía el informe.</p>
       <details class="solo"><summary>Ver el informe</summary><pre>{ui.fallo.informe}</pre></details>
-      <span class="bot"><button class="sec" onclick={copiar}>{copiado || 'Copiar informe'}</button><button class="sec" onclick={() => location.reload()}>Recargar</button></span>
+      <span class="bot">{#if hayFormulario()}<a class="boton prim" href={enlaceFormulario(ui.fallo.informe)} target="_blank" rel="noopener">Enviar informe</a>{/if}<button class="sec" onclick={copiar}>{copiado || 'Copiar informe'}</button><button class="sec" onclick={() => location.reload()}>Recargar</button></span>
     </div>
     <button class="cerrar" aria-label="Cerrar" onclick={() => { ui.fallo = null; copiado = ''; }}>×</button>
   </div>
