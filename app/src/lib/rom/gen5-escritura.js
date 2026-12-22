@@ -12,6 +12,7 @@ import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
 import { escribirTorre3 } from './torre3.js';
 import { escribirParches3 } from './parches3.js';
+import { localizarMochila3, escribirMochila3 } from './mochila3.js';
 import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3 } from './nivel3.js';
 import { escribirCategorias3, leerCategorias3 } from './categorias3.js';
@@ -394,6 +395,8 @@ export function escribirGen5(buffer, base, editado) {
   const jg3 = base.manifiesto.juego_base, conMejoras3 = jg3 === 'frlg' || jg3 === 'e' || jg3 === 'rs'; // v1.33: también Esmeralda; v1.37: Rubí/Zafiro
   // v1.33: el parche de dobles de v1.22 tapaba código al que el juego puede saltar: se arregla en cualquier hack que lo lleve
   if (g3 && conMejoras3) { try { if (localizarDobles3(A.datos)?.antigua) { escribirDobles3(A.datos, A.poner, A.reservar); cambios.push('Combates dobles solo con 2 Pokémon: arreglado el parche de versiones anteriores de Fragua'); } } catch (err) { noAplicados.push(`Combates dobles: ${err.message}.`); } }
+  // v1.41: la mochila al empezar de Esmeralda (v1.33-v1.37) vaciaba el PC sin argumentos: se arregla en cualquier hack que la lleve
+  if (g3 && conMejoras3) { try { const m = localizarMochila3(A.datos); if (m?.reparar) { escribirMochila3(A.datos, A.poner, A.reservar, m.objetos, m.banderas); cambios.push('Objetos al empezar: arreglado el parche de versiones anteriores de Fragua (la Poción del PC)'); } } catch (err) { noAplicados.push(`Objetos al empezar: ${err.message}.`); } }
   if (g3 && conMejoras3 && !igual(sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba))) {
     try { cambios.push(...escribirParches3(A.datos, A.poner, A.reservar, sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba), G3.o.objetos, id => iObj.get(id) ?? null)); }
     catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
