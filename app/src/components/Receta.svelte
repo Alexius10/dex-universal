@@ -26,7 +26,7 @@
       d: r.dificultad ? [r.dificultad.porcentaje ? `Niveles +${r.dificultad.porcentaje} %` : 'Mismos niveles', r.dificultad.modo === 'tramos' ? 'jefes por tramos' : r.dificultad.modo === 'sencillo' ? 'refuerzo sencillo de jefes' : 'jefes sin reforzar', cifras.dificultad && pl(cifras.dificultad.entrenadores, 'entrenador cambiado', 'entrenadores cambiados')].filter(Boolean).join(' · ') : '' },
     // v1.36: va con la división física/especial (no es una capa que se quite aquí: se quita en Físico/Especial)
     ...(cifras.ajuste ? [{ k: 'ajuste', ir: 'categorias', t: 'Ataques según Físico/Especial', vacia: '', fija: true, on: true, estado: 'Con la división',
-      d: [cifras.ajuste.entrenadores && pl(cifras.ajuste.entrenadores, 'entrenador', 'entrenadores'), cifras.ajuste.frente && pl(cifras.ajuste.frente, 'Pokémon del Frente Batalla', 'Pokémon del Frente Batalla')].filter(Boolean).join(' · ') }] : []),
+      d: [cifras.ajuste.entrenadores && pl(cifras.ajuste.entrenadores, 'entrenador', 'entrenadores'), cifras.ajuste.frente && pl(cifras.ajuste.frente, hack.base.manifiesto.juego_base === 'rs' ? 'Pokémon de la Torre Batalla' : 'Pokémon del Frente Batalla', hack.base.manifiesto.juego_base === 'rs' ? 'Pokémon de la Torre Batalla' : 'Pokémon del Frente Batalla')].filter(Boolean).join(' · ') }] : []),
   ].filter(c => disponibles.includes(c.ir)));
 
   async function quitar(c) {

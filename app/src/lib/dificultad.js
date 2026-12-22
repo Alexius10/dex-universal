@@ -106,7 +106,7 @@ export function ajustarAFisicoEspecial(p, entrenadores, frente) {
   });
   let nf = 0;
   const fre = frente && frente.map(x => {
-    const ms = ajustarMovs(esp.get(x.especie), 100, x.movimientos, movs);
+    const ms = ajustarMovs(esp.get(x.especie), x.tipo === 'torre' && x.id.startsWith('bt50-') ? 50 : 100, x.movimientos, movs); // v1.40: Torre de nivel 50
     if (ms === x.movimientos || JSON.stringify(ms) === JSON.stringify(x.movimientos)) return x;
     nf++; return { ...x, movimientos: ms };
   });

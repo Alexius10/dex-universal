@@ -9,6 +9,7 @@
 // Todo parte de los datos originales y usa una semilla: con la misma semilla sale lo mismo.
 import { LEGENDARIOS, mejoresMovimientos, movimientosJefe, movsDe } from './dificultad.js';
 import { rolEspecie } from './aleatorioMovs.js';
+import { torreViable, ventana as ventanaTorre } from './rom/torre3.js';
 
 /** Generador con semilla (mulberry32) */
 export function generador(semilla) {
@@ -320,10 +321,23 @@ export function azarObjetosSalvaje(p, rnd) {
 // MT y tutores incluidos). Naturaleza y reparto de esfuerzo según sea físico o especial; el objeto se conserva.
 const NAT_ROL = { fisico: ['adamant', 'jolly'], especial: ['modest', 'timid'], mixto: ['hardy', 'naive', 'hasty'] };
 const EV_ROL = { fisico: 2 | 8, especial: 16 | 8 }; // bits: PS 1, Ataque 2, Defensa 4, Velocidad 8, At. Esp. 16, Def. Esp. 32
-export function azarFrente(p, frente, rnd, { libre = false } = {}) {
+export function azarFrente(p, frente, rnd, { libre = false, torreEquipos = null } = {}) {
   const ctx = preparar(p), movs = movsDe(p);
   const porEquipo = new Map();
-  return frente.map(x0 => {
+  const nuevoMon = (x, evitar) => {
+    let n;
+    if (libre) { const c = ctx.pool.filter(e => !evitar.has(e.id)); n = c.length ? c[Math.floor(rnd() * c.length)].id : x.especie; }
+    else n = parecida(ctx, x.especie, rnd, { evitar });
+    x.especie = n;
+    const e = ctx.esp.get(n);
+    // v1.40: la lista de nivel 50 de la Torre Batalla (Rubí/Zafiro) con movimientos de nivel 50
+    const m = movimientosJefe(e, x.tipo === 'torre' && x.id.startsWith('bt50-') ? 50 : 100, movs, { modo: 'logicos', mt: true }, rnd, [], new Set());
+    x.movimientos = [...m, null, null, null, null].slice(0, 4);
+    const rol = rolEspecie(e, 15), nat = NAT_ROL[rol];
+    x.naturaleza = nat[Math.floor(rnd() * nat.length)];
+    if (x.tipo === 'frente' || x.tipo === 'torre') x.evs = EV_ROL[rol] ?? (2 | 16 | 8);
+  };
+  const out = frente.map(x0 => {
     const x = structuredClone(x0);
     const grupo = x.tipo === 'as' ? x.id.split('-').slice(0, 3).join('-') : x.id;
     if (!porEquipo.has(grupo)) porEquipo.set(grupo, { esp: new Set(), estado: new Set() });
@@ -337,7 +351,19 @@ export function azarFrente(p, frente, rnd, { libre = false } = {}) {
     x.movimientos = [...m, null, null, null, null].slice(0, 4);
     const rol = rolEspecie(e, 15), nat = NAT_ROL[rol];
     x.naturaleza = nat[Math.floor(rnd() * nat.length)];
-    if (x.tipo === 'frente') x.evs = EV_ROL[rol] ?? (2 | 16 | 8);
+    if (x.tipo === 'frente' || x.tipo === 'torre') x.evs = EV_ROL[rol] ?? (2 | 16 | 8);
     return x;
   });
+  // v1.40: Torre Batalla. Cada entrenador tiene que poder formar un equipo de 3 sin especie ni objeto repetidos dentro
+  // de su ventana de la lista (si no, el juego se cuelga buscando). Si el azar repite especies y lo impide, los
+  // repetidos de esa ventana se cambian por otros que no estén en ella.
+  if (torreEquipos) for (let vuelta = 0; vuelta < 30; vuelta++) {
+    const malos = torreViable(out, torreEquipos);
+    if (!malos.length) break;
+    const { nivel, entrenador } = malos[0], [a, b] = ventanaTorre(entrenador);
+    const vent = out.filter(x => x.tipo === 'torre' && x.id.startsWith(`bt${nivel}-`)).sort((u, v) => Number(u.id.split('-')[1]) - Number(v.id.split('-')[1])).slice(a, b);
+    const vistos = new Set();
+    for (const x of vent) { if (vistos.has(x.especie)) nuevoMon(x, new Set(vent.map(y => y.especie))); vistos.add(x.especie); }
+  }
+  return out;
 }

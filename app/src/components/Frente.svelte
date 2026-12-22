@@ -1,6 +1,8 @@
 <script>
   import { especiesJuego, movimientosJuego } from '../lib/ui.js';
   import ElegirPokemon from './ElegirPokemon.svelte';
+  import { torreViable } from '../lib/rom/torre3.js';
+  // v1.40: también la Torre Batalla de Rubí y Zafiro (tipo 'torre': listas de nivel 50 y 100, sin Ases)
   // v1.35: Frente Batalla de Esmeralda. Los 882 Pokémon de los rivales (de ahí salen también los de alquiler de la
   // Fábrica Batalla) y los equipos de los 7 Ases. Se edita el Pokémon, los movimientos, el objeto y la naturaleza; el
   // nivel lo pone cada instalación (50 o el del equipo del jugador).
@@ -22,15 +24,17 @@
   // Los rivales solo pueden llevar los objetos de la tabla del Frente; los Ases, cualquiera
   const objFrente = $derived((hack.base.manifiesto.lectura?.objetosFrente ?? []).filter(id => nomObj.has(id)));
 
-  let grupo = $state('frente'), busca = $state(''), cuantos = $state(20), abierto = $state(null);
+  const esTorre = $derived(hack.base.manifiesto.juego_base === 'rs');
+  const conLista = x => x.tipo === 'frente' || x.tipo === 'torre'; // los que solo pueden llevar objetos de la tabla
+  let grupo = $state(hack.base.manifiesto.juego_base === 'rs' ? 't50' : 'frente'), busca = $state(''), cuantos = $state(20), abierto = $state(null);
   let error = $state(''), msg = $state('');
   const filtrados = $derived.by(() => {
     const q = busca.trim().toLowerCase();
-    return todos.filter(x => (grupo === 'frente' ? x.tipo === 'frente' : x.id.startsWith(`as-${grupo}-`)) &&
+    return todos.filter(x => (grupo === 'frente' ? x.tipo === 'frente' : grupo === 't50' ? x.id.startsWith('bt50-') : grupo === 't100' ? x.id.startsWith('bt100-') : x.id.startsWith(`as-${grupo}-`)) &&
       (!q || (nomEsp.get(x.especie) ?? x.especie).toLowerCase().includes(q) || x.movimientos.some(m => m && (nomMov.get(m) ?? '').toLowerCase().includes(q))));
   });
   $effect(() => { grupo; busca; cuantos = 20; });
-  const titulo = x => (x.tipo === 'as' ? x.lugar : `N.º ${Number(x.id.slice(3)) + 1}`);
+  const titulo = x => (x.tipo === 'as' ? x.lugar : x.tipo === 'torre' ? `Nivel ${x.id.slice(2).split('-')[0]}, n.º ${Number(x.id.split('-')[1]) + 1}` : `N.º ${Number(x.id.slice(3)) + 1}`);
   const cambiado = x => { const b = base.get(x.id); return b && JSON.stringify(b) !== JSON.stringify(x); };
 
   let f = $state(null);
@@ -52,21 +56,26 @@
     if (f.obj.trim()) {
       objeto = idObj.get(f.obj.trim().toLowerCase());
       if (!objeto) { error = `El objeto «${f.obj}» no existe.`; return; }
-      if (x.tipo === 'frente' && !objFrente.includes(objeto)) { error = `Los rivales del Frente no pueden llevar ${f.obj}: elige uno de la lista.`; return; }
+      if (conLista(x) && !objFrente.includes(objeto)) { error = `Los rivales ${esTorre ? 'de la Torre' : 'del Frente'} no pueden llevar ${f.obj}: elige uno de la lista.`; return; }
     }
-    if (x.tipo === 'frente' && !f.evs) { error = 'Marca al menos una estadística para el esfuerzo.'; return; }
-    const nuevo = { ...$state.snapshot(x), especie: esp, movimientos, objeto, naturaleza: f.nat, ...(x.tipo === 'frente' ? { evs: f.evs } : {}) };
+    if (conLista(x) && !f.evs) { error = 'Marca al menos una estadística para el esfuerzo.'; return; }
+    const nuevo = { ...$state.snapshot(x), especie: esp, movimientos, objeto, naturaleza: f.nat, ...(conLista(x) ? { evs: f.evs } : {}) };
+    if (x.tipo === 'torre') { // v1.40: que todos los entrenadores puedan seguir formando equipo
+      const malos = torreViable(todos.map(y => (y.id === x.id ? nuevo : $state.snapshot(y))), hack.base.manifiesto.lectura?.torreEquipos);
+      if (malos.length) { error = `Con este cambio, ${malos.length} entrenador${malos.length === 1 ? '' : 'es'} de la Torre no podría${malos.length === 1 ? '' : 'n'} formar un equipo de 3 Pokémon distintos con objetos distintos y el juego se quedaría colgado. Elige otro Pokémon u otro objeto.`; return; }
+    }
     try { await ed.guardar('frente', nuevo); msg = `${titulo(x)}: guardado.`; abierto = null; } catch (e) { error = e.message; }
   }
   async function volver(x) { error = ''; try { await ed.restaurar('frente', x.id); abierto = null; msg = `${titulo(x)}: como en el original.`; } catch (e) { error = e.message; } }
   const resumenMovs = x => x.movimientos.filter(Boolean).map(m => nomMov.get(m) ?? m).join(' · ');
 </script>
 
-<p class="nota">Los rivales de todas las instalaciones salen de una misma lista de {todos.filter(x => x.tipo === 'frente').length} Pokémon, y de ella también los de alquiler de la Fábrica Batalla: un cambio aquí afecta a todos los sitios donde sale. Los Ases tienen sus equipos aparte. El nivel no se elige: lo pone cada instalación (nivel 50 o el de tu equipo en el modo libre).</p>
+{#if esTorre}<p class="nota">Los rivales de la Torre Batalla sacan 3 Pokémon al azar de una lista: una para el nivel 50 y otra para el nivel 100, de {todos.filter(x => x.id.startsWith('bt50-')).length} cada una. Cuanto más avanzas, más abajo en la lista (y más fuertes). Un cambio aquí afecta a todos los rivales que usan ese Pokémon.</p>{:else}<p class="nota">Los rivales de todas las instalaciones salen de una misma lista de {todos.filter(x => x.tipo === 'frente').length} Pokémon, y de ella también los de alquiler de la Fábrica Batalla: un cambio aquí afecta a todos los sitios donde sale. Los Ases tienen sus equipos aparte. El nivel no se elige: lo pone cada instalación (nivel 50 o el de tu equipo en el modo libre).</p>{/if}
 <div class="filtros">
   <label>Grupo<select bind:value={grupo}>
+    {#if esTorre}<option value="t50">Nivel 50</option><option value="t100">Nivel 100</option>{:else}
     <option value="frente">Rivales y alquiler</option>
-    {#each ASES as a, k}<option value={String(k)}>As de la {a}</option>{/each}
+    {#each ASES as a, k}<option value={String(k)}>As de la {a}</option>{/each}{/if}
   </select></label>
   <label class="bus">Buscar<input type="search" bind:value={busca} placeholder="Pokémon o movimiento" /></label>
 </div>
@@ -87,9 +96,9 @@
         <form class="form" onsubmit={e => { e.preventDefault(); guardar(x); }}>
           <div class="esp"><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon de {titulo(x)}" {lista} /></div>
           <div class="movs4">{#each [0, 1, 2, 3] as k}<input list="fre-mov" bind:value={f.movs[k]} placeholder="Movimiento {k + 1}" aria-label="Movimiento {k + 1}" />{/each}</div>
-          <label>Objeto<input list={x.tipo === 'frente' ? 'fre-obj' : 'fre-obj-as'} bind:value={f.obj} placeholder="Ninguno" /></label>
+          <label>Objeto<input list={conLista(x) ? 'fre-obj' : 'fre-obj-as'} bind:value={f.obj} placeholder="Ninguno" /></label>
           <label>Naturaleza<select bind:value={f.nat}>{#each Object.entries(NAT) as [id, n]}<option value={id}>{n}</option>{/each}</select></label>
-          {#if x.tipo === 'frente'}
+          {#if conLista(x)}
             <fieldset class="ev"><legend>Esfuerzo (se reparte entre las marcadas)</legend>
               {#each EV as [bit, n]}<label class="chk"><input type="checkbox" checked={(f.evs & bit) !== 0} onchange={e => (f.evs = e.currentTarget.checked ? f.evs | bit : f.evs & ~bit)} />{n}</label>{/each}
             </fieldset>
@@ -103,7 +112,7 @@
 {#if filtrados.length > cuantos}<button class="mas" onclick={() => (cuantos += 40)}>Ver más ({filtrados.length - cuantos} más)</button>{/if}
 {#if error}<p class="error">{error}</p>{/if}
 {#if msg}<p class="ok">{msg}</p>{/if}
-{#if grupo === 'frente'}<p class="nota">Objetos: los rivales solo pueden llevar los {objFrente.length} objetos de la tabla del Frente (Restos, Cinta Elegida, bayas…). Si un equipo acaba con dos Pokémon iguales o con el mismo objeto, el juego elige otro Pokémon de la lista.</p>{/if}
+{#if grupo === 'frente' || esTorre}<p class="nota">Objetos: los rivales solo pueden llevar los {objFrente.length} objetos de la tabla {esTorre ? 'de la Torre' : 'del Frente'} (Restos, Cinta Elegida, bayas…). Si un equipo acaba con dos Pokémon iguales o con el mismo objeto, el juego elige otro Pokémon de la lista.{esTorre ? ' Fragua comprueba que cada rival siga pudiendo formar un equipo de 3 distintos.' : ''}</p>{/if}
 
 <style>
   .filtros { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }

@@ -45,6 +45,36 @@ export function localizarFrente3(d, maxEsp = 412, maxMov = 355) {
   return { mons, ases, objetos, nObj };
 }
 
+// v1.40: entrenadores del Frente (gBattleFrontierTrainers, 300 de 52 bytes; el último campo apunta a su lista de Pokémon,
+// n.º de la lista del Frente terminados en 0xFFFF). Cada uno saca 3 sin especie ni objeto repetidos de su lista; si no
+// puede, el juego se queda colgado buscando.
+const u32 = (d, o) => (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0;
+function listaDe(d, p) {
+  if (p < 0x08000000 || p >= 0x08000000 + d.length) return null;
+  const o = p - 0x08000000, L = [];
+  while (L.length < 900) { const v = u16(d, o + 2 * L.length); if (v === 0xffff) return L; if (v >= N_MONS) return null; L.push(v); }
+  return null;
+}
+export function listasEntrenadoresFrente(d) {
+  for (let i = 0x500000; i < Math.min(d.length, 0x700000) - 300 * 52; i += 4) {
+    if (d[i] >= 0x50 || !listaDe(d, u32(d, i + 48))) continue;
+    let n = 1; while (n < 300 && listaDe(d, u32(d, i + 48 + 52 * n))) n++;
+    if (n === 300) return [...Array(300).keys()].map(k => listaDe(d, u32(d, i + 48 + 52 * k)));
+  }
+  return null;
+}
+export function hayTres(c) {
+  for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) {
+    if (c[i].especie === c[j].especie || (c[i].objeto && c[i].objeto === c[j].objeto)) continue;
+    for (let k = j + 1; k < c.length; k++) {
+      const z = c[k];
+      if (z.especie === c[i].especie || z.especie === c[j].especie || (z.objeto && (z.objeto === c[i].objeto || z.objeto === c[j].objeto))) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
 /** especie(i), mov(i), obj(i) → ids */
 export function leerFrente3(d, { especie, mov, obj }, maxEsp, maxMov) {
   const L = localizarFrente3(d, maxEsp, maxMov);
@@ -71,6 +101,13 @@ export function escribirFrente3(d, poner, base, editado, idx, maxEsp, maxMov) {
   if (!ed.length) return { cambios, noAplicados: no };
   const L = localizarFrente3(d, maxEsp, maxMov);
   if (!L) return { cambios, noAplicados: ['Frente Batalla: no se encontraron sus datos en la ROM.'] };
+  // v1.40: que todos los entrenadores del Frente puedan seguir formando equipo
+  const listas = listasEntrenadoresFrente(d);
+  if (listas) {
+    const porN = new Map((editado ?? []).filter(x => x.tipo === 'frente').map(x => [Number(x.id.slice(3)), x]));
+    const malos = listas.filter(l => !hayTres(l.map(k => porN.get(k)).filter(Boolean))).length;
+    if (malos) return { cambios, noAplicados: [`Frente Batalla: no se escribe, porque ${malos} entrenador${malos === 1 ? '' : 'es'} no podría${malos === 1 ? '' : 'n'} formar equipo (necesitan 3 Pokémon distintos con objetos distintos) y el juego se quedaría colgado. Revisa los Pokémon repetidos.`] };
+  }
   const objsFrente = [...Array(L.nObj)].map((_, k) => u16(d, L.objetos + 2 * k));
   const w16 = v => [v & 255, v >> 8];
   let nM = 0, nA = 0;

@@ -92,7 +92,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
       hecho.encuentros = R.encuentros.filter(x => x.tipo !== 'concurso').length;
     }
     // v1.35: Frente Batalla de Esmeralda
-    if (a.fre && (R.frente ?? []).length) { R.frente = azarFrente(V(), R.frente, generador(sem('fre')), { libre: a.fre === 'libre' }); hecho.frente = R.frente.length; }
+    if (a.fre && (R.frente ?? []).length) { R.frente = azarFrente(V(), R.frente, generador(sem('fre')), { libre: a.fre === 'libre', torreEquipos: base.manifiesto?.lectura?.torreEquipos ?? null }); hecho.frente = R.frente.length; }
     // v0.95: «Que se puedan conseguir todos»: los que no salen por ningún sitio entran en huecos de salvaje
     if (a.salv && a.todos && (R.zonas ?? []).length) {
       v = V();

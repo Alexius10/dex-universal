@@ -10,6 +10,7 @@ import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 
 import { escribirRegalos3 } from './regalos3.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
+import { escribirTorre3 } from './torre3.js';
 import { escribirParches3 } from './parches3.js';
 import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3 } from './nivel3.js';
@@ -441,7 +442,10 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- Frente Batalla de Esmeralda (v1.35)
   if (g3 && editado.frente && !igual(editado.frente, base.frente ?? [])) {
-    if (base.manifiesto.juego_base !== 'e') noAplicados.push('Los cambios del Frente Batalla solo se escriben en Esmeralda.');
+    if (base.manifiesto.juego_base === 'rs') { // v1.40: Torre Batalla
+      const r = escribirTorre3(A.datos, A.poner, base.frente, editado.frente, { esp: id => iEsp.get(id), mov: id => iMov.get(id), obj: id => iObj.get(id) }, tope(ij.especies, 412), tope(ij.movimientos, 355), base.manifiesto.lectura?.torreEquipos);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } else if (base.manifiesto.juego_base !== 'e') noAplicados.push('Los cambios del Frente Batalla solo se escriben en Esmeralda.');
     else {
       const r = escribirFrente3(A.datos, A.poner, base.frente, editado.frente, { esp: id => iEsp.get(id), mov: id => iMov.get(id), obj: id => iObj.get(id) }, tope(ij.especies, 412), tope(ij.movimientos, 355));
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
