@@ -95,7 +95,7 @@
   .det { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 2px 2px; border-top: 1px solid var(--line); margin-top: 4px; font-size: 13.5px; }
   .det span { display: inline-flex; align-items: center; gap: 6px; }
   .det-n { flex-basis: 100%; gap: 8px !important; }
-  .det small { color: var(--sub); }
+  .det small, :global(.gd) small { color: var(--sub); font-size: 13px; }
   .ver { background: none; border: 0; color: var(--red); font: 700 13.5px var(--texto); min-height: 36px; padding: 0; cursor: pointer; }
   .tabla { max-height: 320px; overflow: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }

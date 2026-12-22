@@ -32,6 +32,7 @@
   import { guardarSprites } from '../lib/sprites.svelte.js';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
+  import { comprobarRom, otroIdioma, nombreEdicion } from '../lib/rom/comprobar.js'; // v1.45
   import { escribirGen5 } from '../lib/rom/gen5-escritura.js';
   import { crearBPSPaginas, crc32Archivo } from '../lib/rom/nds-escritura.js';
   import { contarCambios, cargarResuelto } from '../lib/datos.js';
@@ -43,6 +44,9 @@
   let { abrirFicha, ix, ed, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
 
   let paso = $state(''), progreso = $state(0), error = $state(''), nombre = $state('');
+  // v1.45: el aviso de error sale al final de la pantalla: se lleva hasta él para que se vea
+  let errEl = $state(null);
+  $effect(() => { if (error && errEl) errEl.scrollIntoView({ block: 'center' }); });
   let resultado = $state.raw(null);
   const hex = n => n.toString(16).padStart(8, '0');
   const ROM = 'Extraído de la ROM del usuario';
@@ -51,6 +55,8 @@
   let roms = $state([]), guardarEnDispositivo = $state(true), avisoBiblio = $state('');
   const refrescarRoms = async () => { roms = await listarRoms(); };
   $effect(() => { refrescarRoms(); });
+  let verSello = $state(false);
+  const idiomaRom = $derived(otroIdioma(hack?.base.manifiesto.codigo_juego));
   const crcHack = $derived(hack?.base.manifiesto.lectura?.crc32 != null ? hex(hack.base.manifiesto.lectura.crc32) : null);
   const romGuardada = $derived(crcHack ? roms.find(r => r.crc === crcHack) : null);
   async function desdeBiblioteca(r) {
@@ -75,6 +81,7 @@
   async function actualizarBase(file, crcConocido = null) {
     error = '';
     try {
+      if (!crcConocido) file = await comprobarRom(file, () => (paso = 'Descomprimiendo el .zip…'));
       const b = hack.base, crcBase = b.manifiesto.lectura?.crc32;
       const crc = crcConocido ?? await huella(file);
       if (crc !== crcBase) throw new Error('Esta ROM no es la misma con la que empezaste el hack. Elige la ROM original (sin modificar).');
@@ -109,14 +116,16 @@
     try {
       // Una ROM de la biblioteca ya está comprobada: no hace falta recalcular su huella
       if (crcGuardado) romSesion = { file, crc: parseInt(crcGuardado, 16) };
+      else { paso = 'Comprobando el archivo…'; file = await comprobarRom(file, () => (paso = 'Descomprimiendo el .zip…')); }
       const crc = await huella(file);
       const idBase = `rom-${hex(crc)}`;
       let base = importados.find(p => p.manifiesto.id === idBase);
       if (!base) {
         paso = 'Leyendo los datos del juego…';
+        await new Promise(r => setTimeout(r, 40)); // que se vea el aviso antes de ponerse a leer
         const r = await leerRomGen5(lectorDeArchivo(file), mapaBase, await cargarNombres(), cargarOficial, { id: idBase, nombre: '' });
         const p = r.paquete;
-        p.manifiesto.nombre = `${r.info.juego} (ROM ${hex(crc).toUpperCase()})`;
+        p.manifiesto.nombre = `${nombreEdicion(r.info.codigo) ?? r.info.juego} (ROM ${hex(crc).toUpperCase()})`;
         p.manifiesto.lectura = { ...p.manifiesto.lectura, crc32: crc, archivo: file.name, tamano: file.size, lector: LECTOR };
         if (r.sprites) await guardarSprites(idBase, r.sprites);
         await guardarPaqueteRom(p, { sinElegir: true });
@@ -127,7 +136,7 @@
         try { await guardarRom(file, { crc: hex(crc), juego: base.manifiesto.nombre.replace(/ \(ROM.*$/, '') }); await refrescarRoms(); }
         catch (e) { avisoBiblio = `La ROM no se ha podido guardar en este dispositivo (${e.message}). El hack se crea igual; para generarlo tendrás que volver a elegirla.`; }
       }
-      const n = (nombre.trim() || `Mi hack de ${base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}`);
+      const n = (nombre.trim() || `Mi ${base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}`);
       const idNuevo = `hack-${Date.now().toString(36)}`;
       await crearHack(idNuevo, n, idBase);
       nombre = '';
@@ -151,6 +160,7 @@
       // Copia de lo que va en esta ROM, para poder volver a ella
       await ed.copia(`ROM generada (${new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })})`);
       const crcBase = hack.base.manifiesto.lectura?.crc32;
+      if (file) file = await comprobarRom(file, () => (paso = 'Descomprimiendo el .zip…'));
       let f = file ?? (romSesion?.crc === crcBase ? romSesion?.file : null);
       if (!f && romGuardada) { paso = 'Abriendo la ROM guardada…'; f = await leerRomGuardada(romGuardada.crc); if (f) romSesion = { file: f, crc: crcBase }; }
       if (!f) throw new Error('Elige la ROM base.');
@@ -342,6 +352,16 @@
   const resumenZona = z => [...new Set(z.metodos.flatMap(m => m.ranuras.map(r => r.especie)).filter(Boolean))].slice(0, 6).map(nombreEsp).join(' · ');
   // ---- Secciones del editor (v0.40): una pantalla de inicio con teselas y cada sección en su propia vista
   let seccion = $state(null);
+  // v1.45: la sección abierta va en el historial: el botón «atrás» del móvil vuelve al inicio del hack en vez de salir de la app,
+  // y al recargar la página sigues en la misma sección. De una sección a otra no se apila: «atrás» lleva siempre al inicio.
+  const secDelHistorial = () => { const s = history.state; return s?.sec && s.hack === hackId ? s.sec : null; };
+  function irSeccion(k) {
+    if (!k) return salirSeccion();
+    try { history[seccion ? 'replaceState' : 'pushState']({ sec: k, hack: hackId }, ''); } catch { /* sin historial */ }
+    seccion = k;
+  }
+  function salirSeccion() { if (secDelHistorial()) history.back(); else seccion = null; }
+  $effect(() => { const f = () => { if (location.hash === '#hack' || !location.hash) seccion = secDelHistorial(); }; addEventListener('popstate', f); return () => removeEventListener('popstate', f); });
   // Qué secciones del hack corresponden a cada pantalla (para «Volver al original» de la pantalla entera)
   const SEC_HIJO = { entrenadores: ['entrenadores'], salvajes: ['zonas'], objetos: ['objetos_mapa', 'tiendas'], regalos: ['regalos'], encuentros: ['encuentros'], frente: ['frente'], mt: ['maquinas', 'tutores'] };
   const secHijo = $derived((SEC_HIJO[seccion] ?? []).filter(x => (hack?.hijo[x] ?? []).length));
@@ -356,13 +376,13 @@
   let ultima = $state(null);
   const claveUltima = () => `fragua-ultima-${hack?.hijo.manifiesto.id}`;
   const abrir = k => {
-    seccion = k; editando = null; editandoZ = null; bienvenida = null; window.scrollTo?.({ top: 0 });
+    irSeccion(k); editando = null; editandoZ = null; bienvenida = null; window.scrollTo?.({ top: 0 });
     if (k && !['generar', 'cambios'].includes(k)) { ultima = k; try { localStorage.setItem(claveUltima(), k); } catch {} }
   };
   const hackId = $derived(hack?.hijo.manifiesto.id ?? null);
   // id del hack recién creado que muestra los primeros pasos (solo ese hack)
   let bienvenida = $state(null);
-  $effect(() => { const id = hackId; seccion = null; let u = null; try { u = id ? localStorage.getItem(`fragua-ultima-${id}`) : null; } catch {} ultima = u; });
+  $effect(() => { const id = hackId; seccion = secDelHistorial(); let u = null; try { u = id ? localStorage.getItem(`fragua-ultima-${id}`) : null; } catch {} ultima = u; });
   // Avisos antes de generar (v0.50): en Generar y, desde v0.72, en el inicio del hack
   const avisos = $derived(hack && (seccion === 'generar' || !seccion) ? avisosHack(ix.p, hack.base) : []);
   const resumen = $derived(hack ? resumenHack(hack, ix.reglas) : null);
@@ -444,7 +464,9 @@
         </ul>
         <p class="eleccion">O desde otra ROM:</p>
       {/if}
-      <label class="boton-archivo">Elegir ROM (.gb, .gbc, .gba o .nds)<input type="file" disabled={!!paso} onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; empezar(f); }} /></label>
+      {#if paso}<div class="leyendo" role="status"><span class="girar" aria-hidden="true"></span><span>{paso}{progreso > 0 && progreso < 1 ? ` ${Math.round(progreso * 100)} %` : ''}</span></div>{/if}
+      <label class="boton-archivo" class:oculto={!!paso}>Elegir ROM (.gb, .gbc, .gba, .nds o .zip)<input type="file" disabled={!!paso} onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; empezar(f); }} /></label>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
       <label class="chk guardar"><input type="checkbox" bind:checked={guardarEnDispositivo} /> Guardar la ROM en este dispositivo para no tener que elegirla otra vez</label>
     </div>
     {#if avisoBiblio}<p class="nota aviso">{avisoBiblio}</p>{/if}
@@ -509,9 +531,10 @@
             </span>
           </div>
           <p><span>Basado en {hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}</span>
-            {#if limpia}<span class="sello ok" title="La ROM base coincide con una copia original comprobada"><Icono n="hecho" tam={13} grosor={3} />Copia limpia verificada</span>
-            {:else}<span class="sello" title="No está en la lista de copias comprobadas. Puede ser un hack de otra persona o una versión distinta: prueba el resultado antes de jugar en serio.">ROM sin verificar</span>{/if}
+            {#if limpia}<span class="sello ok"><Icono n="hecho" tam={13} grosor={3} />Copia original verificada</span>
+            {:else}<button class="sello" aria-expanded={verSello} onclick={() => (verSello = !verSello)}>{idiomaRom ? `ROM en ${idiomaRom}` : 'ROM sin verificar'}<Icono n="info" tam={14} /></button>{/if}
           </p>
+          {#if verSello && !limpia}<p class="nota sello-txt">{#if idiomaRom}Fragua está hecha y probada con las ediciones españolas. Con esta puedes cambiar los datos, pero alguna mejora del juego puede no estar disponible.{:else}Esta ROM no coincide con ninguna copia original española de la lista pública No-Intro. Suele ser un hack de otra persona o una copia retocada. Se puede usar igual: prueba el resultado antes de empezar una partida larga.{/if}</p>{/if}
         </div>
         <div class="cifras">
           <button onclick={() => abrir('cambios')}><b>{nCambios}</b><small>{nCambios === 1 ? 'cambio' : 'cambios'}</small></button>
@@ -576,7 +599,7 @@
       <p class="sub otro"><button class="enlace" onclick={() => elegir(hack.base.manifiesto.comparar_con ?? 'negro2-blanco2')}>Salir del hack</button> · <button class="enlace" onclick={() => abrir('cambios')}>Copias, duplicar y empezar de nuevo</button></p>
     {:else}
       {@const info = [...secciones, ...herramientas, { k: 'generar', t: 'Generar ROM', d: '' }, { k: 'cambios', t: 'Cambios', d: '' }, { k: 'receta', t: 'Receta del hack', d: '' }].find(x => x.k === seccion)}
-      <button class="volver" onclick={() => (seccion = null)}><Icono n="volver" tam={18} grosor={2.2} />Secciones</button>
+      <button class="volver" onclick={salirSeccion}><Icono n="volver" tam={18} grosor={2.2} />Secciones</button>
       {#key seccion}<div class="entra">
       <div class="sec-cab">
         <h2 class="sec-tit"><span class="t-ico"><Icono n={seccion} tam={24} /></span>{info?.t ?? ''}</h2>
@@ -614,7 +637,7 @@
           {@const o = baseEnt.get(t.id)}
           <li class:abierto={editando === t.id}>
             <div class="cab-ent">
-              <span class="nom"><b>{nombreCompleto(t)}</b> <small class="sin-salto">n.º {t.indice}</small>
+              <span class="nom"><b>{nombreCompleto(t)}</b> {#if !t.nombre.includes(`n.º ${t.indice}`)}<small class="sin-salto">n.º {t.indice}</small>{/if}
                 {#if o && o.combate !== t.combate}<small class="cambiado">antes {o.combate}</small>{/if}
                 {#if o && t.equipo && JSON.stringify(o.equipo) !== JSON.stringify(t.equipo)}<small class="cambiado">equipo cambiado</small>{/if}
                 {#if t.equipo}<small class="resumen">{t.equipo.map(m => `${nombreEsp(m.especie)} ${m.nivel}`).join(' · ')}</small>{/if}</span>
@@ -631,7 +654,7 @@
       </ul>
       {#if entAbierto}
         <aside class="panel-lado" aria-label="Equipo de {entAbierto.nombre}">
-          <h3>{nombreCompleto(entAbierto)} <small>n.º {entAbierto.indice}</small></h3>
+          <h3>{nombreCompleto(entAbierto)} {#if !entAbierto.nombre.includes(`n.º ${entAbierto.indice}`)}<small>n.º {entAbierto.indice}</small>{/if}</h3>
           {#key entAbierto.id}<EditorEquipo t={entAbierto} {ix} orig={baseEnt.get(entAbierto.id)} restaurar={ed.modificado('entrenadores', entAbierto.id) ? () => ed.restaurar('entrenadores', entAbierto.id) : null} txtRestaurar={capasActivas.length ? 'Quitar el cambio a mano' : 'Volver al original'} guardar={ent => ed.guardar('entrenadores', ent)} cerrar={() => (editando = null)} />{/key}
         </aside>
       {/if}
@@ -871,7 +894,7 @@
       {:else if seccion === 'jefes'}
         <Jefes {ix} base={baseEnt} irA={(k, q = '') => { abrir(k); if (k === 'entrenadores') buscaEnt = q; }} />
       {:else if seccion === 'rapido'}
-        <HackRapido {ix} {ed} {hack} {importados} irA={k => (seccion = k)} />
+        <HackRapido {ix} {ed} {hack} {importados} irA={irSeccion} />
       {:else if seccion === 'actualizar'}
         <Actualizar {ix} {ed} {hack} {importados} />
       {:else if seccion === 'cambios'}
@@ -881,8 +904,8 @@
       </div>{/key}
     {/if}
   {/if}
-  {#if paso && seccion !== 'generar'}<p class="msg">{paso}{progreso > 0 && progreso < 1 ? ` ${Math.round(progreso * 100)} %` : ''}</p>{/if}
-  {#if error}<p class="error">{error}</p>{/if}
+  {#if paso && hack && seccion !== 'generar'}<p class="msg">{paso}{progreso > 0 && progreso < 1 ? ` ${Math.round(progreso * 100)} %` : ''}</p>{/if}
+  {#if error && hack}<p class="error" role="alert" bind:this={errEl}>{error}</p>{/if}
 </section>
 
 <style>
@@ -929,7 +952,9 @@
   .ini-fila h2 { margin: 0; flex: 1; min-width: 0; font: 800 clamp(24px, 6vw, 30px)/1.1 var(--display); letter-spacing: -.02em; overflow-wrap: anywhere; }
   .ini-fila .hist { display: flex; gap: 4px; }
   .ini-cab p { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--sub); }
-  .sello { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: var(--card2); color: var(--sub); border: 1px solid var(--line); cursor: help; }
+  .sello { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: var(--card2); color: var(--sub); border: 1px solid var(--line); }
+  button.sello { cursor: pointer; min-height: 32px; font-family: var(--texto); }
+  .sello-txt { margin-top: 8px !important; }
   .sello.ok { background: var(--good-suave); color: var(--good); border-color: transparent; }
   .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
   .cifras button { background: var(--card2); border: 1px solid transparent; border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; text-align: left; cursor: pointer; color: var(--ink); min-height: 64px; }
@@ -1077,4 +1102,6 @@
   .exc { margin: 8px 0 12px; }
   .exc > summary { cursor: pointer; font-weight: 600; }
   .exc button { margin-top: 6px; }
+  .leyendo { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; padding: 10px 14px; box-sizing: border-box; background: var(--card2); border: 2px solid var(--red); font: 700 15px var(--texto); }
+  .oculto { display: none; }
 </style>

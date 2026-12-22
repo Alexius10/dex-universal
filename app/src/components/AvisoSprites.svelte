@@ -4,6 +4,7 @@
   import { sprites, guardarSprites } from '../lib/sprites.svelte.js';
   import { listarRoms, leerRomGuardada, guardarRom } from '../lib/biblioteca.js';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
+  import { comprobarRom } from '../lib/rom/comprobar.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
   import { crc32Archivo } from '../lib/rom/nds-escritura.js';
   let { base, mapaBase, cargarNombres, cargarOficial } = $props();
@@ -16,6 +17,7 @@
   async function leer(file, crcConocido = null) {
     error = '';
     try {
+      if (crcConocido == null) file = await comprobarRom(file); // v1.45
       let crc = crcConocido;
       if (crc == null) { paso = 'Comprobando la ROM…'; crc = await crc32Archivo(file, () => {}); }
       if (crcBase != null && crc !== crcBase) throw new Error('Esta ROM no es la misma con la que se creó el juego activo. Elige la ROM original (sin modificar).');

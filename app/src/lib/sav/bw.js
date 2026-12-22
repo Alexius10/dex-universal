@@ -15,7 +15,7 @@ export function crc16(d, off, len) {
 
 export function leerSavBW(buf) {
   const s = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  if (s.length < 0x48000) throw new Error(`El archivo mide ${s.length} bytes; una partida de Negro/Blanco mide 512 KB.`);
+  if (s.length < 0x48000) throw new Error('Este archivo no es una partida de Negro o Blanco: ocupa ' + Math.round(s.length / 1024).toLocaleString('es-ES') + ' KB y debería ocupar 512 KB.');
   const avisos = [];
   if (crc16(s, EQUIPO, 0x534) !== rd16(s, EQUIPO + 0x534 + 2)) avisos.push('La suma de control del equipo no coincide: puede que la partida no sea de Negro/Blanco o esté dañada.');
   const entrenador = {

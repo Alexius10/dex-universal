@@ -2,7 +2,7 @@
 // para usarla en cualquier hack (herramienta Dificultad y Hack rápido)
 const CLAVE = 'fragua-perfiles-dificultad';
 function leer() { try { const v = JSON.parse(localStorage.getItem(CLAVE) ?? '[]'); return Array.isArray(v) ? v.filter(x => x?.id && x?.nombre && x?.cfg) : []; } catch { return []; } }
-export const propios = $state({ lista: typeof localStorage === 'undefined' ? [] : leer() });
+export const propios = $state({ lista: leer() });
 const escribir = () => { try { localStorage.setItem(CLAVE, JSON.stringify(propios.lista)); } catch {} };
 
 /** cfg: { porcentaje, evolucionar, modo: 'tramos'|'sencillo'|'no', jefes } (jefes con tramos si modo = tramos). Mismo nombre = se sustituye */

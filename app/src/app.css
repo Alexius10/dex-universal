@@ -2,11 +2,9 @@
    Taller de bolsillo para crear hacks y editar partidas: limpio, preciso, con una mano.
    Color: grises fríos y un rojo cereza como único acento de la app; los colores de tipo
    son lo único que «ilumina» (fichas de Pokémon y movimientos, tarjetas de la partida).
-   Tipos de letra: Bricolage Grotesque (títulos y cifras) y Figtree (interfaz y texto).
+   Tipos de letra: ver pixel.css (Jersey 10 y Atkinson Hyperlegible).
    Movimiento: solo como respuesta a lo que hace el usuario (cambiar de sección, abrir,
    desplegar, pulsar); nada se mueve solo. Se desactiva con «reducir movimiento». */
-@import '@fontsource-variable/bricolage-grotesque';
-@import '@fontsource-variable/figtree';
 
 :root{
   /* Forja claro */
@@ -22,8 +20,8 @@
   --sombra-alta:0 12px 30px -14px rgba(34,26,28,.30),0 2px 6px rgba(34,26,28,.06);
   --nav:68px;--cabecera:56px;
   --t-rapida:140ms;--t-media:220ms;--curva:cubic-bezier(.2,.8,.2,1);
-  --display:'Bricolage Grotesque Variable','Bricolage Grotesque',system-ui,sans-serif;
-  --texto:'Figtree Variable',Figtree,system-ui,-apple-system,'Segoe UI',sans-serif;
+  --display:'Fragua Pixel',system-ui,sans-serif;
+  --texto:'Fragua Texto',system-ui,-apple-system,'Segoe UI',sans-serif;
   color-scheme:light;
 }
 /* Forja oscuro: carbón cálido con acentos de ascua (naranja) y latón (ámbar) */
@@ -198,7 +196,7 @@ table{border-collapse:collapse;width:100%}
 .pestanas button{flex:none;border:1px solid var(--line2);background:var(--card);border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer;font-weight:600;font-size:14.5px}
 .pestanas button small{color:var(--sub);font-weight:500;margin-left:2px}
 .pestanas button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.pestanas button.on small{color:inherit;opacity:.7}
+.pestanas button.on small{color:inherit;opacity:.9}
 .movs{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;font-size:15px;border-collapse:separate;border-spacing:0}
 .movs th{font-size:12.5px;color:var(--sub);text-align:left;font-weight:600;padding:9px 6px}
 .movs td{padding:8px 6px;border-top:1px solid var(--line)}
@@ -258,7 +256,7 @@ td.difiere{color:var(--red2);font-weight:700}
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4m0 0-4 4m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E") center/contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4m0 0-4 4m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E") center/contain no-repeat}
 .boton-archivo:hover{border-color:var(--red);color:var(--red2)}
-.boton-archivo input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.boton-archivo input{position:absolute;inset:0;opacity:0!important;cursor:pointer}
 .boton-archivo.mini{flex:none;width:auto;padding:6px 12px;min-height:38px;font-size:14px;box-shadow:none;border-style:solid;border-width:1px;background:var(--card)}
 .boton-archivo.mini::before{display:none}
 .privacidad{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--sub);margin:10px 2px 0}

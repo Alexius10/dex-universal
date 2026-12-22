@@ -2,14 +2,48 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#f4f0ec" />
-  <title>Fragua · Hacks y partidas de Pokémon</title>
-  <meta name="description" content="Crea hacks de los juegos de Pokémon y edita tus partidas, desde el navegador." />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#140e1a" />
+  <title>Fragua: crea tu propio hack de Pokémon en el navegador</title>
+  <meta name="description" content="Cambia dificultad, Pokémon salvajes, entrenadores, objetos y mucho más en tus juegos de Pokémon. Gratis, en español, en el móvil o el ordenador y sin instalar nada. Tu ROM no sale de tu dispositivo." />
+  <link rel="canonical" href="https://alexius10.github.io/dex-universal/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Fragua" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:url" content="https://alexius10.github.io/dex-universal/" />
+  <meta property="og:title" content="Fragua: crea tu propio hack de Pokémon" />
+  <meta property="og:description" content="Dificultad, salvajes, entrenadores, objetos y mejoras del juego. Gratis, en español y sin instalar nada." />
+  <meta property="og:image" content="https://alexius10.github.io/dex-universal/compartir.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Una fragua dibujada en píxeles con un cartucho sobre el yunque" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-title" content="Fragua" />
+  <script>
+    // Tema elegido antes de pintar nada, para que no haya un destello del otro
+    try { var t = localStorage.getItem('dex-tema'); if (t === 'oscuro' || t === 'claro') document.documentElement.dataset.theme = t === 'oscuro' ? 'dark' : 'light'; } catch (e) {}
+  </script>
+  <style>
+    #carga { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #140e1a; color: #ffb067; font: 700 18px/1.4 system-ui, sans-serif; text-align: center; padding: 24px; }
+    #carga svg { width: 96px; height: 96px; shape-rendering: crispEdges; }
+    #carga .ll { animation: ll .5s steps(2) infinite; }
+    #carga p { margin: 0; max-width: 34ch; }
+    @keyframes ll { 50% { opacity: .4; } }
+    @media (prefers-reduced-motion: reduce) { #carga .ll { animation: none; } }
+  </style>
 </head>
 <body>
+  <div id="carga">
+    <svg viewBox="0 0 12 12" aria-hidden="true"><path fill="#c8432f" d="M5 1h2v2h1v1h1v2h1v4H9v1H3v-1H2V6h1V4h1V3h1z"/><path fill="#ff8a2b" d="M5 4h2v2h1v1h1v3H8v1H4v-1H3V7h1V6h1z"/><path class="ll" fill="#ffd28a" d="M5 7h2v1h1v2H7v1H5v-1H4V8h1z"/></svg>
+    <p id="carga-txt" role="status">Encendiendo la fragua…</p>
+    <noscript><p>Fragua necesita JavaScript para funcionar. Actívalo en tu navegador y recarga la página.</p></noscript>
+  </div>
+  <script>
+    // Si el navegador es demasiado antiguo o la descarga falla, se dice en vez de dejar la pantalla en blanco
+    setTimeout(function () { var c = document.getElementById('carga-txt'); if (c) c.textContent = 'Está tardando más de lo normal. Comprueba la conexión y recarga la página; si sigue igual, actualiza el navegador.'; }, 15000);
+  </script>
   <div id="app"></div>
   <script type="module" src="/src/main.js"></script>
 </body>

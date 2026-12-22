@@ -1,3 +1,4 @@
+import { buscarFirma } from './buscar.js';
 // ROMs de Game Boy Advance (3.ª generación: Rojo Fuego / Verde Hoja, Esmeralda).
 // En GBA no hay sistema de archivos: los datos son tablas a posiciones fijas. Aquí se localizan buscando
 // datos conocidos (Bulbasaur, Destructor, la lista de MT…) y se presentan como listas, igual que los NARC
@@ -41,15 +42,7 @@ export function texto3(d, o, max = 400) {
 const codificar = s => Uint8Array.from([...s].map(c => INV3.get(c) ?? 0));
 export const codificarTexto3 = s => [...codificar(s)];
 
-function buscar(d, patron, desde = 0, paso = 1) {
-  const n = patron.length;
-  for (let i = desde; i + n <= d.length; i += paso) {
-    let ok = true;
-    for (let j = 0; j < n; j++) if (patron[j] !== null && d[i + j] !== patron[j]) { ok = false; break; }
-    if (ok) return i;
-  }
-  return -1;
-}
+const buscar = (d, patron, desde = 0, paso = 1) => buscarFirma(d, patron, Math.max(0, desde), d.length, paso); // v1.45: búsqueda rápida
 const unir = (...l) => { const o = new Uint8Array(l.reduce((a, x) => a + x.length, 0)); let p = 0; for (const x of l) { o.set(x, p); p += x.length; } return o; };
 const u16s = (...v) => { const o = new Uint8Array(v.length * 2); v.forEach((x, i) => { o[i * 2] = x & 255; o[i * 2 + 1] = x >> 8; }); return o; };
 
@@ -143,6 +136,21 @@ export function abrirGBA(datos) {
     while (entOK(fin)) fin += 40;
     o.entrenadores = ini; o.nEntrenadores = (fin - ini) / 40;
     break;
+  }
+  // v1.45: otra revisión del mismo juego (Rubí y Zafiro tienen dos en español) con datos ya cambiados: lo que no se reconoce
+  // por su contenido se sitúa por la distancia a la tabla conocida más cercana que sí se ha encontrado
+  const ref = POSICIONES[codigo], T = ['nombresEsp', 'stats', 'movs', 'nombresMov', 'nombresHab', 'tipos', 'objetos', 'mt', 'evos', 'aprend', 'huevo'];
+  let vistas = ref ? T.filter(k => o[k] >= 0) : [];
+  if (vistas.length >= 4) {
+    // las que están fuera de sitio respecto a las demás son falsas coincidencias
+    const dist = vistas.map(k => o[k] - ref[k]).sort((a, b) => a - b), med = dist[dist.length >> 1];
+    vistas = vistas.filter(k => Math.abs(o[k] - ref[k] - med) < 0x4000);
+    // y una tabla sola desplazada unos bytes respecto a su vecina es la misma mal contada (p. ej. la de movimientos por nivel)
+    const vecina = (k, l) => l.filter(x => x !== k).reduce((m, x) => (Math.abs(ref[x] - ref[k]) < Math.abs(ref[m] - ref[k]) ? x : m));
+    vistas = vistas.filter(k => { const v = vecina(k, vistas), dif = Math.abs(o[k] - ref[k] - (o[v] - ref[v])); return !(dif > 0 && dif <= 64 && o[k] - ref[k] !== med); });
+    const c = { ...o };
+    for (const k of [...T, 'tmCompat']) if (!vistas.includes(k)) { const v = vistas.reduce((m, x) => (Math.abs(ref[x] - ref[k]) < Math.abs(ref[m] - ref[k]) ? x : m)); c[k] = ref[k] + o[v] - ref[v]; }
+    if (validas(d, c)) Object.assign(o, c);
   }
   return { gba: true, titulo, codigo, datos: d, o };
 }

@@ -21,6 +21,8 @@ function abrirDB() {
     } catch (e) { ko(e); }
   });
 }
+/** v1.45: ¿se pueden guardar datos en este navegador? (algunos modos privados no dejan) */
+export async function hayAlmacen() { try { (await abrirDB()).close(); return true; } catch { return false; } }
 export async function listarImportados() {
   try {
     const db = await abrirDB();
@@ -30,12 +32,17 @@ export async function listarImportados() {
     });
   } catch { return []; }
 }
+// v1.45: si el mismo hack está abierto en otra pestaña, se le avisa para que no trabaje con datos viejos
+const canal = typeof BroadcastChannel === 'function' ? new BroadcastChannel('fragua') : null;
+canal?.unref?.(); // (Node, en las pruebas)
+export const alCambiarEnOtraPestana = f => { if (canal) canal.onmessage = ev => f(ev.data); };
 export async function guardarImportado(p) {
   const db = await abrirDB();
   await new Promise((ok, ko) => {
     const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).put(p);
-    t.oncomplete = ok; t.onerror = () => ko(t.error);
+    t.oncomplete = ok; t.onerror = () => ko(t.error); t.onabort = () => ko(t.error ?? new Error('Sin espacio'));
   });
+  canal?.postMessage({ id: p.manifiesto.id });
 }
 export async function borrarImportado(id) {
   try {
@@ -44,6 +51,7 @@ export async function borrarImportado(id) {
       const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(id);
       t.oncomplete = ok; t.onerror = () => ko(t.error);
     });
+    canal?.postMessage({ id, borrado: true });
   } catch { /* sin almacenamiento */ }
 }
 

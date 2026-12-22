@@ -1,4 +1,5 @@
 <script>
+  import { comprobarRom } from '../lib/rom/comprobar.js'; // v1.45
   import { guardarSprites } from '../lib/sprites.svelte.js';
   import Sprite from './Sprite.svelte';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
@@ -31,8 +32,10 @@
     return { e, nombre: pk.mote || e?.nombre || `N.º ${pk.especie}`, nivel: pk.nivel ?? (e ? nivelDeExp(e.crecimiento, pk.exp) : '?') };
   };
 
-  function elegirRom(f) {
-    errRom = ''; msgRom = ''; archivoRom = f ?? null;
+  async function elegirRom(f) {
+    errRom = ''; msgRom = ''; archivoRom = null;
+    if (f) try { f = await comprobarRom(f); } catch (e) { errRom = e.message; return; }
+    archivoRom = f ?? null;
     if (f) nombreRom = f.name.replace(/\.(nds|gba|gbc?)$/i, '').replace(/^\d+\s*-\s*/, '').replace(/[_]+/g, ' ').trim();
   }
   async function leerRom() {
@@ -82,9 +85,9 @@
 <!-- Archivos -->
 <section class="archivos">
   <div class="archivo" class:hecho={deRom}>
-    <div class="arch-cab"><span class="paso">{deRom ? '✓' : '1'}</span><div><b>Datos del juego</b><small>{deRom ? ix.p.manifiesto.nombre : 'ROM de Negro/Blanco, Negro 2/Blanco 2 o un hack suyo'}</small></div>
-      {#if deRom}<label class="boton-archivo mini">Cambiar<input type="file" onchange={e => elegirRom(e.currentTarget.files?.[0])} /></label>{/if}</div>
-    {#if !deRom}<label class="boton-archivo">Cargar ROM (.nds)<input type="file" onchange={e => elegirRom(e.currentTarget.files?.[0])} /></label>{/if}
+    <div class="arch-cab"><span class="paso">{deRom ? '✓' : '1'}</span><div><b>Datos del juego</b><small>{deRom ? ix.p.manifiesto.nombre : 'Negro, Blanco, Negro 2, Blanco 2 o un hack'}</small></div>
+      {#if deRom}<label class="boton-archivo mini">Cambiar<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) elegirRom(f); }} /></label>{/if}</div>
+    {#if !deRom}<label class="boton-archivo">Cargar ROM (.nds)<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) elegirRom(f); }} /></label>{/if}
     {#if archivoRom}
       <div class="nuevo">
         <input bind:value={nombreRom} placeholder="Nombre del hack" aria-label="Nombre del hack" />
@@ -98,8 +101,8 @@
   </div>
   <div class="archivo" class:hecho={!!sav}>
     <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : savCompatible ? 'Archivo .sav de Negro / Blanco' : 'Aún no disponible para este juego'}</small></div>
-      {#if sav}<label class="boton-archivo mini">Cambiar<input type="file" onchange={e => elegirSav(e.currentTarget.files?.[0])} /></label>{/if}</div>
-    {#if !sav && savCompatible}<label class="boton-archivo">Cargar partida (.sav)<input type="file" onchange={e => elegirSav(e.currentTarget.files?.[0])} /></label>{/if}
+      {#if sav}<label class="boton-archivo mini">Cambiar<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}</div>
+    {#if !sav && savCompatible}<label class="boton-archivo">Cargar partida (.sav)<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}
     {#if !savCompatible && juegoBase && juegoBase !== 'bw'}<p class="sub">El editor de partidas de este juego llegará cuando tengamos una partida real para probarlo. Mientras, puedes consultar sus datos y modificar la ROM en «Crear hack».</p>{/if}
     {#if errSav}<p class="error">{errSav}</p>{/if}
   </div>

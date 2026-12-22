@@ -1,12 +1,15 @@
 /* v1.43 — Fragua «Forja en píxeles» (dirección D, elegida por el usuario el 22-12-2026)
    La fragua de la dirección A con el alma de cartucho de la B: ventanas con marco de píxeles y esquinas en escalón,
-   menús con cursor en vez de tarjetas, botones que se hunden, letra de píxeles (Tiny5; Pixelify Sans se descartó porque su «C» parecía una «O») en títulos, menús y
+   menús con cursor en vez de tarjetas, botones que se hunden, letra de píxeles (Jersey 10; antes Pixelify Sans, cuya «C» parecía «O», y Tiny5, cuyo «8» no se distinguía) en títulos, menús y
    botones y letra muy legible (Atkinson Hyperlegible) en el texto y los datos pequeños. Lo que se mueve, se mueve a
    saltos (steps), como en un juego de GBA; con «reducir movimiento» no se mueve nada.
    Va DESPUÉS de app.css y lo sobreescribe: los nombres de variables y clases de siempre siguen valiendo. */
-@import '@fontsource/tiny5/400.css'; /* v1.43: Tiny5 en vez de Pixelify Sans (su «C» parecía una «O») */
-@import '@fontsource/atkinson-hyperlegible/400.css';
-@import '@fontsource/atkinson-hyperlegible/700.css';
+
+/* Solo woff2 y solo el juego latino (español completo): unos 50 KB en total. Un único grosor en la de píxeles
+   (400-800) para que el navegador no la engrose, que la emborrona. */
+@font-face{font-family:'Fragua Pixel';src:url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2');font-weight:100 900;font-display:swap;size-adjust:118%}
+@font-face{font-family:'Fragua Texto';src:url('@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2');font-weight:100 500;font-display:swap}
+@font-face{font-family:'Fragua Texto';src:url('@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2');font-weight:600 900;font-display:swap}
 
 :root{
   --marco-osc_morado:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' shape-rendering='crispEdges'%3E%3Crect x='2' y='0' width='14' height='2' fill='%230c0810'/%3E%3Crect x='2' y='16' width='14' height='2' fill='%230c0810'/%3E%3Crect x='0' y='2' width='2' height='14' fill='%230c0810'/%3E%3Crect x='16' y='2' width='2' height='14' fill='%230c0810'/%3E%3Crect x='2' y='2' width='14' height='2' fill='%238f74c4'/%3E%3Crect x='2' y='14' width='14' height='2' fill='%238f74c4'/%3E%3Crect x='2' y='2' width='2' height='14' fill='%238f74c4'/%3E%3Crect x='14' y='2' width='2' height='14' fill='%238f74c4'/%3E%3Crect x='4' y='4' width='10' height='2' fill='%23140e1a'/%3E%3Crect x='4' y='12' width='10' height='2' fill='%23140e1a'/%3E%3Crect x='4' y='4' width='2' height='10' fill='%23140e1a'/%3E%3Crect x='12' y='4' width='2' height='10' fill='%23140e1a'/%3E%3C/svg%3E");
@@ -16,13 +19,13 @@
   /* Día: ventanas de pergamino con canto tostado sobre fondo lila */
   --bg:#e6def0;--card:#fbf7ee;--card2:#f3ecdd;--hundido:#e6dcc4;
   --ink:#24193a;--sub:#55496b;--line:#d6cbb2;--line2:#9d8f73;
-  --red:#c2410c;--red2:#9a3412;--red-suave:#fbe3d3;--sobre-acento:#fff;--borde-ctl:#9d8f73;
-  --good:#1f7a3f;--good-suave:#dff2e4;--warn:#8f5700;--warn-suave:#fff1d6;--ambar:#c98a12;
-  --campo:#fffdf7;--sobre-on:#fff;--campo-txt:#24193a;--sombra-px:#24193a;--brasa:#c2410c;
+  --red:#a63a0a;--red2:#9a3412;--red-suave:#fbe3d3;--sobre-acento:#fff;--borde-ctl:#9d8f73;
+  --good:#186333;--good-suave:#dff2e4;--warn:#7a4a00;--warn-suave:#fff1d6;--ambar:#c98a12;
+  --campo:#fffdf7;--sobre-on:#fff;--campo-txt:#24193a;--sombra-px:#24193a;--brasa:#a63a0a;
   --brillo:none;--sombra:none;--sombra-alta:none;
   --marco:var(--marco-cla_crema);--marco-claro:var(--marco-cla_crema);--ventana-clara:#fbf7ee;--ventana-clara-txt:#24193a;
-  --display:'Tiny5',system-ui,sans-serif;
-  --texto:'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --display:'Fragua Pixel',system-ui,sans-serif;
+  --texto:'Fragua Texto',system-ui,-apple-system,'Segoe UI',sans-serif;
   --r:0px;--r-ctl:0px;
 }
 :root[data-theme=dark]{ --bg:#140e1a;--card:#3b2466;--card2:#2e1d50;--hundido:#211830;
@@ -46,11 +49,11 @@ body{background:var(--bg);font-feature-settings:normal}
 h1,h2,.pag-cab h1{font-family:var(--display);font-weight:700;letter-spacing:.01em;font-variation-settings:normal}
 
 /* ---------- Ventanas con marco de píxeles (border-image: no recorta listas desplegables ni el foco) */
-.lista,.editor,.archivo,details:not(.mas-info),.tarjeta-sec,.resultado,.confirma,.aviso-sprites,.vacio-partida,.inicio,.hack-cab,
-.juegos li,.movs,.dos-col .col-ficha,.ficha header.hero,.cifras div,.pkcard,.tarjeta-ent,.bienv .b-op,.teselas,.receta-ini,.avisos-ini,.aviso-act{
+.lista,.editor,.archivo,details:not(.mas-info,.solo,.nz),.tarjeta-sec,.resultado,.confirma,.aviso-sprites,.vacio-partida,.inicio,.hack-cab,
+.juegos li,table.movs,.dos-col .col-ficha,.ficha header.hero,.cifras div,.pkcard,.tarjeta-ent,.bienv .b-op,.teselas,.receta-ini,.avisos-ini,.aviso-act{
   border:6px solid transparent!important;border-image:var(--marco) 6 / 6px stretch!important;border-radius:0!important;box-shadow:none!important;background-clip:padding-box}
 .inicio{background:var(--ventana-clara)!important;color:var(--ventana-clara-txt);border-image:var(--marco-claro) 6 / 6px stretch!important;--ink:var(--ventana-clara-txt);--sub:#5d5072}
-.lista li+li,.movs td{border-top:2px solid var(--line)}
+.lista li+li,table.movs td{border-top:2px solid var(--line)}
 
 /* ---------- Campos: pergamino hundido */
 input[type=search],input[type=number],input[type=text],input:not([type]),select,textarea{border-radius:0!important;border:0!important;background-color:var(--campo)!important;color:var(--campo-txt)!important;box-shadow:inset 0 4px 0 color-mix(in srgb,var(--campo-txt) 14%,transparent)!important}
@@ -102,14 +105,66 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 *:not(.redondo){border-radius:0!important}
 .redondo{border-radius:50%!important}
 /* Dentro de la ventana clara del inicio, todo en claro */
-.inicio{--card:#ebe2cf;--card2:#e2d7bf;--hundido:#d8ccb1;--line:#cfc3a8;--line2:#9d8f73;--marco:var(--marco-claro);--red2:#9a3412;--red:#c2410c;--warn:#8f5700;--good:#1f7a3f}
-.inicio .gen-inicio{background:#e0503f!important;color:#fff!important}
-/* Sin ligaduras en ningún sitio (con Pixelify «fi» se leía «A»; se deja por si vuelve otra letra de píxeles) */
+.inicio{--card:#ebe2cf;--card2:#e2d7bf;--hundido:#d8ccb1;--line:#cfc3a8;--line2:#9d8f73;--marco:var(--marco-claro);--red2:#9a3412;--red:#c2410c;--warn:#7a4a00;--good:#186333;--good-suave:#d3ecd9;--warn-suave:#fbe6c0}
+.inicio .gen-inicio{background:#c93f2e!important;color:#fff!important}
+/* Sin ligaduras: en letras de píxeles suelen ser ilegibles */
 *{font-variant-ligatures:none!important}
 ::placeholder{color:color-mix(in srgb,var(--campo-txt) 55%,transparent)!important}
-/* Títulos a 600 (Tiny5 tiene un solo grosor: el navegador lo engrosa, y así se distinguen los títulos) */
-h1,h2,h3,.pag-cab h1,b,strong{font-weight:600}
-h1 b,h2 b{font-weight:600}
 
 /* Iconos de píxeles: tamaño entero (16 o 32) aunque otra regla diga otra cosa */
 svg.px16{width:16px!important;height:16px!important}svg.px32{width:32px!important;height:32px!important}
+
+/* ---------- v1.45: revisión pantalla a pantalla */
+/* Cualquier botón sin estilo propio (antes salían grises, los del navegador). :where = no pisa a los componentes */
+:where(button){background:var(--card2);color:var(--ink);border:2px solid var(--line2);padding:8px 14px;min-height:44px;font:700 15px var(--texto);cursor:pointer}
+button.prim,button.sec,button.guardar,button.con-ico,.reg button.guardar{border:0!important;box-shadow:0 4px 0 var(--sombra-px)!important;font-family:var(--display)!important;font-weight:400;letter-spacing:.02em;min-height:44px}
+button.sec,button.guardar,button.con-ico{background:var(--card2);color:var(--ink)}
+button.prim{background:var(--red2)!important;color:var(--sobre-on)!important}
+button.prim:active,button.sec:active,button.guardar:active,button.con-ico:active{transform:translateY(4px);box-shadow:none!important}
+button:disabled{opacity:1!important;cursor:default}
+button.prim:disabled,button.sec:disabled,button.guardar:disabled,button.con-ico:disabled{background:var(--hundido)!important;color:var(--sub)!important;box-shadow:none!important;transform:none!important}
+/* Desplegables: siempre con su flecha de píxeles y sin que el texto la pise */
+select{appearance:none!important;-webkit-appearance:none!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' viewBox='0 0 7 4' shape-rendering='crispEdges'%3E%3Cpath fill='%2324193a' d='M0 0h1v1h1v1h1v1h1v-1h1v-1h1v-1h1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1z'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important;background-size:14px 8px!important;padding-right:32px!important;text-overflow:ellipsis}
+/* Campos con icono o sprite dentro: el pergamino es la caja entera, no solo el hueco del texto */
+.elegir,label.campo:has(>svg),.campo-obj,.ob{background:var(--campo)!important;color:var(--campo-txt)!important;border:0!important;box-shadow:inset 0 4px 0 color-mix(in srgb,var(--campo-txt) 14%,transparent)!important;--ink:var(--campo-txt);--sub:#5d5072;--line2:#9d8f73}
+.elegir input,label.campo:has(>svg) input,.campo-obj input,.ob input,.paso input{background:none!important;box-shadow:none!important;outline:none!important;color:var(--campo-txt)!important}
+.elegir:focus-within,label.campo:has(>svg):focus-within,.campo-obj:focus-within,.ob:focus-within{outline:3px solid var(--brasa);outline-offset:1px}
+.elegir .opciones{--ink:#24193a;background:#fbf7ee;border:4px solid #9d8f73;color:#24193a}
+.paso input{color:var(--ink)!important}
+/* Casillas y opciones cuadradas de verdad, a juego en claro y oscuro */
+input[type=checkbox],input[type=radio]{appearance:none;-webkit-appearance:none;width:22px!important;height:22px!important;min-height:0!important;padding:0!important;flex:none;border:0!important;background-color:var(--campo)!important;box-shadow:0 0 0 2px var(--line2),inset 0 3px 0 rgba(36,25,58,.16);cursor:pointer;margin:2px}
+input[type=checkbox]:checked{background:var(--red2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%2324193a' d='M8 2h2v2h-1v1h-1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-2h1v1h1v1h1v1h1v-1h1v-1h1v-1h1z'/%3E%3C/svg%3E") center/18px 18px no-repeat}
+input[type=checkbox]:checked{background-color:#ffb067!important}
+input[type=radio]:checked{background:var(--campo);box-shadow:0 0 0 2px var(--red2),inset 0 0 0 5px var(--campo),inset 0 0 0 20px var(--red2)}
+:root input[type=radio]:checked{background:linear-gradient(var(--red2),var(--red2)) center/10px 10px no-repeat,var(--campo);box-shadow:0 0 0 2px var(--red2)}
+input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:3px solid var(--brasa);outline-offset:3px}
+input:disabled{opacity:.5}
+/* Categorías de movimiento con contraste en los dos temas */
+.cat-fisico{background:#b8381f;color:#fff}.cat-especial{background:#3558c4;color:#fff}.cat-estado{background:#5c5470;color:#fff}
+/* Nada por debajo de 12 px */
+.juego-btn small,.tabs button{font-size:13px}.tipo.peque{font-size:12.5px!important}.mod,.tag-cambio,.cat{font-size:12px}.matriz th.vert,.matriz th.fila,.matriz .esq{font-size:12px}
+.movs .enlace{padding:9px 0;margin:-9px 0;min-height:40px;display:inline-flex;align-items:center}
+.evo .enlace,.formas .enlace{min-height:40px;display:inline-flex;align-items:center}
+
+/* v1.45: remates de la revisión */
+.enlace small{margin-left:6px;font-size:12.5px}
+h3 small{font-size:13px}
+/* un botón secundario dentro de una tarjeta lleva borde: si no, se funde con ella */
+button.sec,button.con-ico,.acciones button:not(.prim){outline:2px solid var(--line2);outline-offset:-2px}
+button.sec:focus-visible,button.con-ico:focus-visible,.acciones button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.caja-fallo{background:var(--card);border:3px solid var(--red);padding:20px;margin:16px 0}
+.caja-fallo h1{font:400 24px var(--display);margin:0 0 8px}
+.chips-juego button.on{background:var(--red)!important;color:var(--sobre-on)!important}
+.acc-c{margin-bottom:14px}
+.ej,.matriz th.vert,.mod,.tag-cambio,.cat,.juego-btn small{font-size:12px}
+.girar{animation:girar-g 1s steps(4) infinite}
+@media(prefers-reduced-motion:reduce){.girar{animation:none}}
+/* desplegables: misma flecha de píxeles en todos */
+details:not(.mas-info,.solo)>summary{list-style:none;position:relative;padding-right:44px!important;min-height:48px;box-sizing:border-box}
+details:not(.mas-info,.solo)>summary::-webkit-details-marker{display:none}
+details:not(.mas-info,.solo)>summary::after{content:'';position:absolute;right:14px;top:calc(50% - 4px);width:14px;height:8px;background:currentColor;clip-path:polygon(0 0,28% 0,28% 28%,43% 28%,43% 56%,57% 56%,57% 28%,72% 28%,72% 0,100% 0,100% 30%,86% 30%,86% 58%,72% 58%,72% 86%,58% 86%,58% 100%,42% 100%,42% 86%,28% 86%,28% 58%,14% 58%,14% 30%,0 30%)}
+details:not(.mas-info,.solo)[open]>summary::after{transform:scaleY(-1)}
+/* números: sin las flechas del navegador (se veían oscuras y tapaban la cifra) */
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
+.ayuda button:disabled{background:none!important;border-color:transparent!important;color:var(--good)!important;font-weight:700}

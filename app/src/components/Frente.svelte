@@ -89,7 +89,7 @@
     <li>
       <button class="fila-btn" aria-expanded={abierto === x.id} onclick={() => abrir(x)}>
         <span><b>{nomEsp.get(x.especie) ?? x.especie}</b> <small>{titulo(x)}{x.objeto ? ` · ${nomObj.get(x.objeto) ?? x.objeto}` : ''} · {NAT[x.naturaleza] ?? x.naturaleza}</small></span>
-        <small class="movs">{resumenMovs(x)}</small>
+        <small class="lin-movs">{resumenMovs(x)}</small>
         {#if cambiado(x)}<small class="cambiado">antes {nomEsp.get(b.especie) ?? b.especie}: {resumenMovs(b)}</small>{/if}
       </button>
       {#if abierto === x.id && f}
@@ -124,7 +124,7 @@
   .reg li { border-bottom: 1px solid var(--line); }
   .fila-btn { all: unset; box-sizing: border-box; width: 100%; padding: 10px 0; display: grid; gap: 3px; cursor: pointer; }
   .fila-btn:focus-visible { outline: 2px solid var(--ink); }
-  .movs { color: var(--sub); }
+  .lin-movs { color: var(--sub); }
   .form { display: grid; gap: 8px; padding: 4px 0 12px; }
   .form label { display: grid; gap: 3px; font-size: 13px; color: var(--sub); }
   .movs4 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

@@ -7,18 +7,12 @@
 // (elección de inicial y del Dojo) se escriben de nuevo en espacio libre si cambia la especie.
 // Las posiciones se guardan en una tabla («FRGL3») para poder volver a editarlos en un hack sobre otro.
 
+import { buscarTodas } from './buscar.js';
 const _ = null;
 const PTR = 0x08000000;
 const MARCA = [0x46, 0x52, 0x47, 0x4c, 0x33]; // FRGL3
 
-function todos(d, p, desde = 0, hasta = d.length) {
-  const r = [];
-  fuera: for (let i = desde; i <= hasta - p.length; i++) {
-    for (let j = 0; j < p.length; j++) if (p[j] != null && d[i + j] !== p[j]) continue fuera;
-    r.push(i);
-  }
-  return r;
-}
+const todos = buscarTodas; // v1.45: búsqueda rápida
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const u32 = (d, o) => (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0;
 const lo = v => v & 255, hi = v => v >> 8;

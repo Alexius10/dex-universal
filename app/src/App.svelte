@@ -1,4 +1,8 @@
 <script>
+  import Avisos from './components/Avisos.svelte'; // v1.45
+  import { contexto, textoInforme, fallo } from './lib/informe.js';
+  import { avisar, ui, cerrarDialogo } from './lib/dialogo.svelte.js';
+  import { alCambiarEnOtraPestana, hayAlmacen } from './lib/datos.js';
   import Icono from './components/Icono.svelte';
   import { cargarSprites, borrarSprites, sprites } from './lib/sprites.svelte.js';
   import { juegoSprites } from './lib/sprites-web.js';
@@ -58,7 +62,10 @@
   let fPoke = $state({ texto: '', tipo: '', formas: true, mod: false }), fMov = $state({ texto: '', tipo: '', cat: '' }), selTipos = $state(['', '']);
 
   const leerHash = () => { let h = location.hash.slice(1); if (h === 'paquetes') h = 'juegos'; if (h === 'datos') h = 'movimientos'; if (VALIDAS.includes(h)) { vista = h; pila = []; if (h === 'movimientos' || h === 'tipos') ultimaDatos = h; } };
-  function irVista(v) { if (v === 'datos') v = ultimaDatos; if (v === 'movimientos' || v === 'tipos') ultimaDatos = v; vista = v; pila = []; try { history.replaceState(null, '', '#' + v); } catch { location.hash = v; } scrollTo(0, 0); }
+  // v1.45: cada pestaña se apila en el historial: «atrás» vuelve a la anterior en vez de salir de la app
+  function irVista(v) {
+    if (v === 'hack' && vista === 'hack' && history.state?.sec) { history.back(); return; } // la pestaña Hack, desde una sección, vuelve al inicio del hack
+    if (v === 'datos') v = ultimaDatos; if (v === 'movimientos' || v === 'tipos') ultimaDatos = v; const otra = v !== vista; vista = v; pila = []; try { history[otra ? 'pushState' : 'replaceState'](null, '', '#' + v); } catch { location.hash = v; } scrollTo(0, 0); }
   // Las fichas abiertas se apilan también en el historial: el botón «atrás» del móvil vuelve a la anterior
   function apilar(x) { pila = [...pila, x]; try { history.pushState({ ficha: pila.length }, ''); } catch { /* sin historial */ } scrollTo(0, 0); }
   function abrir(tipo, id) {
@@ -68,7 +75,11 @@
     apilar({ tipo, id });
   }
   function volver() { if (history.state?.ficha) history.back(); else pila = pila.slice(0, -1); }
-  function alVolverAtras() { if (pila.length) pila = pila.slice(0, -1); }
+  function alVolverAtras() {
+    if (ui.dialogo) cerrarDialogo(false);
+    if (pila.length) pila = pila.slice(0, -1);
+    else if (history.state?.ficha) history.back(); // ficha que ya no está abierta: se salta
+  }
 
   async function elegir(id) {
     cargando = true; error = '';
@@ -445,12 +456,25 @@
     try {
       indice = await (await fetch('paquetes/indice.json')).json();
       try { mapa = await (await fetch('mapas/gen5.json')).json(); } catch { mapa = null; }
+      ui.sinGuardar = !(await hayAlmacen());
       importados = await listarImportados();
       let ini = 'escarlata-purpura';
       try { ini = localStorage.getItem('dex-paquete') || ini; } catch {}
       if (![...indice.map(i => i.id), ...importados.map(p => p.manifiesto.id)].includes(ini)) ini = indice[0].id;
       await elegir(ini);
     } catch (e) { error = 'No se pudieron cargar los paquetes: ' + e.message; cargando = false; }
+  });
+  // v1.45: el mismo hack cambiado en otra pestaña: se vuelve a cargar aquí para no pisar esos cambios
+  alCambiarEnOtraPestana(async ({ id, borrado }) => {
+    importados = await listarImportados(); olvidarCrudo(id);
+    const afecta = id === actual || importados.find(x => x.manifiesto.id === actual)?.manifiesto.extiende === id;
+    if (borrado && id === actual) { await elegir(indice[0].id); avisar('Este hack se ha borrado en otra pestaña'); }
+    else if (afecta) { await elegir(actual); avisar('Este hack ha cambiado en otra pestaña: ya ves lo último'); }
+  });
+  $effect(() => {
+    const m = ix?.p.manifiesto; if (!m) return;
+    contexto.juego = `${m.juego_base ?? m.id}${m.codigo_juego ? ` (${m.codigo_juego})` : ''}`;
+    contexto.crc = m.lectura?.crc32 != null ? (m.lectura.crc32 >>> 0).toString(16).padStart(8, '0') : '';
   });
   const detalle = $derived(pila.at(-1));
   const enDosColumnas = $derived(pantalla.ancha && !!detalle && ((vista === 'pokedex' && detalle.tipo === 'especie') || (vista === 'movimientos' && detalle.tipo === 'movimiento')));
@@ -461,7 +485,7 @@
     if (tema === 'auto') delete r.dataset.theme; else r.dataset.theme = tema === 'oscuro' ? 'dark' : 'light';
     try { localStorage.setItem('dex-tema', tema); } catch { /* sin almacenamiento */ }
     const oscuro = tema === 'oscuro' || (tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', oscuro ? '#1b1719' : '#f4f0ec');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', oscuro ? '#140e1a' : '#e6def0');
   });
   // ---- Cabecera con borde al desplazarse e indicador de la pestaña activa
   let desplazado = $state(false), navEl = $state(null), ind = $state({ x: 0, w: 0, ok: false });
@@ -499,7 +523,9 @@
 </nav>
 
 <main>
+  <svelte:boundary onerror={fallo}>
   {#if error}<p class="error">{error}</p>{/if}
+  {#if ui.sinGuardar && vista === 'hack' && !detalle}<p class="nota aviso">Este navegador no deja guardar datos (suele pasar en modo privado). Puedes crear el hack y generar la ROM, pero al cerrar se pierde: abre Fragua en una ventana normal o exporta el hack desde Cambios.</p>{/if}
   {#if baseSprites && !cargando}<AvisoSprites base={baseSprites} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} />{/if}
   {#if cargando}<p class="cargando-blq" role="status"><span class="girar" aria-hidden="true"></span>Cargando {nombreActual.replace(/^Pokémon:? /, '') || 'datos'}…</p>{/if}
   {#if (!detalle || enDosColumnas) && CABECERAS[vista] && !(vista === 'partida' && sav)}
@@ -552,5 +578,10 @@
   {#if vista === 'juegos' && !detalle && indice.length}
     <Paquetes {indice} {importados} {actual} {validacion} {elegir} {importar} {borrar} {crearHack} hijoActivo={edHijo} restaurarEliminado={(s, id) => aplicar(restaurarEliminado(edHijo, s, id))} {nombreBase} {mensaje} />
   {/if}
+  {#snippet failed(e, reintentar)}
+    <div class="caja-fallo"><h1>Esta pantalla ha fallado</h1><p>Tus cambios guardados siguen a salvo. Vuelve a intentarlo o cambia de sección con el menú.</p><button class="prim" onclick={reintentar}>Volver a intentarlo</button></div>
+  {/snippet}
+  </svelte:boundary>
 </main>
 <Dialogos />
+<Avisos />

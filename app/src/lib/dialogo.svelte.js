@@ -1,5 +1,5 @@
 // Diálogos y avisos propios (v0.71): sustituyen a confirm() del navegador
-export const ui = $state({ dialogo: null, aviso: null });
+export const ui = $state({ dialogo: null, aviso: null, fallo: null, nueva: false, sinGuardar: false, instalar: null });
 let temporizador = null;
 
 // confirmar({ titulo, texto, si, no, peligro }) → Promise<boolean>

@@ -37,7 +37,7 @@
 </script>
 
 <div class="buscador">
-  <label class="campo"><Icono n="buscar" tam={18} /><input type="search" bind:value={q} placeholder="Buscar en el hack: Pokémon, movimiento, objeto, entrenador, ruta…" aria-label="Buscar en el hack" /></label>
+  <label class="campo"><Icono n="buscar" tam={18} /><input type="search" bind:value={q} placeholder="Busca un Pokémon, objeto, ruta…" aria-label="Buscar en el hack" /></label>
   {#if res}
     <div class="res">
       {#each res.esp as { e, zonas, equipos, regalo } (e.id)}

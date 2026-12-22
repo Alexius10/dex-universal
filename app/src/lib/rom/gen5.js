@@ -2,6 +2,7 @@
 // 4.ª: HeartGold/SoulSilver. 5.ª: Negro/Blanco, Negro 2/Blanco 2.
 // Identifica especies, movimientos, habilidades, objetos y tipos por su NOMBRE (no solo por su posición),
 // para que sirva también con hacks que añaden contenido o lo reordenan.
+import { noAdmitido } from './comprobar.js';
 import { calcularHitos, capsDeRom } from '../nivelmax.js';
 import { leerRegalos3 } from './regalos3.js';
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
@@ -256,7 +257,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     // Game Boy / Game Boy Color (1.ª y 2.ª gen): lector propio
     const datos = await leer(0, 0x400000);
     const g = abrirGB(datos);
-    if (!g) throw new Error('Esta ROM de Game Boy no es de un juego Pokémon admitido (Rojo/Azul/Amarillo, Oro/Plata/Cristal).');
+    if (!g) throw noAdmitido(String.fromCharCode(...cab.slice(0x134, 0x143)));
     const fg = familiaGB(g);
     const r = leerGB(g, datos, { mapa: await mapa(g.gen), nombres, oficial: await cargarOficial(fg.oficial), id: id ?? `rom-${fg.fam}`, nombre: nombre ?? `ROM ${g.titulo}` });
     let sprites = null;
@@ -272,7 +273,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     rom = await abrirNDS(leer);
     fam = detectarFamilia(rom.titulo, rom.codigo);
   }
-  if (!fam) throw new Error(`Esta ROM ("${rom.titulo}", ${rom.codigo}) no es de un juego base admitido. Por ahora: Rojo Fuego/Verde Hoja, Rubí/Zafiro, Esmeralda, Platino, HeartGold/SoulSilver, Negro/Blanco y Negro 2/Blanco 2.`);
+  if (!fam) throw noAdmitido(rom.titulo);
   const F = FAMILIAS[fam];
   if (typeof mapa === 'function') mapa = await mapa(F.gen);
   const oficial = await cargarOficial(F.oficial);

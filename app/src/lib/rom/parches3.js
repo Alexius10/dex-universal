@@ -1,3 +1,4 @@
+import { buscarTodas } from './buscar.js';
 // v1.14: mejoras del juego en Rojo Fuego / Verde Hoja (regla hijo.reglas.parches_gba): tickets de evento; v1.15: texto
 // rápido, MT reutilizables y obediencia total.
 import { leerMochila3, escribirMochila3 } from './mochila3.js';
@@ -24,12 +25,7 @@ export const juegoDeTabla = (d, T) => (T > 0 && d[T + 0x105 * 44 + 26] === 5 ? (
 
 // ---- Parches pequeños (v1.15), localizados por patrón; cada uno devuelve [offset, bytes] por sitio o null
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
-function buscar(d, patron, desde = 0, hasta = Math.min(d.length, 0x800000)) {
-  // patron: array de bytes o null (comodín)
-  const r = [];
-  for (let i = desde; i < hasta - patron.length; i++) { let ok = true; for (let k = 0; k < patron.length; k++) if (patron[k] !== null && d[i + k] !== patron[k]) { ok = false; break; } if (ok) r.push(i); }
-  return r;
-}
+const buscar = (d, patron, desde = 0, hasta = Math.min(d.length, 0x800000)) => buscarTodas(d, patron, desde, hasta - 1); // v1.45: búsqueda rápida
 // Texto rápido: SetDefaultOptions pone la velocidad de texto (bits 0-2 del byte 0x14 de SaveBlock2) a 1 (media) → 2 (rápida)
 const P_TEXTO = [0x11, 0x7d, 0x08, 0x20, 0x40, 0x42, 0x08, 0x40, null, 0x21, 0x08, 0x43, 0x10, 0x75];
 // v1.37: Rubí/Zafiro: movs r0,#1; strb r0,[r2,#0x14] (el byte entero, velocidad media y marco 0); ldrb r1,[r2,#0x15]; subs r0,#3

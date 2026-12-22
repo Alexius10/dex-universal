@@ -152,7 +152,7 @@
   .modos button { display: grid; gap: 4px; text-align: left; padding: 12px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--line); color: var(--ink); cursor: pointer; font: inherit; }
   .modos button small { color: var(--sub); font-size: 12.5px; line-height: 1.35; font-weight: 400; }
   .modos button.on { border-color: var(--red); background: var(--hundido); box-shadow: inset 0 0 0 1px var(--red); }
-  .op { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--borde); }
+  .op { display: flex; gap: 12px; align-items: flex-start; padding: 12px; margin: 0 0 8px; background: var(--card); border: 1px solid var(--line); cursor: pointer; }
   .op span { display: grid; gap: 2px; }
-  .op small { color: var(--texto-2); }
+  .op small { color: var(--sub); font-size: 13px; line-height: 1.4; }
 </style>

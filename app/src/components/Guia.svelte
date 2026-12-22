@@ -129,7 +129,7 @@
             <div class="m-txt">
               <b>{j.variantes && k === j.equipo.length - 1 ? j.variantes.map(v => nEsp(v.especie)).join(' / ') : nEsp(m.especie)}</b>
               <small>nv. {m.nivel}{j.objetos && m.objeto ? ` · ${nObj(m.objeto)}` : ''}</small>
-              {#if j.movs && (m.movimientos ?? []).some(Boolean)}<small class="movs">{m.movimientos.filter(Boolean).map(nMov).join(', ')}</small>{/if}
+              {#if j.movs && (m.movimientos ?? []).some(Boolean)}<small class="lin-movs">{m.movimientos.filter(Boolean).map(nMov).join(', ')}</small>{/if}
             </div>
           </li>
         {/each}
@@ -187,7 +187,7 @@
   .equipo li { display: flex; gap: 8px; align-items: center; min-height: 44px; }
   .m-txt { display: grid; min-width: 0; }
   .m-txt small { color: var(--sub); font-size: 12.5px; }
-  .m-txt .movs { font-size: 12px; }
+  .m-txt .lin-movs { font-size: 12px; }
   .lugar { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
   .lugar ul { margin: 6px 0 0; padding-left: 18px; columns: 2 180px; }
   .lugar li { font-size: 14px; line-height: 1.6; break-inside: avoid; }

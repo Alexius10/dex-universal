@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       manifest: {
         name: 'Fragua · Hacks y partidas de Pokémon', short_name: 'Fragua', lang: 'es',
-        description: 'Crea hacks de los juegos de Pokémon y edita tus partidas',
-        theme_color: '#1b1719', background_color: '#1b1719', display: 'standalone',
+        description: 'Crea tu propio hack de tus juegos de Pokémon en el móvil o el ordenador, sin instalar nada.', categories: ['games', 'utilities'],
+        id: './', theme_color: '#140e1a', background_color: '#140e1a', display: 'standalone',
         start_url: './', scope: './',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -21,13 +21,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png}', 'paquetes/indice.json'],
+        skipWaiting: true, clientsClaim: true,
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'paquetes/indice.json'], globIgnores: ['compartir.png'],
         runtimeCaching: [
           // Sprites por defecto (PokeAPI): se guardan al verlos para usarlos sin conexión
           { urlPattern: /^https:\/\/raw\.githubusercontent\.com\/PokeAPI\/sprites\//, handler: 'CacheFirst', options: { cacheName: 'sprites-web', expiration: { maxEntries: 6000, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [200] } } },
           { urlPattern: /mapas\/.*\.json$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'mapas', expiration: { maxEntries: 20 } } },
           { urlPattern: /paquetes\/.*\.json$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'paquetes', expiration: { maxEntries: 60 } } },
-          { urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//, handler: 'CacheFirst', options: { cacheName: 'fuentes' } },
         ],
       },
     }),

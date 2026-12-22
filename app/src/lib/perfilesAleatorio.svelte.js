@@ -3,7 +3,7 @@
 const CLAVE = 'fragua-perfiles-aleatorio';
 const CAMPOS = ['salv', 'modoSalv', 'todos', 'ent', 'libre', 'reg', 'modoIni', 'enc', 'mts', 'tut', 'hab', 'habFijas', 'objs', 'movs', 'mo'];
 function leer() { try { const v = JSON.parse(localStorage.getItem(CLAVE) ?? '[]'); return Array.isArray(v) ? v.filter(x => x?.id && x?.nombre && x?.cfg) : []; } catch { return []; } }
-export const configsAzar = $state({ lista: typeof localStorage === 'undefined' ? [] : leer() });
+export const configsAzar = $state({ lista: leer() });
 const escribir = () => { try { localStorage.setItem(CLAVE, JSON.stringify(configsAzar.lista)); } catch { /* sin almacenamiento */ } };
 const limpiar = cfg => Object.fromEntries(CAMPOS.filter(k => cfg[k] !== undefined).map(k => [k, structuredClone(cfg[k])]));
 /** Mismo nombre = se sustituye */

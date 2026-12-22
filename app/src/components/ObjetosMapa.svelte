@@ -164,7 +164,7 @@
   .filas, .tiendas { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
   .filas li { display: grid; grid-template-columns: 1fr minmax(130px, 45%); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
   .lug { font-size: 14px; }
-  .lug small { color: var(--sub); }
+  .lug small { color: var(--sub); margin-left: 6px; font-size: 13px; }
   .tiendas li { padding: 8px 0; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border: 1px solid var(--line2); border-radius: 99px; font-size: 13.5px; background: var(--card); }
