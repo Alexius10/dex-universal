@@ -16,6 +16,8 @@
 // - Nombres: cabeceras de mapa (9 bytes; el lugar en el byte 5 y el grupo de pesca en el 8) y tabla de lugares
 //   (x, y, puntero al nombre).
 
+import { esOroPlata } from './familia2.js';
+
 const BANCO = 0x4000;
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const P_HIERBA = [30, 30, 20, 10, 5, 4, 1], P_AGUA = [60, 30, 10];
@@ -96,13 +98,22 @@ export function localizar2(d) {
   // Cabezazo y Golpe Roca: 8 punteros crecientes (o iguales) a listas válidas; el último es Golpe Roca
   let arboles = null;
   const listaArbol = q => { const r = []; while (d[q] !== 0xff) { if (!(d[q] >= 1 && d[q] <= 100 && d[q + 1] >= 1 && d[q + 1] <= 251 && d[q + 2] >= 1 && d[q + 2] <= 100) || r.length > 8) return null; r.push(q); q += 3; } return { entradas: r, fin: q + 1 }; };
-  for (let t = 0; t + 16 < d.length && !arboles; t++) {
+  // Oro y Plata: 6 conjuntos (ninguno, bosque, cañón, rocas, sin uso, ciudad); Golpe Roca es el 4.º. El 1.º, el
+  // 5.º y el 6.º apuntan a la misma lista y el código del juego los descarta: en esos mapas no sale nada de los árboles.
+  if (esOroPlata(d)) for (let t = 0; t + 12 < d.length && !arboles; t++) {
+    const w = [...Array(6)].map((_, i) => u16(d, t + 2 * i));
+    if (!w.every(x => x >= 0x4000 && x < 0x8000) || w[0] !== w[4] || w[0] !== w[5] || !(w[0] < w[1] && w[1] < w[2] && w[2] < w[3])) continue;
+    const B = Math.floor(t / BANCO) * BANCO;
+    if (B + w[0] - 0x4000 !== t + 12) continue;
+    if (w.every(x => (listaArbol(B + x - 0x4000)?.entradas.length ?? 0) >= 2)) arboles = { t, B, w, roca: 3, sinUso: [0, 4, 5] };
+  }
+  else for (let t = 0; t + 16 < d.length && !arboles; t++) {
     const w = [...Array(8)].map((_, i) => u16(d, t + 2 * i));
     if (!w.every(x => x >= 0x4000 && x < 0x8000) || !w.every((x, i) => !i || x >= w[i - 1]) || w[0] === w[7]) continue;
     const B = Math.floor(t / BANCO) * BANCO;
     let ok = true;
     for (let i = 1; i < 8 && ok; i++) { const a = listaArbol(B + w[i] - 0x4000); ok = !!a && a.entradas.length >= 2; }
-    if (ok) arboles = { t, B, w };
+    if (ok) arboles = { t, B, w, roca: 7, sinUso: [] };
   }
   // Mapas con árboles y rocas: (grupo, mapa, conjunto) terminadas en 0xFF, antes de la tabla de conjuntos
   let mapasArbol = [], mapasRoca = [];
@@ -232,9 +243,10 @@ export function leerSalvajes2(d, { texto, especie, propio }) {
   if (L.arboles) {
     const { w, B } = L.arboles;
     const vistos = new Map();
-    for (let s = 0; s < 8; s++) {
+    for (let s = 0; s < w.length; s++) {
+      if (L.arboles.sinUso.includes(s)) continue;
       if (vistos.has(w[s])) { vistos.get(w[s]).sets.push(s); continue; }
-      const roca = s === 7, metodos = [];
+      const roca = s === L.arboles.roca, metodos = [];
       let q = B + w[s] - 0x4000;
       for (const [cl, nm] of roca ? [['golpe_roca', 'Golpe Roca']] : [['cabezazo', 'Cabezazo (frecuente)'], ['cabezazo_raro', 'Cabezazo (raro)']]) {
         const l = L.listaArbol(q);
@@ -270,7 +282,7 @@ export function escribirSalvajes2(d, poner, zonasBase, zonasEd, indice) {
   const ok = (r, z, m) => {
     if (!r.especie) throw new Error(`${m.nombre}: todas las ranuras necesitan un Pokémon`);
     const n = indice(r.especie);
-    if (!(n >= 1 && n <= 251)) throw new Error(`${m.nombre}: «${r.especie}» no existe en Cristal`);
+    if (!(n >= 1 && n <= 251)) throw new Error(`${m.nombre}: «${r.especie}» no existe en este juego`);
     if (!(r.nivel_min >= 1 && r.nivel_min <= 100) || r.nivel_min !== r.nivel_max) throw new Error(`${m.nombre}: cada ranura tiene un solo nivel, entre 1 y 100`);
     return n;
   };

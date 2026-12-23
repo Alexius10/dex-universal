@@ -1,3 +1,4 @@
+import { esGen2 } from './rom/familia2.js';
 import { categoriaEfectiva, rolEspecie } from './aleatorioMovs.js';
 // Dificultad automática para los entrenadores de un hack (decisiones del usuario, 03-12-2026):
 // - Niveles: se suben un porcentaje elegible (redondeo al entero más cercano, máximo 100).
@@ -165,7 +166,7 @@ export function mejoresMovimientos(e, nivel, movs, propios = [], { rnd = null, e
 // la subida de nivel: con 4 Pokémon contra un inicial de nivel 5 era casi imposible. Cristal y Rojo Fuego/Verde Hoja.
 export const PRIMER_RIVAL = new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3', 'entrenador-326', 'entrenador-327', 'entrenador-328']);
 // v1.30: por juego (los números de entrenador se repiten entre Rojo Fuego y Esmeralda). Esmeralda: Bruno y Aura en la Ruta 103
-const PRIMER_RIVAL_JUEGO = { cristal: new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), frlg: new Set(['entrenador-326', 'entrenador-327', 'entrenador-328']), e: new Set([520, 523, 526, 529, 532, 535, 853, 854].map(n => `entrenador-${n}`)), rs: new Set([520, 523, 526, 529, 532, 535].map(n => `entrenador-${n}`)) };
+const PRIMER_RIVAL_JUEGO = { 'oro-plata': new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), cristal: new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), frlg: new Set(['entrenador-326', 'entrenador-327', 'entrenador-328']), e: new Set([520, 523, 526, 529, 532, 535, 853, 854].map(n => `entrenador-${n}`)), rs: new Set([520, 523, 526, 529, 532, 535].map(n => `entrenador-${n}`)) };
 export const esPrimerRival = (id, juego) => !!PRIMER_RIVAL_JUEGO[juego]?.has(id);
 export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true, semilla = 1, libre = false }) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
@@ -182,7 +183,7 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     return id;
   };
   // Candidatos para el Pokémon extra: especies del juego no legendarias, por tipo
-  let candidatos = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && e.aprendizaje?.nivel?.length && !(e.id === 'unown' && p.manifiesto?.juego_base === 'cristal'));
+  let candidatos = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && e.aprendizaje?.nivel?.length && !(e.id === 'unown' && esGen2(p.manifiesto?.juego_base)));
   // v0.80: en 3.ª gen (Rojo Fuego/Esmeralda) solo Pokémon que aparecen en el juego (salvajes o en equipos) y sus
   // evoluciones; si no, los jefes de Kanto acababan con Pokémon de Hoenn que no se pueden conseguir. Cristal no cambia.
   if (base.some(t => t.jefe !== undefined) && (p.zonas ?? []).length) {
@@ -268,7 +269,7 @@ function iaCuras3(t, jefes, juego) {
 export const TRAMOS = ['Hasta la 3.ª medalla', 'De la 4.ª a la 8.ª medalla', 'Alto Mando, Kanto y Rojo'];
 /** Tramo de un jefe (0-2) o null: Cristal por su clase; 3.ª gen por la marca del lector */
 export const tramoJefe = t => (t.jefe !== undefined ? t.jefe?.tramo ?? null : tramoCristal(t));
-export const tramosDe = juego => (juego === 'cristal' ? TRAMOS : TRAMOS_KANTO);
+export const tramosDe = juego => (esGen2(juego) ? TRAMOS : TRAMOS_KANTO);
 export const TRAMOS_KANTO = ['Hasta la 3.ª medalla', 'De la 4.ª a la 8.ª medalla', 'Alto Mando y Campeón'];
 export function tramoCristal(t) {
   const c = t.crudo?.clase, n = t.crudo?.n;

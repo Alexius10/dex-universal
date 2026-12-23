@@ -6,6 +6,8 @@
 import { leerSalvajes2, escribirSalvajes2, localizar2, nombresLugares } from './salvajes2.js';
 import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js';
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
+import { esGen2 } from './familia2.js';
+import { trasladarEvo2 } from './evoluciones2.js';
 import { leerEncuentros2, localizarEncuentros2, escribirEncuentros2 } from './encuentros2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
 import { localizarCategorias2, leerCategorias2, escribirCategorias2 } from './categorias2.js';
@@ -137,7 +139,9 @@ export function abrirGB(d) {
     // v0.96: si se cambió qué enseñan las MT, por las MO que van detrás (Corte, Vuelo, Surf, Fuerza, Destello, Torbellino, Cascada)
     if (o.mt == null || o.mt < 0) { const h = buscar(d, [15, 19, 57, 70, 148, 250, 127]); if (h != null && h >= 50) o.mt = h - 50; }
     // Movimientos huevo de Bulbasaur (Pantalla de Luz, Cabezazo, Velo Sagrado, Viento Cortante, Danza Pétalo)
-    const h = buscar(d, [113, 130, 219, 13, 80, 0xff]);
+    // v1.49: en Oro y Plata, además, Encanto
+    let h = buscar(d, [113, 130, 219, 13, 80, 0xff]);
+    if (h < 0) h = buscar(d, [113, 130, 219, 204, 13, 80, 0xff]);
     o.huevo = -1;
     if (h >= 0) { const p = (h % BANCO) + 0x4000, b = Math.floor(h / BANCO); const k = buscar(d.subarray(b * BANCO, (b + 1) * BANCO), [p & 255, p >> 8]); if (k >= 0) o.huevo = b * BANCO + k; }
   }
@@ -243,7 +247,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   const reglas = structuredClone(oficial.reglas);
   const divEsp = familiaGB(g).fam === 'cristal' ? leerCategorias2(d) : null;
   // Límite de nivel y Caramelo Raro infinito ya puestos por Fragua (v0.51): se leen como topes fijados a mano
-  if (familiaGB(g).fam === 'cristal') {
+  if (esGen2(familiaGB(g).fam)) {
     const jf = leerJefes2(d);
     if (jf) { reglas.jefes_cristal = jf; avisos.push(`Esta ROM ya lleva ${[jf.ia && 'la IA mejorada de los jefes', jf.curas && 'más curas para los jefes'].filter(Boolean).join(' y ')}.`); }
     const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d), cor = leerCorrer2(d), mt = leerMT2(d), tx = leerTexto2(d), ob = leerObediencia2(d), bt = leerBotiquin2(d), mo = leerMO2(d);
@@ -262,7 +266,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
     avisos.push('Esta ROM ya lleva la división física/especial: la categoría de cada movimiento se lee de su tabla.');
   }
   // ---- MT/MO (1.ª: 50 MT + 5 MO; 2.ª: 50 MT + 7 MO + 3 tutores de Cristal)
-  const nMT = 50, nMO = gen === 1 ? 5 : 7, nTut = gen === 2 ? 3 : 0;
+  const nMT = 50, nMO = gen === 1 ? 5 : 7, nTut = familiaGB(g).fam === 'cristal' ? 3 : 0; // v1.49: Oro y Plata no tienen tutor
   const listaMT = [...d.subarray(o.mt, o.mt + nMT + nMO + nTut)];
   const maquinas = listaMT.slice(0, nMT + nMO).map((m, i) => (i < nMT
     ? { id: `tm${String(i + 1).padStart(2, '0')}`, nombre: `MT${String(i + 1).padStart(2, '0')}`, movimiento: idMov(m), bit: i }
@@ -329,7 +333,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   const objetos = [];
   // En Cristal: precio y bolsillo de cada objeto, y un id propio para los que no están en el mapa interno
   // (cartas y algunos objetos sin equivalente oficial), para poder usarlos en tiendas y en el suelo
-  const cristal = familiaGB(g).fam === 'cristal';
+  const cristal = esGen2(familiaGB(g).fam); // v1.49: también Oro y Plata
   const attrs = cristal ? atributosObjetos2(d) : null;
   const objExtra = {};
   const idObjX = k => idObj(k) ?? (cristal && nombresObj[k - 1] && nombresObj[k - 1] !== '?????' ? (objExtra[k] = `objeto-cristal-${k}`) : null);
@@ -338,7 +342,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   avisos.push(`${gen}.ª generación: la tabla de tipos, los efectos y las descripciones se toman del juego oficial.`);
   // Pokémon salvajes (por ahora, solo Cristal: es el único comprobado). En los nombres de lugar, 0x1F es un salto de línea.
   let zonas = [];
-  if (familiaGB(g).fam === 'cristal') {
+  if (cristal) {
     const carL = new Map(car); carL.set(0x1f, ' ');
     try { const s = leerSalvajes2(d, { texto: (dd, q, m) => texto(dd, q, carL, m), especie: idEsp, propio }); zonas = s.zonas; avisos.push(...s.avisos); }
     catch (e) { avisos.push(`No se pudieron leer los Pokémon salvajes: ${e.message}`); }
@@ -363,7 +367,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   if (cristal) { try { encuentros = leerEncuentros2(d, { especie: idEsp }, b => texto(b, 0, car, 11), nomBytes); } catch (e) { avisos.push(`No se pudieron leer los encuentros fijos: ${e.message}`); } }
   // Entrenadores (por ahora, solo Cristal)
   let entrenadores = [], espacioEnt = null, espacioBanco = null;
-  if (familiaGB(g).fam === 'cristal') {
+  if (cristal) {
     try { const r = leerEntrenadores2(d, { texto: (dd, q, m) => texto(dd, q, car, m), especie: idEsp, movimiento: idMov, objeto: idObjX, propio }); entrenadores = r.entrenadores; espacioEnt = r.espacio; espacioBanco = r.espacioBanco; avisos.push(...r.avisos); }
     catch (e) { avisos.push(`No se pudieron leer los entrenadores: ${e.message}`); }
   }
@@ -378,7 +382,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   }
   return {
     paquete: {
-      manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, lectura: espacioEnt ? { espacio_entrenadores: espacioEnt, espacio_entrenadores_banco: espacioBanco } : {}, notas: avisos.join(' ') },
+      manifiesto: { id, nombre, version: '0.2.0', formato: '0.6', extiende: null, autor: 'Extraído de la ROM del usuario', comparar_con: familiaGB(g).oficial, juego_base: familiaGB(g).fam, ...(gen === 2 ? { codigo_juego: g.codigo } : {}), lectura: espacioEnt ? { espacio_entrenadores: espacioEnt, espacio_entrenadores_banco: espacioBanco } : {}, notas: avisos.join(' ') },
       reglas, tipos, tabla_tipos: structuredClone(oficial.tabla_tipos ?? {}),
       especies, movimientos, habilidades: [], entrenadores, naturalezas: [], objetos, zonas, objetos_mapa, tiendas, regalos, encuentros,
       maquinas: maquinas.filter(m => m.movimiento), tutores_gb: tutores,
@@ -424,7 +428,7 @@ export function escribirGB(buffer, base, editado) {
   const bEsp = new Map(base.especies.map(e => [e.id, e])), bMov = new Map(base.movimientos.map(m => [m.id, m]));
   // v0.90: posiciones de los encuentros fijos, antes de cambiar nada (el menú del Casino se busca por el nombre actual)
   const nomBytes = sp => { const q = o.nombresEsp + (sp - 1) * 10, b = []; for (let k = 0; k < 10 && d[q + k] !== 0x50; k++) b.push(d[q + k]); return b; };
-  const locEnc = familiaGB(g).fam === 'cristal' && !igual(editado.encuentros ?? [], base.encuentros ?? []) ? localizarEncuentros2(d, nomBytes) : null;
+  const locEnc = esGen2(familiaGB(g).fam) && !igual(editado.encuentros ?? [], base.encuentros ?? []) ? localizarEncuentros2(d, nomBytes) : null;
   const ix = (m, k, que) => { const v = m.get(k); if (v == null) throw new Error(`${que} «${k}» no existe en este juego`); return v; };
   // Espacio libre por banco: el tramo final de ceros o 0xFF
   const libre = new Map(), libreIni = new Map();
@@ -451,7 +455,7 @@ export function escribirGB(buffer, base, editado) {
     }
     if (n) cambios.push(`MT: ${n} enseñan otro movimiento`);
   }
-  const reempaquetar = gen === 2 && familiaGB(g).fam === 'cristal';
+  const reempaquetar = gen === 2;
   const bloquesEvo = [], hechosEsp = new Map();
   for (const e of editado.especies) {
     const o0 = bEsp.get(e.id);
@@ -549,7 +553,14 @@ export function escribirGB(buffer, base, editado) {
       let ini = Infinity;
       for (let k = 1; k <= n; k++) { const bl = leerBloque(d, gen, o.evos, k - 1); ini = Math.min(ini, bl.ini); todos.push(pend.get(k)?.bloque ?? d.slice(bl.ini, bl.fin)); }
       const total = todos.reduce((t, b) => t + b.length, 0), fin = (banco + 1) * BANCO;
-      if (ini < banco * BANCO || ini + total > fin) {
+      const op = familiaGB(g).fam === 'oro-plata', aparte = op && Math.floor(o.movs / BANCO) !== banco;
+      let error = null;
+      if (op && (aparte || ini + total > fin)) {
+        // v1.49: Oro y Plata: a un banco aparte (o se reparten de nuevo si ya estaban allí)
+        try { o.evos = trasladarEvo2(d, o.evos, o.movs, todos, poner); for (const b of bloquesEvo) ok.add(b.i); if (!aparte) cambios.push('Movimientos por nivel y evoluciones movidos a una zona libre de la ROM para que quepan'); }
+        catch (e) { error = e.message; }
+        if (error) for (const b of bloquesEvo) noAplicados.push(`${b.nombre}: movimientos por nivel y evoluciones no caben en la ROM (${error}).`);
+      } else if (ini < banco * BANCO || ini + total > fin) {
         for (const b of bloquesEvo) noAplicados.push(`${b.nombre}: movimientos por nivel y evoluciones no caben en la ROM; acorta algunas listas de movimientos por nivel.`);
       } else {
         const nuevo = new Uint8Array(fin - ini);
@@ -719,7 +730,7 @@ export function escribirGB(buffer, base, editado) {
       const jc = editado.reglas?.jefes_cristal ?? {}, jb = base.reglas?.jefes_cristal ?? {};
       const poner2 = { ia: jc.ia && !jb.ia, curas: jc.curas && !jb.curas };
       if (poner2.ia || poner2.curas) {
-        const l = familiaGB(g).fam === 'cristal' ? localizarAtributos2(d) : null;
+        const l = esGen2(familiaGB(g).fam) ? localizarAtributos2(d) : null;
         if (!l) noAplicados.push('IA y curas de los jefes: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
         else {
           escribirJefes2(d, l, poner2, poner);
@@ -765,7 +776,7 @@ export function escribirGB(buffer, base, editado) {
   }
   // Entrenadores
   if (!igual(editado.entrenadores ?? [], base.entrenadores ?? [])) {
-    if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los entrenadores de este juego todavía no se escriben en la ROM.');
+    if (!esGen2(familiaGB(g).fam)) noAplicados.push('Los entrenadores de este juego todavía no se escriben en la ROM.');
     else {
       const r = escribirEntrenadores2(d, poner, base.entrenadores ?? [], editado.entrenadores ?? [], {
         ixEsp: id => bEsp.get(id)?.numero, ixMov: id => iMov.get(id), ixObj: id => iObj.get(id),
@@ -777,7 +788,7 @@ export function escribirGB(buffer, base, editado) {
   }
   // Iniciales y regalos
   if (!igual(editado.regalos ?? [], base.regalos ?? [])) {
-    if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los regalos de este juego todavía no se escriben en la ROM.');
+    if (!esGen2(familiaGB(g).fam)) noAplicados.push('Los regalos de este juego todavía no se escriben en la ROM.');
     else { const r = escribirRegalos2(d, poner, base.regalos, editado.regalos, { ixEsp: id => bEsp.get(id)?.numero, ixObj: id => iObj.get(id), reservar }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
   }
   // Combates fijos, errantes, Casino e intercambios (v0.90)
@@ -787,12 +798,12 @@ export function escribirGB(buffer, base, editado) {
   } else if (!igual(editado.encuentros ?? [], base.encuentros ?? [])) noAplicados.push('Los encuentros fijos de este juego todavía no se escriben en la ROM.');
   // Objetos del suelo y tiendas
   if (!igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) || !igual(editado.tiendas ?? [], base.tiendas ?? [])) {
-    if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los objetos del suelo y las tiendas de este juego todavía no se escriben en la ROM.');
+    if (!esGen2(familiaGB(g).fam)) noAplicados.push('Los objetos del suelo y las tiendas de este juego todavía no se escriben en la ROM.');
     else { const r = escribirObjetos2(d, poner, base, editado, { ixObj: id => iObj.get(id), reservar }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
   }
   // Pokémon salvajes
   if (!igual(editado.zonas ?? [], base.zonas ?? [])) {
-    if (familiaGB(g).fam !== 'cristal') noAplicados.push('Los Pokémon salvajes de este juego todavía no se escriben en la ROM.');
+    if (!esGen2(familiaGB(g).fam)) noAplicados.push('Los Pokémon salvajes de este juego todavía no se escriben en la ROM.');
     else {
       const numDe = id => bEsp.get(id)?.numero;
       const r = escribirSalvajes2(d, poner, base.zonas ?? [], editado.zonas ?? [], numDe);

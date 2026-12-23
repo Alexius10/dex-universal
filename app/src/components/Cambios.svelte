@@ -1,4 +1,5 @@
 <script>
+  import { esGen2 } from '../lib/rom/familia2.js';
   import { confirmar as preguntar, avisar } from '../lib/dialogo.svelte.js';
   // Pantalla de Cambios (v0.43): todo lo que el hack cambia respecto al juego base, por secciones,
   // con un resumen «antes → ahora» y la opción de devolver cada cosa (o una sección entera) al original.
@@ -146,7 +147,7 @@
   // Resumen para compartir (v0.62): texto legible con todo lo que cambia el hack
   let verResumen = $state(false), copiado = $state(false);
   const PERF = { normal: 'Normal', dificil: 'Difícil', muy_dificil: 'Muy difícil', personal: 'Personalizado' };
-  const TR = hack.base.manifiesto.juego_base === 'cristal' ? ['hasta la 3.ª medalla', 'de la 4.ª a la 8.ª', 'Alto Mando, Kanto y Rojo'] : ['hasta la 3.ª medalla', 'de la 4.ª a la 8.ª', 'Alto Mando y Campeón'];
+  const TR = esGen2(hack.base.manifiesto.juego_base) ? ['hasta la 3.ª medalla', 'de la 4.ª a la 8.ª', 'Alto Mando, Kanto y Rojo'] : ['hasta la 3.ª medalla', 'de la 4.ª a la 8.ª', 'Alto Mando y Campeón'];
   const OBJS = { original: 'los originales', ninguno: 'ninguno', bayas: 'bayas', competitivos: 'competitivos' };
   const textoResumen = $derived.by(() => {
     if (!verResumen) return '';

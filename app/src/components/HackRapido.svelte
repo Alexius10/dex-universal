@@ -1,4 +1,5 @@
 <script>
+  import { esGen2 } from '../lib/rom/familia2.js';
   import { avisar } from '../lib/dialogo.svelte.js';
   // Hack rápido (v0.62): elegir en una pantalla y aplicar todo de una vez. Rellena la receta del hack entera (v0.83).
   import { cargarResuelto } from '../lib/datos.js';
@@ -9,7 +10,7 @@
   import { crearCodigo, leerCodigo, claveJuego } from '../lib/codigoRapido.js';
   let { ix, ed, hack, importados, irA } = $props();
 
-  const esCristal = hack.base.manifiesto.juego_base === 'cristal', esFRLG = ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base), esE = ['e', 'rs'].includes(hack.base.manifiesto.juego_base), esRS = hack.base.manifiesto.juego_base === 'rs'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
+  const es2 = esGen2(hack.base.manifiesto.juego_base), esCristal = hack.base.manifiesto.juego_base === 'cristal', esFRLG = ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base), esE = ['e', 'rs'].includes(hack.base.manifiesto.juego_base), esRS = hack.base.manifiesto.juego_base === 'rs'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
   let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles'].map(k => [k, ['tickets', 'dobles'].includes(k) ? esFRLG : esCristal || esFRLG])) });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)

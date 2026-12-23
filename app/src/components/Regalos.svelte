@@ -1,4 +1,5 @@
 <script>
+  import { esGen2 } from '../lib/rom/familia2.js';
   import { untrack } from 'svelte';
   import { especiesJuego } from '../lib/ui.js';
   import ElegirPokemon from './ElegirPokemon.svelte';
@@ -41,7 +42,7 @@
     const esp = idEsp.get(f.esp.trim().toLowerCase());
     if (!esp) return `${x.nombre}: «${f.esp}» no existe en este juego.`;
     // v0.81: en Cristal, un Unown de regalo cuelga el juego al enseñarlo (su letra depende de datos que aún no existen)
-    if (esp === 'unown' && ix.p.manifiesto?.juego_base === 'cristal' && esp !== x.especie) return `${x.nombre}: Unown no puede ser inicial ni regalo en Cristal; el juego se cuelga al enseñarlo.`;
+    if (esp === 'unown' && esGen2(ix.p.manifiesto?.juego_base) && esp !== x.especie) return `${x.nombre}: Unown no puede ser inicial ni regalo en este juego; el juego se cuelga al enseñarlo.`;
     const nivel = x.sin_nivel ? x.nivel : Number(f.nivel);
     if (!Number.isInteger(nivel) || nivel < 1 || nivel > 100) return `${x.nombre}: el nivel debe estar entre 1 y 100.`;
     let objeto = null;

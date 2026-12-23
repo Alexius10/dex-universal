@@ -1,4 +1,5 @@
 <script>
+  import { esGen2 } from '../lib/rom/familia2.js';
   import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   // Actualizar a la regulación actual (v0.57: movimientos; v0.58: Pokémon). Compara cada movimiento con el juego más reciente en que existe
   // y aplica de una vez los campos elegidos. Después se puede retocar uno a uno en Movimientos.
@@ -7,8 +8,9 @@
   let { ix, ed, hack, importados } = $props();
 
   const porMovimiento = $derived(ix.reglas.categoria_dano !== 'por_tipo');
+  const es2 = $derived(esGen2(hack.base.manifiesto.juego_base));
   const esCristal = $derived(hack.base.manifiesto.juego_base === 'cristal');
-  const conProb = $derived(['cristal', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base)); // v1.06
+  const conProb = $derived(['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base)); // v1.06
   let fuentes = $state.raw(null), cargando = $state(false), error = $state(''), msg = $state('');
   let campos = $state(Object.fromEntries(Object.keys(CAMPOS_MOV).map(k => [k, true])));
   let verLista = $state(false);
@@ -106,7 +108,7 @@
       {/if}
       <div class="acciones"><button class="prim" onclick={aplicar}>Actualizar {utiles.length} movimiento{utiles.length === 1 ? '' : 's'}</button></div>
     {/if}
-    <p class="nota">No se cambian: los efectos (por ejemplo, el daño al fallar Patada Salto Alta), los movimientos de daño fijo o variable (Sísmico, Patada Baja…), los que nunca fallan ni los tipos que este juego no tiene{esCristal ? ' (en Cristal no hay tipo Hada; Maldición se queda como está)' : ''}.</p>
+    <p class="nota">No se cambian: los efectos (por ejemplo, el daño al fallar Patada Salto Alta), los movimientos de daño fijo o variable (Sísmico, Patada Baja…), los que nunca fallan ni los tipos que este juego no tiene{es2 ? ' (aquí no hay tipo Hada; Maldición se queda como está)' : ''}.</p>
   {/if}
 </section>
 
@@ -143,7 +145,7 @@
       {/if}
       <div class="acciones"><button class="prim" onclick={aplicarE}>Actualizar {utilesE.length} Pokémon</button></div>
     {/if}
-    <p class="nota">Movimientos por nivel: la lista actual sin los ataques que este juego no tiene; si queda más corta que la original, se completa con los originales.</p><details class="mas-info"><summary>Más información</summary><p>Las MO nunca se quitan. Habilidades: solo las que existen en este juego. No se cambian la experiencia que dan, el crecimiento, la captura, los huevos ni las evoluciones{esCristal ? '; en Cristal no hay habilidades ni tipo Hada' : ''}.</p></details>
+    <p class="nota">Movimientos por nivel: la lista actual sin los ataques que este juego no tiene; si queda más corta que la original, se completa con los originales.</p><details class="mas-info"><summary>Más información</summary><p>Las MO nunca se quitan. Habilidades: solo las que existen en este juego. No se cambian la experiencia que dan, el crecimiento, la captura, los huevos ni las evoluciones{es2 ? '; en este juego no hay habilidades ni tipo Hada' : ''}.</p></details>
   {/if}
 </section>
 

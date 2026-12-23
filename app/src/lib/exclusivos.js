@@ -21,6 +21,13 @@ const PAREJAS = {
     ['oddish', 'roselia', /^Ruta 117\b/, 'hierba'], ['marill', 'surskit', /^Ruta 117\b/, 'surf'],
     ['mawile', 'meditite', /^Calle Victoria/], ['sableye', 'medicham', /^Calle Victoria/],
   ],
+  // v1.49: [Oro, Plata]. Comparando las tablas de salvajes de las dos ROMs españolas: 14 exclusivos en cada una. Mantine (Oro,
+  // nadando en la Ruta 41) y Delibird (Plata, en la Ruta Helada) no comparten sitio: van aparte, en PUNTOS.
+  'oro-plata': [
+    ['caterpie', 'weedle'], ['metapod', 'kakuna'], ['butterfree', 'beedrill'], ['spinarak', 'ledyba'], ['ariados', 'ledian'],
+    ['sandshrew', 'ekans'], ['sandslash', 'arbok'], ['mankey', 'meowth'], ['primeape', 'persian'], ['growlithe', 'vulpix'],
+    ['teddiursa', 'phanpy'], ['ursaring', 'donphan'], ['gligar', 'skarmory'],
+  ],
   // v1.39: [Rubí, Zafiro]. Comparando las tablas de salvajes de las dos ROMs españolas: los 6 de cada versión salen en
   // los mismos huecos que su pareja, así que no hace falta zona. (Duskull/Shuppet, Plusle/Minun, Volbeat/Illumise y
   // Koffing/Grimer salen en las dos, solo cambia la proporción: no se tocan.)
@@ -29,14 +36,20 @@ const PAREJAS = {
     ['mawile', 'sableye'], ['dusclops', 'banette'],
   ],
 };
-const VERSIONES = { frlg: ['Rojo Fuego', 'Verde Hoja'], e: ['Esmeralda', 'Rubí y Zafiro'], rs: ['Rubí', 'Zafiro'] };
-const EJEMPLO = { frlg: 'en la Ruta 24, Oddish y Bellsprout', e: 'en la Ruta 114, Seviper y Zangoose', rs: 'en la Ruta 114, Zangoose y Seviper' };
+// v1.49: exclusivos con un hueco propio en la otra versión: en esas zonas y ese hueco (desde 0), `de` pasa a ser `a`; y con
+// «como en la otra versión», el exclusivo de esta (`propio`) deja su sitio al que hay allí (`queda`).
+const PUNTOS = {
+  oro: { zona: /^Ruta Helada/, ranura: 2, de: 'zubat', a: 'delibird', propio: 'mantine', queda: 'tentacool' },
+  plata: { zona: /^Ruta 41$/, ranura: 2, de: 'tentacool', a: 'mantine', propio: 'delibird', queda: 'zubat' },
+};
+const VERSIONES = { 'oro-plata': ['Oro', 'Plata'], frlg: ['Rojo Fuego', 'Verde Hoja'], e: ['Esmeralda', 'Rubí y Zafiro'], rs: ['Rubí', 'Zafiro'] };
+const EJEMPLO = { 'oro-plata': 'en el Encinar, Caterpie y Weedle', frlg: 'en la Ruta 24, Oddish y Bellsprout', e: 'en la Ruta 114, Seviper y Zangoose', rs: 'en la Ruta 114, Zangoose y Seviper' };
 
 /** Datos de la otra versión para el juego del hack, o null si no hay pareja de versión */
 export function otraVersion(manifiesto) {
   const base = manifiesto?.juego_base, par = PAREJAS[base];
   if (!par) return null;
-  const lado = ['vh', 'zafiro'].includes(claveJuego(manifiesto)) ? 1 : 0; // v1.39: Zafiro
+  const lado = ['vh', 'zafiro', 'plata'].includes(claveJuego(manifiesto)) ? 1 : 0; // v1.39: Zafiro
   return {
     esta: VERSIONES[base][lado], otra: VERSIONES[base][1 - lado], ejemplo: EJEMPLO[base],
     // propio → de la otra versión
@@ -44,7 +57,8 @@ export function otraVersion(manifiesto) {
     // v1.30: parejas que solo cuentan en unas zonas (Esmeralda); y si se ofrece «Como en la otra versión»
     zonas: new Map(par.filter(p => p[2]).map(p => [p[lado], p[2]])),
     metodos: new Map(par.filter(p => p[3]).map(p => [p[lado], p[3]])),
-    conOtra: base === 'frlg' || base === 'rs',
+    conOtra: base !== 'e',
+    punto: base === 'oro-plata' ? PUNTOS[lado ? 'plata' : 'oro'] : null,
   };
 }
 
@@ -60,9 +74,20 @@ export function ponerExclusivos(zonas, ov, modo = 'dos') {
   // Las parejas que ya tienen el Pokémon de la otra versión en algún sitio se dan por hechas (aplicarlo dos veces no cambia nada)
   const yaHay = new Set(zonas.flatMap(z => z.metodos.flatMap(m => ranurasDe(m).map(x => x.especie))));
   const out = [], puestos = new Set(), turno = new Map(); // turno: sitios de una sola ranura sin repetidos, se alternan entre zonas
+  const pt = ov.punto;
+  const conPunto = (z, m) => {
+    if (!pt) return m;
+    const r = ranurasDe(m);
+    if (pt.zona.test(z.nombre ?? '') && r.length > pt.ranura && r[pt.ranura].especie === pt.de && !yaHay.has(pt.a)) { puestos.add(pt.a); return { ...m, ranuras: r.map((x, i) => (i === pt.ranura ? { ...x, especie: pt.a } : x)) }; }
+    if (modo === 'otra' && r.some(x => x.especie === pt.propio)) return { ...m, ranuras: r.map(x => (x.especie === pt.propio ? { ...x, especie: pt.queda } : x)) };
+    return m;
+  };
+  if (pt && yaHay.has(pt.a)) puestos.add(pt.a);
   for (const z of zonas) {
     let tocada = false;
-    const metodos = z.metodos.map(m => {
+    const metodos = z.metodos.map(m0 => {
+      const m = conPunto(z, m0);
+      if (m !== m0) tocada = true;
       const r = ranurasDe(m).map(x => ({ ...x }));
       if (!r.length) return m;
       // especies propias exclusivas en este método, en orden de aparición
@@ -88,6 +113,6 @@ export function ponerExclusivos(zonas, ov, modo = 'dos') {
     });
     if (tocada) out.push({ ...z, metodos });
   }
-  const sinSitio = [...ov.mapa.values()].filter(y => !puestos.has(y));
+  const sinSitio = [...ov.mapa.values(), ...(pt ? [pt.a] : [])].filter(y => !puestos.has(y));
   return { zonas: out, cambiadas: out.length, sinSitio };
 }

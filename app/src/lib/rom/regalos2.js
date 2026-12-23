@@ -5,14 +5,17 @@
 // Solo se incluyen los regalos cuyo script se ha encontrado exactamente; los que da el código del juego
 // (Shuckle, Huevo Raro) y el Spearow de Kenya (su recado depende de la especie) no se tocan.
 
+import { esOroPlata, cmd2 } from './familia2.js';
+
+// op: firma en Oro y Plata si es distinta (null: no está en esos juegos)
 const REGALOS = [
   { id: 'cr-inicial-1', nombre: 'Inicial: la Poké Ball de la izquierda (Cyndaquil)', firma: [0x2d, 0x9b, 0x05, 0xad, 0x00], inicial: true },
   { id: 'cr-inicial-2', nombre: 'Inicial: la Poké Ball del centro (Totodile)', firma: [0x2d, 0x9e, 0x05, 0xad, 0x00], inicial: true },
   { id: 'cr-inicial-3', nombre: 'Inicial: la Poké Ball de la derecha (Chikorita)', firma: [0x2d, 0x98, 0x05, 0xad, 0x00], inicial: true },
   { id: 'cr-huevo-togepi', nombre: 'Huevo del Sr. Pokémon (Togepi)', firma: [0x2e, 0xaf, 0x05], huevo: true },
-  { id: 'cr-regalo-eevee', nombre: 'Eevee de Bill (Ciudad Trigal)', firma: [0x86, 0x2d, 0x85, 0x14, 0x00, 0x00], desp: 1 },
-  { id: 'cr-regalo-tyrogue', nombre: 'Tyrogue del Rey Karateka (Mt. Mortero)', firma: [0x86, 0x2d, 0xec, 0x0a, 0x00, 0x00], desp: 1 },
-  { id: 'cr-regalo-dratini', nombre: 'Dratini de la Guarida Dragón', firma: [0x86, 0x2d, 0x93, 0x0f, 0x00, 0x00], desp: 1 },
+  { id: 'cr-regalo-eevee', nombre: 'Eevee de Bill (Ciudad Trigal)', firma: [0x86, 0x2d, 0x85, 0x14, 0x00, 0x00], op: [0x85, 0x2d, 0x85, 0x14, 0x00, 0x00], desp: 1 },
+  { id: 'cr-regalo-tyrogue', nombre: 'Tyrogue del Rey Karateka (Mt. Mortero)', firma: [0x86, 0x2d, 0xec, 0x0a, 0x00, 0x00], op: [0x85, 0x2d, 0xec, 0x0a, 0x00, 0x00], desp: 1 },
+  { id: 'cr-regalo-dratini', nombre: 'Dratini de la Guarida Dragón', firma: [0x86, 0x2d, 0x93, 0x0f, 0x00, 0x00], op: null, desp: 1 },
 ];
 
 function buscar(d, firma) {
@@ -49,9 +52,11 @@ function tablaGuardada(d) {
 export function localizarRegalos2(d) {
   const t = tablaGuardada(d);
   if (t) return t.r;
-  const r = [];
+  const r = [], esOP = esOroPlata(d), PIC = cmd2(d, 0x56), CRY = cmd2(d, 0x84);
   for (const g of REGALOS) {
-    const h = buscar(d, g.firma);
+    const firma = esOP && g.op !== undefined ? g.op : g.firma;
+    if (!firma) continue;
+    const h = buscar(d, firma);
     if (h.length !== 1) continue;
     const o = h[0] + (g.desp ?? 0);
     // Referencias a la especie en la escena de elección del inicial (pokepic, cry, getmonname), hasta 80 bytes antes
@@ -59,8 +64,8 @@ export function localizarRegalos2(d) {
     if (g.inicial) {
       const sp = d[o + 1];
       for (let i = o - 80; i < o; i++) {
-        if (d[i] === 0x56 && d[i + 1] === sp) refs.push(i + 1);
-        else if ((d[i] === 0x84 || d[i] === 0x40) && d[i + 1] === sp && d[i + 2] === 0x00) refs.push(i + 1);
+        if (d[i] === PIC && d[i + 1] === sp) refs.push(i + 1);
+        else if ((d[i] === CRY || d[i] === 0x40) && d[i + 1] === sp && d[i + 2] === 0x00) refs.push(i + 1);
       }
     }
     r.push({ ...g, o, refs });
@@ -95,10 +100,10 @@ export function escribirRegalos2(d, poner, base, editado, { ixEsp, ixObj, reserv
     if (JSON.stringify(b) === JSON.stringify(x)) continue;
     try {
       const sp = ixEsp(x.especie);
-      if (!(sp >= 1 && sp <= 251)) throw new Error(`«${x.especie}» no existe en Cristal`);
+      if (!(sp >= 1 && sp <= 251)) throw new Error(`«${x.especie}» no existe en este juego`);
       if (!(Number.isInteger(x.nivel) && x.nivel >= 1 && x.nivel <= 100)) throw new Error('el nivel debe estar entre 1 y 100');
       poner(g.o + 1, [sp, x.nivel]);
-      if (!g.huevo) { const it = x.objeto ? ixObj(x.objeto) : 0; if (it == null || it > 254) throw new Error(`el objeto «${x.objeto}» no existe en Cristal`); poner(g.o + 3, [it]); }
+      if (!g.huevo) { const it = x.objeto ? ixObj(x.objeto) : 0; if (it == null || it > 254) throw new Error(`el objeto «${x.objeto}» no existe en este juego`); poner(g.o + 3, [it]); }
       for (const q of g.refs) poner(q, [sp]);
       cambios.push(`${x.nombre}: cambiado`);
     } catch (e) { noAplicados.push(`${x.nombre}: ${e.message}.`); }

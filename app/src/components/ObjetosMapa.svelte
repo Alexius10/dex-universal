@@ -1,4 +1,5 @@
 <script>
+  import { esGen2 } from '../lib/rom/familia2.js';
   import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   // Objetos del suelo (visibles y ocultos) y tiendas de un hack de Cristal, Rojo Fuego o Esmeralda, con las ayudas de Nuzlocke y el aleatorio
   import { azarSuelo } from '../lib/objetosAzar.js';
@@ -16,7 +17,7 @@
   const idDe = $derived(new Map(objs.map(o => [o.nombre.toLowerCase(), o.id])));
   const baseSuelo = $derived(new Map((hack.base.objetos_mapa ?? []).map(x => [x.id, x])));
   const baseTiendas = $derived(new Map((hack.base.tiendas ?? []).map(x => [x.id, x])));
-  const esCristal = $derived(ix.p.manifiesto?.juego_base === 'cristal');
+  const esCristal = $derived(esGen2(ix.p.manifiesto?.juego_base));
 
   let busca = $state(''), soloCambios = $state(false), sinRev = $state(true), error = $state(''), msg = $state(''), ocupado = $state(false);
   const lista = $derived.by(() => {

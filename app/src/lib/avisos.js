@@ -1,4 +1,5 @@
 // Avisos antes de generar (v0.50): cosas que probablemente no quieres en el hack. No impiden generar.
+import { esGen2 } from './rom/familia2.js';
 import { obtenibles, viaPrincipal } from './obtenibles.js';
 import { LEGENDARIOS, esJefe } from './dificultad.js';
 
@@ -19,7 +20,7 @@ export function avisosHack(p, base) {
   }
   // v0.81: Unown en Cristal. Como inicial o regalo cuelga el juego al enseñarlo (comprobado por el usuario);
   // como salvaje fuera de las Ruinas Alfa no sale hasta descifrar letras allí
-  if (p.manifiesto?.juego_base === 'cristal') {
+  if (esGen2(p.manifiesto?.juego_base)) {
     const reg = (p.regalos ?? []).filter(x => x.especie === 'unown').map(x => x.nombre);
     if (reg.length) out.push({ texto: `Unown como inicial o regalo cuelga el juego al enseñarlo: cámbialo en ${lista(reg)}.`, seccion: 'regalos' });
     const zon = (p.zonas ?? []).filter(z => !/ruinas alfa/i.test(z.nombre) && z.metodos.some(m => m.ranuras.some(r => r.especie === 'unown'))).map(z => z.nombre);

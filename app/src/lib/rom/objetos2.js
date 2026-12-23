@@ -119,7 +119,7 @@ export function leerObjetos2(d, { objeto, mapas, nombreMapa }) {
 export function escribirObjetos2(d, poner, base, editado, { ixObj, reservar }) {
   const cambios = [], noAplicados = [];
   const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const ix = id => { const k = ixObj(id); if (!(k >= 1 && k <= 254)) throw new Error(`el objeto «${id}» no existe en Cristal`); return k; };
+  const ix = id => { const k = ixObj(id); if (!(k >= 1 && k <= 254)) throw new Error(`el objeto «${id}» no existe en este juego`); return k; };
   // Suelo
   const bObj = new Map((base.objetos_mapa ?? []).map(x => [x.id, x]));
   let nSuelo = 0;

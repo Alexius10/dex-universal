@@ -11,6 +11,7 @@
 //   dificultad: { porcentaje, evolucionar, modo: 'tramos'|'sencillo'|'no', perfil, nombre, semilla, jefes } | null,
 // }
 // Las mejoras del juego siguen siendo reglas del hack (hijo.reglas.parches_cristal) con sus datos en la capa a mano.
+import { esGen2 } from './rom/familia2.js';
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS, azarHabilidades, azarObjetosSalvaje, azarFrente } from './aleatorio.js';
 import { obtenibles, viaPrincipal } from './obtenibles.js';
@@ -46,8 +47,8 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     const { movs, esp } = r.regulacion;
     if (movs) {
       const porMovimiento = (reglas.categoria_dano ?? R.reglas?.categoria_dano ?? 'por_tipo') !== 'por_tipo';
-      const campos = new Set((movs.campos ?? Object.keys(CAMPOS_MOV)).filter(k => (k !== 'categoria' || porMovimiento) && (k !== 'probabilidad' || ['cristal', 'frlg', 'e', 'rs'].includes(base.manifiesto?.juego_base))));
-      const prop = proponerMovimientos(R, fuentes, { porMovimiento, probabilidad: ['cristal', 'frlg', 'e', 'rs'].includes(base.manifiesto?.juego_base) })
+      const campos = new Set((movs.campos ?? Object.keys(CAMPOS_MOV)).filter(k => (k !== 'categoria' || porMovimiento) && (k !== 'probabilidad' || ['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(base.manifiesto?.juego_base))));
+      const prop = proponerMovimientos(R, fuentes, { porMovimiento, probabilidad: ['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(base.manifiesto?.juego_base) })
         .map(x => ({ ...x, cambios: x.cambios.filter(c => campos.has(c.campo)) })).filter(x => x.cambios.length);
       const m = new Map(prop.map(x => [x.id, x]));
       R.movimientos = R.movimientos.map(mv => (m.has(mv.id) ? aplicarMovimiento(mv, m.get(mv.id).cambios, campos) : mv));
@@ -153,7 +154,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     const jefes = d.modo === 'tramos' ? d.jefes : d.modo === 'sencillo';
     const antes = R.entrenadores;
     R.entrenadores = aplicarDificultad(V(), antes, { porcentaje: Number(d.porcentaje) || 0, evolucionar: d.evolucionar !== false, jefes, semilla: d.semilla ?? 1, libre: !!(r.aleatorio?.ent && r.aleatorio.libre) });
-    if (base.manifiesto?.juego_base === 'cristal' && d.modo === 'tramos' && (d.jefes?.ia || d.jefes?.curas)) R.reglas = { ...(R.reglas ?? {}), jefes_cristal: { ia: !!d.jefes.ia, curas: !!d.jefes.curas } };
+    if (esGen2(base.manifiesto?.juego_base) && d.modo === 'tramos' && (d.jefes?.ia || d.jefes?.curas)) R.reglas = { ...(R.reglas ?? {}), jefes_cristal: { ia: !!d.jefes.ia, curas: !!d.jefes.curas } };
     resumen.dificultad = { entrenadores: R.entrenadores.filter((t, i) => JSON.stringify(t) !== JSON.stringify(antes[i])).length, nombre: d.nombre };
   }
   // 5 v1.36: ataques de cada Pokémon de su categoría (con la división física/especial; sin azar)

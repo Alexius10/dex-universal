@@ -7,6 +7,7 @@
 //   entrenadores con el mismo nombre (el rival, por ejemplo) usan el mismo cambio en todos sus combates.
 //   Si también cambian los iniciales, el rival lleva la línea del inicial nuevo que corresponda.
 // Todo parte de los datos originales y usa una semilla: con la misma semilla sale lo mismo.
+import { esGen2 } from './rom/familia2.js';
 import { LEGENDARIOS, mejoresMovimientos, movimientosJefe, movsDe } from './dificultad.js';
 import { rolEspecie } from './aleatorioMovs.js';
 import { torreViable, ventana as ventanaTorre } from './rom/torre3.js';
@@ -22,7 +23,7 @@ const total = e => Object.values(e?.stats ?? {}).reduce((s, x) => s + x, 0);
 function preparar(p) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
   // v0.81: en Cristal, Unown nunca sale al azar: como inicial o regalo cuelga el juego al enseñarlo, y salvaje fuera de las Ruinas Alfa no aparece hasta descifrar letras
-  const fuera = p.manifiesto?.juego_base === 'cristal' ? new Set(['unown']) : new Set();
+  const fuera = esGen2(p.manifiesto?.juego_base) ? new Set(['unown']) : new Set();
   const pool = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && total(e) > 0 && !fuera.has(e.id));
   return { esp, pool };
 }

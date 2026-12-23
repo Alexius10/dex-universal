@@ -1,4 +1,5 @@
 <script>
+  import { esGen2 } from '../lib/rom/familia2.js';
   import { untrack } from 'svelte';
   import { especiesJuego } from '../lib/ui.js';
   import ElegirPokemon from './ElegirPokemon.svelte';
@@ -25,7 +26,7 @@
   async function guardar(x, f) {
     const esp = idEsp.get(f.esp.trim().toLowerCase());
     if (!esp) return `${titulo(x)}: «${f.esp}» no existe en este juego.`;
-    if (esp === 'unown' && ix.p.manifiesto?.juego_base === 'cristal') return `${titulo(x)}: Unown no puede ir aquí en Cristal; el juego se cuelga al enseñarlo.`;
+    if (esp === 'unown' && esGen2(ix.p.manifiesto?.juego_base)) return `${titulo(x)}: Unown no puede ir aquí en este juego; el juego se cuelga al enseñarlo.`;
     const nuevo = { ...$state.snapshot(x), especie: esp };
     if (x.tipo === 'intercambio') {
       const pide = idEsp.get(f.pide.trim().toLowerCase());

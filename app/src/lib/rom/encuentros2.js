@@ -14,6 +14,8 @@
 // La primera vez que se cambia alguno, se guarda en la ROM una tabla con las posiciones (marca FENC1, banco 0x7D)
 // para poder releerlos aunque ya no lleven la especie original.
 
+import { version2, esOroPlata, cmd2 } from './familia2.js';
+
 const FIJOS = [
   { id: 'cr-fijo-sudowoodo', lugar: 'Ruta 36', firma: [0x5d, 185, 20, 0x5f] },
   { id: 'cr-fijo-lapras', lugar: 'Cueva Unión (los viernes)', firma: [0x5d, 131, 20, 0x5f] },
@@ -37,10 +39,35 @@ const CASINO = [
   { id: 'cr-casino-porygon', lugar: 'Casino de Ciudad Azulona', firma: [0x2d, 137, 15, 0, 0] },
   { id: 'cr-casino-larvitar', lugar: 'Casino de Ciudad Azulona', firma: [0x2d, 246, 40, 0, 0] },
 ];
+// v1.49: Oro y Plata (pret/pokegold, comprobado en las dos ROM españolas). Los comandos desde el 0x53 van uno antes que en
+// Cristal. Ho-Oh y Lugia tienen dos ramas en el script (nivel 40 y 70) y cada versión usa la suya; el Casino de Ciudad Trigal
+// tiene un menú por versión en las dos ROM: solo se toca lo que usa la versión cargada.
+const FIJOS_OP = v => [
+  { id: 'cr-fijo-sudowoodo', lugar: 'Ruta 36', firma: [0x5c, 185, 20, 0x5e] },
+  { id: 'cr-fijo-lapras', lugar: 'Cueva Unión (los viernes)', firma: [0x5c, 131, 20, 0x5e] },
+  { id: 'cr-fijo-gyarados', lugar: 'Lago de la Furia (Gyarados rojo)', firma: [0x5c, 130, 30, 0x1e, 0x03, 0x07, 0x5e] },
+  { id: 'cr-fijo-trampa-voltorb', lugar: 'Base del Team Rocket en Pueblo Caoba (falso objeto)', firma: [0x1e, 0x03, 0x09, 0x5c, 100, 23, 0x5e], desp: 3 },
+  { id: 'cr-fijo-trampa-geodude', lugar: 'Base del Team Rocket en Pueblo Caoba (falso objeto)', firma: [0x1e, 0x03, 0x09, 0x5c, 74, 21, 0x5e], desp: 3 },
+  { id: 'cr-fijo-trampa-koffing', lugar: 'Base del Team Rocket en Pueblo Caoba (falso objeto)', firma: [0x1e, 0x03, 0x09, 0x5c, 109, 21, 0x5e], desp: 3 },
+  { id: 'cr-fijo-electrode', lugar: 'Base del Team Rocket en Pueblo Caoba (generador, los 3)', firma: [0x5c, 101, 23, 0x5e], veces: 3 },
+  { id: 'cr-fijo-hooh', lugar: 'Torre Hojalata, en lo alto (con el Ala Arcoíris)', firma: [0x5c, 250, v === 'oro' ? 40 : 70, 0x5e], legendario: true },
+  { id: 'cr-fijo-lugia', lugar: 'Islas Remolino (con el Ala Plateada)', firma: [0x5c, 249, v === 'oro' ? 70 : 40, 0x5e], legendario: true },
+  { id: 'cr-fijo-snorlax', lugar: 'junto a la Cueva Diglett (Kanto, con la radio)', firma: [0x5c, 143, 50, 0x5e] },
+];
+// cual: qué aparición es la de cada versión, si el premio está en los dos menús
+const CASINO_OP = v => [
+  { id: 'cr-casino-abra', lugar: 'Casino de Ciudad Trigal', firma: [0x2d, 63, 10, 0, 0], cual: v === 'oro' ? 0 : 1, veces: 2 },
+  v === 'oro' ? { id: 'cr-casino-ekans', lugar: 'Casino de Ciudad Trigal', firma: [0x2d, 23, 10, 0, 0] } : { id: 'cr-casino-sandshrew', lugar: 'Casino de Ciudad Trigal', firma: [0x2d, 27, 10, 0, 0] },
+  { id: 'cr-casino-dratini', lugar: 'Casino de Ciudad Trigal', firma: [0x2d, 147, 10, 0, 0], cual: v === 'oro' ? 0 : 1, veces: 2 },
+  { id: 'cr-casino-mrmime', lugar: 'Casino de Ciudad Azulona', firma: [0x2d, 122, 15, 0, 0] },
+  { id: 'cr-casino-eevee', lugar: 'Casino de Ciudad Azulona', firma: [0x2d, 133, 15, 0, 0] },
+  { id: 'cr-casino-porygon', lugar: 'Casino de Ciudad Azulona', firma: [0x2d, 137, 20, 0, 0] },
+];
 // Orden fijo (solo se añade al final): es el número que se guarda en la tabla de la ROM
-const CATALOGO = [...FIJOS.map(f => f.id), ...CASINO.map(f => f.id), 'cr-errante-1', 'cr-errante-2', ...[1, 2, 3, 4, 5, 6, 7].map(k => `cr-intercambio-${k}`)];
+const CATALOGO = [...FIJOS.map(f => f.id), ...CASINO.map(f => f.id), 'cr-errante-1', 'cr-errante-2', ...[1, 2, 3, 4, 5, 6, 7].map(k => `cr-intercambio-${k}`),
+  'cr-casino-ekans', 'cr-casino-sandshrew', 'cr-casino-dratini', 'cr-casino-mrmime', 'cr-casino-eevee', 'cr-errante-3'];
 const ERRANTE = { tipo: 'errante', lugar: 'errante por Johto (tras la Torre Quemada)', legendario: true };
-const INFO = new Map([...FIJOS.map(f => [f.id, { tipo: f.tipo ?? 'fijo', lugar: f.lugar, legendario: !!f.legendario }]), ...CASINO.map(f => [f.id, { tipo: 'casino', lugar: f.lugar }]), ['cr-errante-1', ERRANTE], ['cr-errante-2', ERRANTE]]);
+const INFO = new Map([...FIJOS.map(f => [f.id, { tipo: f.tipo ?? 'fijo', lugar: f.lugar, legendario: !!f.legendario }]), ...[...CASINO, ...CASINO_OP('oro'), ...CASINO_OP('plata')].map(f => [f.id, { tipo: 'casino', lugar: f.lugar }]), ['cr-errante-1', ERRANTE], ['cr-errante-2', ERRANTE], ['cr-errante-3', ERRANTE]]);
 const MARCA = [0x46, 0x45, 0x4e, 0x43, 0x31]; // FENC1
 const BANCO_TABLA = 0x7d;
 const NADA = 0xffffff;
@@ -56,29 +83,32 @@ function buscar(d, firma) {
 }
 const banco = o => o >> 14;
 
+const nIntercambios = d => (esOroPlata(d) ? 6 : 7);
 function tablaIntercambios(d) {
   const valida = e => e[0] <= 3 && e[1] >= 1 && e[1] <= 251 && e[2] >= 1 && e[2] <= 251 && e[1] !== e[2] && e[30] <= 2
     && e.subarray(3, 14).includes(0x50) && e.subarray(19, 30).includes(0x50) && e[3] !== 0x50 && e[19] !== 0x50;
-  const hits = [];
-  for (let i = 0; i + 7 * 32 <= d.length; i++) {
+  const hits = [], n = nIntercambios(d);
+  for (let i = 0; i + n * 32 <= d.length; i++) {
     let ok = true;
-    for (let k = 0; k < 7 && ok; k++) ok = valida(d.subarray(i + 32 * k, i + 32 * k + 32));
-    if (ok) { hits.push(i); i += 7 * 32 - 1; }
+    for (let k = 0; k < n && ok; k++) ok = valida(d.subarray(i + 32 * k, i + 32 * k + 32));
+    if (ok) { hits.push(i); i += n * 32 - 1; }
   }
   return hits.length === 1 ? hits[0] : null;
 }
 
-// Referencias a la especie en las 40 posiciones anteriores, en el mismo banco: cry (84 sp 00), getmonname (40 sp 00), pokepic (56 sp)
+// Referencias a la especie en las 40 posiciones anteriores, en el mismo banco: cry (84 sp 00), getmonname (40 sp 00), pokepic
+// (56 sp) y, en el Casino, setval + special (15 sp 0F): la ficha de la Pokédex que se enseña y se marca al dar el premio (v1.49)
 function refsAntes(d, o, sp) {
-  const r = [];
+  const r = [], CRY = cmd2(d, 0x84), PIC = cmd2(d, 0x56);
   for (let i = Math.max(o - 40, banco(o) << 14); i < o; i++) {
-    if ((d[i] === 0x84 || d[i] === 0x40) && d[i + 1] === sp && d[i + 2] === 0x00) r.push(i + 1);
-    else if (d[i] === 0x56 && d[i + 1] === sp) r.push(i + 1);
+    if (((d[i] === CRY || d[i] === 0x40) && d[i + 1] === sp && d[i + 2] === 0x00) || (d[i] === 0x15 && d[i + 1] === sp && d[i + 2] === 0x0f)) r.push(i + 1);
+    else if (d[i] === PIC && d[i + 1] === sp) r.push(i + 1);
   }
   return r;
 }
-// Menú de premios del Casino: nombre (10 como mucho) + espacios hasta 12 + cifras, en el mismo banco
-function menuCasino(d, o, nombre) {
+// Menú de premios del Casino: nombre (10 como mucho) + espacios hasta 11 + precio de 4 cifras alineado a la derecha (con 3
+// cifras queda un espacio más), en el mismo banco. v1.49: antes solo se reconocían los precios de 3 cifras.
+function menuCasino(d, o, nombre, salta = 0) {
   if (!nombre?.length) return null;
   const b = banco(o) << 14;
   for (let i = b + 1; i < b + 0x4000 - 16; i++) {
@@ -87,7 +117,7 @@ function menuCasino(d, o, nombre) {
     if (!ok) continue;
     let q = i + nombre.length;
     while (q < i + 12 && d[q] === 0x7f) q++;
-    if (q === i + 12 && d[q] >= 0xf6 && d[q] <= 0xff && d[i - 1] !== 0x7f && !(d[i - 1] >= 0x80 && d[i - 1] <= 0x99)) return { o: i, len: 12 };
+    if (q >= i + 11 && d[q] >= 0xf6 && d[q] <= 0xff && d[i - 1] !== 0x7f && !(d[i - 1] >= 0x80 && d[i - 1] <= 0x99) && salta-- <= 0) return { o: i, len: 11 };
   }
   return null;
 }
@@ -114,21 +144,29 @@ function tablaGuardada(d) {
 export function localizarEncuentros2(d, nombreDe = null) {
   const t = tablaGuardada(d);
   if (t) return t;
-  const out = [];
-  for (const f of FIJOS) {
+  const out = [], v = version2(d), OP = v !== 'cristal';
+  for (const f of OP ? FIJOS_OP(v) : FIJOS) {
     const h = buscar(d, f.firma);
     if (!h.length || h.length !== (f.veces ?? 1)) continue;
     const sp = [], nv = [];
     for (const x of h) { const o = x + (f.desp ?? 0); sp.push(o + 1, ...refsAntes(d, o, d[o + 1])); nv.push(o + 2); }
     out.push({ id: f.id, sp: [...new Set(sp)], nv, pide: null, genero: null, menu: null });
   }
-  for (const f of CASINO) {
+  for (const f of OP ? CASINO_OP(v) : CASINO) {
     const h = buscar(d, f.firma);
-    if (h.length !== 1) continue;
-    const o = h[0];
-    out.push({ id: f.id, sp: [o + 1, ...refsAntes(d, o, d[o + 1])], nv: [o + 2], pide: null, genero: null, menu: menuCasino(d, o, nombreDe?.(d[o + 1])) });
+    if (h.length !== (f.veces ?? 1)) continue;
+    const o = h[f.cual ?? 0];
+    out.push({ id: f.id, sp: [o + 1, ...refsAntes(d, o, d[o + 1])], nv: [o + 2], pide: null, genero: null, menu: menuCasino(d, o, nombreDe?.(d[o + 1]), f.cual ?? 0) });
   }
-  for (let i = 0; i + 13 <= d.length; i++) {
+  // Oro y Plata: los tres errantes, y el mismo nivel para todos
+  if (OP) for (let i = 0; i + 17 <= d.length; i++) {
+    if (d[i] === 0x3e && d[i + 1] <= 251 && d[i + 2] === 0xea && d[i + 3] === 0x1a && d[i + 4] === 0xdd && d[i + 5] === 0x3e && d[i + 7] === 0xea && d[i + 8] === 0x21 && d[i + 9] === 0xdd
+      && d[i + 10] === 0x3e && d[i + 12] === 0xea && d[i + 13] === 0x28 && d[i + 14] === 0xdd && d[i + 15] === 0x3e) {
+      for (const [k, x] of [1, 6, 11].entries()) out.push({ id: `cr-errante-${k + 1}`, sp: [i + x], nv: [i + 16], pide: null, genero: null, menu: null });
+      break;
+    }
+  }
+  else for (let i = 0; i + 13 <= d.length; i++) {
     if (d[i] === 0x3e && d[i + 2] === 0xea && d[i + 3] === 0xcf && d[i + 4] === 0xdf && d[i + 5] === 0x3e && d[i + 7] === 0xea && d[i + 8] === 0xd6 && d[i + 9] === 0xdf && d[i + 10] === 0x3e && d[i + 12] === 0xea) {
       out.push({ id: 'cr-errante-1', sp: [i + 1], nv: [i + 11], pide: null, genero: null, menu: null });
       out.push({ id: 'cr-errante-2', sp: [i + 6], nv: [i + 11], pide: null, genero: null, menu: null });
@@ -136,7 +174,7 @@ export function localizarEncuentros2(d, nombreDe = null) {
     }
   }
   const ti = tablaIntercambios(d);
-  if (ti != null) for (let k = 0; k < 7; k++) { const e = ti + 32 * k; out.push({ id: `cr-intercambio-${k + 1}`, sp: [e + 2], nv: [], pide: e + 1, genero: e + 30, menu: null }); }
+  if (ti != null) for (let k = 0; k < nIntercambios(d); k++) { const e = ti + 32 * k; out.push({ id: `cr-intercambio-${k + 1}`, sp: [e + 2], nv: [], pide: e + 1, genero: e + 30, menu: null }); }
   return out;
 }
 
@@ -186,12 +224,12 @@ export function escribirEncuentros2(d, poner, base, editado, { lista: lista0 = n
     if (!g) { noAplicados.push(`${nombre(x)}: no se encuentra en la ROM.`); continue; }
     try {
       const sp = ixEsp(x.especie);
-      if (!(sp >= 1 && sp <= 251)) throw new Error(`«${x.especie}» no existe en Cristal`);
+      if (!(sp >= 1 && sp <= 251)) throw new Error(`«${x.especie}» no existe en este juego`);
       if (x.especie === 'unown') throw new Error('Unown cuelga el juego si se enseña sin haberlo generado antes');
       let pi = null;
       if (g.pide != null) {
         pi = ixEsp(x.pide);
-        if (!(pi >= 1 && pi <= 251)) throw new Error(`«${x.pide}» no existe en Cristal`);
+        if (!(pi >= 1 && pi <= 251)) throw new Error(`«${x.pide}» no existe en este juego`);
         if (pi === sp) throw new Error('el Pokémon que piden y el que dan no pueden ser el mismo');
       } else if (g.nv.length && !(Number.isInteger(x.nivel) && x.nivel >= 2 && x.nivel <= 100)) throw new Error('el nivel debe estar entre 2 y 100');
       for (const q of g.sp) poner(q, [sp]);
@@ -201,14 +239,15 @@ export function escribirEncuentros2(d, poner, base, editado, { lista: lista0 = n
         const h = hembras?.(pi), quiere = g.genero != null ? d[g.genero] : 0;
         if (quiere && (h == null || (quiere === 2 && h === 0) || (quiere === 1 && h === 1))) { poner(g.genero, [0]); cambios.push(`${nombre(x)}: ya no pide un sexo concreto (ese Pokémon no lo puede tener)`); }
       } else if (g.nv.length) {
-        if (x.tipo === 'errante') { const p = nivelErrante.get(g.nv[0]); if (p != null && p !== x.nivel) noAplicados.push('Raikou y Entei comparten nivel en el juego: se usa el último.'); nivelErrante.set(g.nv[0], x.nivel); }
+        if (x.tipo === 'errante') { const p = nivelErrante.get(g.nv[0]); if (p != null && p !== x.nivel) noAplicados.push('Los Pokémon errantes comparten nivel en el juego: se usa el último.'); nivelErrante.set(g.nv[0], x.nivel); }
         for (const q of g.nv) poner(q, [x.nivel]);
       }
       if (g.menu) {
         const nb = nombreBytes?.(sp);
-        if (nb && nb.length <= g.menu.len - 1) poner(g.menu.o, [...nb, ...Array(g.menu.len - nb.length).fill(0x7f)]);
+        if (nb && nb.length <= Math.min(10, g.menu.len)) poner(g.menu.o, [...nb, ...Array(g.menu.len - nb.length).fill(0x7f)]);
         else noAplicados.push(`${nombre(x)}: el menú de premios sigue mostrando el nombre anterior.`);
       }
+      else if (x.tipo === 'casino' && x.especie !== bE.get(x.id).especie) noAplicados.push(`${nombre(x)}: el menú de premios sigue mostrando el nombre anterior (no se ha encontrado en la ROM).`);
       cambios.push(`${nombre(x)}: cambiado`);
     } catch (e) { noAplicados.push(`${nombre(x)}: ${e.message}.`); }
   }

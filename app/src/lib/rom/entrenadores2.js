@@ -9,6 +9,8 @@
 // Para poder cambiar el tamaño de los equipos se reescribe todo el bloque de equipos, en el mismo sitio, usando
 // también el espacio libre del final de su banco; después se ajustan los punteros de las clases.
 
+import { esOroPlata } from './familia2.js';
+
 const BANCO = 0x4000;
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 
@@ -106,11 +108,18 @@ export function localizarCodigo2(d, L) {
   const ENTRADA_RTP = [0xfa, null, null, 0xcb, 0x47, 0xc0, 0xfa, null, null, 0xa7, 0xc0];
   // GetTrainerName: ld a,[..]; bit 0,a; ld hl,..; jp nz,..
   const ENTRADA_GTN = [0xfa, null, null, 0xcb, 0x47, 0x21, null, null, 0xc2];
+  // v1.49: Oro y Plata no tienen Torre Batalla: solo la comprobación del cable; GetTrainerName empieza mirando la clase CAL
+  const ENTRADA_RTP_OP = [0xfa, null, null, 0xa7, 0xc0, 0x21, null, null, 0xaf, 0x22, 0x3d, 0x77];
+  const ENTRADA_GTN_OP = [0x79, 0xfe, null, 0x20, null, 0x3e, null, 0xcd];
+  let nEntrada = ENTRADA_RTP.length;
+  const OP = esOroPlata(d); // imprescindible: el patrón de Oro y Plata también encaja a mitad del código de Cristal
   let rtp = -1, gtn = -1, refRtp = -1, refGtn = -1;
   for (const r of refs) {
     for (let o = r; o > r - 0x60; o--) {
-      if (igualA(d, o, ENTRADA_RTP) && rtp < 0) { rtp = o; refRtp = r; break; }
-      if (igualA(d, o, ENTRADA_GTN) && gtn < 0) { gtn = o; refGtn = r; break; }
+      if (!OP && igualA(d, o, ENTRADA_RTP) && rtp < 0) { rtp = o; refRtp = r; break; }
+      if (OP && igualA(d, o, ENTRADA_RTP_OP) && rtp < 0) { rtp = o; refRtp = r; nEntrada = 5; break; }
+      if (OP && igualA(d, o, ENTRADA_GTN_OP) && gtn < 0) { gtn = o; refGtn = r; break; }
+      if (!OP && igualA(d, o, ENTRADA_GTN) && gtn < 0) { gtn = o; refGtn = r; break; }
     }
   }
   if (rtp < 0 || gtn < 0) return null;
@@ -128,7 +137,7 @@ export function localizarCodigo2(d, L) {
   // Las 4 rutinas de TrainerTypes deben estar dentro del bloque
   const tipos = [0, 1, 2, 3].map(k => off(u16(d, tt + 2 * k)));
   if (!tipos.every(x => x > tt && x < finRtp)) return null;
-  return { B, rtp, finRtp, gtn, finGtn, tt, done, dir };
+  return { B, rtp, finRtp, gtn, finGtn, tt, done, dir, nEntrada };
 }
 
 /** Copia un bloque de código a `destino` (posición en la ROM, otro banco) ajustando las direcciones internas */
@@ -178,9 +187,8 @@ function trasladar(d, poner, L, bloques, reservar, banco) {
   for (const c of bloques) { tabla.push(dir(p) & 255, dir(p) >> 8); for (const b of c) { cuerpo.push(...b); p += b.length; } }
   poner(ini, [...rtp, ...gtn, ...tabla, ...cuerpo]);
   // Entradas en el banco original
-  const [b0, b1] = [d[C.rtp + 1], d[C.rtp + 2]];
   const cr = C.dir(C.finRtp);
-  poner(C.rtp, [0xfa, b0, b1, 0xcb, 0x47, 0xc0, 0xfa, d[C.rtp + 7], d[C.rtp + 8], 0xa7, 0xc0, 0x3e, banco, 0x21, dir(nRtp) & 255, dir(nRtp) >> 8, 0xcf, 0xc3, cr & 255, cr >> 8]);
+  poner(C.rtp, [...d.slice(C.rtp, C.rtp + C.nEntrada), 0x3e, banco, 0x21, dir(nRtp) & 255, dir(nRtp) >> 8, 0xcf, 0xc3, cr & 255, cr >> 8]);
   poner(C.gtn, [0x3e, banco, 0x21, dir(nGtn) & 255, dir(nGtn) >> 8, 0xcf, 0xc9]);
   // La tabla vieja ya no la usa nadie: se borra para que no se confunda con la nueva al volver a leer la ROM
   poner(L.tabla, Array(nTabla).fill(0));
@@ -266,7 +274,7 @@ export function escribirEntrenadores2(d, poner, base, editado, { ixEsp, ixMov, i
   const eEnt = new Map(editado.map(t => [t.id, t]));
   const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   for (const t of editado) if (!bEnt.has(t.id)) noAplicados.push(`${t.nombre}: no se pueden añadir entrenadores nuevos.`);
-  for (const t of editado) if (bEnt.has(t.id) && t.combate !== 'individual') noAplicados.push(`${t.nombre}: en Cristal todos los combates contra entrenadores son individuales.`);
+  for (const t of editado) if (bEnt.has(t.id) && t.combate !== 'individual') noAplicados.push(`${t.nombre}: en este juego todos los combates contra entrenadores son individuales.`);
 
   // Bytes de cada entrenador: los originales si no cambia; si cambia, se codifican de nuevo
   let algun = false;
@@ -281,11 +289,11 @@ export function escribirEntrenadores2(d, poner, base, editado, { ixEsp, ixMov, i
       t.equipo.forEach((m, i) => {
         const nivel = m.nivel, esp = ixEsp(m.especie);
         if (!(Number.isInteger(nivel) && nivel >= 1 && nivel <= 100)) throw new Error(`Pokémon ${i + 1}: el nivel debe estar entre 1 y 100`);
-        if (!(esp >= 1 && esp <= 251)) throw new Error(`Pokémon ${i + 1}: «${m.especie}» no existe en Cristal`);
+        if (!(esp >= 1 && esp <= 251)) throw new Error(`Pokémon ${i + 1}: «${m.especie}» no existe en este juego`);
         out.push(nivel, esp);
-        if (tipo & 2) { const o = m.objeto ? ixObj(m.objeto) : 0; if (o == null || o > 254) throw new Error(`Pokémon ${i + 1}: el objeto «${m.objeto}» no existe en Cristal`); out.push(o); }
+        if (tipo & 2) { const o = m.objeto ? ixObj(m.objeto) : 0; if (o == null || o > 254) throw new Error(`Pokémon ${i + 1}: el objeto «${m.objeto}» no existe en este juego`); out.push(o); }
         if (tipo & 1) {
-          const mv = (m.movimientos ?? []).map(x => { const v = ixMov(x); if (!(v >= 1 && v <= 251)) throw new Error(`Pokémon ${i + 1}: el movimiento «${x}» no existe en Cristal`); return v; });
+          const mv = (m.movimientos ?? []).map(x => { const v = ixMov(x); if (!(v >= 1 && v <= 251)) throw new Error(`Pokémon ${i + 1}: el movimiento «${x}» no existe en este juego`); return v; });
           if (!mv.length || mv.length > 4) throw new Error(`Pokémon ${i + 1}: de 1 a 4 movimientos`);
           out.push(...mv, ...Array(4 - mv.length).fill(0));
         }
