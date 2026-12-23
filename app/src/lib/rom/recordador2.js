@@ -8,13 +8,15 @@
 // (Caramelo Raro, LearnLevelMoves, enseñar MT, menú de la tienda, etc.), no por dirección fija.
 // Delante del código se guarda «MREC» + tipo de coste + 3 bytes (dinero en binario o n.º del objeto) para poder releerlo.
 
+import { ram2 } from './familia2.js';
+
 const BANCO = 0x4000;
 const _ = null;
 export const RECORDADOR_IDX = 0x2d;
 const ATTR_ORIG = [0x99, 0x99, 0x00, 0x00, 0x00, 0x01, 0x00];
 const ATTR_REC = [0x00, 0x00, 0x00, 0x00, 0xc0, 0x02, 0x50]; // objeto clave, no se tira ni se registra; menú «Pokémon»
 const MARCA = [0x4d, 0x52, 0x45, 0x43];
-const LISTA = 0xd2a0, NIVEL = 0xd29f, MAX = 40; // zona del equipo rival (solo se usa en combate)
+const MAX = 40; // la lista va en la zona del equipo rival (solo se usa en combate): ram2().listaLibre
 
 function todos(d, patron, desde = 0, hasta = d.length) {
   const r = [];
@@ -29,12 +31,13 @@ const w = (d, o) => d[o] | (d[o + 1] << 8);
 const uno = (d, p, a, b) => { const r = todos(d, p, a, b); return r.length === 1 ? r[0] : null; };
 
 export function localizarRecordador2(d) {
+  const M = ram2(d);
   try {
     // Atributos de objetos y tabla ItemEffects (como el Botiquín)
     const at = todos(d, [0, 0, 0, 0, 0x40, 0x03, 0x06, 0xb0, 0x04, 0, 0, 0x40, 0x03, 0x06]);
     if (at.length !== 1) return null;
     const attr = at[0] + (RECORDADOR_IDX - 1) * 7;
-    const sup = uno(d, [0x06, 0xc8, 0x18, _, 0x06, 0xfa, 0x18, _, 0x06, 0x64, 0xfa, 0xa1, 0xdc, 0xa7, 0x21]);
+    const sup = uno(d, [0x06, 0xc8, 0x18, _, 0x06, 0xfa, 0x18, _, 0x06, 0x64, 0xfa, ...M.repel, 0xa7, 0x21]);
     if (sup == null) return null;
     const b3 = sup >> 14;
     const s16 = dir(sup), m16 = dir(sup + 4);
@@ -50,21 +53,22 @@ export function localizarRecordador2(d) {
     if (d[salir] !== 0xaf || d[salir + 1] !== 0xea || d[salir + 4] !== 0xc3) return null;
     const wEfecto = w(d, salir + 2), limpiar = w(d, salir + 5);
     // LearnLevelMoves: tabla de punteros de movimientos por nivel; GetMoveName, CopyName1, Predef
-    const llm = uno(d, [0xfa, 0x65, 0xd2, 0xea, 0x08, 0xd1, 0x3d, 0x06, 0x00, 0x4f, 0x21, _, _, 0x09, 0x09, 0x2a, 0x66, 0x6f, 0x2a, 0xa7, 0x20, 0xfc]);
+    // Si los movimientos por nivel se han pasado a otro banco (evoluciones2.js), quedan dos copias del código: vale la que tiene datos
+    const llm = todos(d, [0xfa, ...M.namedObject, 0xea, ...M.curPartySpecies, 0x3d, 0x06, 0x00, 0x4f, 0x21, _, _, 0x09, 0x09, 0x2a, 0x66, 0x6f, 0x2a, 0xa7, 0x20, 0xfc]).find(o => w(d, (o >> 14) * BANCO + w(d, o + 11) - 0x4000)) ?? null;
     if (llm == null) return null;
     const bAtq = llm >> 14, tAtq = w(d, llm + 11);
-    const en = uno(d, [0x7a, 0xea, 0x62, 0xd2, 0xea, 0x65, 0xd2, 0xcd, _, _, 0xcd, _, _, 0x3e, 0x00, 0xcd, _, _], llm, llm + 0x80);
+    const en = uno(d, [0x7a, 0xea, ...M.putativeMove, 0xea, ...M.namedObject, 0xcd, _, _, 0xcd, _, _, 0x3e, 0x00, 0xcd, _, _], llm, llm + 0x80);
     if (en == null) return null;
     const moveName = w(d, en + 8), copyName1 = w(d, en + 11), predef = w(d, en + 16);
     // Enseñar MT: GetNickname con wPartyMonNicknames y PrintText
-    const tm = todos(d, [0x3e, 0x0e, 0xcd, predef & 255, predef >> 8, 0xc5, 0xfa, 0x09, 0xd1, 0x21, _, _, 0xcd, _, _, 0xc1, 0x79, 0xa7, 0x20]);
+    const tm = todos(d, [0x3e, 0x0e, 0xcd, predef & 255, predef >> 8, 0xc5, 0xfa, ...M.curPartyMon, 0x21, _, _, 0xcd, _, _, 0xc1, 0x79, 0xa7, 0x20]);
     if (!tm.length) return null;
     const apodos = w(d, tm[0] + 10), getNick = w(d, tm[0] + 13);
     const pt = uno(d, [0x21, _, _, 0xcd, _, _, 0x18], tm[0] + 19, tm[0] + 40);
     if (pt == null) return null;
     const printText = w(d, pt + 4);
     // Menú: PlaceMenuItemName (wMenuSelection, PlaceString)
-    const pmi = uno(d, [0xd5, 0xfa, _, _, 0xea, 0x65, 0xd2, 0xcd, _, _, 0xe1, 0xcd, _, _, 0xc9]);
+    const pmi = uno(d, [0xd5, 0xfa, _, _, 0xea, ...M.namedObject, 0xcd, _, _, 0xe1, 0xcd, _, _, 0xc9]);
     if (pmi == null) return null;
     const wSel = w(d, pmi + 2), placeString = w(d, pmi + 12);
     // Tienda: CopyMenuHeader, wMenuCursorPosition, wMenuScrollPosition, ScrollingMenu, wMenuJoypad
@@ -78,17 +82,19 @@ export function localizarRecordador2(d) {
     const mbox = uno(d, [0xcd, _, _, 0xcd, _, _, 0x05, 0x0d, 0xc3, _, _], 0, BANCO);
     if (mbox == null) return null;
     // GetFarByte / GetFarWord
-    const gfb = uno(d, [0xe0, _, 0xf0, 0x9d, 0xf5, 0xf0, _, 0xd7, 0x7e, 0xe0, _, 0xf1, 0xd7, 0xf0, _, 0xc9], 0, BANCO);
-    const gfw = uno(d, [0xe0, _, 0xf0, 0x9d, 0xf5, 0xf0, _, 0xd7, 0x2a, 0x66, 0x6f, 0xf1, 0xd7, 0xc9], 0, BANCO);
+    // (Cristal guarda el banco en HRAM; Oro y Plata, en WRAM)
+    const guarda = M.op ? [0xea, _, _] : [0xe0, _], saca = M.op ? [0xfa, _, _] : [0xf0, _], cambio = [...guarda, 0xf0, M.hRomBank, 0xf5, ...saca, 0xd7];
+    const gfb = uno(d, [...cambio, 0x7e, ...guarda, 0xf1, 0xd7, ...saca, 0xc9], 0, BANCO);
+    const gfw = uno(d, [...cambio, 0x2a, 0x66, 0x6f, 0xf1, 0xd7, 0xc9], 0, BANCO);
     if (gfb == null || gfw == null) return null;
     // UseDisposableItem: ld hl,wNumItems / ld a,1 / ld [wItemQuantityChangeBuffer],a / jp TossItem; CheckItem = TossItem + 0x26
     const ud = uno(d, [0x21, _, _, 0x3e, 0x01, 0xea, _, _, 0xc3, _, _], b3 * BANCO, (b3 + 1) * BANCO);
     if (ud == null) return null;
     const wNumItems = w(d, ud + 1), wCambio = w(d, ud + 6), toss = w(d, ud + 9), check = toss + 0x26;
-    const BR = [0xe5, 0xd5, 0xc5, 0xf0, 0x9d, 0xf5, 0x3e, _, 0xd7, 0xcd];
+    const BR = [0xe5, 0xd5, 0xc5, 0xf0, M.hRomBank, 0xf5, 0x3e, _, 0xd7, 0xcd];
     if (todos(d, BR, toss, toss + BR.length).length !== 1 || todos(d, BR, check, check + BR.length).length !== 1) return null;
     // wMoney (CompareMoney de la tienda)
-    const mo = uno(d, [0x11, _, _, 0x01, 0xc3, 0xff, 0x3e, 0x03, 0xcd]);
+    const mo = uno(d, [0x11, _, _, 0x01, M.op ? 0xc5 : 0xc3, 0xff, 0x3e, 0x03, 0xcd]);
     if (mo == null) return null;
     const wMoney = w(d, mo + 1);
     // Descripciones de objetos (opcional): tabla de punteros donde 0x19, 0x2D y 0x32 (TERU-SAMA) comparten el texto «¿?»
@@ -125,7 +131,7 @@ export const leerRecordador2 = d => { const l = localizarRecordador2(d); return 
  *  textos = { nada, que, coste, falta } (ya codificados, con su fin) */
 export function escribirRecordador2(d, loc, coste, textos, poner, reservar) {
   if (loc.parcheado) return;
-  const R = loc.r;
+  const R = loc.r, M = ram2(d).num, LISTA = M.listaLibre, NIVEL = LISTA - 1;
   const tipo = coste.tipo === 'dinero' ? 1 : coste.tipo === 'objeto' ? 2 : 0;
   const cant = tipo === 1 ? Math.max(1, Math.min(999999, coste.cantidad | 0)) : 0;
   const v = tipo === 1 ? [(cant >> 16) & 255, (cant >> 8) & 255, cant & 255] : tipo === 2 ? [coste.objeto, 0, 0] : [0, 0, 0];
@@ -146,7 +152,7 @@ export function escribirRecordador2(d, loc, coste, textos, poner, reservar) {
     b(0x06, 0x01); call(R.selMon); ab(0xda, 'salir0');            // elegir Pokémon (B / Huevo: salir)
     b(0x3e, 0x1f); call(R.gppl); b(0x7e); stA(NIVEL);              // nivel
     // puntero a su lista de movimientos por nivel
-    ldA(0xd108); b(0x3d, 0x4f, 0x06, 0x00); ldHL(R.tAtq); b(0x09, 0x09, 0x3e, R.bAtq); call(R.gfw);
+    ldA(M.curPartySpecies); b(0x3d, 0x4f, 0x06, 0x00); ldHL(R.tAtq); b(0x09, 0x09, 0x3e, R.bAtq); call(R.gfw);
     L('evo'); b(0x3e, R.bAtq); call(R.gfb); b(0x23, 0xa7); jr(0x20, 'evo');
     b(0x11, (LISTA + 1) & 255, (LISTA + 1) >> 8);                 // de = final de la lista
     L('bucle'); b(0x3e, R.bAtq); call(R.gfb); b(0x23, 0xa7); jr(0x28, 'fin');
@@ -160,7 +166,7 @@ export function escribirRecordador2(d, loc, coste, textos, poner, reservar) {
     L('saltar'); b(0xe1); jr(0x18, 'bucle');
     L('fin'); b(0x3e, 0xff, 0x12, 0x7b, 0xd6, (LISTA + 1) & 255); stA(LISTA);
     b(0xa7); jr(0x20, 'hay');
-    ldA(0xd109); ldHL(R.apodos); call(R.getNick); ab(0x21, 'tNada'); call(R.printText); ab(0xc3, 'salir0');
+    ldA(M.curPartyMon); ldHL(R.apodos); call(R.getNick); ab(0x21, 'tNada'); call(R.printText); ab(0xc3, 'salir0');
     L('hay');
     if (tipo) { ab(0xcd, 'puede'); ab(0xda, 'falta'); ab(0x21, 'tCoste'); call(R.printText); }
     ab(0x21, 'tQue'); call(R.printText);
@@ -168,7 +174,7 @@ export function escribirRecordador2(d, loc, coste, textos, poner, reservar) {
     call(R.scrolling);
     ldA(R.wJoy); b(0xfe, 0x02); ldA(R.wSel); jr(0x20, 'a'); b(0x3e, 0xff); L('a');
     call(R.close); b(0xfe, 0xff); ab(0xca, 'salir0');
-    stA(0xd262); stA(0xd265); call(R.moveName); call(R.copyName1);
+    stA(M.putativeMove); stA(M.namedObject); call(R.moveName); call(R.copyName1);
     b(0x3e, 0x00); call(R.predef);                                  // LearnMove
     b(0x78, 0xa7); ab(0xca, 'salir0');
     if (tipo) ab(0xcd, 'cobrar');
@@ -181,11 +187,11 @@ export function escribirRecordador2(d, loc, coste, textos, poner, reservar) {
       L('cobrar'); ldHL(R.wMoney + 2); b(0x7e, 0xd6, v[2], 0x77, 0x2b, 0x7e, 0xde, v[1], 0x77, 0x2b, 0x7e, 0xde, v[0], 0x77, 0xc9);
     } else if (tipo === 2) {
       // puede: carry si NO lo tiene (CheckItem da carry si lo tiene); cobrar: TossItem de 1
-      L('puede'); ldA(0xd106); b(0xf5, 0x3e, v[0]); stA(0xd106); ldHL(R.wNumItems); call(R.check); b(0x3f, 0xc1, 0x78); stA(0xd106); b(0xc9);
-      L('cobrar'); ldA(0xd106); b(0xf5, 0x3e, v[0]); stA(0xd106); b(0x3e, 0x01); stA(R.wCambio); ldHL(R.wNumItems); call(R.toss); b(0xf1); stA(0xd106); b(0xc9);
+      L('puede'); ldA(M.curItem); b(0xf5, 0x3e, v[0]); stA(M.curItem); ldHL(R.wNumItems); call(R.check); b(0x3f, 0xc1, 0x78); stA(M.curItem); b(0xc9);
+      L('cobrar'); ldA(M.curItem); b(0xf5, 0x3e, v[0]); stA(M.curItem); b(0x3e, 0x01); stA(R.wCambio); ldHL(R.wNumItems); call(R.toss); b(0xf1); stA(M.curItem); b(0xc9);
     }
     // función del menú: nombre del movimiento
-    L('nombre'); b(0xd5); ldA(R.wSel); stA(0xd265); call(R.moveName); b(0xe1); jp(R.placeString);
+    L('nombre'); b(0xd5); ldA(R.wSel); stA(M.namedObject); call(R.moveName); b(0xe1); jp(R.placeString);
     L('nada'); b(0xc9);
     // cabecera y datos del menú (como la tienda)
     L('menu'); b(0x40, 0x03, 0x01, 0x0b, 0x13); dw('menuD'); b(0x01);

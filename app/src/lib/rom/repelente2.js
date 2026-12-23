@@ -9,9 +9,10 @@
 //    El resto funciona como el original: pasan los salvajes de nivel igual o mayor que el primer Pokémon no debilitado.
 // Las rutinas van al espacio libre de sus bancos (reservar). wRepelEffect se guarda con la partida.
 
+import { ram2 } from './familia2.js';
+
 const BANCO = 0x4000;
 const REPEL = 0x14, ATTR_LEN = 7;
-const W_REPEL = [0xa1, 0xdc], W_SALVAJE = [0x2e, 0xd2], W_ERRANTE1 = [0xcf, 0xdf], W_ERRANTE2 = [0xd6, 0xdf]; // WRAM de Cristal (igual en la versión española)
 const ATTR_CLAVE = [0x00, 0x00, 0x00, 0x00, 0x80, 0x02, 0x40]; // precio 0, sin efecto, CANT_TOSS, bolsillo KEY_ITEM, menú CURRENT / batalla NOUSE
 const _ = null;
 
@@ -29,12 +30,13 @@ const rom = (banco, a) => banco * BANCO + a - (banco ? 0x4000 : 0);
 
 /** Sitios del código. null si la ROM no tiene la forma esperada. */
 export function localizarRepelente2(d) {
+  const R = ram2(d);
   // Atributos de objetos: Master Ball y Ultra Ball (precio 1200) al principio de la tabla
   const at = todos(d, [0, 0, 0, 0, 0x40, 0x03, 0x06, 0xb0, 0x04, 0, 0, 0x40, 0x03, 0x06]);
   if (at.length !== 1) return null;
   const attr = at[0] + (REPEL - 1) * ATTR_LEN;
   // SuperRepelEffect / MaxRepelEffect / RepelEffect / UseRepel
-  const ef = todos(d, [0x06, 0xc8, 0x18, _, 0x06, 0xfa, 0x18, _, 0x06, 0x64, 0xfa, ...W_REPEL, 0xa7, 0x21]);
+  const ef = todos(d, [0x06, 0xc8, 0x18, _, 0x06, 0xfa, 0x18, _, 0x06, 0x64, 0xfa, ...R.repel, 0xa7, 0x21]);
   if (ef.length !== 1) return null;
   const sup = ef[0], banco3 = sup >> 14;
   // UseRepel termina en «jp UseItemText»
@@ -51,11 +53,11 @@ export function localizarRepelente2(d) {
   if (tb.length !== 1) return null;
   const entrada = tb[0];
   // DoRepelStep (original o ya parcheado)
-  let paso = todos(d, [0xfa, ...W_REPEL, 0xa7, 0xc8, 0x3d, 0xea, ...W_REPEL, 0xc0, 0x3e]);
-  const pasoP = todos(d, [0xcd, _, _, 0, 0, 0, 0xea, ...W_REPEL, 0xc0, 0x3e]);
+  let paso = todos(d, [0xfa, ...R.repel, 0xa7, 0xc8, 0x3d, 0xea, ...R.repel, 0xc0, 0x3e]);
+  const pasoP = todos(d, [0xcd, _, _, 0, 0, 0, 0xea, ...R.repel, 0xc0, 0x3e]);
   // CheckRepelEffect
-  const chk = todos(d, [0xfa, ...W_REPEL, 0xa7, 0x28, _, 0x21, 0x01, 0xdd]);
-  const chkP = todos(d, [0xcd, _, _, 0x28, _, 0x00, 0x21, 0x01, 0xdd]);
+  const chk = todos(d, [0xfa, ...R.repel, 0xa7, 0x28, _, 0x21, ...R.partyHP]);
+  const chkP = todos(d, [0xcd, _, _, 0x28, _, 0x00, 0x21, ...R.partyHP]);
   const parcheado = u16(d, entrada) !== r16;
   if (parcheado) {
     if (pasoP.length !== 1 || chkP.length !== 1) return null;
@@ -71,7 +73,7 @@ export function localizarRepelente2(d) {
   const textoAgotado = [...d.slice(tx, tx + 5)];
   // Comprobación: las direcciones de los errantes y del salvaje elegido están en el mismo banco que CheckRepelEffect
   const bw = chk[0] >> 14;
-  if (!todos(d, [0x21, 0xd1, 0xdf], bw * BANCO, (bw + 1) * BANCO).length || !todos(d, [0xea, ...W_SALVAJE], bw * BANCO, (bw + 1) * BANCO).length) return null;
+  if (!todos(d, [0x21, R.errantes[0][0] + 2, R.errantes[0][1]], bw * BANCO, (bw + 1) * BANCO).length || !todos(d, [0xea, ...R.wildSpecies], bw * BANCO, (bw + 1) * BANCO).length) return null;
   return { parcheado, attr, entrada, paso, chk: chk[0], textoUsado, textoAgotado, printText, esperar, repelEffect: r16 };
 }
 
@@ -84,14 +86,15 @@ export function leerRepelente2(d) {
 /** Escribe el parche. `reservar(banco, n)` da una posición de ROM libre en ese banco. */
 export function escribirRepelente2(d, loc, poner, reservar) {
   if (loc.parcheado) return;
+  const R = ram2(d);
   const b3 = loc.entrada >> 14;
   // Rutina del objeto (banco 3)
   const r = [];
-  r.push(0xfa, ...W_REPEL, 0xa7, 0x20, 0x10);          // ld a,[wRepelEffect] / and a / jr nz,.quitar
-  r.push(0x3d, 0xea, ...W_REPEL);                        // dec a (0xFF) / ld [wRepelEffect],a
+  r.push(0xfa, ...R.repel, 0xa7, 0x20, 0x10);          // ld a,[wRepelEffect] / and a / jr nz,.quitar
+  r.push(0x3d, 0xea, ...R.repel);                        // dec a (0xFF) / ld [wRepelEffect],a
   r.push(...loc.textoUsado.slice(0, 9), 0xc3, loc.esperar & 255, loc.esperar >> 8); // texto «Usaste…», sonido, jp esperar
   const quitar = r.length;
-  r.push(0xaf, 0xea, ...W_REPEL, 0x21, 0, 0, 0xcd, loc.printText & 255, loc.printText >> 8, 0xc3, loc.esperar & 255, loc.esperar >> 8);
+  r.push(0xaf, 0xea, ...R.repel, 0x21, 0, 0, 0xcd, loc.printText & 255, loc.printText >> 8, 0xc3, loc.esperar & 255, loc.esperar >> 8);
   const ptx = r.length;
   r.push(...loc.textoAgotado);
   if (quitar !== 6 + 4 + 12) throw new Error('repelente: rutina mal montada');
@@ -103,13 +106,13 @@ export function escribirRepelente2(d, loc, poner, reservar) {
   poner(loc.attr, ATTR_CLAVE);
   // DoRepelStep: 0xFF no se descuenta. El stub devuelve al llamador de DoRepelStep (pop) si el valor es 0 o 0xFF.
   const bp = loc.paso >> 14;
-  const sp = [0xfa, ...W_REPEL, 0x3c, 0xfe, 0x02, 0x38, 0x03, 0x3d, 0x3d, 0xc9, 0xf1, 0xaf, 0xc9];
+  const sp = [0xfa, ...R.repel, 0x3c, 0xfe, 0x02, 0x38, 0x03, 0x3d, 0x3d, 0xc9, 0xf1, 0xaf, 0xc9];
   const pp = reservar(bp, sp.length), ap = dir(pp);
   poner(pp, sp);
   poner(loc.paso, [0xcd, ap & 255, ap >> 8, 0, 0, 0]);
   // CheckRepelEffect: z = hay combate (sin Repelente, o salvaje = Raikou/Entei errante)
   const bc = loc.chk >> 14;
-  const sc = [0xfa, ...W_REPEL, 0xa7, 0xc8, 0xfa, ...W_SALVAJE, 0x21, ...W_ERRANTE1, 0xbe, 0xc8, 0x21, ...W_ERRANTE2, 0xbe, 0xc9];
+  const sc = [0xfa, ...R.repel, 0xa7, 0xc8, 0xfa, ...R.wildSpecies, ...R.errantes.flatMap(e => [0x21, ...e, 0xbe, 0xc8]).slice(0, -1), 0xc9];
   const pc = reservar(bc, sc.length), ac = dir(pc);
   poner(pc, sc);
   const salto = d[loc.chk + 5] + 1; // el jr z pasa del byte 4 al 3

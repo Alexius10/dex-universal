@@ -6,6 +6,7 @@
   import { calcularHitos } from '../lib/nivelmax.js';
   let { ix, ed, hack } = $props();
 
+  const oroPlata = $derived(hack.base.manifiesto.juego_base === 'oro-plata'); // v1.50: sin Celebi (no existe el evento) y con Suicune errante
   const cfg = $derived(ix.reglas.parches_cristal ?? {});
   const enBase = $derived(hack.base.reglas?.parches_cristal ?? {});
   const r = $derived(calcularHitos(ix.p, cfg));
@@ -119,7 +120,7 @@
   <label class="op"><input type="checkbox" checked={!!cfg.caramelo} disabled={!!enBase.caramelo} onchange={e => poner({ caramelo: e.currentTarget.checked })} />
     <span><b>Caramelo Raro infinito</b><small>Uno en la mochila desde el principio, que no se gasta al usarlo. Con el límite activado solo sube hasta el tope.</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />
-    <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : 'El Repelente pasa a objeto clave: se usa una vez para activarlo y otra para quitarlo (se puede registrar en SELECT). Dejan de salir los salvajes de menos nivel que tu primer Pokémon, salvo Raikou y Entei. Está en la mochila desde el principio de la partida.'}</small></span></label>
+    <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : `El Repelente pasa a objeto clave: se usa una vez para activarlo y otra para quitarlo (se puede registrar en SELECT). Dejan de salir los salvajes de menos nivel que tu primer Pokémon, salvo ${oroPlata ? 'Raikou, Entei y Suicune' : 'Raikou y Entei'}. Está en la mochila desde el principio de la partida.`}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.correr} disabled={!!enBase.correr} onchange={e => poner({ correr: e.currentTarget.checked })} />
     <span><b>Correr con B</b><small>{enBase.correr ? 'La ROM base ya lo lleva.' : 'Manteniendo B pulsado se anda a la velocidad de la bici. No cambia la bici, el surf ni el hielo.'}</small></span></label>
   <label class="op"><input type="checkbox" checked={!!cfg.mt} disabled={!!enBase.mt} onchange={e => poner({ mt: e.currentTarget.checked })} />
@@ -144,8 +145,10 @@
       <small>Solo se cobra si el Pokémon aprende el movimiento.</small>
     </div>
   {/if}
+  {#if !oroPlata}
   <label class="op"><input type="checkbox" checked={!!cfg.gsball} disabled={!!enBase.gsball} onchange={e => poner({ gsball: e.currentTarget.checked })} />
     <span><b>Celebi (GS Ball)</b><small>{enBase.gsball ? 'La ROM base ya lo lleva.' : 'La GS Ball, que en este cartucho solo daba un evento ya imposible, está en la mochila desde el principio. Cuando Kurt te haga las Poké Balls, enséñasela: se la queda un día y, al devolvértela, puedes ir con ella al santuario del Encinar a por Celebi (nivel 30).'}</small></span></label>
+  {/if}
 </div>
 {#if cfg.caramelo && !cfg.limite}<p class="aviso-c"><Icono n="aviso" tam={16} grosor={2.2} />Sin el límite, el Caramelo Raro infinito permite subir a nivel 100 desde el principio.</p>{/if}
 

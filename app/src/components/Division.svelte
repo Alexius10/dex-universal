@@ -6,7 +6,7 @@
   import TipoBadge from './TipoBadge.svelte';
   let { ix, ed, hack, cargarOficial } = $props();
 
-  const juego = $derived({ frlg: 'Rojo Fuego y Verde Hoja', e: 'Esmeralda', rs: 'Rubí y Zafiro' }[hack.base.manifiesto.juego_base] ?? 'Cristal');
+  const juego = $derived({ frlg: 'Rojo Fuego y Verde Hoja', e: 'Esmeralda', rs: 'Rubí y Zafiro', 'oro-plata': 'Oro y Plata' }[hack.base.manifiesto.juego_base] ?? 'Cristal');
   // v1.33: en los paquetes de Rojo Fuego leídos de la ROM los tipos no traen categoría (cuenta como físico). Al activar
   // sin las oficiales, los movimientos de los tipos especiales se fijan como especiales para que conserven la de su tipo.
   const ESP_G3 = new Set(['fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark']);

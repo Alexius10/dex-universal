@@ -4,8 +4,9 @@
 // pasa a «call stub / scf / ret». El stub lee wCurInput: con B pulsado usa la velocidad de la bici (STEP_BIKE), si no la
 // normal, y salta a .DoStep. No afecta a la bici, al surf ni al hielo. El stub va al espacio libre del mismo banco.
 
+import { ram2 } from './familia2.js';
+
 const BANCO = 0x4000;
-const W_INPUT = [0x3e, 0xd0]; // wCurInput (igual en la versión española)
 const STEP_WALK = 1, STEP_BIKE = 2, STEP_ICE = 4, B_BOTON = 0x02;
 const _ = null;
 
@@ -35,7 +36,7 @@ export const leerCorrer2 = d => !!localizarCorrer2(d)?.parcheado;
 
 export function escribirCorrer2(d, loc, poner, reservar) {
   if (loc.parcheado) return;
-  const stub = [0xfa, ...W_INPUT, 0xe6, B_BOTON, 0x3e, STEP_WALK, 0x28, 0x02, 0x3e, STEP_BIKE, 0xc3, ...loc.doStep];
+  const stub = [0xfa, ...ram2(d).curInput, 0xe6, B_BOTON, 0x3e, STEP_WALK, 0x28, 0x02, 0x3e, STEP_BIKE, 0xc3, ...loc.doStep];
   const p = reservar(loc.andar >> 14, stub.length), a = dir(p);
   poner(p, stub);
   poner(loc.andar, [0xcd, a & 255, a >> 8, 0x37, 0xc9, 0x00, 0x00]);
@@ -43,10 +44,11 @@ export function escribirCorrer2(d, loc, poner, reservar) {
 
 // MT reutilizables (v0.55): en TeachTM, tras aprender el movimiento con una MT (las MO ya salían antes con «ret c»),
 // la llamada a ConsumeTM se cambia por 3 nop. La cantidad de la MT no baja.
-const MT_ORIG = [0xfa, 0x06, 0xd1, 0xcd, _, _, 0xd8, 0x0e, 0x05, 0x21, _, _, 0x3e, _, 0xcf, 0xcd, _, _, 0x18];
-const MT_PARCH = [0xfa, 0x06, 0xd1, 0xcd, _, _, 0xd8, 0x0e, 0x05, 0x21, _, _, 0x3e, _, 0xcf, 0x00, 0x00, 0x00, 0x18];
+const MT_ORIG = [0xfa, _, _, 0xcd, _, _, 0xd8, 0x0e, 0x05, 0x21, _, _, 0x3e, _, 0xcf, 0xcd, _, _, 0x18];
+const MT_PARCH = [0xfa, _, _, 0xcd, _, _, 0xd8, 0x0e, 0x05, 0x21, _, _, 0x3e, _, 0xcf, 0x00, 0x00, 0x00, 0x18];
 export function localizarMT2(d) {
-  const o = todos(d, MT_ORIG), p = todos(d, MT_PARCH);
+  const item = p => [p[0], ...ram2(d).curItem, ...p.slice(3)];
+  const o = todos(d, item(MT_ORIG)), p = todos(d, item(MT_PARCH));
   if (o.length + p.length !== 1) return null;
   const x = o[0] ?? p[0];
   if (o.length) {
@@ -97,7 +99,7 @@ export function escribirJefes2(d, loc, { ia, curas }, poner) {
 // no hay ninguna guardada) pasa de TEXT_DELAY_MED (3) a TEXT_DELAY_FAST (1). Se localiza por la copia que hace
 // TryLoadSaveData.corrupt: ld hl,DefaultOptions / ld de,wOptions / ld bc,8 / call CopyBytes / call ClearClock / ret.
 export function localizarTexto2(d) {
-  const r = todos(d, [0x21, _, _, 0x11, 0xcc, 0xcf, 0x01, 0x08, 0x00, 0xcd, _, _, 0xcd, _, _, 0xc9, _, 0x00, 0x00, 0x01, 0x40]);
+  const r = todos(d, [0x21, _, _, 0x11, ...ram2(d).options, 0x01, 0x08, 0x00, 0xcd, _, _, 0xcd, _, _, 0xc9, _, 0x00, 0x00, 0x01, 0x40]);
   if (r.length !== 1) return null;
   const o = r[0], ptr = d[o + 1] | (d[o + 2] << 8);
   if ((o % BANCO) + 0x4000 + 16 !== ptr) return null;
@@ -110,9 +112,9 @@ export function escribirTexto2(d, loc, poner) { if (!loc.parcheado) poner(loc.si
 
 // Obediencia total (v0.66, J4): BattleCommand_CheckObedience sale nada más empezar (ret). Los Pokémon de otro entrenador
 // (intercambiados o de regalo con otro número de ID) obedecen siempre, tengas las medallas que tengas.
-const OB = [0xa7, 0xc0, 0xcd, _, _, 0xc0, 0xfa, 0xf4, 0xc6, 0xa7, 0xc0, 0xaf, 0xea, 0xf4, 0xc6, 0xfa, 0xdc, 0xc2, 0xa7, 0xc0];
+const OB = R => [R.hTurno, 0xa7, 0xc0, 0xcd, _, _, 0xc0, 0xfa, ...R.alreadyDisobeyed, 0xa7, 0xc0, 0xaf, 0xea, ...R.alreadyDisobeyed, 0xfa, ...R.linkMode, 0xa7, 0xc0];
 export function localizarObediencia2(d) {
-  const o = todos(d, [0xf0, 0xe4, ...OB]), p = todos(d, [0xc9, 0xe4, ...OB]);
+  const ob = OB(ram2(d)), o = todos(d, [0xf0, ...ob]), p = todos(d, [0xc9, ...ob]);
   if (o.length + p.length !== 1) return null;
   return { sitio: o[0] ?? p[0], parcheado: !!p.length };
 }
@@ -129,7 +131,7 @@ export function localizarBotiquin2(d) {
   const at = todos(d, [0, 0, 0, 0, 0x40, 0x03, 0x06, 0xb0, 0x04, 0, 0, 0x40, 0x03, 0x06]);
   if (at.length !== 1) return null;
   const attr = at[0] + (BOTIQUIN - 1) * 7;
-  const ef = todos(d, [0x06, 0xc8, 0x18, _, 0x06, 0xfa, 0x18, _, 0x06, 0x64, 0xfa, 0xa1, 0xdc, 0xa7, 0x21]);
+  const ef = todos(d, [0x06, 0xc8, 0x18, _, 0x06, 0xfa, 0x18, _, 0x06, 0x64, 0xfa, ...ram2(d).repel, 0xa7, 0x21]);
   if (ef.length !== 1) return null;
   const sup = ef[0], b3 = sup >> 14;
   const s16 = dir(sup), m16 = dir(sup + 4);
@@ -140,7 +142,7 @@ export function localizarBotiquin2(d) {
   if (d[ui] !== 0xc3) return null;
   const uit = b3 * BANCO + (d[ui + 1] | (d[ui + 2] << 8)) - 0x4000;
   if (todos(d, [0x21, _, _, 0xcd, _, _, 0xcd, _, _, 0xcd, _, _], uit, uit + 12).length !== 1) return null;
-  const hp = todos(d, [0xaf, 0xea, 0x09, 0xd1, 0x21, 0xd8, 0xdc, 0x2a, 0xfe, 0xff, 0x28, _, 0xfe, 0xfd, 0x28], b3 * BANCO, (b3 + 1) * BANCO);
+  const hp = todos(d, [0xaf, 0xea, ...ram2(d).curPartyMon, 0x21, ...ram2(d).partySpecies, 0x2a, 0xfe, 0xff, 0x28, _, 0xfe, 0xfd, 0x28], b3 * BANCO, (b3 + 1) * BANCO);
   if (hp.length !== 1) return null;
   const a = [...d.slice(attr, attr + 7)];
   const parcheado = a.every((x, i) => x === ATTR_BOT[i]);
@@ -166,41 +168,42 @@ export function escribirBotiquin2(d, loc, poner, reservar, texto) {
 // mismo banco: primero busca, como antes, uno que lo sepa; si no hay, uno que pueda aprenderlo (CanLearnTMHMMove, la misma
 // comprobación de compatibilidad de MT/MO del juego). La medalla se sigue pidiendo como siempre. Vuelo y Destello no cambian
 // (se usan desde el menú del Pokémon). wCurPartySpecies se guarda y se repone.
-const CPM = [0x4b, 0x06, 0x00, 0x21, 0xd8, 0xdc, 0x09, 0x7e, 0xa7, 0x28, _, 0xfe, 0xff, 0x28, _, 0xfe, 0xfd, 0x28, _, 0x01, 0x30, 0x00, 0x21, 0xe1, 0xdc, 0x7b, 0xcd, _, _, 0x06, 0x04, 0x2a, 0xba, 0x28, _, 0x05, 0x20, _, 0x1c, 0x18, _, 0x7b, 0xea, 0x09, 0xd1, 0xaf, 0xc9, 0x37, 0xc9];
+const CPM = R => [0x4b, 0x06, 0x00, 0x21, ...R.partySpecies, 0x09, 0x7e, 0xa7, 0x28, _, 0xfe, 0xff, 0x28, _, 0xfe, 0xfd, 0x28, _, 0x01, 0x30, 0x00, 0x21, ...R.partyMoves, 0x7b, 0xcd, _, _, 0x06, 0x04, 0x2a, 0xba, 0x28, _, 0x05, 0x20, _, 0x1c, 0x18, _, 0x7b, 0xea, ...R.curPartyMon, 0xaf, 0xc9, 0x37, 0xc9];
 export function localizarMO2(d) {
-  const o = todos(d, [0x1e, 0x00, 0xaf, 0xea, 0x09, 0xd1, ...CPM]), p = todos(d, [0xc3, _, _, 0x00, 0x00, 0x00, ...CPM]);
+  const R = ram2(d), cpm = CPM(R), o = todos(d, [0x1e, 0x00, 0xaf, 0xea, ...R.curPartyMon, ...cpm]), p = todos(d, [0xc3, _, _, 0x00, 0x00, 0x00, ...cpm]);
   if (o.length + p.length !== 1) return null;
   const sitio = o[0] ?? p[0];
   const addN = d[sitio + 33] | (d[sitio + 34] << 8);
-  const cl = todos(d, [0xfa, 0x08, 0xd1, 0xea, _, _, 0xcd, 0x40, 0x38, 0x21, _, _, 0xe5, 0xfa, 0x62, 0xd2, 0x47, 0x0e, 0x00, 0x21]);
+  const cl = todos(d, [0xfa, ...R.curPartySpecies, 0xea, _, _, 0xcd, _, _, 0x21, _, _, 0xe5, 0xfa, ...R.putativeMove, 0x47, 0x0e, 0x00, 0x21]);
   if (cl.length !== 1) return null;
   return { sitio, addN, puede: { banco: cl[0] >> 14, dir: dir(cl[0]) }, parcheado: !!p.length };
 }
 export const leerMO2 = d => !!localizarMO2(d)?.parcheado;
 export function escribirMO2(d, loc, poner, reservar) {
   if (loc.parcheado) return;
+  const R = ram2(d);
   // Ensamblador mínimo con etiquetas para los saltos relativos
   const c = [], et = {}, saltos = [];
   const jr = (op, e) => { c.push(op, 0); saltos.push([c.length - 1, e]); };
   const L = n => { et[n] = c.length; };
   const w = (...b) => c.push(...b);
-  w(0xfa, 0x08, 0xd1, 0xf5);                       // ld a,[wCurPartySpecies] / push af
-  w(0x1e, 0x00, 0xaf, 0xea, 0x09, 0xd1);           // ld e,0 / xor a / ld [wCurPartyMon],a
-  L('l1'); w(0x4b, 0x06, 0x00, 0x21, 0xd8, 0xdc, 0x09, 0x7e); // ld c,e / ld b,0 / ld hl,wPartySpecies / add hl,bc / ld a,[hl]
+  w(0xfa, ...R.curPartySpecies, 0xf5);                       // ld a,[wCurPartySpecies] / push af
+  w(0x1e, 0x00, 0xaf, 0xea, ...R.curPartyMon);           // ld e,0 / xor a / ld [wCurPartyMon],a
+  L('l1'); w(0x4b, 0x06, 0x00, 0x21, ...R.partySpecies, 0x09, 0x7e); // ld c,e / ld b,0 / ld hl,wPartySpecies / add hl,bc / ld a,[hl]
   w(0xa7); jr(0x28, 'p2'); w(0xfe, 0xff); jr(0x28, 'p2'); w(0xfe, 0xfd); jr(0x28, 'n1');
-  w(0x01, 0x30, 0x00, 0x21, 0xe1, 0xdc, 0x7b, 0xcd, loc.addN & 255, loc.addN >> 8, 0x06, 0x04); // hl = movimientos del Pokémon e
+  w(0x01, 0x30, 0x00, 0x21, ...R.partyMoves, 0x7b, 0xcd, loc.addN & 255, loc.addN >> 8, 0x06, 0x04); // hl = movimientos del Pokémon e
   L('c1'); w(0x2a, 0xba); jr(0x28, 'si'); w(0x05); jr(0x20, 'c1');
   L('n1'); w(0x1c); jr(0x18, 'l1');
   // segunda pasada: uno que pueda aprenderlo
   L('p2'); w(0x1e, 0x00);
-  L('l2'); w(0x4b, 0x06, 0x00, 0x21, 0xd8, 0xdc, 0x09, 0x7e);
+  L('l2'); w(0x4b, 0x06, 0x00, 0x21, ...R.partySpecies, 0x09, 0x7e);
   w(0xa7); jr(0x28, 'no'); w(0xfe, 0xff); jr(0x28, 'no'); w(0xfe, 0xfd); jr(0x28, 'n2');
-  w(0xea, 0x08, 0xd1, 0x7a, 0xea, 0x62, 0xd2);    // ld [wCurPartySpecies],a / ld a,d / ld [wPutativeTMHMMove],a
+  w(0xea, ...R.curPartySpecies, 0x7a, 0xea, ...R.putativeMove);    // ld [wCurPartySpecies],a / ld a,d / ld [wPutativeTMHMMove],a
   w(0xd5, 0x21, loc.puede.dir & 255, loc.puede.dir >> 8, 0x3e, loc.puede.banco, 0xcf, 0xd1); // push de / farcall CanLearnTMHMMove / pop de
   w(0x79, 0xa7); jr(0x20, 'si');                   // ld a,c / and a / jr nz,.si
   L('n2'); w(0x1c); jr(0x18, 'l2');
-  L('si'); w(0xf1, 0xea, 0x08, 0xd1, 0x7b, 0xea, 0x09, 0xd1, 0xaf, 0xc9); // pop af / ld [wCurPartySpecies],a / ld a,e / ld [wCurPartyMon],a / xor a / ret
-  L('no'); w(0xf1, 0xea, 0x08, 0xd1, 0x37, 0xc9); // pop af / ld [wCurPartySpecies],a / scf / ret
+  L('si'); w(0xf1, 0xea, ...R.curPartySpecies, 0x7b, 0xea, ...R.curPartyMon, 0xaf, 0xc9); // pop af / ld [wCurPartySpecies],a / ld a,e / ld [wCurPartyMon],a / xor a / ret
+  L('no'); w(0xf1, 0xea, ...R.curPartySpecies, 0x37, 0xc9); // pop af / ld [wCurPartySpecies],a / scf / ret
   for (const [i, e] of saltos) { const r = et[e] - (i + 1); if (r < -128 || r > 127) throw new Error('MO: salto fuera de alcance'); c[i] = r & 255; }
   const p = reservar(loc.sitio >> 14, c.length), a = dir(p);
   poner(p, c);

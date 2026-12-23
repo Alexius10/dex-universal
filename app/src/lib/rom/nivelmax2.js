@@ -11,12 +11,17 @@
 // Caramelo Raro infinito: el «jp UseDisposableItem» final del efecto del Caramelo Raro pasa a «ret».
 // Las rutinas y la tabla van al final de un banco con relleno libre (marca «FLVL»); en el banco 0 solo hay 13 bytes.
 
+import { ram2, BANCO0 } from './familia2.js';
+
 const BANCO = 0x4000;
-const MARCA = [0x46, 0x4c, 0x56, 0x4c]; // «FLVL»
+const MARCA1 = [0x46, 0x4c, 0x56, 0x4c]; // «FLVL» (v0.51-v1.49)
+const MARCA = [0x46, 0x4c, 0x56, 0x32];  // «FLV2» (v1.50)
 const OFS = 0x3c00;                       // dentro del banco: últimos 1024 bytes
-const STUB0 = 0x3fc0;                     // banco 0, después del parche de categorías (0x3F84-0x3FBD) y antes de su tabla (0x3FE0)
-const W_EVENTOS = 0xda72, W_JOHTO = 0xd857, W_TEMPNIVEL = 0xd12d; // WRAM de Cristal (igual en la versión española, comprobado)
-export const TIPO = { evento: 0, johto: 1, kanto: 2 };
+// v1.50: las banderas del rival en Pueblo Azalea, el subterráneo y la Calle Victoria las activa el propio juego al empezar la
+// partida (sirven para tenerlo escondido), así que el tope saltaba al del Alto Mando desde el principio. Tipos nuevos:
+//  - escena: el estado de escena de un mapa (página de RAM fija) ha llegado a un valor; avanza al terminar ese combate.
+//  - azalea: bandera de evento cumplida y el rival de Pueblo Azalea ya no está esperando (su escena vuelve a 0 al ganarle).
+export const TIPO = { evento: 0, johto: 1, kanto: 2, escena: 3, azalea: 4 };
 
 function todos(d, patron, desde = 0, hasta = d.length) {
   const r = [];
@@ -30,20 +35,20 @@ const _ = null;
 
 /** Banco y posición del parche si la ROM ya lo lleva */
 function buscarMarca(d) {
-  for (let b = 1; b < d.length / BANCO; b++) { const o = b * BANCO + OFS; if (MARCA.every((x, i) => d[o + i] === x)) return b; }
-  return -1;
+  for (let b = 1; b < d.length / BANCO; b++) { const o = b * BANCO + OFS; if (MARCA.every((x, i) => d[o + i] === x)) return { banco: b, viejo: false }; if (MARCA1.every((x, i) => d[o + i] === x)) return { banco: b, viejo: true }; }
+  return null;
 }
 
 /** Sitios del código original. null si la ROM no tiene la forma esperada. */
 export function localizarNivelMax2(d) {
-  const banco = buscarMarca(d);
+  const marca = buscarMarca(d), R = ram2(d), STUB0 = BANCO0(d).caramelo;
   // Caramelo Raro: ld a,[hl] / cp 100 / jp nc,NoEffect / inc a / ld [hl],a / ld [wCurPartyLevel],a
-  const caramelo = todos(d, [0x7e, 0xfe, 0x64, 0xd2, _, _, 0x3c, 0x77, 0xea, 0x43, 0xd1]);
-  const carameloParcheado = todos(d, [0xcd, STUB0 & 255, STUB0 >> 8, 0xd2, _, _, 0x3c, 0x77, 0xea, 0x43, 0xd1]);
+  const caramelo = todos(d, [0x7e, 0xfe, 0x64, 0xd2, _, _, 0x3c, 0x77, 0xea, ...R.curPartyLevel]);
+  const carameloParcheado = todos(d, [0xcd, STUB0 & 255, STUB0 >> 8, 0xd2, _, _, 0x3c, 0x77, 0xea, ...R.curPartyLevel]);
   // Final del Caramelo Raro: xor a / ld [wForceEvolution],a / farcall EvolvePokemon / jp UseDisposableItem (o ret si ya es infinito)
-  const fin = todos(d, [0xaf, 0xea, 0xe9, 0xd1, _, _, _, _, _, _]).filter(o => d[o + 10] === 0xc3 || (d[o + 10] === 0xc9 && d[o + 11] === 0 && d[o + 12] === 0));
+  const fin = todos(d, [0xaf, 0xea, ...R.forceEvolution, _, _, _, _, _, _]).filter(o => d[o + 10] === 0xc3 || (d[o + 10] === 0xc9 && d[o + 11] === 0 && d[o + 12] === 0));
   const finCaramelo = fin.filter(o => (o >> 14) === ((caramelo[0] ?? carameloParcheado[0] ?? -1) >> 14) && Math.abs(o - (caramelo[0] ?? carameloParcheado[0])) < 0x200).map(o => o + 10);
-  if (banco >= 0) return { parcheado: true, banco, finCaramelo: finCaramelo[0] ?? null };
+  if (marca) return { parcheado: true, ...marca, finCaramelo: finCaramelo[0] ?? null };
   // Exp. al tope: ld d,100 / callfar CalcExpAtLevel (ld hl,X / ld a,B / rst 08)
   const exp = todos(d, [0x16, 0x64, 0x21, _, _, 0x3e, _, 0xcf]);
   if (exp.length !== 2 || caramelo.length !== 1 || finCaramelo.length !== 1) return null;
@@ -52,7 +57,7 @@ export function localizarNivelMax2(d) {
   if (d[exp[0] - 1] !== 0xc5) return null;
   // CalcLevel: está justo antes de CalcExpAtLevel en el mismo banco; se reconoce por «ld a,[wTempMonSpecies]»
   const ini = calcExp.banco * BANCO;
-  const cl = todos(d, [0xfa, 0x0e, 0xd1, 0xea, _, _, 0xcd, _, _, 0x16, 0x01], ini, ini + BANCO);
+  const cl = todos(d, [0xfa, ...R.tempMonSpecies, 0xea, _, _, 0xcd, _, _, 0x16, 0x01], ini, ini + BANCO);
   if (cl.length !== 1) return null;
   const calcLevel = (cl[0] % BANCO) + 0x4000;
   const nivel = todos(d, [0x21, calcLevel & 255, calcLevel >> 8, 0x3e, calcExp.banco, 0xcf]);
@@ -64,7 +69,7 @@ export function localizarNivelMax2(d) {
     if (usados.has(b) || (b + 1) * BANCO > d.length) continue;
     if (d.subarray(b * BANCO + OFS - 0x100, (b + 1) * BANCO).every(x => x === 0)) { destino = b; break; }
   }
-  for (let i = STUB0; i < STUB0 + 16; i++) if (d[i] !== 0 && d[i] !== 0xff) return null;
+  for (let i = STUB0; i < STUB0 + 13; i++) if (d[i] !== 0 && d[i] !== 0xff) return null;
   if (destino < 0) return null;
   return { parcheado: false, banco: destino, exp, nivel, caramelo: caramelo[0], finCaramelo: finCaramelo[0], calcExp, calcLevel };
 }
@@ -82,12 +87,12 @@ function ensamblar(origen, prog) {
   return { bytes: out, pos: Object.fromEntries(Object.entries(pos).map(([k, v]) => [k, origen + v])) };
 }
 
-function codigo(loc) {
-  const { calcExp, calcLevel } = loc;
+function codigo(loc, R, viejo = false) {
+  const { calcExp, calcLevel } = loc, W_EVENTOS = R.num.eventos, W_JOHTO = R.num.medallas, W_TEMPNIVEL = R.num.tempMonLevel, W_AZALEA = R.num.escenaAzalea;
   const org = 0x4000 + OFS;
   const lo = x => x & 255, hi = x => x >> 8;
   return ensamblar(org, [
-    ...MARCA,
+    ...(viejo ? MARCA1 : MARCA),
     // GetCapE: e = tope actual. Conserva bc, d, hl. La tabla va del último hito al primero, precedida del tope final:
     // el primer hito cumplido que se encuentra (el más avanzado) da el tope del hito siguiente, así que si se
     // salta uno (por ejemplo, un combate opcional) no se queda bloqueado.
@@ -95,8 +100,10 @@ function codigo(loc) {
     '@bucle', 0x2a, 0xfe, 0xff, 0x28, 'jr:fin', 0x47, 0x2a, 0x4f, 0x2a, 0xe5, 0xd5, 0xcd, 'abs:cumplido', 0xd1, 0xe1, 0x20, 'jr:fin', 0x5e, 0x23, 0x18, 'jr:bucle',
     '@fin', 0xc1, 0xe1, 0xc9,
     // Cumplido: b = tipo, c = número bajo, a = número alto → nz si cumplido
-    '@cumplido', 0x57, 0x78, 0xa7, 0x20, 'jr:medallas',
-    0x79, 0xe6, 0x07, 0xf5, 0xcb, 0x3a, 0xcb, 0x19, 0xcb, 0x3a, 0xcb, 0x19, 0xcb, 0x3a, 0xcb, 0x19, 0x59,
+    '@cumplido', 0x57, 0x78, 0xa7, ...(viejo ? [0x20, 'jr:medallas'] : [
+      0x28, 'jr:evento', 0xfe, 0x03, 0x38, 'jr:medallas', 0x28, 'jr:escena',
+      0xfa, lo(W_AZALEA), hi(W_AZALEA), 0x3d, 0x28, 'jr:no']), // azalea: con la escena a 1, el combate está pendiente
+    '@evento', 0x79, 0xe6, 0x07, 0xf5, 0xcb, 0x3a, 0xcb, 0x19, 0xcb, 0x3a, 0xcb, 0x19, 0xcb, 0x3a, 0xcb, 0x19, 0x59,
     0x21, lo(W_EVENTOS), hi(W_EVENTOS), 0x19, 0xf1, 0x47, 0x7e, 0x04,
     '@rot', 0x05, 0x28, 'jr:ya', 0x0f, 0x18, 'jr:rot',
     '@ya', 0xe6, 0x01, 0xc9,
@@ -105,6 +112,8 @@ function codigo(loc) {
     '@cuenta', 0x0f, 0x30, 0x01, 0x04, 0x1d, 0x20, 'jr:cuenta',
     0x78, 0xb9, 0x38, 'jr:no', 0x3e, 0x01, 0xa7, 0xc9,
     '@no', 0xaf, 0xc9,
+    // Escena: c = byte bajo, d = valor mínimo
+    ...(viejo ? [] : ['@escena', 0x26, hi(W_AZALEA), 0x69, 0x7e, 0xba, 0x38, 'jr:no', 0x3e, 0x01, 0xa7, 0xc9]),
     // ExpEquipo (bc = Pokémon del equipo): d = max(tope, nivel) y CalcExpAtLevel
     '@expequipo', 0xcd, 'abs:getcap', 0x21, 0x1f, 0x00, 0x09, 0x7e, 0xbb, 0x38, 'jr:ee', 0x5f,
     '@ee', 0x53, 0x21, lo(calcExp.dir), hi(calcExp.dir), 0x3e, calcExp.banco, 0xcf, 0xc9,
@@ -124,14 +133,15 @@ const TABLA_MAX = 48; // hitos
 
 /** Hitos del parche (para leer una ROM ya generada) */
 export function leerNivelMax2(d) {
-  const b = buscarMarca(d);
-  if (b < 0) return null;
+  const m = buscarMarca(d);
+  if (!m) return null;
+  const b = m.banco;
   // La tabla empieza tras el código; se recalcula con datos ficticios para saber dónde
-  const c = codigo({ calcExp: { dir: 0, banco: 0 }, calcLevel: 0 });
+  const c = codigo({ calcExp: { dir: 0, banco: 0 }, calcLevel: 0 }, ram2(d), m.viejo);
   let o = b * BANCO + (c.pos.tabla - 0x4000);
   const final = d[o++], hitos = [];
   for (let k = 0; k < TABLA_MAX + 1 && d[o] !== 0xff; k++, o += 4) hitos.unshift({ tipo: d[o], numero: d[o + 1] | (d[o + 2] << 8), tope: d[o + 3] });
-  return { hitos, final };
+  return { hitos, final, viejo: m.viejo };
 }
 
 /** ¿El Caramelo Raro ya es infinito en esta ROM? */
@@ -146,8 +156,15 @@ export function escribirNivelMax2(d, loc, { conLimite, hitos = [], final = 100, 
   if (infinito && loc.finCaramelo != null) poner(loc.finCaramelo, [0xc9, 0x00, 0x00]);
   if (!conLimite) return;
   if (hitos.length > TABLA_MAX) throw new Error(`como mucho ${TABLA_MAX} hitos`);
-  const c = codigo(loc.parcheado ? { calcExp: { dir: 0, banco: 0 }, calcLevel: 0 } : loc);
-  const base = loc.banco * BANCO;
+  const R = ram2(d), base = loc.banco * BANCO, STUB0 = BANCO0(d).caramelo;
+  let datos = loc;
+  if (loc.parcheado) {
+    // Las rutinas del juego a las que llama el parche se leen de él: ld hl,CalcExpAtLevel / ld a,banco, y ld hl,CalcLevel
+    const a = codigo({ calcExp: { dir: 0, banco: 0 }, calcLevel: 0 }, R, loc.viejo).pos, en = p => base + p - 0x4000;
+    const e = en(a.ee) + 1, n = en(a.niveltope);
+    datos = { calcExp: { dir: d[e + 1] | (d[e + 2] << 8), banco: d[e + 4] }, calcLevel: d[n + 1] | (d[n + 2] << 8) };
+  }
+  const c = codigo(datos, R);
   const tope = x => Math.max(1, Math.min(100, Math.round(x)));
   const tabla = [tope(final)];
   for (const h of [...hitos].reverse()) tabla.push(h.tipo, h.numero & 255, h.numero >> 8, tope(h.tope));
@@ -163,6 +180,18 @@ export function escribirNivelMax2(d, loc, { conLimite, hitos = [], final = 100, 
     const g = c.pos.getcap;
     poner(STUB0, [0xd5, 0xe5, 0x21, g & 255, g >> 8, 0x3e, loc.banco, 0xcf, 0xe1, 0x7e, 0xbb, 0xd1, 0xc9]);
     poner(loc.caramelo, [0xcd, STUB0 & 255, STUB0 >> 8]);
+  }
+  if (loc.parcheado && loc.viejo) {
+    // v1.50: ROM con el parche antiguo: código nuevo, y las llamadas pasan a las direcciones nuevas
+    const a = codigo({ calcExp: { dir: 0, banco: 0 }, calcLevel: 0 }, R, true).pos;
+    for (const [rut, n] of [['expequipo', 1], ['exptemp', 1], ['niveltope', 5]]) {
+      const s = todos(d, [0x21, a[rut] & 255, a[rut] >> 8, 0x3e, loc.banco, 0xcf]);
+      if (s.length !== n) throw new Error('el límite de nivel que lleva la ROM no tiene la forma esperada');
+      for (const o of s) poner(o + 1, [c.pos[rut] & 255, c.pos[rut] >> 8]);
+    }
+    poner(STUB0 + 3, [c.pos.getcap & 255, c.pos.getcap >> 8]);
+    poner(base + OFS, Array(BANCO - OFS).fill(0));
+    poner(base + OFS, c.bytes);
   }
   poner(base + (c.pos.tabla - 0x4000), tabla);
 }

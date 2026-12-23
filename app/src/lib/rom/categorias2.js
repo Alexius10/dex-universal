@@ -5,8 +5,9 @@
 // de 32 bytes (1 bit por movimiento, 1 = especial) y cambia esas 10 comparaciones por una llamada que mira la tabla.
 // Las rutinas devuelven acarreo si el ataque es físico y sin acarreo si es especial, igual que «cp SPECIAL».
 
-const MARCA = [0x46, 0x43, 0x41, 0x54]; // «FCAT»
-const INI = 0x3f84;                      // marca + rutinas
+import { BANCO0 } from './familia2.js';
+
+const MARCA = [0x46, 0x43, 0x41, 0x54]; // «FCAT», seguida de las rutinas (dónde empieza, en BANCO0)
 const TABLA = 0x3fe0;                    // 32 bytes hasta el final del banco 0
 
 // Busca un patrón con comodines (null) en [desde, hasta)
@@ -18,7 +19,7 @@ function todos(d, patron, desde = 0, hasta = d.length) {
   }
   return r;
 }
-const esParcheado = d => MARCA.every((b, i) => d[INI + i] === b);
+const esParcheado = d => MARCA.every((b, i) => d[BANCO0(d).categorias + i] === b);
 
 /** Lugares del código que deciden por tipo. Devuelve null si la ROM no tiene la forma esperada. */
 export function localizarCategorias2(d) {
@@ -39,8 +40,10 @@ export function localizarCategorias2(d) {
   // Las direcciones del tipo deben ser 3: movimiento del jugador, del rival y la copia de Contraataque/Manto Espejo
   const dirs = [...new Set(sitios.map(s => s.tipo))];
   if (dirs.length !== 3) return null;
-  // Hueco libre al final del banco 0
-  for (let i = INI; i < 0x4000; i++) if (d[i] !== 0 && d[i] !== 0xff) return null;
+  // Hueco libre al final del banco 0 (la rutina del Caramelo Raro del límite de nivel puede estar ya entre medias)
+  const INI = BANCO0(d).categorias;
+  const car = BANCO0(d).caramelo;
+  for (let i = INI; i < 0x4000; i++) if (d[i] !== 0 && d[i] !== 0xff && !(i >= car && i < car + 13)) return null;
   return { parcheado: false, dano, sitios, dirs };
 }
 
@@ -54,6 +57,7 @@ export function leerCategorias2(d) {
 
 /** Escribe el parche (si hace falta) y la tabla. `especial(k)` dice si el movimiento interno k es especial. */
 export function escribirCategorias2(d, loc, especial, poner) {
+  const INI = BANCO0(d).categorias;
   const tabla = new Uint8Array(32);
   for (let k = 1; k < 256; k++) if (especial(k)) tabla[k >> 3] |= 1 << (k & 7);
   if (!loc.parcheado) {
@@ -76,7 +80,7 @@ export function escribirCategorias2(d, loc, especial, poner) {
     c.push(0xe5, 0xc5, 0x4f, 0xcb, 0x3f, 0xcb, 0x3f, 0xcb, 0x3f, 0xc6, TABLA & 255, 0x6f, 0x26, TABLA >> 8,
       0x79, 0xe6, 0x07, 0x47, 0x7e, 0x04, 0x05, 0x28, 0x03, 0x0f, 0x18, 0xfa, 0xe6, 0x01, 0xc1, 0xe1, 0xfe, 0x01, 0xc9);
     for (const i of jr) c[i] = (catA - (INI + i + 1)) & 255;
-    if (INI + c.length > TABLA) throw new Error('el parche de categorías no cabe');
+    if (INI + c.length > BANCO0(d).caramelo) throw new Error('el parche de categorías no cabe');
     poner(INI, Uint8Array.from(c));
     for (const o of loc.dano) poner(o, [0xcd, catHL & 255, catHL >> 8]);
     for (const s of loc.sitios) { const e = entrada.get(s.tipo); poner(s.o, [0xcd, e & 255, e >> 8, 0x00, 0x00]); }

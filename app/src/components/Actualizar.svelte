@@ -91,7 +91,7 @@
       <legend>Qué actualizar</legend>
       {#each Object.entries(CAMPOS_MOV) as [k, t] (k)}
         {@const off = (k === 'categoria' && !porMovimiento) || (k === 'probabilidad' && !conProb)}
-        <label class:off><input type="checkbox" bind:checked={campos[k]} disabled={off} /> {t} <small>{k === 'probabilidad' && !conProb ? 'en este juego aún no se puede guardar' : off ? (esCristal ? 'activa antes Físico/Especial' : 'este juego la decide el tipo') : `${porCampo[k]} cambian`}</small></label>
+        <label class:off><input type="checkbox" bind:checked={campos[k]} disabled={off} /> {t} <small>{k === 'probabilidad' && !conProb ? 'en este juego aún no se puede guardar' : off ? (es2 ? 'activa antes Físico/Especial' : 'este juego la decide el tipo') : `${porCampo[k]} cambian`}</small></label>
       {/each}
     </fieldset>
     {#if campos.precision && seQueda.nombres.length}<p class="nota-prec">Precisión: los que hoy nunca fallan pasan a «—». {lista(seQueda.nombres)} se quedan con su número: en este juego su efecto sí comprueba la precisión{seQueda.gen === 3 ? ' y con «—» fallarían siempre' : ', así que no se puede guardar que nunca fallen'}.</p>{/if}

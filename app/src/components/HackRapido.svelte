@@ -11,7 +11,7 @@
   let { ix, ed, hack, importados, irA } = $props();
 
   const es2 = esGen2(hack.base.manifiesto.juego_base), esCristal = hack.base.manifiesto.juego_base === 'cristal', esFRLG = ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base), esE = ['e', 'rs'].includes(hack.base.manifiesto.juego_base), esRS = hack.base.manifiesto.juego_base === 'rs'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
-  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles'].map(k => [k, ['tickets', 'dobles'].includes(k) ? esFRLG : esCristal || esFRLG])) });
+  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles'].map(k => [k, ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
   let propioCodigo = $state(null), textoCodigo = $state(''), errCodigo = $state(''), codigo = $state(hack.hijo.fragua?.codigoRapido ?? ''), copiado = $state(false);
@@ -21,7 +21,7 @@
     try {
       const r = leerCodigo(textoCodigo);
       if (r.juego !== claveJuego(hack.base.manifiesto)) throw new Error(r.juego === 'vh' || claveJuego(hack.base.manifiesto) === 'vh' ? 'Este código es de otro juego (Rojo Fuego y Verde Hoja tienen códigos distintos porque sus Pokémon salvajes no son los mismos).' : 'Este código es de otro juego.');
-      const mejoras = esCristal || esFRLG ? { ...o.mejoras, ...r.o.mejoras } : { ...o.mejoras };
+      const mejoras = es2 || esFRLG ? { ...o.mejoras, ...r.o.mejoras } : { ...o.mejoras };
       Object.assign(o, r.o, { mejoras });
       if (r.propio) { propioCodigo = r.propio; o.perfil = 'propio:codigo'; }
       textoCodigo = '';
@@ -113,7 +113,7 @@
   <p class="nota">{propioDe(o.perfil) ? `Tu perfil: ${describir(propioDe(o.perfil).cfg)}.` : o.perfil === 'normal' ? 'Mismos niveles que el juego original; solo se quitan los Pokémon repetidos de cada equipo.' : o.perfil === 'dificil' ? `Niveles un 15 % más altos. Los jefes llevan más Pokémon cuanto más avanzas (4, 5 y 6) y mejores ataques y objetos, piensan mejor y usan más pociones.` : `Niveles un 30 % más altos. Los jefes llevan 6 Pokémon y mejores ataques y objetos de combate, piensan mejor y usan más pociones.`} Los detalles se cambian luego en Dificultad.</p>{/if}
 </fieldset>
 
-{#if hack.base.manifiesto.juego_base === 'cristal'}
+{#if es2}
   <fieldset class="hr-paso">
     <legend>5. Mejoras del juego</legend>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.limite} /><span>Límite de nivel<small class="exp">Tus Pokémon no pasan del nivel del próximo jefe hasta que le ganes.</small></span></label>

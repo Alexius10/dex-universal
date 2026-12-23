@@ -6,7 +6,7 @@
 import { leerSalvajes2, escribirSalvajes2, localizar2, nombresLugares } from './salvajes2.js';
 import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js';
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
-import { esGen2 } from './familia2.js';
+import { esGen2, ram2 } from './familia2.js';
 import { trasladarEvo2 } from './evoluciones2.js';
 import { leerEncuentros2, localizarEncuentros2, escribirEncuentros2 } from './encuentros2.js';
 import { leerEntrenadores2, escribirEntrenadores2 } from './entrenadores2.js';
@@ -15,7 +15,7 @@ import { localizarMochila2, escribirMochila2, localizarCorrer2, leerCorrer2, esc
 import { localizarRepelente2, leerRepelente2, escribirRepelente2 } from './repelente2.js';
 import { localizarRecordador2, leerRecordador2, escribirRecordador2, RECORDADOR_IDX } from './recordador2.js';
 import { localizarNivelMax2, leerNivelMax2, escribirNivelMax2, carameloInfinito2 } from './nivelmax2.js';
-import { calcularHitos, HITOS_CRISTAL } from '../nivelmax.js';
+import { calcularHitos, hitoDeRom } from '../nivelmax.js';
 
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const BANCO = 0x4000;
@@ -245,7 +245,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   }
   // División física/especial añadida por Fragua (v0.46): la categoría sale de la tabla del parche
   const reglas = structuredClone(oficial.reglas);
-  const divEsp = familiaGB(g).fam === 'cristal' ? leerCategorias2(d) : null;
+  const divEsp = esGen2(familiaGB(g).fam) ? leerCategorias2(d) : null;
   // Límite de nivel y Caramelo Raro infinito ya puestos por Fragua (v0.51): se leen como topes fijados a mano
   if (esGen2(familiaGB(g).fam)) {
     const jf = leerJefes2(d);
@@ -255,7 +255,7 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
     const rc = leerRecordador2(d); // v0.97
     if (nm || car || rep || cor || mt || tx || ob || bt || mo || gs || rc) {
       const topes = {};
-      for (const h of nm?.hitos ?? []) { const x = HITOS_CRISTAL.find(y => y.tipo === h.tipo && y.numero === h.numero); if (x) topes[x.id] = h.tope; }
+      for (const h of nm?.hitos ?? []) { const x = hitoDeRom(h, familiaGB(g).fam); if (x) topes[x.id] = h.tope; }
       reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}), ...(tx ? { texto: true } : {}), ...(ob ? { obediencia: true } : {}), ...(bt ? { botiquin: true } : {}), ...(mo ? { mo: true } : {}), ...(gs ? { gsball: true } : {}), ...(rc ? { recordador: rc } : {}) };
       avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables', tx && 'el texto rápido por defecto', ob && 'la obediencia total', bt && 'el Botiquín (Centro Pokémon portátil)', mo && 'las MO sin enseñarlas', gs && 'la GS Ball en la mochila (Celebi)', rc && 'el recordador de movimientos'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
     }
@@ -375,8 +375,8 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
   // ROM) se lee como modo automático; si no, como personalizado con todos los topes
   const pcl = reglas.parches_cristal;
   if (pcl?.limite && entrenadores.length) {
-    const auto = calcularHitos({ entrenadores }, {});
-    const leido = calcularHitos({ entrenadores }, pcl);
+    const auto = calcularHitos({ entrenadores, manifiesto: { juego_base: familiaGB(g).fam } }, {});
+    const leido = calcularHitos({ entrenadores, manifiesto: { juego_base: familiaGB(g).fam } }, pcl);
     if (leido.hitos.every((h, k) => h.tope === auto.hitos[k].tope) && leido.final.tope === auto.final.tope) { pcl.topes = {}; delete pcl.final; }
     else { pcl.topes = Object.fromEntries(leido.hitos.map(h => [h.id, h.tope])); pcl.final = leido.final.tope; }
   }
@@ -578,7 +578,7 @@ export function escribirGB(buffer, base, editado) {
     }
   }
   // División física/especial (solo Cristal): el parche y la tabla se escriben tras los movimientos
-  const division = editado.reglas?.categoria_dano === 'por_movimiento' && familiaGB(g).fam === 'cristal';
+  const division = editado.reglas?.categoria_dano === 'por_movimiento' && esGen2(familiaGB(g).fam);
   for (const m of editado.movimientos) {
     const o0 = bMov.get(m.id);
     if (!o0) { noAplicados.push(`${m.nombre}: es un movimiento nuevo; no se pueden añadir.`); continue; }
@@ -596,7 +596,7 @@ export function escribirGB(buffer, base, editado) {
         else { if (!(Number.isInteger(pE) && pE >= 1 && pE <= 100)) throw new Error('probabilidad del efecto fuera de rango (1-100)'); poner(r + 6, [Math.floor((pE * 255) / 100)]); hechos.push('probabilidad del efecto'); }
       }
       if ((m.efecto?.codigo ?? null) !== (o0.efecto?.codigo ?? null)) noAplicados.push(`${m.nombre}: el tipo de efecto secundario no se puede cambiar.`);
-      if (m.categoria !== o0.categoria && !division) noAplicados.push(`${m.nombre}: en la ${gen}.ª generación la categoría depende del tipo; no se puede elegir (actívalo con la herramienta Físico/Especial, solo en Cristal).`);
+      if (m.categoria !== o0.categoria && !division) noAplicados.push(`${m.nombre}: en la ${gen}.ª generación la categoría depende del tipo; no se puede elegir (actívalo con la herramienta Físico/Especial, si el juego la tiene).`);
       if (m.prioridad !== o0.prioridad) noAplicados.push(`${m.nombre}: la prioridad va ligada al efecto en la ${gen}.ª generación; no se puede cambiar.`);
     } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
     if (hechos.length) cambios.push(`${m.nombre}: ${hechos.join(', ')}`);
@@ -637,7 +637,7 @@ export function escribirGB(buffer, base, editado) {
   }
   if (division) {
     const loc = localizarCategorias2(d);
-    if (!loc) noAplicados.push('División física/especial: no se reconoce el código de combate de esta ROM (¿no es una copia limpia de Cristal?).');
+    if (!loc) noAplicados.push('División física/especial: no se reconoce el código de combate de esta ROM (¿no es una copia limpia?).');
     else {
       const catTipo = new Map(base.tipos.map(t => [t.id, t.categoria]));
       const porK = new Map(editado.movimientos.map(m => [iMov.get(m.id), m]));
@@ -650,20 +650,20 @@ export function escribirGB(buffer, base, editado) {
         cambios.push(`División física/especial: ${n} movimientos especiales, el resto físicos (cálculo de daño, críticos, Contraataque, Manto Espejo y su IA)`);
       }
     }
-  } else if (editado.reglas?.categoria_dano === 'por_movimiento' && base.reglas?.categoria_dano !== 'por_movimiento') noAplicados.push('División física/especial: por ahora solo se puede añadir en Cristal.');
+  } else if (editado.reglas?.categoria_dano === 'por_movimiento' && base.reglas?.categoria_dano !== 'por_movimiento') noAplicados.push('División física/especial: solo se puede añadir en Cristal, Oro y Plata.');
   // Límite de nivel y Caramelo Raro infinito (v0.51, solo Cristal)
   {
     const pc = editado.reglas?.parches_cristal, pb = base.reglas?.parches_cristal;
     if (pc?.repelente && !pb?.repelente) {
-      const lr = familiaGB(g).fam === 'cristal' ? localizarRepelente2(d) : null;
-      if (familiaGB(g).fam !== 'cristal') noAplicados.push('Repelente infinito: por ahora solo en Cristal.');
-      else if (!lr) noAplicados.push('Repelente infinito: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
+      const lr = esGen2(familiaGB(g).fam) ? localizarRepelente2(d) : null;
+      if (!esGen2(familiaGB(g).fam)) noAplicados.push('Repelente infinito: solo en Cristal, Oro y Plata.');
+      else if (!lr) noAplicados.push('Repelente infinito: no se reconoce el código del juego (¿no es una copia limpia?).');
       else if (!lr.parcheado) { escribirRepelente2(d, lr, poner, reservar); cambios.push('Repelente infinito: el Repelente pasa a objeto clave sin gasto; se activa y desactiva (también con SELECT si lo registras)'); }
     } else if (pb?.repelente && pc && !pc.repelente) noAplicados.push('Repelente infinito: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
     // Centro Pokémon portátil (v0.67): objeto 0x19 → «BOTIQUÍN»
     if (pc?.botiquin && !pb?.botiquin) {
-      const lb = familiaGB(g).fam === 'cristal' ? localizarBotiquin2(d) : null;
-      if (!lb) noAplicados.push('Botiquín (Centro Pokémon portátil): no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
+      const lb = esGen2(familiaGB(g).fam) ? localizarBotiquin2(d) : null;
+      if (!lb) noAplicados.push('Botiquín (Centro Pokémon portátil): no se reconoce el código del juego (¿no es una copia limpia?).');
       else if (!lb.parcheado) {
         // Nombre del objeto en la lista de nombres (cadenas con 0x50): se escribe en el sitio de TERU-SAMA, rellenado con
         // espacios hasta su largo, para no mover el resto de la lista
@@ -682,10 +682,10 @@ export function escribirGB(buffer, base, editado) {
     } else if (pb?.botiquin && pc && !pc.botiquin) noAplicados.push('Botiquín: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
     // Recordador de movimientos (v0.97): objeto 0x2D → objeto clave «MEMORIA»; coste opcional (gratis, dinero u objeto)
     if (pc?.recordador && !pb?.recordador) {
-      const lr = familiaGB(g).fam === 'cristal' ? localizarRecordador2(d) : null;
+      const lr = esGen2(familiaGB(g).fam) ? localizarRecordador2(d) : null;
       const rc = pc.recordador;
-      if (familiaGB(g).fam !== 'cristal') noAplicados.push('Recordador de movimientos: por ahora solo en Cristal.');
-      else if (!lr) noAplicados.push('Recordador de movimientos: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
+      if (!esGen2(familiaGB(g).fam)) noAplicados.push('Recordador de movimientos: solo en Cristal, Oro y Plata.');
+      else if (!lr) noAplicados.push('Recordador de movimientos: no se reconoce el código del juego (¿no es una copia limpia?).');
       else {
         const tipo = rc.tipo === 'dinero' || rc.tipo === 'objeto' ? rc.tipo : 'gratis';
         const objIx = tipo === 'objeto' ? iObj.get(rc.objeto) : null;
@@ -694,7 +694,7 @@ export function escribirGB(buffer, base, editado) {
         else {
           const cant = Math.max(1, Math.min(999999, Math.round(+rc.cantidad || 500)));
           const T = textoES;
-          const nada = [0x01, 0x73, 0xd0, ...T('\nno tiene nada que\vrecordar.'), 0x58];
+          const nada = [0x01, ...ram2(d).textoBuffer1, ...T('\nno tiene nada que\vrecordar.'), 0x58];
           const desc = [...T('Vuelve a enseñar\vun movimiento.').slice(1).map(x => (x === 0x55 ? 0x4e : x)), 0x50];
           const que = [...T('¿Qué movimiento\nquieres recordar?'), 0x57];
           const coste = tipo === 'dinero' ? [...T(`Recordar un\nmovimiento cuesta\v${cant}¥.`), 0x58] : [...T(`Recordar un\nmovimiento cuesta\v1 ${nomObj}.`), 0x58];
@@ -718,11 +718,11 @@ export function escribirGB(buffer, base, editado) {
     else if (pb?.recordador && pc?.recordador && JSON.stringify(pb.recordador) !== JSON.stringify(pc.recordador)) noAplicados.push('Recordador de movimientos: la ROM base ya lo lleva con otro coste y no se puede cambiar.');
     // v0.82: el Repelente infinito y el Botiquín, en el bolsillo de objetos clave al empezar partida nueva;
     // v0.84: el Caramelo Raro infinito, en el bolsillo de objetos (1 basta: no se gasta)
-    if (familiaGB(g).fam === 'cristal' && (pc?.repelente || pc?.botiquin || pc?.caramelo || pc?.gsball || pc?.recordador)) {
+    if (esGen2(familiaGB(g).fam) && (pc?.repelente || pc?.botiquin || pc?.caramelo || pc?.gsball || pc?.recordador)) {
       const lm = localizarMochila2(d);
-      const quiero = { clave: [...(pc.repelente ? [0x14] : []), ...(pc.botiquin ? [BOTIQUIN_IDX] : []), ...(pc.gsball ? [0x73] : []), ...(pc.recordador && (localizarRecordador2(d)?.parcheado) ? [RECORDADOR_IDX] : [])], objetos: pc.caramelo ? [[0x20, 1]] : [] };
+      const quiero = { clave: [...(pc.repelente ? [0x14] : []), ...(pc.botiquin ? [BOTIQUIN_IDX] : []), ...(pc.gsball && familiaGB(g).fam === 'cristal' ? [0x73] : []), ...(pc.recordador && (localizarRecordador2(d)?.parcheado) ? [RECORDADOR_IDX] : [])], objetos: pc.caramelo ? [[0x20, 1]] : [] };
       const NOM = { 0x14: 'Repelente', [BOTIQUIN_IDX]: 'Botiquín', 0x20: 'Caramelo Raro', 0x73: 'GS Ball', [RECORDADOR_IDX]: 'Memoria (recordador)' };
-      if (!lm) noAplicados.push('Objetos en la mochila al empezar: no se reconoce el código de partida nueva (¿no es una copia limpia de Cristal?). Tendrás que conseguirlos en el juego.');
+      if (!lm) noAplicados.push('Objetos en la mochila al empezar: no se reconoce el código de partida nueva (¿no es una copia limpia?). Tendrás que conseguirlos en el juego.');
       else { const n = escribirMochila2(d, lm, quiero, poner, reservar); if (n.length) cambios.push(`Partida nueva: ${n.map(x => NOM[x]).join(', ').replace(/, ([^,]*)$/, ' y $1')} ya en la mochila (hay que empezar partida nueva)`); }
     }
     // IA y curas de los jefes (v0.60)
@@ -731,7 +731,7 @@ export function escribirGB(buffer, base, editado) {
       const poner2 = { ia: jc.ia && !jb.ia, curas: jc.curas && !jb.curas };
       if (poner2.ia || poner2.curas) {
         const l = esGen2(familiaGB(g).fam) ? localizarAtributos2(d) : null;
-        if (!l) noAplicados.push('IA y curas de los jefes: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
+        if (!l) noAplicados.push('IA y curas de los jefes: no se reconoce el código del juego (¿no es una copia limpia?).');
         else {
           escribirJefes2(d, l, poner2, poner);
           if (poner2.ia) cambios.push('Jefes: IA más lista (tiene en cuenta los tipos y no usa movimientos de estado con pocos PS)');
@@ -749,22 +749,23 @@ export function escribirGB(buffer, base, editado) {
       ['mo', 'MO sin enseñarlas', localizarMO2, leerMO2, escribirMO2, 'MO sin enseñarlas: Corte, Surf, Fuerza, Remolino, Cascada, Golpe Roca y Golpe Cabeza se usan en el mapa si un Pokémon del equipo puede aprenderlos (con su medalla)'],
     ]) {
       if (pc?.[clave] && !pb?.[clave]) {
-        const l = familiaGB(g).fam === 'cristal' ? loc(d) : null;
-        if (familiaGB(g).fam !== 'cristal') noAplicados.push(`${nombre}: por ahora solo en Cristal.`);
-        else if (!l) noAplicados.push(`${nombre}: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).`);
+        const l = esGen2(familiaGB(g).fam) ? loc(d) : null;
+        if (!esGen2(familiaGB(g).fam)) noAplicados.push(`${nombre}: solo en Cristal, Oro y Plata.`);
+        else if (!l) noAplicados.push(`${nombre}: no se reconoce el código del juego (¿no es una copia limpia?).`);
         else if (!leer(d)) { escribir(d, l, poner, reservar); cambios.push(texto); }
       } else if (pb?.[clave] && pc && !pc[clave]) noAplicados.push(`${nombre}: la ROM base ya lo lleva y no se puede quitar; se mantiene.`);
     }
     if (pc && (pc.limite || pc.caramelo || (pb && (pb.limite || pb.caramelo)))) {
-      if (familiaGB(g).fam !== 'cristal') noAplicados.push('Límite de nivel y Caramelo Raro infinito: por ahora solo en Cristal.');
+      if (!esGen2(familiaGB(g).fam)) noAplicados.push('Límite de nivel y Caramelo Raro infinito: solo en Cristal, Oro y Plata.');
       else {
         if (pb?.limite && !pc.limite) noAplicados.push('Límite de nivel: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
         if (pb?.caramelo && !pc.caramelo) noAplicados.push('Caramelo Raro infinito: la ROM base ya lo lleva y no se puede quitar.');
         const loc = localizarNivelMax2(d);
-        if (!loc) noAplicados.push('Límite de nivel y Caramelo Raro infinito: no se reconoce el código del juego (¿no es una copia limpia de Cristal?).');
+        if (!loc) noAplicados.push('Límite de nivel y Caramelo Raro infinito: no se reconoce el código del juego (¿no es una copia limpia?).');
         else {
           const limite = pc.limite || !!pb?.limite;
-          const r = calcularHitos(editado, pc);
+          const r = calcularHitos({ ...editado, manifiesto: { ...editado.manifiesto, juego_base: familiaGB(g).fam } }, pc);
+          if (limite && loc.viejo) cambios.push('Límite de nivel: corregido el de esta ROM (con Fragua v0.51-v1.49 el tope saltaba al del Alto Mando desde el principio)');
           escribirNivelMax2(d, loc, { conLimite: limite, hitos: r.hitos.map(h => ({ tipo: h.tipo, numero: h.numero, tope: h.tope })), final: r.final.tope, infinito: pc.caramelo }, poner);
           if (JSON.stringify(pc) !== JSON.stringify(pb ?? null) || limite) {
             if (limite) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);

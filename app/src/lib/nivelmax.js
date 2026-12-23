@@ -6,10 +6,13 @@
 const ent = (c, ...ns) => ns.map(n => `cr-ent-${c}-${n}`);
 const RIVAL = (k) => ent(9, 3 * k - 2, 3 * k - 1, 3 * k);
 // grupo: los líderes que pueden ganarse en cualquier orden comparten grupo; el n.º de medalla toma el n-ésimo nivel más bajo
+// v1.50: tipo 3 = la escena del mapa (byte bajo de su dirección) ha llegado a un valor (byte alto); tipo 4 = bandera (Pozo Slowpoke
+// despejado) y el rival de Pueblo Azalea ya no espera. `antes`: la bandera de los parches v0.51-v1.49, que estaba activa desde el
+// principio (o, en el Campeón, se borraba al volver a la Meseta Añil). `op`: el número en Oro y Plata, si es otro.
 export const HITOS_CRISTAL = [
   { id: 'johto1', tipo: 1, numero: 1, nombre: '1.ª medalla de Johto', ents: ent(1, 1) },
   { id: 'johto2', tipo: 1, numero: 2, nombre: '2.ª medalla de Johto', ents: ent(3, 1) },
-  { id: 'rival-azalea', tipo: 0, numero: 1727, nombre: 'Rival en Pueblo Azalea', ents: RIVAL(2) },
+  { id: 'rival-azalea', tipo: 4, numero: 43, antes: 1727, nombre: 'Rival en Pueblo Azalea', ents: RIVAL(2) },
   { id: 'johto3', tipo: 1, numero: 3, nombre: '3.ª medalla de Johto', ents: ent(2, 1) },
   { id: 'rival-torre', tipo: 0, numero: 1733, nombre: 'Rival en la Torre Quemada', ents: RIVAL(3) },
   { id: 'johto4', tipo: 1, numero: 4, nombre: '4.ª medalla de Johto', ents: ent(4, 1) },
@@ -17,17 +20,22 @@ export const HITOS_CRISTAL = [
   { id: 'johto6', tipo: 1, numero: 6, nombre: '6.ª medalla de Johto', grupo: 'johto567' },
   { id: 'escondite', tipo: 0, numero: 1396, nombre: 'Escondite Rocket (ejecutivos)', ents: [...ent(51, 4), ...ent(55, 2)] },
   { id: 'johto7', tipo: 1, numero: 7, nombre: '7.ª medalla de Johto', grupo: 'johto567' },
-  { id: 'rival-subterraneo', tipo: 0, numero: 1729, nombre: 'Rival en el subterráneo de Trigal', ents: RIVAL(4) },
+  { id: 'rival-subterraneo', tipo: 3, numero: 0x1b5, op: 0x1e9, antes: 1729, nombre: 'Rival en el subterráneo de Trigal', ents: RIVAL(4) },
   { id: 'torre-radio', tipo: 0, numero: 1393, nombre: 'Torre Radio (ejecutivos)', ents: [...ent(51, 1, 2, 3), ...ent(55, 1)] },
   { id: 'johto8', tipo: 1, numero: 8, nombre: '8.ª medalla de Johto', ents: ent(8, 1) },
-  { id: 'rival-victoria', tipo: 0, numero: 1730, nombre: 'Rival en la Calle Victoria', ents: RIVAL(5) },
+  { id: 'rival-victoria', tipo: 3, numero: 0x1b7, op: 0x1eb, antes: 1730, nombre: 'Rival en la Calle Victoria', ents: RIVAL(5) },
   { id: 'will', tipo: 0, numero: 1464, nombre: 'Alto Mando 1', ents: ent(11, 1) },
   { id: 'koga', tipo: 0, numero: 1465, nombre: 'Alto Mando 2', ents: ent(15, 1) },
   { id: 'bruno', tipo: 0, numero: 1466, nombre: 'Alto Mando 3', ents: ent(13, 1) },
   { id: 'karen', tipo: 0, numero: 1467, nombre: 'Alto Mando 4', ents: ent(14, 1) },
-  { id: 'lance', tipo: 0, numero: 1468, nombre: 'Campeón', ents: ent(16, 1) },
+  { id: 'lance', tipo: 0, numero: 68, antes: 1468, nombre: 'Campeón', ents: ent(16, 1) },
   ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ id: `kanto${n}`, tipo: 2, numero: n, nombre: `${n}.ª medalla de Kanto`, grupo: 'kanto' })),
 ];
+// Oro y Plata: las mismas banderas (pret/pokegold); la del rival de la Torre Quemada no se activa hasta mucho después, así que va por escena
+export const HITOS_ORO_PLATA = HITOS_CRISTAL.map(h => (h.id === 'rival-torre' ? { ...h, tipo: 3, numero: 0x1df } : h.op ? { ...h, numero: h.op } : h));
+export const hitosGen2 = juego => (juego === 'oro-plata' ? HITOS_ORO_PLATA : HITOS_CRISTAL);
+/** Hito que corresponde a un registro leído de la ROM (también de los parches antiguos) */
+export const hitoDeRom = (h, juego) => hitosGen2(juego).find(y => (y.tipo === h.tipo && y.numero === h.numero) || (h.tipo === 0 && y.antes === h.numero));
 // v1.23: Rojo Fuego / Verde Hoja. tipo 0 = ganar a alguno de esos entrenadores (bandera 0x500 + n.º), tipo 1 = n medallas
 const entG = (...ns) => ns.map(n => `entrenador-${n}`);
 const R3 = a => entG(a, a + 1, a + 2);
@@ -146,7 +154,7 @@ const maxNv = t => Math.max(0, ...(t?.equipo ?? []).map(m => m.nivel ?? 0));
  * cfg = { topes: {id: n}, final: n|null } (reglas.parches_cristal). Devuelve { hitos: [...], final: {auto, tope, quien} }.
  */
 export function calcularHitos(p, cfg = {}, juego = 'cristal') {
-  const LISTA = juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : HITOS_CRISTAL, FIN = ['frlg', 'e', 'rs'].includes(juego) ? [] : FINAL;
+  const LISTA = juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : hitosGen2(p.manifiesto?.juego_base), FIN = ['frlg', 'e', 'rs'].includes(juego) ? [] : FINAL;
   const E = new Map((p.entrenadores ?? []).map(t => [t.id, t]));
   const nombreDe = ids => [...new Set(ids.map(id => E.get(id)?.nombre).filter(Boolean))].map(n => n.replace(/ n\.º.*$/, '')).join(' / ');
   // Grupos: el n-ésimo de cada grupo es el n-ésimo combate más flojo
