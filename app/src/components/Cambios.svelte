@@ -82,6 +82,8 @@
       out.push(`${nEsp(b.especie)} (${mv(b)}) → ${nEsp(c.especie)} (${mv(c)})${b.objeto !== c.objeto ? `; objeto: ${flecha(obj(b.objeto), obj(c.objeto))}` : ''}`);
     } else if (s === 'maquinas' || s === 'tutores') {
       if (usar('movimiento')) out.push(`Enseña ${flecha(nMov(b.movimiento), nMov(c.movimiento))}`);
+      const pr = x => ['roja', 'azul', 'amarilla', 'verde'].filter(k => x.coste?.[k]).map(k => `${x.coste[k]} ${k}${x.coste[k] > 1 ? 's' : ''}`).join(', '); // v1.55
+      if (usar('coste')) out.push(`Precio en partes: ${flecha(pr(b), pr(c))}`);
     }
     usar('crudo');
     if (k.size) out.push(`Otros datos (${[...k].join(', ')})`);

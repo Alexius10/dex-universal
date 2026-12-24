@@ -6,6 +6,7 @@ import { noAdmitido } from './comprobar.js';
 import { calcularHitos, capsDeRom } from '../nivelmax.js';
 import { leerRegalos3 } from './regalos3.js';
 import { leerRegalos4 } from './regalos4.js'; // v1.53
+import { leerTutores4 } from './tutores4.js'; // v1.55
 import { leerObjetos4, atributosObjetos4 } from './objetos4.js'; // v1.54
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
 import { leerFrente3 } from './frente3.js';
@@ -528,6 +529,10 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     try { tutores3 = localizarTutores3(gba.datos, rom.codigo, -1, nMov.length); if (tutores3 > 0) tut3 = leerTutores3(gba.datos, tutores3, mov, rom.codigo); } catch { tut3 = null; }
     if (!tut3) avisos.push('No se encontraron los tutores de movimientos.');
   }
+  if (fam === 'pt') { // v1.55
+    try { tut3 = leerTutores4(await rom.overlay((await rom.overlays()).find(o => o.id === 5)), { mov }); } catch { tut3 = null; }
+    if (!tut3) avisos.push('No se encontraron los tutores de movimientos.');
+  }
 
   const movsHuevo = i => {
     if (huevos4) return [...new Set((huevos4.get(i) ?? []).map(mov).filter(Boolean))].filter(x => movIds.has(x)).sort();
@@ -607,14 +612,14 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         tipos: p[6] === p[7] ? [tipo(p[6])] : [tipo(p[6]), tipo(p[7])],
         stats: { ps: p[0], ataque: p[1], defensa: p[2], at_esp: p[4], def_esp: p[5], velocidad: p[3] },
         habilidades, crecimiento: CRECIMIENTO[p[F.p.crecimiento]] ?? 'medio', ratio_captura: p[8], ratio_hembra: g in GENERO ? GENERO[g] : g / 254, ciclos_huevo: p[F.p.genero + 1], // v1.28: ciclos de huevo (byte siguiente al de sexo en 3.ª a 5.ª gen)
-        evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: tut3 && f === 0 ? tut3.deEspecie(n).filter(x => movIds.has(x)).sort() : [] },
+        evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: tut3 && (f === 0 || fam === 'pt') ? tut3.deEspecie(n, f).filter(x => movIds.has(x)).sort() : [] },
         indice_juego: n, indice_personal: idx,
       };
       if (!ident.oficial) ent.nuevo_hack = true;
       // v1.06: objetos que lleva en estado salvaje (3.ª gen: común 50 %, raro 5 %; bytes 12-15)
       if (F.gen === 3) { const o1 = u16(p, 12), o2 = u16(p, 14); ent.objetos_salvaje = { comun: o1 ? obj(o1) : null, raro: o2 ? obj(o2) : null }; }
       if (f > 0) Object.assign(ent, { forma_de: ident.id, tipo_forma: 'alternativa', requiere_objeto: null, indice_forma: f });
-      if (MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
+      if (fam !== 'pt' && MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
       especies.push(ent);
       paraSprites.push({ id: idF, nacional: nombres.nacional[ident.id] ?? null, indice: f === 0 ? n : idx, forma: f });
     }
@@ -847,7 +852,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   avisos.push('Naturalezas tomadas del juego oficial (no cambian en los hacks).');
   if (fam === 'b2w2') avisos.push('Los movimientos de los tutores de Negro 2/Blanco 2 aún no se leen de la ROM.');
-  if (F.gen === 4) avisos.push('4.ª generación: los efectos secundarios de los movimientos se toman del juego oficial; los tutores aún no se leen de la ROM.');
+  if (F.gen === 4) avisos.push(`4.ª generación: los efectos secundarios de los movimientos se toman del juego oficial${tut3 ? '' : '; los tutores aún no se leen de la ROM'}.`);
   if (F.gen === 3) avisos.push(`3.ª generación: los efectos secundarios y las descripciones de movimientos y habilidades se toman del juego oficial${tut3 || fam === 'rs' ? '' : '; los tutores aún no se leen de la ROM'}.`);
   const nuevos = { especies: especies.filter(e => e.nuevo_hack && !e.forma_de).length, movimientos: movimientos.filter(m => m.nuevo_hack).length, habilidades: habilidades.filter(h => h.nuevo_hack).length };
 

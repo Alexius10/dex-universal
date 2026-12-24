@@ -9,6 +9,7 @@ import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
 import { escribirRegalos4 } from './regalos4.js'; // v1.53
+import { escribirTutores4, escribirMT4 } from './tutores4.js'; // v1.55
 import { escribirObjetos4 } from './objetos4.js'; // v1.54
 import { codigoNDS } from './codigo-nds.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
@@ -76,9 +77,9 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- v1.12: qué enseña cada MT en 3.ª gen (tabla de 58 u16; las MO no se tocan). La compatibilidad de las especies se
   // escribe con la lista nueva (mismas posiciones de bit)
-  const mtsCambian = g3 && !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
+  const mtsCambian = (g3 || base.manifiesto.juego_base === 'pt') && !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
   const listaMaqE = mtsCambian ? editado.maquinas.map(m => ({ ...m, bit: m.bit ?? base.maquinas.find(x => x.id === m.id)?.bit })) : base.maquinas;
-  if (mtsCambian) {
+  if (mtsCambian && g3) {
     for (const m of editado.maquinas) {
       const b0 = base.maquinas.find(x => x.id === m.id);
       if (!b0 || b0.movimiento === m.movimiento) continue;
@@ -475,6 +476,23 @@ export function escribirGen5(buffer, base, editado) {
       const r = escribirFrente3(A.datos, A.poner, base.frente, editado.frente, { esp: id => iEsp.get(id), mov: id => iMov.get(id), obj: id => iObj.get(id) }, tope(ij.especies, 412), tope(ij.movimientos, 355));
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     }
+  }
+
+  // ---- MT y tutores de Platino (v1.55)
+  if (base.manifiesto.juego_base === 'pt') {
+    try {
+      const txt = A.lista(F.rutaTextos), letra = A.lista('graphic/pl_font.narc')[1], mE = new Map(editado.movimientos.map(m => [m.id, m.tipo])); let tocado = false;
+      if (mtsCambian || (editado.maquinas ?? []).some(m => mE.get(m.movimiento) !== bMov.get(m.movimiento)?.tipo)) {
+        const r = escribirMT4(A.codigo(), { banco: n => txt[n], poner: (n, b) => { txt[n] = b; tocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 }, base, editado, { ixMov: id => iMov.get(id), tipoDe: id => mE.get(id), tipoBase: id => bMov.get(id)?.tipo });
+        if (tocado) A.guardar(F.rutaTextos, txt);
+        cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+      }
+      const tut = e => (e.aprendizaje?.tutor ?? []).join();
+      if ((base.tutores ?? []).length && (!igual(editado.tutores ?? [], base.tutores) || editado.especies.some(e => bEsp.has(e.id) && tut(e) !== tut(bEsp.get(e.id))))) {
+        const r = escribirTutores4(A.codigo(), base, editado, { ixMov: id => iMov.get(id) });
+        cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+      }
+    } catch (err) { noAplicados.push(`MT y tutores: ${err.message}.`); }
   }
 
   // ---- Objetos del suelo y tiendas (v1.03)

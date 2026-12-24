@@ -15,6 +15,18 @@
   const idMov = $derived(new Map(movs.map(m => [m.nombre.toLowerCase(), m.id])));
   let texto = $state({}), errores = $state({}), notas = $state({});
   const visto = {};
+  // v1.55: Platino: cada tutor cobra partes de colores y está en un sitio
+  const PARTES = [['roja', 'Rojas'], ['azul', 'Azules'], ['amarilla', 'Amarillas'], ['verde', 'Verdes']];
+  let precio = $state({}); const vistoP = {};
+  $effect(() => { for (const t of tutores) if (t.coste) { const k = JSON.stringify(t.coste); if (vistoP[t.id] !== k) { const antes = vistoP[t.id]; vistoP[t.id] = k; untrack(() => { if (!precio[t.id] || antes === JSON.stringify($state.snapshot(precio[t.id]))) precio[t.id] = { ...t.coste }; }); } } });
+  async function guardarPrecio(t) {
+    const c = {}; for (const [k] of PARTES) { const v = Number(precio[t.id][k]); if (!Number.isInteger(v) || v < 0 || v > 99) return `${t.nombre}: de 0 a 99 partes de cada color.`; c[k] = v; }
+    if (JSON.stringify(c) === JSON.stringify(t.coste)) return false;
+    if (!Object.values(c).some(Boolean)) return `${t.nombre}: tiene que costar al menos una parte.`;
+    await ed.guardar('tutores', { ...$state.snapshot((ix.p.tutores ?? []).find(x => x.id === t.id) ?? t), coste: c });
+  }
+  const basePrecio = $derived(new Map((hack.base.tutores ?? []).map(t => [t.id, JSON.stringify(t.coste ?? null)])));
+  const grupos = $derived(tutores.some(t => t.lugar) ? [...new Set(tutores.map(t => t.lugar))].map(l => [l, tutores.filter(t => t.lugar === l)]) : [['Tutores', tutores]]);
   $effect(() => { for (const m of [...tms, ...tutores]) { if (visto[m.id] !== m.movimiento) { const antes = visto[m.id] == null ? null : nomMov(visto[m.id]); visto[m.id] = m.movimiento; untrack(() => { if (antes == null || texto[m.id] === antes) texto[m.id] = nomMov(m.movimiento); }); } } });
 
   async function guardar(m, seccion, campo) {
@@ -36,7 +48,7 @@
   }
   // v1.47: se guardan solas las que han cambiado
   const auto = autoguardar({
-    firma: () => JSON.stringify(texto), deshacer: () => ed.deshacer(),
+    firma: () => JSON.stringify([texto, precio]), deshacer: () => ed.deshacer(),
     guardar: async () => {
       let algo = false, mal = '';
       const lista = [...$state.snapshot(tms).map(m => [m, 'maquinas', 'maquinas']), ...$state.snapshot(tutores).map(m => [m, 'tutores', 'tutor'])];
@@ -48,6 +60,10 @@
         errores[m.id] = typeof r === 'string' ? r : '';
         if (errores[m.id]) mal ||= errores[m.id]; else if (r !== false) algo = true;
       }
+      for (const t of $state.snapshot(tutores)) if (t.coste && precio[t.id] && JSON.stringify(precio[t.id]) !== JSON.stringify(t.coste)) {
+        auto.fila(t.id); const r = await guardarPrecio(t);
+        if (typeof r === 'string') { errores[t.id] = r; mal ||= r; } else if (r !== false) algo = true;
+      }
       return mal || (algo ? undefined : false);
     },
   });
@@ -55,8 +71,8 @@
 
 <datalist id="movs-mt">{#each movs as m}<option value={m.nombre}></option>{/each}</datalist>
 <p class="nota">Escribe otro movimiento y se guarda solo.</p>
-<details class="mas-info"><summary>Más información</summary><p>Los Pokémon que podían aprender el de antes podrán aprender el nuevo. Ej.: si la MT01 pasa de Puño Certero a Terremoto, todos los que aprendían Puño Certero con ella aprenderán Terremoto. La descripción de la MT en la mochila sigue siendo la del movimiento original. Las MO no se cambian, porque se usan fuera de combate.{#if tutores.length && tutores.length <= 15} Los movimientos definitivos de los iniciales (Planta Feroz, Anillo Ígneo e Hidrocañón) tampoco.{/if}</p></details>
-{#each [['MT', tms, 'maquinas', 'maquinas'], ['Tutores', tutores, 'tutores', 'tutor']] as [titulo, lista, seccion, campo] (titulo)}
+<details class="mas-info"><summary>Más información</summary><p>Los Pokémon que podían aprender el de antes podrán aprender el nuevo. Ej.: si la MT01 pasa de Puño Certero a Terremoto, todos los que aprendían Puño Certero con ella aprenderán Terremoto. {ix.p.manifiesto?.juego_base === 'pt' ? 'En Platino también cambian la descripción de la mochila y el color del disco. Los movimientos especiales de otros tutores (Planta Feroz, Anillo Ígneo, Hidrocañón, Cometa Draco…) no se cambian.' : 'La descripción de la MT en la mochila sigue siendo la del movimiento original.'} Las MO no se cambian, porque se usan fuera de combate.{#if tutores.length && tutores.length <= 15} Los movimientos definitivos de los iniciales (Planta Feroz, Anillo Ígneo e Hidrocañón) tampoco.{/if}</p></details>
+{#each [['MT', tms, 'maquinas', 'maquinas'], ...grupos.map(([l, x]) => [l === 'Tutores' ? l : `Tutor de ${/^(Ruta|Zona)/.test(l) ? 'la ' : ''}${l}`, x, 'tutores', 'tutor'])] as [titulo, lista, seccion, campo] (titulo)}
   {#if lista.length}
     <h3>{titulo}</h3>
     <ul class="mtl" use:auto.nodo>
@@ -64,6 +80,7 @@
         <li>
           <b>{#if seccion === 'maquinas'}<Objeto {ix} id={m.id} />{/if}{m.nombre}</b>
           <input list="movs-mt" bind:value={texto[m.id]} aria-label="Movimiento de {m.nombre}" />
+          {#if m.coste && precio[m.id]}<div class="partes" role="group" aria-label="Precio de {m.nombre} en partes">{#each PARTES as [k, n]}<label class={k}><span>{n}</span><input type="number" min="0" max="99" inputmode="numeric" bind:value={precio[m.id][k]} /></label>{/each}{#if basePrecio.get(m.id) !== JSON.stringify(m.coste)}<small class="cambiado">precio cambiado</small>{/if}</div>{/if}
           {#if base.get(m.id) && base.get(m.id) !== m.movimiento}<small class="cambiado">antes {nomMov(base.get(m.id))}{notas[m.id] ? ` · ${notas[m.id]}` : ''}</small>{/if}
           {#if errores[m.id]}<small class="error" role="alert">{errores[m.id]}</small>{/if}
         </li>
@@ -78,4 +95,11 @@
   .mtl li { display: grid; grid-template-columns: 70px 1fr auto; gap: 8px; align-items: center; }
   .mtl li small { grid-column: 2 / 4; }
   .mtl input { min-width: 0; }
+  .partes { grid-column: 2 / 4; display: grid; grid-template-columns: repeat(4, minmax(0, 72px)); gap: 6px 8px; margin-bottom: 6px; }
+  .partes label { display: grid; gap: 2px; font-size: 12.5px; color: var(--sub); }
+  .partes label span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; background: var(--p); }
+  .partes label input { width: 100%; padding-inline: 8px; }
+  .partes small { grid-column: 1 / -1; }
+  .partes .roja { --p: #d9483b; } .partes .azul { --p: #3f7fd9; } .partes .amarilla { --p: #d9b52b; } .partes .verde { --p: #3fa55a; }
+  @media (max-width: 480px) { .partes { grid-column: 1 / 4; } }
 </style>
