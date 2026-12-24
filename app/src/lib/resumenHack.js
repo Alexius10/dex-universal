@@ -19,6 +19,7 @@ export function resumenHack(hack, reglas) {
   if (pg.mt) mejoras.push('MT reutilizables');
   if (pg.obediencia) mejoras.push('Obediencia total');
   if (pg.tutores) mejoras.push('Tutores reutilizables');
+  for (const [k, t] of [['evonac', 'Evolucionar sin la Pokédex Nacional'], ['vida', 'Barra de vida rápida'], ['miel', 'Árboles de miel sin espera'], ['feebas', 'Feebas en todo su lago']]) if (pg[k]) mejoras.push(t); // v1.64
   if (pg.mochila?.length) mejoras.push('Objetos en la mochila al empezar'); // v1.61
   const nMejoras = mejoras.length; // las de «Mejoras del juego» (la IA y las curas van en Dificultad)
   if (jc.ia) mejoras.push('IA de los jefes');

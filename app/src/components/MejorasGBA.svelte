@@ -18,7 +18,7 @@
     try { await ed.reglaYDatos('parches_gba', Object.keys(nuevo).length ? nuevo : null, datos, restaurar); msg = 'Guardado.'; return true; } catch (e) { error = e.message; return false; }
   }
   const esPt = $derived(hack.base.manifiesto.juego_base === 'pt'); // v1.59: Platino
-  const tiene = k => !esPt || MEJORAS_PT.includes(k);
+  const tiene = k => (esPt ? MEJORAS_PT.includes(k) : !['vida', 'miel', 'feebas'].includes(k));
   // v1.23: límite de nivel (mismos dos modos que en Cristal: automático o personalizado)
   const esRS = $derived(hack.base.manifiesto.juego_base === 'rs'); // v1.37: Rubí/Zafiro
   const esE = $derived(hack.base.manifiesto.juego_base === 'e' || esRS); // en casi todo, Rubí/Zafiro va como Esmeralda
@@ -86,7 +86,7 @@
   }
 </script>
 
-<p class="nota">Cambios en el propio juego. Se notan al empezar una partida nueva con la ROM generada.</p>
+<p class="nota">Cambios en el propio juego. Las que ponen algo en la mochila y el Texto rápido necesitan una partida nueva; las demás valen también para una partida empezada.</p>
 {#if error}<p class="error">{error}</p>{/if}
 {#if msg}<p class="ok">{msg}</p>{/if}
 <label class="op"><input type="checkbox" checked={!!cfg.limite} disabled={!!enBase.limite} onchange={e => poner({ limite: e.currentTarget.checked, ...(e.currentTarget.checked ? {} : { topes: undefined, final: undefined }) })} />
@@ -105,6 +105,11 @@
   ['texto', 'Texto rápido', 'La velocidad del texto empieza en «Rápida» en vez de «Media». Se puede cambiar en Opciones.'],
   ['mt', 'MT reutilizables', 'Las MT no se gastan al enseñarlas, como en los juegos recientes. Ej.: con una MT Terremoto puedes enseñárselo a todo el equipo.'],
   ['obediencia', 'Obediencia total', 'Los Pokémon intercambiados te obedecen aunque no tengas las medallas. Útil si cambias los regalos o los intercambios por Pokémon de nivel alto.'],
+  // v1.64: mejoras propias de cada juego
+  ...(!esPt && !esE ? [['evonac', 'Evolucionar sin la Pokédex Nacional', 'En el juego original, un Pokémon no puede evolucionar a otro posterior a Mew (de Johto o Hoenn) hasta que tienes la Pokédex Nacional, después de la Liga: empieza a evolucionar y se corta con «... ...?». Con esto evoluciona cuando le toca. Imprescindible si pones iniciales o salvajes de Johto o Hoenn. Vale también para una partida empezada.']] : []),
+  ['vida', 'Barra de vida rápida', 'En combate, la barra de vida baja y sube en un segundo como mucho, aunque el Pokémon tenga mucha vida. En el original va de punto en punto. Vale también para una partida empezada.'],
+  ['miel', 'Árboles de miel sin espera', 'El Pokémon llega nada más poner la miel, en vez de a las seis horas. Sigue habiendo una posibilidad entre diez de que no venga ninguno. Vale también para una partida empezada.'],
+  ['feebas', 'Feebas en todo su lago', 'Feebas (o el Pokémon que hayas puesto en su lugar) pica en cualquier casilla de su lago del Monte Corona, la mitad de las veces. En el original solo pica en cuatro casillas, que cambian. Vale también para una partida empezada.'],
   ...(esE && !esRS ? [['tutores', 'Tutores reutilizables', 'Los 10 tutores que en Esmeralda enseñan una sola vez (Contoneo, Desenrollar, Corte Furia, Mimético, Metrónomo, Sonámbulo, Sustituto, Puño Dinámico, Doble Filo y Explosión) enseñan siempre que quieras, sin el aviso de «solo una vez». En una partida guardada con alguno ya usado, ese tutor vuelve a enseñar.']] : []),
 ].filter(([k]) => tiene(k)) as [k, t, d] (k)}
   <label class="op"><input type="checkbox" checked={!!cfg[k]} disabled={!!enBase[k]} onchange={e => poner({ [k]: e.currentTarget.checked ? (k === 'recordador' ? { tipo: 'gratis' } : true) : false })} />

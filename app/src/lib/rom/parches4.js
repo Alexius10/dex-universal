@@ -28,7 +28,7 @@ const EVENTOS = [454, 452, 455, 467];
 export const OV_REPEL = 6, OV_CAMPO = 5, OV_COMBATE = 16, OV_MOCHILA = 84;
 const REPELENTE = 0x4f, CARAMELO = 0x32, BANCO_MOCHILA = 7, BANCO_DESC = 391, BANCO_COMUN = 213;
 const SUPER_ENCENDIDO = 0xff;
-export const NOMBRES4 = { texto: 'Texto rápido', mt: 'MT reutilizables', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', botiquin: 'Botiquín', recordador: 'Recordador de movimientos', mo: 'MO sin enseñarlas', dobles: 'Combates dobles solo con 2 Pokémon', tickets: 'Objetos de evento' };
+export const NOMBRES4 = { texto: 'Texto rápido', mt: 'MT reutilizables', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', botiquin: 'Botiquín', recordador: 'Recordador de movimientos', mo: 'MO sin enseñarlas', dobles: 'Combates dobles solo con 2 Pokémon', tickets: 'Objetos de evento', vida: 'Barra de vida rápida', miel: 'Árboles de miel sin espera', feebas: 'Feebas en todo su lago' };
 
 // patrón: pares hex; «..» vale cualquiera
 const patron = s => s.trim().split(/\s+/).flatMap(p => p.match(/../g)).map(x => (x === '..' ? -1 : parseInt(x, 16)));
@@ -64,6 +64,10 @@ const P = {
   // v1.63: sitios que suman la experiencia de golpe (combate, recoger de la Guardería, cuentas de la señora) y experiencia de un nivel
   expCombate: ['5148 0a50 301c 0821 13aa .... ....', 10], expGuarderia: ['02aa 0818 0290 201c 0821 .... .... 201c', 10], expCaja: ['201c 0821 0022 .... .... 0090 4019 0090 201c 0821 00aa .... ....', 22],
   expNivel: ['38b5 051c 0521 0022 .... .... 041c 281c a121 0022 .... .... 011c 201c .... .... 38bd', 28],
+  // v1.64: mejoras propias de Platino
+  vida: ['0620 0090 0120 0190 2b1c e86a a96a 2a6b 3433 .... .... 061c', 18], // HealthBox_DrawGauge: la barra de vida avanza un paso por fotograma
+  miel: ['0028 04dd 0349 8842 01dc 0120 7047 0020 7047 c046 .... 0000', 20], // el Pokémon llega cuando quedan 18 h o menos de las 24 (minutos)
+  feebas: ['07a9 9800 0858 ..42 02d1 0120 0190 04e0 581c 0006', 6], // ¿la casilla de delante es una de las cuatro? cmp r2,r0 → cmp r2,r2
   vencido: ['10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd', 0], // Script_IsTrainerDefeated y, 28 bytes después, Script_SetTrainerDefeated
   volver: ['f8b5 82b0 0d1c 041c e868 .... .... 061c e868 .... .... 071c e868 .... .... 0090 e868', 0], // FieldBattleDTO_UpdateFieldSystem
   partida: ['08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 262c', 0],
@@ -73,7 +77,7 @@ const P = {
 const sitio = (d, k) => { const i = unico(d, P[k][0]); return i < 0 ? -1 : i + P[k][1]; };
 
 /** ctx: { a9, ov6, ov16, ov84 }. Devuelve { texto, mt… } con lo que ya lleva la ROM; null si no lleva nada; undefined en lo no reconocido */
-export function leerParches4({ a9, ov16, ov84, propios }) {
+export function leerParches4({ a9, ov5, ov6, ov16, ov84, propios }) {
   const r = {}, si = (k, f) => { try { if (f()) r[k] = true; } catch { /* no se reconoce: no está */ } };
   si('texto', () => { const o = sitio(a9, 'texto'); return o >= 0 && a9[o] === 2; });
   si('mt', () => { const o = sitio(a9, 'mt'); return o >= 0 && a9[o + 1] === 0xe0; });
@@ -83,6 +87,9 @@ export function leerParches4({ a9, ov16, ov84, propios }) {
   si('mo', () => { const o = sitio(a9, 'quien'); return o >= 0 && u16(a9, o) >> 11 === 0x1e && propio(destino(a9, o, 0x2000000)); });
   si('dobles', () => { const o = sitio(a9, 'doble'); return o >= 0 && u16(a9, o) >> 11 === 0x1e && propio(destino(a9, o, 0x2000000)); });
   si('tickets', () => { const o = sitio(a9, 'evento'); return o >= 0 && u16(a9, o) === 0x2001 && u16(a9, o + 2) === 0x4770; });
+  si('vida', () => { const o = sitio(ov16.d, 'vida'); return o >= 0 && propio(destino(ov16.d, o, ov16.ram)); });
+  si('miel', () => { const o = sitio(ov5.d, 'miel'); return o >= 0 && u16(ov5.d, o) === 1440; });
+  si('feebas', () => { const o = sitio(ov6.d, 'feebas'); return o >= 0 && ov6.d[o] === 0x92; });
   try { const n = leerNivel4({ a9, ov16 }); if (n) { r.limite = true; r.leidos = n; } } catch { /* no se reconoce */ }
   const m = leerMarca(propios);
   if (m?.que & 1) r.botiquin = true;
@@ -180,6 +187,7 @@ const COD = {
   nivel: 'f8b5 84b0 {valor} 041c {partida} 0390 {entrenador} {medallas} 061c 1a4d 6f78 002f 28d0 013f f800 0230 2818 0090 0178 0129 03d1 4188 8e42 1ad2 f1e7 4188 0029 04d0 6846 {derrotado} 0028 11d1 0098 8188 0029 04d0 6846 {derrotado} 0028 08d1 0098 c188 0029 dcd0 6846 {derrotado} 0028 d7d0 0098 4078 00e0 2878 8442 00d3 6424 201c 04b0 f8bd c046 <tabla>',
   tapa: 'f8b5 0446 1646 {tope} 0546 642d 14d2 2046 0521 0022 {leer} 2946 {base} 0746 3068 b842 08d9 2046 0821 0022 {leer} b842 00d2 3846 3060 2046 0821 3246 {poner} f8bd',
   volver: 'f8b5 041c 0d1c {original} 2068 0121 0842 11d0 8421 0842 0ed1 6069 0128 0bd1 e169 0029 02d0 281c {marcar} 616a 0029 02d0 281c {marcar} f8bd',
+  vida: 'f0b5 85b0 0290 0391 0492 1c1c 0a98 0090 0b98 0190 0298 4509 0235 0026 f643 0298 0399 049a 231c {paso} 411c 02d0 061c 013d f4d1 301c 05b0 f0bd',
   equipo: '08b5 281c {mo} 08bd',
   orden: '10b5 281c {mo} 011c ff29 00d1 0621 0298 002f 10bd',
   menu: '014a 024b 1847 c046 <guion> <abrir>',
@@ -281,6 +289,10 @@ export function escribirParches4({ C, textos, datos, guion, ixDe, nombreDe }, qu
     C.poner(null, B + o, blThumb(B + o, f));
   });
   hacer('tickets', () => C.poner(null, B + busca(C.arm9(), 'evento'), [1, 0x20, 0x70, 0x47])); // movs r0,#1; bx lr
+  // v1.64: la barra de vida da varios pasos por fotograma (más cuanta más vida); se vacía entera en medio segundo o uno
+  hacer('vida', () => { const { d, ram } = C.overlay(OV_COMBATE), o = busca(d, 'vida'), f = C.reservar(montar(COD.vida, { paso: destino(d, o, ram) })); C.poner(OV_COMBATE, ram + o, blThumb(ram + o, f)); });
+  hacer('miel', () => { const { d, ram } = C.overlay(OV_CAMPO), o = busca(d, 'miel'); if (u16(d, o) !== 1080) throw new Error('no se reconoce esa parte del juego'); C.poner(OV_CAMPO, ram + o, [1440 & 255, 1440 >> 8]); });
+  hacer('feebas', () => { const { d, ram } = C.overlay(OV_REPEL), o = busca(d, 'feebas'); if (d[o] !== 0x82) throw new Error('no se reconoce esa parte del juego'); C.poner(OV_REPEL, ram + o, [0x92]); });
   // ---- Botiquín y Recordador
   if (q.botiquin || b.botiquin || q.recordador || b.recordador) try {
     const m0 = leerMarca(guion.leer()), que = (q.botiquin || b.botiquin ? 1 : 0) | (q.recordador || b.recordador ? 2 : 0), c = q.recordador ?? b.recordador;

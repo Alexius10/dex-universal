@@ -99,6 +99,20 @@ const P_CORRER_RS = [null, 0x48, 0xc0, 0x7d, 0x08, 0x28, null, null, 0x01, 0x20]
 const correrRS = d => { const r = buscar(d, P_CORRER_RS, 0x40000, 0x200000).filter(i => d[i + 7] === 0xd1 || d[i + 7] === 0xe0); return r.length === 1 ? r[0] + 6 : -1; };
 const correr3 = d => { for (const P of [P_CORRER, P_CORRER_E]) { const r = buscar(d, P, 0x40000, 0x200000).filter(i => d[i + 9] === 0xd0 || (d[i + 8] === 0xc0 && d[i + 9] === 0x46)); if (r.length === 1) return r[0] + 8; } return -1; };
 
+// v1.64: Rojo Fuego/Verde Hoja no dejan evolucionar a un Pokémon posterior a Mew (151) sin la Pokédex Nacional: en la
+// evolución normal, en la de intercambio y al gastar el objeto de un intercambio. La pregunta pasa a ser «sí» en esos tres.
+const SI = [0x01, 0x20, 0xc0, 0x46]; // movs r0,#1; nop
+const P_NAC = [0x00, 0xb5, null, 0x48, 0x00, 0x68, 0xc0, 0x7e, 0xb9, 0x28]; // IsNationalPokedexEnabled
+const EVONAC = [[0x00, 0x28, 0x02, 0xd1, 0x51, 0x46, 0x97, 0x29], [0xa2, 0x46, 0x00, 0x28, null, 0xd1, 0x08, 0x21, 0x68, 0x5e, 0x08, 0x28], [0x00, 0x28, null, 0xd1, 0x08, 0x21, 0x60, 0x5e, 0x07, 0x28]];
+/** Los tres sitios (la llamada va justo antes de cada patrón): { sitios, hecho } o null */
+function evonac3(d) {
+  const n = buscar(d, P_NAC, 0, 0x200000); if (n.length !== 1) return null;
+  const s = EVONAC.map(p => buscar(d, p, 0x8000, 0x200000).map(i => i - 4).filter(o => blDest(d, o) === n[0] || SI.every((b, k) => d[o + k] === b)));
+  if (s.some(x => x.length !== 1)) return null;
+  const h = s.map(([o]) => d[o] === 0x01 && d[o + 1] === 0x20); if (new Set(h).size > 1) return null;
+  return { sitios: s.map(x => x[0]), hecho: h[0] };
+}
+
 /** Regla a partir de la ROM (hack hecho por Fragua) o null */
 export function leerParches3(d, tablaObjetos = -1) {
   const r = {};
@@ -114,6 +128,7 @@ export function leerParches3(d, tablaObjetos = -1) {
   const cr = co < 0 ? correrRS(d) : -1; if (cr >= 0 && d[cr + 1] === 0xe0) r.correr = true;
   const m3 = mt3(d); if (m3.length && m3.every(o => d[o] === 0xe0)) r.mt = true;
   const ob = obediencia3(d); if (ob >= 0 && d[ob] === 0x00 && d[ob + 1] === 0x20 && d[ob + 2] === 0x70 && d[ob + 3] === 0x47) r.obediencia = true;
+  if (evonac3(d)?.hecho) r.evonac = true;
   const m = leerMochila3(d);
   const jT = juegoDeTabla(d, tablaObjetos), TK = jT === 'e' ? TICKETS_E : jT === 'rs' ? TICKETS_RS : TICKETS_FR;
   const ca = caramelo3(d); if (ca >= 0 && u16(d, ca) === 0x46c0) r.caramelo = true;
@@ -192,6 +207,12 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
     const o = obediencia3(d); if (o < 0) throw new Error('no se encontró la comprobación de obediencia');
     if (!regla?.obediencia) throw new Error('la obediencia no se puede volver a poner en una ROM que ya la quitó');
     poner(o, [0x00, 0x20, 0x70, 0x47]); hechos.push('Obediencia total');
+  }
+  if (cambia('evonac')) {
+    if (!regla?.evonac) throw new Error('la evolución sin la Pokédex Nacional no se puede quitar de una ROM que ya la tiene');
+    const e = evonac3(d); if (!e || e.hecho) throw new Error('no se encontró dónde se corta la evolución sin la Pokédex Nacional');
+    for (const o of e.sitios) poner(o, SI);
+    hechos.push('Evolucionar sin la Pokédex Nacional');
   }
   if (!hechos.length) hechos.push('Mejoras del juego quitadas');
   return hechos;

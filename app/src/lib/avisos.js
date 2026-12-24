@@ -85,6 +85,18 @@ export function avisosHack(p, base) {
     const hay = [...(p.objetos_mapa ?? []), ...(p.tiendas ?? []).flatMap(t => t.objetos.map(objeto => ({ objeto })))].some(x => revivir.has(x.objeto));
     if (habia && !hay) out.push({ texto: 'Parece un Nuzlocke (sin Revivir) y el Botiquín, como un Centro Pokémon, también revive a los debilitados: si juegas con esa regla, no lo uses con ellos.', seccion: 'mejoras3' });
   }
+  // v1.64: Rojo Fuego/Verde Hoja cortan la evolución a Pokémon posteriores a Mew hasta tener la Pokédex Nacional
+  if (p.manifiesto?.juego_base === 'frlg' && !pg?.evonac) {
+    const cortados = d => {
+      const N = new Map(d.especies.map(e => [e.id, e])), vistos = new Set(), r = new Set();
+      const mira = id => { const e = N.get(id); if (!e || vistos.has(id)) return; vistos.add(id); for (const v of e.evoluciones ?? []) { if ((N.get(v.a)?.numero ?? 0) > 151) r.add(id); mira(v.a); } };
+      for (const x of d.regalos ?? []) mira(x.especie);
+      for (const z of d.zonas ?? []) for (const k of z.metodos ?? []) for (const x of k.ranuras ?? []) mira(x.especie);
+      return r;
+    };
+    const antes = cortados(base), ahora = [...cortados(p)].filter(id => !antes.has(id));
+    if (ahora.length) out.push({ texto: `No evolucionarán hasta tener la Pokédex Nacional, después de la Liga: ${lista(ahora.map(nEsp))}. Se arregla activando «Evolucionar sin la Pokédex Nacional» en Mejoras del juego.`, seccion: 'mejoras3' });
+  }
   // v1.54: MO y objetos clave que estaban en el suelo y ya no: la partida puede quedarse sin salida
   {
     const O = new Map((base.objetos ?? []).map(o => [o.id, o])), hay = new Set([...(p.objetos_mapa ?? []).map(x => x.objeto), ...(p.tiendas ?? []).flatMap(t => t.objetos)]);

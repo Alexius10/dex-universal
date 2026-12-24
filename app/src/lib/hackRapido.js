@@ -103,7 +103,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
         for (const s of ['objetos_mapa', 'tiendas']) { const i = ids(s); p[s] = (p[s] ?? structuredClone(p0[s] ?? [])).map(x => (i.has(x.id) ? structuredClone(original(s, x.id)) : x)); toca.add(s); }
       }
     }
-    const CLAVES = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles'].filter(k => jb !== 'pt' || MEJORAS_PT.includes(k));
+    const CLAVES = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas'].filter(k => (jb === 'pt' ? MEJORAS_PT.includes(k) : k === 'evonac' ? jb === 'frlg' : !['vida', 'miel', 'feebas'].includes(k)));
     if (CLAVES.some(k => mj[k])) {
       const pg = {};
       for (const k of CLAVES) if (mj[k] && k !== 'repelente') pg[k] = true;
@@ -123,7 +123,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
       // lo que la ROM base ya lleva no se puede quitar: se conserva
       for (const [k, v] of Object.entries(pgBase ?? {})) if (v && pg[k] == null) pg[k] = structuredClone(v);
       reglas.parches_gba = pg;
-      resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr en interiores', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Botiquín', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos', mj.tickets && (jb === 'pt' ? 'objetos de evento' : 'tickets de evento'), mj.dobles && 'dobles solo con 2 Pokémon'].filter(Boolean).join(', ')}`);
+      resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr en interiores', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Botiquín', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos', mj.tickets && (jb === 'pt' ? 'objetos de evento' : 'tickets de evento'), mj.dobles && 'dobles solo con 2 Pokémon', pg.evonac && 'evolucionar sin la Pokédex Nacional', pg.vida && 'barra de vida rápida', pg.miel && 'árboles de miel sin espera', pg.feebas && 'Feebas en todo su lago'].filter(Boolean).join(', ')}`);
     } else if (pgAntes && !pgBase) reglas.parches_gba = pgAntes.mochila ? { mochila: structuredClone(pgAntes.mochila) } : null;
     else if (pgBase) reglas.parches_gba = structuredClone(pgBase);
     const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));
