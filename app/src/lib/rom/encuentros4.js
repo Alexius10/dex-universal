@@ -51,7 +51,7 @@ const destinoBL = (d, o, dir) => { let v = ((u16(d, o) & 0x7ff) << 12) | ((u16(d
 
 function combate(d) {
   const h = [];
-  for (let o = 0; o + 8 <= (d?.length ?? 0); o++) if (COMBATES.includes(u16(d, o)) && valida(u16(d, o + 2)) && u16(d, o + 4) >= 1 && u16(d, o + 4) <= 100 && [31, 142, 236].includes(u16(d, o + 6))) h.push(o);
+  for (let o = 0; o + 8 <= (d?.length ?? 0); o++) if (COMBATES.includes(u16(d, o)) && valida(u16(d, o + 2)) && u16(d, o + 4) >= 1 && u16(d, o + 4) <= 100 && [31, 142, 236].includes(u16(d, o + 6))) { h.push(o); o += 5; } // sin mirar dentro de lo encontrado: Shedinja (292) tiene el número de una de las órdenes
   return h.length === 1 ? h[0] : -1;
 }
 /** Dónde suena el grito de esa especie: orden 76, especie, 0 */

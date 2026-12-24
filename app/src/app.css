@@ -417,3 +417,5 @@ main:has(.dos-col),main:has(.lado-lado.dos){max-width:1320px}
 :root .chk.ex>input{margin-top:2px;flex:none}
 .ex .exp{display:block;font-size:13px;color:var(--sub);line-height:1.35;margin-top:2px;font-weight:400}
 .chk.sub-chk { margin-left: 28px; }
+/* v1.57: móviles muy estrechos (320-359 px) */
+@media(max-width:359px){.movs th,.movs td{padding-left:4px;padding-right:4px}.movs td:first-child,.movs th:first-child{padding-left:8px}.movs td:last-child,.movs th:last-child{padding-right:8px}.lista .tipos{flex-direction:column;align-items:flex-end;gap:3px}}
