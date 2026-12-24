@@ -22,7 +22,7 @@
     x.salvaje.length && `Salvaje en ${x.salvaje.slice(0, 6).join(', ')}${x.salvaje.length > 6 ? ` y ${x.salvaje.length - 6} más` : ''}`,
     x.regalo.length && `Regalo: ${x.regalo.join(', ')}`,
     ...x.otro,
-    ...x.evento.map(l => `Evento: ${l}`),
+    ...x.evento.map(l => (l.includes(': con el cartucho') ? l : `Evento: ${l}`)),
     x.evolucion.length && `Evoluciona de ${x.evolucion.map(y => `${nEsp(y.de)}${y.metodo === 'intercambio' ? ' (por intercambio)' : ''}`).join(', ')}`,
     x.cria.length && `Cría de ${x.cria.map(nEsp).join(', ')}`,
   ].filter(Boolean);
@@ -37,7 +37,7 @@
     <span class="mal">{cuenta.intercambio} solo por intercambio</span>{#if cuenta.evento}<span class="mal">{cuenta.evento} de evento</span>{/if}<span class="duda">{cuenta.sin_datos} sin datos</span>
   </div>
 </div>
-<p class="nota">{['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(ix.p.manifiesto?.juego_base) ? '«Sin datos»: no aparece en nada de lo que lee Fragua; normalmente solo se consigue intercambiando con otro juego.' : '«Sin datos» no siempre es imposible: puede conseguirse con un encuentro fijo, en el Casino, intercambiando con un personaje o por evento, que Fragua todavía no lee en este juego.'}</p><details class="mas-info"><summary>Más información</summary><p>Para hacerlo conseguible, ponlo en una zona de <button class="enlace" onclick={() => ir('salvajes')}>Pokémon salvajes</button> o en un <button class="enlace" onclick={() => ir('regalos')}>regalo</button>. Los de «Solo por intercambio» se arreglan con la herramienta <button class="enlace" onclick={() => ir('evoluciones')}>Evoluciones</button>.</p></details>
+<p class="nota">{['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt'].includes(ix.p.manifiesto?.juego_base) ? '«Sin datos»: no aparece en nada de lo que lee Fragua; normalmente solo se consigue intercambiando con otro juego.' : '«Sin datos» no siempre es imposible: puede conseguirse con un encuentro fijo, en el Casino, intercambiando con un personaje o por evento, que Fragua todavía no lee en este juego.'}</p><details class="mas-info"><summary>Más información</summary><p>Para hacerlo conseguible, ponlo en una zona de <button class="enlace" onclick={() => ir('salvajes')}>Pokémon salvajes</button> o en un <button class="enlace" onclick={() => ir('regalos')}>regalo</button>. Los de «Solo por intercambio» se arreglan con la herramienta <button class="enlace" onclick={() => ir('evoluciones')}>Evoluciones</button>.</p></details>
 
 <div class="filtros">
   <select bind:value={filtro} aria-label="Qué Pokémon ver">

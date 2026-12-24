@@ -58,6 +58,10 @@ const w32 = (d, o, v) => { w16(d, o, v & 0xffff); w16(d, o + 2, v >>> 16); };
 const ROCA = [90, 10];
 // Platino: hierba (tasa u32 + 12 × (nivel u32, especie u32)); agua: tasa u32 + 5 × (máx, mín, relleno, especie u32)
 const FRANJAS_PT = [['hierba_dia', 'Hierba de día (ranuras 3 y 4)', 108], ['hierba_noche', 'Hierba de noche (ranuras 3 y 4)', 116]];
+// v1.56: ranuras de la hierba que se cambian con el Pokéradar, en un enjambre o con un cartucho de GBA puesto. La mayoría de las
+// zonas repiten ahí lo que ya hay en la hierba: solo se enseñan las que son distintas; las iguales siguen a la hierba al escribir.
+const EXTRAS_PT = [['enjambre', 'Enjambre (ranuras 1 y 2)', 100, [0, 1], 'enjambre'], ['radar', 'Pokéradar (ranuras 5, 6, 11 y 12)', 124, [4, 5, 10, 11], 'radar'],
+  ...[['rubi', 'Rubí', 164], ['zafiro', 'Zafiro', 172], ['esmeralda', 'Esmeralda', 180], ['rojo_fuego', 'Rojo Fuego', 188], ['verde_hoja', 'Verde Hoja', 196]].map(([k, n, o]) => [`gba_${k}`, `Con el cartucho de ${n} (ranuras 9 y 10)`, o, [8, 9], 'gba'])];
 const AGUA_PT = [['surf', 'Surf', 204, SURF], ['cana_vieja', 'Caña Vieja', 292, [60, 30, 5, 4, 1]], ['cana_buena', 'Caña Buena', 336, PESCA], ['supercana', 'Supercaña', 380, PESCA]];
 // HeartGold/SoulSilver: tasas u8; niveles de hierba comunes y especies de mañana, día y noche; agua: 5 × (mín, máx, especie u16)
 const HIERBA_HG = [['hierba_manana', 'Hierba (mañana)', 20], ['hierba_dia', 'Hierba (día)', 44], ['hierba_noche', 'Hierba (noche)', 68]];
@@ -73,6 +77,10 @@ export function leerZona4(d, fam) {
     if (tasa) for (const [clave, nombre, o] of FRANJAS_PT) {
       const rs = [0, 1].map(j => ({ esp: u32(d, o + j * 4), forma: 0, min: ranuras[2 + j].min, max: ranuras[2 + j].max, prob: 10 }));
       if (rs.some(r => r.esp)) metodos.push({ clave, nombre, tasa, sin_nivel: true, ranuras: rs });
+    }
+    if (tasa) for (const [clave, nombre, o, rs0, condicion] of EXTRAS_PT) {
+      const rs = rs0.map((s, j) => ({ esp: u32(d, o + j * 4), forma: 0, min: ranuras[s].min, max: ranuras[s].max, prob: P12[s] }));
+      if (rs.every(r => r.esp) && rs.some((r, j) => r.esp !== ranuras[rs0[j]].esp)) metodos.push({ clave, nombre, tasa, sin_nivel: true, condicion, ranuras: rs });
     }
     for (const [clave, nombre, o, prob] of AGUA_PT) {
       const t = u32(d, o);
@@ -96,9 +104,11 @@ export function escribirZona4(d, metodos, fam) {
   const out = d.slice();
   for (const m of metodos) {
     if (fam === 'pt') {
-      const fr = FRANJAS_PT.find(x => x[0] === m.clave);
+      const fr = FRANJAS_PT.find(x => x[0] === m.clave) ?? EXTRAS_PT.find(x => x[0] === m.clave);
       if (fr) { m.ranuras.forEach((r, j) => w32(out, fr[2] + j * 4, r.esp)); continue; }
-      if (m.clave === 'hierba') { m.ranuras.forEach((r, j) => { if (r.min !== r.max) throw new Error(`${m.nombre}: cada ranura de hierba tiene un solo nivel`); w32(out, 4 + j * 8, r.min); w32(out, 8 + j * 8, r.esp); }); continue; }
+      if (m.clave === 'hierba') { m.ranuras.forEach((r, j) => { if (r.min !== r.max) throw new Error(`${m.nombre}: cada ranura de hierba tiene un solo nivel`); w32(out, 4 + j * 8, r.min); w32(out, 8 + j * 8, r.esp); });
+        for (const [, , o, rs0] of EXTRAS_PT) if (rs0.every((s, j) => u32(d, o + j * 4) === u32(d, 8 + s * 8))) rs0.forEach((s, j) => w32(out, o + j * 4, m.ranuras[s].esp)); // iguales que la hierba: la siguen
+        continue; }
       const a = AGUA_PT.find(x => x[0] === m.clave);
       if (!a) throw new Error(`${m.nombre}: forma de encuentro desconocida`);
       m.ranuras.forEach((r, j) => { const b = a[2] + 4 + j * 8; out[b] = r.max; out[b + 1] = r.min; w32(out, b + 4, r.esp); });
@@ -119,6 +129,23 @@ export function escribirZona4(d, metodos, fam) {
     for (const m of hs) m.ranuras.forEach((r, j) => { if (out[8 + j] !== r.min) throw new Error('los niveles de la hierba deben ser iguales en mañana, día y noche'); });
   }
   return out;
+}
+
+// v1.56: listas sueltas de Platino (encdata_ex.narc): cada archivo, una lista de especies (u32). Los niveles los pone el código del
+// juego (miel y Feebas) o la hierba de la zona (Jardín Trofeo y Gran Pantano)
+export const RUTA_SUELTOS4 = 'arc/encdata_ex.narc', SUELTOS4 = 1000;
+const MIEL = [40, 20, 20, 10, 5, 5], REPARTO = n => Array(n).fill(Math.round(1000 / n) / 10);
+const S4 = [
+  { nombre: 'Árboles de miel', descripcion: 'Los 21 árboles de Sinnoh. Los niveles (del 5 al 15) los pone el juego. En la mayoría sale el grupo común el 70 % de las veces, el poco común el 20 % y nada el 10 %; en cuatro de ellos, distintos en cada partida, puede salir también el raro (1 %).',
+    m: [[2, 'miel_comun', 'Común', MIEL, 5, 15, 'miel'], [3, 'miel_poco', 'Poco común', MIEL, 5, 15, 'miel'], [4, 'miel_raro', 'Raro (cuatro árboles, 1 %)', MIEL, 5, 15, 'miel']] },
+  { nombre: 'Monte Corona: baldosas de Feebas', descripcion: 'El Pokémon que solo pica en cuatro casillas del agua, distintas cada día. Los niveles (del 10 al 20) los pone el juego.', m: [[0, 'feebas', 'Pesca en las casillas especiales', [100], 10, 20, 'feebas']] },
+  { nombre: 'Jardín Trofeo: Pokémon del día', descripcion: 'El dueño de la mansión anuncia uno cada día, al azar, con la Pokédex Nacional. Ese y el del día anterior ocupan las ranuras 7 y 8 de la hierba del jardín, con sus niveles.', m: [[8, 'trofeo', 'Uno al azar cada día', REPARTO(16), 22, 22, 'dia']] },
+  { nombre: 'Gran Pantano: Pokémon del día', descripcion: 'Cada día, cada área del pantano tiene uno al azar de la lista, en las ranuras 7 y 8 de la hierba y con sus niveles.', m: [[10, 'pantano', 'Antes de la Pokédex Nacional', REPARTO(32), 27, 30, 'dia'], [9, 'pantano_nacional', 'Con la Pokédex Nacional', REPARTO(32), 27, 30, 'dia']] },
+];
+export const leerSueltos4 = fs => S4.map((z, k) => ({ indice: SUELTOS4 + k, nombre: z.nombre, descripcion: z.descripcion, temporadas: 1,
+  metodos: z.m.filter(([f, , , p]) => fs[f]?.length >= p.length * 4).map(([f, clave, nombre, p, min, max, condicion]) => ({ clave, nombre, temporada: null, tasa: null, sin_nivel: true, nivel_fijo: true, condicion, ranuras: p.map((prob, j) => ({ esp: u32(fs[f], j * 4), forma: 0, min, max, prob })) })) })).filter(z => z.metodos.length && z.metodos.every(m => m.ranuras.every(r => r.esp > 0 && r.esp < 2048)));
+export function escribirSueltos4(fs, indice, metodos) {
+  for (const m of metodos) { const x = S4[indice - SUELTOS4].m.find(y => y[1] === m.clave); fs[x[0]] = fs[x[0]].slice(); m.ranuras.forEach((r, j) => w32(fs[x[0]], j * 4, r.esp)); }
 }
 
 /** Tabla de cabeceras de mapa de la 4.ª generación en el arm9: registros de 24 bytes con la zona de

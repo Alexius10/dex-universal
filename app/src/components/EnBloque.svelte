@@ -34,7 +34,7 @@
     const dn = Number(dNivel);
     if (!Number.isInteger(dn) || dn === 0 || Math.abs(dn) > 50) throw new Error('Elige una diferencia entre −50 y +50 (distinta de 0).');
     const cl = v => Math.min(100, Math.max(2, v + dn));
-    const l = (ix.p.zonas ?? []).map(z => ({ ...$state.snapshot(z), metodos: z.metodos.map(m => ({ ...m, ranuras: m.ranuras.map(r => (r.especie ? { ...r, nivel_min: cl(r.nivel_min), nivel_max: cl(r.nivel_max) } : { ...r })) })) }));
+    const l = (ix.p.zonas ?? []).map(z => ({ ...$state.snapshot(z), metodos: z.metodos.map(m => (m.nivel_fijo ? m : { ...m, ranuras: m.ranuras.map(r => (r.especie ? { ...r, nivel_min: cl(r.nivel_min), nivel_max: cl(r.nivel_max) } : { ...r })) })) }));
     await ed.copia('Antes de cambiar los niveles de los salvajes en bloque');
     await ed.guardarVarios('zonas', l);
     return `Niveles de todos los salvajes ${dn > 0 ? '+' : '−'}${Math.abs(dn)} (entre 2 y 100). Si lo repites, se vuelve a sumar.`;

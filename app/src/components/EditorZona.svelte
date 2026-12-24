@@ -13,6 +13,13 @@
   const idEsp = new Map(elegibles.map(e => [e.nombre.toLowerCase(), e.id]));
   const uid = Math.random().toString(36).slice(2);
 
+  // v1.56: ranuras de Platino que solo valen en ciertas condiciones
+  const NOTAS = {
+    enjambre: 'Solo cuando el juego anuncia un enjambre en esta zona (tras la Liga). Sustituyen a las ranuras 1 y 2 de «Hierba» y usan sus niveles.',
+    radar: 'Solo en la hierba que se agita al usar el Pokéradar. Sustituyen a las ranuras 5, 6, 11 y 12 de «Hierba» y usan sus niveles.',
+    gba: 'Solo con ese juego en la ranura de GBA de la consola o del emulador y la Pokédex Nacional. Sustituyen a las ranuras 9 y 10 de «Hierba» y usan sus niveles.',
+  };
+
   let met = $state(0);
   // Texto visible y niveles de cada ranura, por forma de encuentro
   let filas = $state(copia.metodos.map(m => m.ranuras.map(r => ({ esp: r.especie ? nomEsp.get(r.especie) ?? r.especie : '', min: r.nivel_min, max: r.nivel_max }))));
@@ -79,7 +86,9 @@
       <select bind:value={met} aria-label="Forma de encuentro">{#each copia.metodos as x, k}<option value={k}>{x.nombre}</option>{/each}</select>
     </label>
   {:else}<p class="sub">{m.nombre}</p>{/if}
-  {#if m.sin_nivel}<p class="nota">Estos Pokémon sustituyen a las ranuras 3 y 4 de «Hierba» en esa franja del día y usan sus niveles; los niveles se cambian allí.</p>{/if}
+  {#if m.condicion}
+    {#if NOTAS[m.condicion]}<p class="nota">{NOTAS[m.condicion]}</p>{/if}
+  {:else if m.sin_nivel}<p class="nota">Estos Pokémon sustituyen a las ranuras 3 y 4 de «Hierba» en esa franja del día y usan sus niveles; los niveles se cambian allí.</p>{/if}
   {#if m.hueco_hora != null}<p class="nota">Este Pokémon sale solo {m.clave.includes('_noche_') ? 'de noche' : 'de día'}; la otra franja se edita en su propia forma de encuentro.{#if m.nombre.includes('compartido')}{' '}Esta ranura la usa también otra zona de pesca: el cambio afecta a las dos.{/if}</p>{/if}
   {#if comunes}<p class="nota">En este juego los niveles de la hierba son los mismos por la mañana, de día y de noche: al cambiar uno cambia en las tres.</p>{/if}
   <div class="ranuras">

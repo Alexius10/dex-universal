@@ -13,6 +13,7 @@ import { leerFrente3 } from './frente3.js';
 import { leerTorre3 } from './torre3.js';
 import { leerParches3 } from './parches3.js';
 import { leerCategorias3 } from './categorias3.js';
+import { leerEncuentros4, RUTA_TRATOS4 } from './encuentros4.js';
 import { leerEncuentros3, leerCasino3, leerIntercambios3, etiquetar as etiquetarEnc3 } from './encuentros3.js';
 import { leerObjetos3, atributosObjetos3 } from './objetos3.js';
 import { extraerSprites5 } from './sprites5.js';
@@ -24,7 +25,7 @@ import { extraerSprites4 } from './sprites4.js';
 import { abrirGB, esGB, familiaGB, leerGB } from './gb.js';
 import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA, localizarSalvajes3, leerSalvajes3, nombresMapas3, texto3 } from './gba.js';
 import { leerEquipo, tamMiembro } from './equipos.js';
-import { leerZona5, leerZona4, cabecerasMapa4, nombresUnicos, TEMPORADAS } from './zonas.js';
+import { leerZona5, leerZona4, leerSueltos4, RUTA_SUELTOS4, cabecerasMapa4, nombresUnicos, TEMPORADAS } from './zonas.js';
 import { abrirNDS, narc, textosGen4, textosGen5, u16 } from './nds.js';
 
 // Formatos de datos por generación
@@ -760,19 +761,19 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
       }
       const formaDe5 = new Map(especies.filter(e => e.forma_de).map(e => [`${e.forma_de}|${e.indice_forma}`, e.id]));
       const lista = [];
-      encs.forEach((f, i) => {
-        const z = F.gen === 5 ? leerZona5(f) : leerZona4(f, fam);
+      const poner = (z, i) => {
         if (!z.metodos.length) return;
         const metodos = z.metodos.map(m => ({
           clave: m.clave, nombre: m.nombre + (m.temporada != null ? ` (${TEMPORADAS[m.temporada]})` : ''), temporada: m.temporada ?? null, tasa: m.tasa,
-          ...(m.nivel_unico ? { nivel_unico: true } : {}), ...(m.sin_nivel ? { sin_nivel: true } : {}), ...(m.grupo_niveles ? { grupo_niveles: m.grupo_niveles } : {}),
+          ...(m.nivel_unico ? { nivel_unico: true } : {}), ...(m.sin_nivel ? { sin_nivel: true } : {}), ...(m.grupo_niveles ? { grupo_niveles: m.grupo_niveles } : {}), ...(m.nivel_fijo ? { nivel_fijo: true } : {}), ...(m.condicion ? { condicion: m.condicion } : {}),
           ranuras: m.ranuras.map(r => ({ especie: r.esp ? (r.forma ? formaDe5.get(`${esp(r.esp)}|${r.forma}`) ?? esp(r.esp) : esp(r.esp)) : null, nivel_min: r.min, nivel_max: r.max, prob: r.prob, crudo: { forma: r.forma } })),
         }));
-        lista.push({ indice: i, nombre: nombreDe.get(i) || `Zona ${i}`, temporadas: z.temporadas, metodos });
-      });
+        lista.push({ indice: i, nombre: z.nombre ?? (nombreDe.get(i) || `Zona ${i}`), ...(z.descripcion ? { descripcion: z.descripcion } : {}), temporadas: z.temporadas, metodos });
+      };
+      if (fam === 'pt') try { for (const z of leerSueltos4(narc(await rom.archivo(RUTA_SUELTOS4)))) poner(z, z.indice); } catch { avisos.push('No se pudieron leer los árboles de miel ni los Pokémon del día.'); } // v1.56
+      encs.forEach((f, i) => poner(F.gen === 5 ? leerZona5(f) : leerZona4(f, fam), i));
       const unicos = nombresUnicos(lista.map(z => z.nombre));
       lista.forEach((z, k) => zonas.push({ id: `zona-${z.indice}`, ...z, nombre: unicos[k] }));
-      if (fam === 'pt') avisos.push('Platino: se editan la hierba (también de día y de noche), el surf y la pesca; los enjambres, Pokéradar y los Pokémon que aparecen con un cartucho de GBA se conservan como están.');
       if (fam === 'hgss') avisos.push('HeartGold/SoulSilver: los enjambres y los Pokémon de la radio (Hoenn/Sinnoh) se conservan como están.');
     } else if (gba) {
       // v0.79: 3.ª gen desde la ROM (gWildMonHeaders), con el nombre del lugar de cada mapa
@@ -797,16 +798,21 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     try { const r = leerRegalos3(gba.datos, { especie: esp, objeto: obj }); if (r.length) regalos = r; } catch { avisos.push('No se pudieron leer los regalos.'); }
   }
 
+  let encuentros4 = null;
   if (fam === 'pt') { // v1.53
     try {
       const a9 = { d: await rom.arm9(), ram: 0x2000000 }, ov = (await rom.overlays()).find(o => o.id === 78);
       const r = leerRegalos4({ a9, ov: { d: await rom.overlay(ov), ram: 0 }, scr: narc(await rom.archivo('fielddata/script/scr_seq.narc')) }, { especie: esp, objeto: obj });
       if (r.length) regalos = r;
     } catch { avisos.push('No se pudieron leer los iniciales y regalos.'); }
+    try { // v1.56
+      const r = leerEncuentros4({ a9: { d: await rom.arm9(), ram: 0x2000000 }, scr: narc(await rom.archivo('fielddata/script/scr_seq.narc')), tratos: narc(await rom.archivo(RUTA_TRATOS4)) }, esp);
+      if (r.length) encuentros4 = r;
+    } catch { avisos.push('No se pudieron leer los combates fijos.'); }
   }
 
   // ---- Combates fijos de Rojo Fuego / Verde Hoja (v1.10)
-  let encuentros3 = null;
+  let encuentros3 = encuentros4;
   if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) { // v1.32: también Esmeralda (sin premios Pokémon en su Casino); v1.37: R/Z
     try { const r = leerEncuentros3(gba.datos, esp); if (r.length) encuentros3 = etiquetarEnc3(r, null, fam === 'rs' ? (rom.codigo.startsWith('AXP') ? 'rs-z' : 'rs-r') : fam); } catch { avisos.push('No se pudieron leer los combates fijos.'); }
     if (fam === 'frlg') try {

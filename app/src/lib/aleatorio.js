@@ -209,8 +209,8 @@ export function cubrirTodos(p, zonas, faltan, rnd) {
   const out = structuredClone(zonas);
   const cuenta = new Map();
   const huecos = [];
-  for (const z of out) for (const m of z.metodos) { if (m.hueco_hora != null) continue; for (const r of m.ranuras) if (r.especie) { cuenta.set(r.especie, (cuenta.get(r.especie) ?? 0) + 1); huecos.push({ m, r }); } }
-  for (const z of out) for (const m of z.metodos) if (m.hueco_hora != null) for (const r of m.ranuras) if (r.especie) cuenta.set(r.especie, (cuenta.get(r.especie) ?? 0) + 1);
+  for (const z of out) for (const m of z.metodos) { if (m.hueco_hora != null || m.condicion) continue; for (const r of m.ranuras) if (r.especie) { cuenta.set(r.especie, (cuenta.get(r.especie) ?? 0) + 1); huecos.push({ m, r }); } }
+  for (const z of out) for (const m of z.metodos) if (m.hueco_hora != null || (m.condicion && m.condicion !== 'gba')) for (const r of m.ranuras) if (r.especie) cuenta.set(r.especie, (cuenta.get(r.especie) ?? 0) + 1);
   const puestas = [], sinSitio = [];
   for (const id of barajarA(faltan, rnd)) {
     const t = total(ctx.esp.get(id));
@@ -251,11 +251,11 @@ export function asegurarMO(p, zonas, regalos, rnd, necesarias) {
   for (const z of out) for (const m of z.metodos) for (const r of m.ranuras) if (r.especie) cuenta.set(r.especie, (cuenta.get(r.especie) ?? 0) + 1);
   const puestos = [], sinArreglo = [];
   for (const [mo, nombre, nivel] of necesarias) {
-    const hay = out.some(z => z.metodos.some(m => m.ranuras.some(r => r.especie && (r.nivel_max ?? r.nivel_min ?? 99) <= nivel && aprende(r.especie, mo))))
+    const hay = out.some(z => z.metodos.some(m => !m.condicion && m.ranuras.some(r => r.especie && (r.nivel_max ?? r.nivel_min ?? 99) <= nivel && aprende(r.especie, mo))))
       || (regalos ?? []).some(g => (g.nivel ?? 99) <= nivel && aprende(g.especie, mo));
     if (hay) continue;
     const huecos = [];
-    for (const z of out) for (const m of z.metodos) { if (m.hueco_hora != null) continue; for (const r of m.ranuras) if (r.especie && (r.nivel_max ?? 99) <= nivel && (cuenta.get(r.especie) ?? 0) >= 2) huecos.push({ z, r }); }
+    for (const z of out) for (const m of z.metodos) { if (m.hueco_hora != null || m.condicion) continue; for (const r of m.ranuras) if (r.especie && (r.nivel_max ?? 99) <= nivel && (cuenta.get(r.especie) ?? 0) >= 2) huecos.push({ z, r }); }
     const c = ctx.pool.filter(e => aprende(e.id, mo));
     if (!huecos.length || !c.length) { sinArreglo.push(nombre); continue; }
     // el hueco de más nivel posible (más cerca de cuando hace falta), al azar entre los de ese nivel

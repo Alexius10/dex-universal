@@ -172,11 +172,7 @@ export function escribirRegalos4({ C, scr, textos, nEspecies = 412, nCategorias 
       if (!g.huevo) { w(g.guion, o + 2, x.nivel); w(g.guion, o + 4, it); }
       if (g.textos && s !== viejo) { // el nombre, en las frases de esa casa
         const t = abrirTextos4(textos.banco(g.textos)), nom = abrirTextos4(textos.banco(nEspecies)).l, de = quitarFin(nom[viejo]), a = quitarFin(nom[s]);
-        t.l = t.l.map(c => {
-          const r = []; let hay = false;
-          for (let i = 0; i < c.length;) if (de.length && de.every((v, k) => c[i + k] === v)) { r.push(...a); i += de.length; hay = true; } else r.push(c[i++]);
-          return hay ? ajustarLineas(r, textos.ancho) : r;
-        });
+        t.l = cambiarNombre4(t.l, [[de, a]], textos.ancho);
         textos.poner(g.textos, cerrarTextos4(t));
       }
     }
@@ -190,6 +186,16 @@ function destinoBL(d, o, dir) {
   if (a >> 11 !== 0x1e || b >> 11 !== 0x1f) throw new Error('la pantalla de elección no es la esperada');
   let v = ((a & 0x7ff) << 12) | ((b & 0x7ff) << 1); if (v & 0x400000) v -= 0x800000;
   return dir + 4 + v;
+}
+
+/** Cambia nombres en todas las frases de un banco. pares: [[códigos de antes, códigos de ahora]…] */
+export function cambiarNombre4(l, pares, ancho) {
+  const ps = pares.filter(([de, a]) => de.length && String(de) !== String(a)).sort((x, y) => y[0].length - x[0].length);
+  return l.map(c => {
+    const r = []; let hay = false;
+    for (let i = 0; i < c.length;) { const p = ps.find(([de]) => de.every((v, k) => c[i + k] === v)); if (p) { r.push(...p[1]); i += p[0].length; hay = true; } else r.push(c[i++]); }
+    return hay ? ajustarLineas(r, ancho) : r;
+  });
 }
 
 /** Si una frase ya no cabe en el cuadro (216 píxeles), reparte de nuevo sus líneas; las que pasan de dos suben solas */

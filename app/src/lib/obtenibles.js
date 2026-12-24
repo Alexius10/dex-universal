@@ -10,6 +10,7 @@ export function obtenibles(p) {
   const res = new Map(especies.map(e => [e.id, { salvaje: [], regalo: [], otro: [], evento: [], evolucion: [], cria: [], soloIntercambio: false }]));
   for (const z of p.zonas ?? []) for (const m of z.metodos ?? []) for (const r of m.ranuras ?? []) {
     const x = res.get(r.especie);
+    if (x && m.condicion === 'gba') { const t = `${z.nombre}: ${m.nombre.replace(/ \(.*$/, '').toLowerCase()}`; if (!x.evento.includes(t)) x.evento.push(t); continue; } // v1.56: hace falta otro juego en la ranura de GBA
     if (x && !x.salvaje.includes(z.nombre)) x.salvaje.push(z.nombre);
   }
   for (const r of p.regalos ?? []) { const x = res.get(r.especie); if (x) x.regalo.push(r.nombre); }

@@ -21,11 +21,12 @@ import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3 } from './nivel3.js';
 import { escribirCategorias3, leerCategorias3 } from './categorias3.js';
 import { calcularHitos, hitosParaRom } from '../nivelmax.js';
+import { escribirEncuentros4, especiesErrantes4, distinguirErrantes4, RUTA_TRATOS4 } from './encuentros4.js';
 import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
 import { escribirGB } from './gb.js';
 import { escribirEquipo, tamMiembro } from './equipos.js';
-import { escribirZona5, escribirZona4 } from './zonas.js';
+import { escribirZona5, escribirZona4, escribirSueltos4, RUTA_SUELTOS4, SUELTOS4 } from './zonas.js';
 
 const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 'lento'];
 const CLASE = ['estado', 'fisico', 'especial'], CLASE4 = ['fisico', 'especial', 'estado'];
@@ -328,7 +329,7 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- Pokémon salvajes
   const bZon = new Map((base.zonas ?? []).map(z => [z.id, z]));
-  let encs = null, z3 = null;
+  let encs = null, z3 = null, sueltos = null;
   const escritos3 = new Map();
   const espDe = new Map(editado.especies.map(e => [e.id, e]));
   for (const z of editado.zonas ?? []) {
@@ -366,12 +367,14 @@ export function escribirGen5(buffer, base, editado) {
         continue;
       }
       if (F.gen < 4 || !F.encuentros) throw new Error('los Pokémon salvajes de este juego todavía no se escriben');
+      if (o.indice >= SUELTOS4 && base.manifiesto.juego_base === 'pt') { sueltos ??= A.lista(RUTA_SUELTOS4); escribirSueltos4(sueltos, o.indice, metodos); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.56
       encs ??= A.lista(F.encuentros);
       encs[o.indice] = F.gen === 5 ? escribirZona5(encs[o.indice], metodos) : escribirZona4(encs[o.indice], metodos, base.manifiesto.juego_base);
       cambios.push(`${z.nombre}: Pokémon salvajes`);
     } catch (err) { noAplicados.push(`${z.nombre}: ${err.message}.`); }
   }
   if (encs) A.guardar(F.encuentros, encs);
+  if (sueltos) A.guardar(RUTA_SUELTOS4, sueltos);
 
   // ---- Iniciales y regalos de Rojo Fuego (v0.99)
   if (g3 && !igual(editado.regalos ?? [], base.regalos ?? [])) {
@@ -397,6 +400,27 @@ export function escribirGen5(buffer, base, editado) {
       if (txtTocado) A.guardar(F.rutaTextos, txt);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Iniciales y regalos: ${err.message}.`); }
+  }
+
+  if (base.manifiesto.juego_base === 'pt' && !igual(editado.encuentros ?? [], base.encuentros ?? [])) { // v1.56
+    try {
+      const RS = 'fielddata/script/scr_seq.narc', scr = A.lista(RS), tratos = A.lista(RUTA_TRATOS4), txt = A.lista(F.rutaTextos), letra = A.lista('graphic/pl_font.narc')[1], espN = new Map(editado.especies.map(e => [e.id, e]));
+      let txtTocado = false;
+      const r = escribirEncuentros4({ C: A.codigo(), scr, tratos, nEspecies: F.textos.especies, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 } }, base.encuentros, editado.encuentros, {
+        ixEsp: id => iEsp.get(id), hembra: id => (espN.get(id)?.ratio_hembra === 1),
+      });
+      if (r.tocado.guiones) A.guardar(RS, scr);
+      if (r.tocado.tratos) A.guardar(RUTA_TRATOS4, tratos);
+      if (txtTocado) A.guardar(F.rutaTextos, txt);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Combates fijos, errantes e intercambios: ${err.message}.`); }
+  }
+  if (base.manifiesto.juego_base === 'pt' && !(igual(editado.encuentros ?? [], base.encuentros ?? []) && igual(editado.zonas ?? [], base.zonas ?? []))) { // v1.56: un errante que también sale salvaje o en un combate fijo
+    try {
+      const C = A.codigo(), err = new Set(especiesErrantes4({ d: C.arm9(), ram: C.base9 }));
+      const otros = [...(editado.zonas ?? []).flatMap(z => z.metodos.flatMap(m => m.ranuras.map(r => r.especie))), ...(editado.encuentros ?? []).filter(x => x.tipo === 'fijo' || x.tipo === 'evento').map(x => x.especie)];
+      if (otros.some(id => id && err.has(iEsp.get(id)))) distinguirErrantes4(C);
+    } catch (err) { noAplicados.push(`Errantes: ${err.message}.`); }
   }
 
   // ---- División física/especial de Rojo Fuego / Verde Hoja (v1.24): el código de combate (los bytes 10 ya van arriba)
