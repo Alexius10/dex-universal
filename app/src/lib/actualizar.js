@@ -124,7 +124,8 @@ export function proponerEspecies(p, fuentes) {
   const habs = new Set((p.habilidades ?? []).map(h => h.id));
   const mts = (p.maquinas ?? []).filter(m => m.movimiento);
   const esMO = new Map(mts.map(m => [m.movimiento, /^hm/.test(m.id)]));
-  const tutores = (p.tutores_gb ?? []).map(t => t.movimiento ?? t).filter(Boolean);
+  // v1.60: también los tutores de 3.ª y 4.ª gen (p.tutores); antes solo se miraban los de Cristal y en los demás se borraban todos
+  const tutores = [...new Set((p.tutores_gb ?? p.tutores ?? []).map(t => t.movimiento ?? t).filter(Boolean))], esTutor = new Set(tutores);
   // nivel de evolución de cada especie (para los movimientos de nivel 0)
   const nivelEvo = new Map();
   for (const e of p.especies ?? []) for (const ev of e.evoluciones ?? []) if (ev.condiciones?.nivel_minimo) nivelEvo.set(ev.a, ev.condiciones.nivel_minimo);
@@ -185,6 +186,7 @@ export function proponerEspecies(p, fuentes) {
       for (const { movimiento: id } of mts) { const r = aprende(id); if (r === null ? maq0.has(id) : r || (esMO.get(id) && maq0.has(id))) maq.add(id); }
       for (const id of tutores) { const r = aprende(id); if (r === null ? tut0.has(id) : r) tut.add(id); }
       for (const id of maq0) if (!esMO.has(id)) maq.add(id); // lo que no es una MT de este juego se deja
+      for (const id of tut0) if (!esTutor.has(id)) tut.add(id); // ni lo que no enseña ningún tutor de este juego (el ataque propio de cada forma de Rotom)
       const mas = [...maq, ...tut].filter(x => !maq0.has(x) && !tut0.has(x)), menos = [...maq0, ...tut0].filter(x => !maq.has(x) && !tut.has(x));
       if (mas.length || menos.length) cambios.maquinas = { maquinas: [...maq].sort(), tutor: [...tut].sort(), mas, menos };
     }
@@ -199,6 +201,6 @@ export function aplicarEspecie(e, cambios, campos) {
   if (campos.has('tipos') && cambios.tipos) n.tipos = [...cambios.tipos[1]];
   if (campos.has('habilidades') && cambios.habilidades) n.habilidades = structuredClone(cambios.habilidades[1]);
   if (campos.has('nivel') && cambios.nivel) n.aprendizaje = { ...n.aprendizaje, nivel: cambios.nivel.lista.map(x => [...x]) };
-  if (campos.has('maquinas') && cambios.maquinas) n.aprendizaje = { ...n.aprendizaje, maquinas: [...cambios.maquinas.maquinas], tutor: [...cambios.maquinas.tutor] };
+  if (campos.has('maquinas') && cambios.maquinas) n.aprendizaje = { ...n.aprendizaje, maquinas: [...cambios.maquinas.maquinas], ...(cambios.maquinas.tutor.length || n.aprendizaje?.tutor ? { tutor: [...cambios.maquinas.tutor] } : {}) };
   return n;
 }
