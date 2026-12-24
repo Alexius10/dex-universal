@@ -159,7 +159,7 @@ export async function capaDe(base, hijo, importados) {
   if (!base) return base;
   const reglas = combinar(base.reglas, hijo?.reglas);
   // v1.36: con la división física/especial hay capa aunque la receta esté vacía (ajuste de ataques)
-  const ajuste = ajusteCategoria(reglas);
+  const ajuste = ajusteCategoria(reglas, base);
   if (recetaVacia(r) && !ajuste) return base;
   // v0.91: el aleatorio y la dificultad ven los Pokémon, movimientos, tipos y reglas con los cambios a mano
   const mano = r.aleatorio || r.dificultad || ajuste ? { manifiesto: hijo.manifiesto, reglas: hijo.reglas ?? {}, especies: hijo.especies ?? [], movimientos: hijo.movimientos ?? [], tipos: hijo.tipos ?? [] } : null;
@@ -179,7 +179,7 @@ export function resumenReceta(base, hijo) {
   const r = hijo?.receta ?? {};
   if (!base) return {};
   const reglas = combinar(base.reglas, hijo?.reglas);
-  const ajuste = ajusteCategoria(reglas);
+  const ajuste = ajusteCategoria(reglas, base);
   if (recetaVacia(r) && !ajuste) return {};
   const mano = r.aleatorio || r.dificultad || ajuste ? [hijo.reglas ?? {}, hijo.especies ?? [], hijo.movimientos ?? [], hijo.tipos ?? []] : null;
   return cacheCapa.get(base)?.get(JSON.stringify([r, reglas.categoria_dano ?? null, ajuste, mano]))?.resumen ?? {};

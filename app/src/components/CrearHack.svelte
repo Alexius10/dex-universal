@@ -81,8 +81,8 @@
 
   // Versión del lector de ROMs: un juego leído con una versión anterior se puede volver a leer para tener
   // los datos nuevos (en Cristal: Pokémon salvajes desde v0.29, entrenadores desde v0.30, objetos y tiendas desde v0.33, probabilidad de efectos desde v0.34, regalos desde v0.35, más espacio para entrenadores desde v0.37). Los cambios del hack no se tocan.
-  const LECTOR = 25; // 25: Oro y Plata (v1.49); 24: Torre Batalla de Rubí/Zafiro (v1.40); 23: Frente Batalla de Esmeralda (v1.35); 22: mejoras del juego, división y categoría de los tipos de Esmeralda (v1.33); 21: combates fijos, intercambios y tutores de Esmeralda (v1.32); 20: iniciales de Esmeralda sin objeto (v1.30); 19: jefes de Esmeralda por número de entrenador (v1.30); 18: ciclos de huevo en 3.ª-5.ª gen (v1.28); 17: tutores de Rojo Fuego/Verde Hoja y posiciones de Verde Hoja (v1.12); 16: premios del Casino e intercambios de Rojo Fuego/Verde Hoja (v1.11); 15: combates fijos de Rojo Fuego/Verde Hoja (v1.10); 14: IA y objetos de curación de los entrenadores y probabilidad de efectos en 3.ª gen (v1.06); 13: objetos y tiendas de 3.ª gen (v1.03); 12: iniciales y regalos de Rojo Fuego (v0.99); 8: ciclos de huevo (v0.49); 9: Pokémon salvajes de 3.ª gen (v0.79); 10: clases y jefes de 3.ª gen (v0.80); 11: encuentros fijos de Cristal (v0.85)
-  const RELEER = { 'oro-plata': 25, cristal: 11, frlg: 18, e: 23, rs: 24 }; // versión del lector mínima con todos los datos de cada juego
+  const LECTOR = 26; // 26: iniciales, regalos, jefes, IA y objetos de los entrenadores de Platino (v1.53); 25: Oro y Plata (v1.49); 24: Torre Batalla de Rubí/Zafiro (v1.40); 23: Frente Batalla de Esmeralda (v1.35); 22: mejoras del juego, división y categoría de los tipos de Esmeralda (v1.33); 21: combates fijos, intercambios y tutores de Esmeralda (v1.32); 20: iniciales de Esmeralda sin objeto (v1.30); 19: jefes de Esmeralda por número de entrenador (v1.30); 18: ciclos de huevo en 3.ª-5.ª gen (v1.28); 17: tutores de Rojo Fuego/Verde Hoja y posiciones de Verde Hoja (v1.12); 16: premios del Casino e intercambios de Rojo Fuego/Verde Hoja (v1.11); 15: combates fijos de Rojo Fuego/Verde Hoja (v1.10); 14: IA y objetos de curación de los entrenadores y probabilidad de efectos en 3.ª gen (v1.06); 13: objetos y tiendas de 3.ª gen (v1.03); 12: iniciales y regalos de Rojo Fuego (v0.99); 8: ciclos de huevo (v0.49); 9: Pokémon salvajes de 3.ª gen (v0.79); 10: clases y jefes de 3.ª gen (v0.80); 11: encuentros fijos de Cristal (v0.85)
+  const RELEER = { 'oro-plata': 25, cristal: 11, frlg: 18, e: 23, rs: 24, pt: 26 }; // versión del lector mínima con todos los datos de cada juego
   const desactualizado = $derived(!!hack && RELEER[hack.base.manifiesto.juego_base] != null && (hack.base.manifiesto.lectura?.lector ?? 1) < RELEER[hack.base.manifiesto.juego_base]);
   let intentadoAct = null;
   async function actualizarBase(file, crcConocido = null) {
@@ -182,7 +182,7 @@
       const r = escribirGen5(buffer, base, ix.p);
       paso = 'Creando el parche…';
       await new Promise(r => setTimeout(r, 30));
-      const parche = crearBPSPaginas(r.rom, r.paginas, crc);
+      const parche = crearBPSPaginas(r.rom, r.paginas, crc, r.movidos);
       const jb = hack.base.manifiesto.juego_base;
       const ext = GBA.includes(jb) ? 'gba' : jb === 'cristal' || jb === 'oro-plata' ? 'gbc' : jb === 'amarillo' || jb === 'rojo-azul' ? 'gb' : 'nds';
       const falta = 1300 - (performance.now() - t0);
@@ -416,7 +416,7 @@
   ] : []);
   const herramientas = $derived(hack ? [
     ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: ['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' : 'Lo principal en una pantalla: aleatorio y dificultad' }] : []),
-    ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Equipos de líderes, rival y Alto Mando, en orden' }] : []),
+    ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Equipos de líderes, rival y Alto Mando, en orden' }] : []),
     ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Qué hay en cada sitio: Pokémon, entrenadores, objetos y tiendas' }] : []),
     ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué Pokémon se pueden conseguir y dónde' }] : []),
     { k: 'bloque', t: 'En bloque', d: 'Cambia algo de todos los Pokémon a la vez: captura, huevos, niveles' },
@@ -517,7 +517,7 @@
       <div class="aviso-act">
         {#if paso}<p>{paso}</p>
         {:else}
-          <p><b>Hay datos nuevos para este juego</b> ({es2 ? 'Pokémon salvajes, entrenadores, objetos, tiendas, efectos de los ataques, iniciales y regalos' : hack.base.manifiesto.juego_base === 'frlg' ? 'ciclos de huevo, mejoras del juego ya puestas, tutores, combates fijos, premios del Casino, intercambios, IA de los entrenadores, objetos que llevan los salvajes, iniciales, regalos, objetos del suelo y tiendas' : hack.base.manifiesto.juego_base === 'e' ? 'tutores, combates fijos, intercambios, jefes, iniciales, regalos, ciclos de huevo, objetos del suelo y tiendas' : hack.base.manifiesto.juego_base === 'rs' ? 'mejoras del juego ya puestas, Físico/Especial y Torre Batalla' : 'Pokémon salvajes'}). Elige la ROM original para leerlos; tus cambios se conservan.</p>
+          <p><b>Hay datos nuevos para este juego</b> ({es2 ? 'Pokémon salvajes, entrenadores, objetos, tiendas, efectos de los ataques, iniciales y regalos' : hack.base.manifiesto.juego_base === 'frlg' ? 'ciclos de huevo, mejoras del juego ya puestas, tutores, combates fijos, premios del Casino, intercambios, IA de los entrenadores, objetos que llevan los salvajes, iniciales, regalos, objetos del suelo y tiendas' : hack.base.manifiesto.juego_base === 'e' ? 'tutores, combates fijos, intercambios, jefes, iniciales, regalos, ciclos de huevo, objetos del suelo y tiendas' : hack.base.manifiesto.juego_base === 'rs' ? 'mejoras del juego ya puestas, Físico/Especial y Torre Batalla' : hack.base.manifiesto.juego_base === 'pt' ? 'iniciales, regalos, fósiles, jefes y objetos de combate de los entrenadores' : 'Pokémon salvajes'}). Elige la ROM original para leerlos; tus cambios se conservan.</p>
           <label class="boton-archivo mini">Elegir la ROM<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) actualizarBase(f); }} /></label>
         {/if}
       </div>

@@ -72,6 +72,8 @@ export function romEditable(buffer) {
 
   const leer = ruta => { const [a, b] = rango(idDeRuta(ruta)); return rom.slice(a, b); };
 
+  // v1.53: archivos que han cambiado de sitio y dónde estaban en la ROM original (para que el parche no los lleve enteros)
+  const movidos = [], fatIni = fat.slice(), anotar = (id, en, lon) => { const de = u32(fatIni, id * 8); movidos.push({ en, lon, de, lonDe: u32(fatIni, id * 8 + 4) - de }); };
   const leerId = id => { const [a, b] = rango(id); return rom.slice(a, b); };
   const escribir = (ruta, datos) => escribirId(idDeRuta(ruta), datos);
   function escribirId(id, datos) {
@@ -80,7 +82,7 @@ export function romEditable(buffer) {
     if (datos.length > b - a) {
       ini = libre;
       if (ini + datos.length > rom.length) throw new Error('No queda espacio libre en la ROM para los datos modificados.');
-      libre = alinear(ini + datos.length);
+      libre = alinear(ini + datos.length); anotar(id, ini, datos.length);
     }
     marcar(ini, datos.length); marcar(fatOff + id * 8, 8); marcar(0, 0x220);
     if (ini === a && datos.length < b - a) { marcar(a, b - a); rom.fill(0xff, a + datos.length, b); }
@@ -102,14 +104,14 @@ export function romEditable(buffer) {
       if ([0x30, 0x40, 0x48, 0x68].some(k => u32(rom, k) >= o && u32(rom, k) < finNuevo)) throw new Error('No hay sitio para ampliar el código del juego.');
       const t = u32(rom, 0x50), tl = u32(rom, 0x54);
       if (tl && t < finNuevo && t >= o) w32(rom, 0x50, al(t, tl));
-      for (let i = 0; i < nArch; i++) { const [a, b] = rango(i); if (b > a && a < finNuevo && b > o) { const q = al(a, b - a); marcar(fatOff + i * 8, 8); w32(fat, i * 8, q); w32(fat, i * 8 + 4, q + b - a); } }
+      for (let i = 0; i < nArch; i++) { const [a, b] = rango(i); if (b > a && a < finNuevo && b > o) { const q = al(a, b - a); marcar(fatOff + i * 8, 8); w32(fat, i * 8, q); w32(fat, i * 8 + 4, q + b - a); anotar(i, q, b - a); } }
     }
     const lon = Math.max(finNuevo, o + viejo + (conPie ? 12 : 0)) - o;
     marcar(o, lon); rom.fill(0xff, o, o + lon); rom.set(d, o); if (conPie) rom.set(pie, o + d.length);
     ajustarTamano(); w32(rom, 0x2c, d.length); w16(rom, 0x15e, crc16(rom.subarray(0, 0x15e)));
   }
 
-  return { rom, leer, escribir, leerId, escribirId, escribirArm9, marcar, paginas };
+  return { rom, leer, escribir, leerId, escribirId, escribirArm9, marcar, paginas, movidos };
 }
 
 // CRC-16 de la cabecera NDS (polinomio 0xA001, inicial 0xFFFF)
@@ -174,7 +176,7 @@ export function crearBPS(origen, destino) {
  * Parche BPS sin tener la ROM original entera en memoria: `paginas` son las páginas originales (4 KB)
  * de las zonas modificadas; el resto de `rom` es igual que el original. `crcOrigen` se calcula al cargar.
  */
-export function crearBPSPaginas(rom, paginas, crcOrigen) {
+export function crearBPSPaginas(rom, paginas, crcOrigen, movidos = []) {
   const src = i => { const p = paginas.get(i >> 12); return p ? p[i & 4095] : rom[i]; };
   const tocadas = [...paginas.keys()].sort((a, b) => a - b);
   const sigTocada = i => { const p = i >> 12; for (const t of tocadas) if (t >= p) return t * 4096; return rom.length; };
@@ -185,6 +187,26 @@ export function crearBPSPaginas(rom, paginas, crcOrigen) {
   const accion = (tipo, len) => num((len - 1) * 4 + tipo);
   for (const c of 'BPS1') byte(c.charCodeAt(0));
   num(rom.length); num(rom.length); num(0);
+  const literal = (a, b) => { if (b <= a) return; accion(1, b - a); for (let x = a; x < b; x++) byte(rom[x]); };
+  // v1.53: lo que solo ha cambiado de sitio se copia de la ROM original (SourceCopy): el parche no lleva datos del juego que no hayan cambiado
+  let posOrigen = 0;
+  const s32 = o => (src(o) | (src(o + 1) << 8) | (src(o + 2) << 16) | (src(o + 3) << 24)) >>> 0, clave = (a, b) => a * 2 ** 21 + (b >>> 11);
+  function nuevo(ini, fin) {
+    const m = fin - ini >= 64 ? movidos.findLast(x => x.en < fin && x.en + x.lon > ini && x.lonDe >= 16) : null;
+    if (!m) return literal(ini, fin);
+    if (!m.ix) { m.ix = new Map(); for (let o = m.de; o + 8 <= m.de + m.lonDe; o += 4) { const c = clave(s32(o), s32(o + 4)); if (!m.ix.has(c)) m.ix.set(c, o); } }
+    const finDe = m.de + m.lonDe, largo = (o, i) => { let n = 0; while (o + n < finDe && i + n < fin && src(o + n) === rom[i + n]) n++; return n; };
+    let i = ini, lit = ini, salto = m.de - m.en;
+    while (i < fin) {
+      let o = i + salto, l = o >= m.de && o < finDe ? largo(o, i) : 0;
+      if (l < 16 && i + 8 <= fin) { const c = m.ix.get(clave(u32(rom, i), u32(rom, i + 4))); if (c != null) { const l2 = largo(c, i); if (l2 > l) { o = c; l = l2; } } }
+      if (l < 16) { i++; continue; }
+      literal(lit, i);
+      accion(2, l); const d = o - posOrigen; num(Math.abs(d) * 2 + (d < 0 ? 1 : 0)); posOrigen = o + l;
+      salto = o - i; i += l; lit = i;
+    }
+    literal(lit, fin);
+  }
   const L = rom.length;
   let i = 0;
   while (i < L) {
@@ -198,8 +220,7 @@ export function crearBPSPaginas(rom, paginas, crcOrigen) {
     let k = i, iguales = 0;
     while (k < L && iguales < 16) { if (src(k) === rom[k]) iguales++; else iguales = 0; k++; }
     const finT = iguales >= 16 ? k - iguales : k;
-    accion(1, finT - i);
-    for (let x = i; x < finT; x++) byte(rom[x]);
+    nuevo(i, finT);
     i = finT;
   }
   const ct = crc32(rom);

@@ -20,7 +20,9 @@ import { aplicarDificultad, ajustarAFisicoEspecial } from './dificultad.js';
 import { sinIntercambio } from './evoluciones.js';
 
 /** v1.36: el ajuste de ataques va con la división física/especial salvo que se quite (reglas.ajustar_categoria = false) */
-export const ajusteCategoria = reglas => reglas?.categoria_dano === 'por_movimiento' && reglas?.ajustar_categoria !== false;
+// v1.53: no en los juegos que ya traen la división de serie (de la 4.ª generación en adelante): cambiaba ataques de los entrenadores sin
+// que nadie lo pidiera
+export const ajusteCategoria = (reglas, base) => reglas?.categoria_dano === 'por_movimiento' && reglas?.ajustar_categoria !== false && !['pt', 'hgss', 'bw', 'b2w2'].includes(base?.manifiesto?.juego_base);
 export const recetaVacia = r => !r || !(r.regulacion || r.aleatorio || r.evo || r.dificultad);
 export const necesitaFuentes = r => !!(r?.regulacion && (r.regulacion.movs || r.regulacion.esp));
 
@@ -151,7 +153,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     resumen.dificultad = { entrenadores: R.entrenadores.filter((t, i) => JSON.stringify(t) !== JSON.stringify(antes[i])).length, nombre: d.nombre };
   }
   // 5 v1.36: ataques de cada Pokémon de su categoría (con la división física/especial; sin azar)
-  if (ajusteCategoria(reglas)) {
+  if (ajusteCategoria(reglas, base)) {
     const a = ajustarAFisicoEspecial(V(), R.entrenadores, R.frente);
     R.entrenadores = a.entrenadores; if (a.frente) R.frente = a.frente;
     if (a.n || a.nf) resumen.ajuste = { entrenadores: a.n, frente: a.nf };

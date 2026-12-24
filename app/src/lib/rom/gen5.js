@@ -5,6 +5,7 @@
 import { noAdmitido } from './comprobar.js';
 import { calcularHitos, capsDeRom } from '../nivelmax.js';
 import { leerRegalos3 } from './regalos3.js';
+import { leerRegalos4 } from './regalos4.js'; // v1.53
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
 import { leerFrente3 } from './frente3.js';
 import { leerTorre3 } from './torre3.js';
@@ -44,7 +45,20 @@ const RS = {
   t0: new Set([265, 266, 267, 520, 521, 523, 524, 526, 527, 529, 530, 532, 533, 535, 536, 656]),
   t2: new Set(rangoE(657, 660)), // revanchas de Blasco en la Calle Victoria
 };
-const FAM_JEFES = { e: { rival: E_RIVAL, equipos: E_EQUIPOS, otros: E_OTROS, t0: E_TRAMO0, t2: E_TRAMO2 }, rs: RS };
+// v1.53: Platino (pret/pokeplatinum). Rival (Antón): Rutas 201, 203 y 209, Ciudad Pradera, Ciudad Canal, Liga y Zona Sobrevivir, de tres en
+// tres según el inicial. Los líderes, el Alto Mando, Cintia, Helio y los comandantes salen por su clase.
+const PT = {
+  rival: new Set([...rangoE(247, 249), ...rangoE(470, 481), ...rangoE(837, 839), ...rangoE(850, 852), ...rangoE(871, 873)]),
+  equipos: new Set([295, 403, 404, 405, 406, 407, 408, 409, 528, 913, 926, 927]),
+  otros: new Set(rangoE(861, 865)), // Quinoa, Bulgur, Sémola, Maiza y Malta, en el Café Revancha
+  // los que luchan a tu lado o llevan el inicial que queda: León y Maya, y el rival en la Columna Lanza y la Zona de Combate
+  aliados: new Set([607, ...rangoE(613, 626), ...rangoE(923, 925)]),
+  t0: new Set([246, 315, 318, 295, 406, ...rangoE(247, 249), ...rangoE(850, 852)]),
+  t2: new Set([...rangoE(837, 839), ...rangoE(853, 873), 921, 922, 926, 927]),
+  // registros que el juego no usa (con el Pokémon de relleno que traen)
+  sinUso: new Set([5, 6, 7, 8, 9, 50, 51, 52, 54, ...rangoE(59, 64), 77, 86, 100, 101, 109, 112, ...rangoE(115, 118), ...rangoE(122, 125), 131, ...rangoE(149, 152), ...rangoE(155, 158), 165, 169, ...rangoE(176, 179), 181, 182, ...rangoE(197, 200), ...rangoE(207, 223), 238, 239, 241, 242, 243, ...rangoE(251, 255), 321, 334, 336, 347, ...rangoE(349, 354), 363, 364, 365, 374, 375, 376, 384, 385, 387, 391, 402, 411, 413, 424, 429, ...rangoE(432, 440), 448, 449, ...rangoE(461, 464), ...rangoE(466, 469), 484, 485, 487, 493, 495, 501, 502, 511, ...rangoE(779, 826), 833, 834, ...rangoE(840, 842), ...rangoE(902, 905)]),
+};
+const FAM_JEFES = { pt: PT, e: { rival: E_RIVAL, equipos: E_EQUIPOS, otros: E_OTROS, t0: E_TRAMO0, t2: E_TRAMO2 }, rs: RS };
 const G5 = {
   gen: 5, rutaTextos: 'a/0/0/2', personal: 'a/0/1/6', aprend: 'a/0/1/8', evos: 'a/0/1/9', movs: 'a/0/2/1',
   p: { min: 0x38, genero: 0x12, crecimiento: 0x15, habs: [0x18, 0x19, 0x1a], mt: 0x28 }, offCombate: 2,
@@ -70,7 +84,7 @@ export const FAMILIAS = {
     ...G4, nombre: 'Platino', oficial: 'platino', rutaTextos: 'msgdata/pl_msg.narc',
     personal: 'poketool/personal/pl_personal.narc', aprend: 'poketool/personal/wotbl.narc', evos: 'poketool/personal/evo.narc', movs: 'poketool/waza/pl_waza_tbl.narc',
     huevoOverlay: 5, entrenadores: 'poketool/trainer/trdata.narc', trpoke: 'poketool/trainer/trpoke.narc', encuentros: 'fielddata/encountdata/pl_enc_data.narc',
-    textos: { especies: 412, movimientos: 647, descMov: 646, habilidades: 610, descHab: 612, objetos: 392, descObj: 391, tipos: 624 },
+    textos: { especies: 412, movimientos: 647, descMov: 646, habilidades: 610, descHab: 612, objetos: 392, descObj: 391, tipos: 624, clasesEnt: 619 },
     max: { especies: 493, movimientos: 467, habilidades: 123, objetos: 467 }, especiales: [494, 495],
     mo: [15, 19, 57, 70, 432, 249, 127, 431], combateDoble: 2,
     formas: { 386: 496, 413: 499, 487: 501, 492: 502, 479: 503 },
@@ -645,7 +659,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     const td = await cargar(F.entrenadores);
     // Nombres: el archivo de texto con tantas entradas como entrenadores (en GBA van dentro de cada registro)
     let nomEnt = vista ? vista.textos('entrenadores').map(propio) : [];
-    const clasesEnt = vista ? vista.textos('clasesEnt').map(propio) : [];
+    const clasesEnt = vista ? vista.textos('clasesEnt').map(propio) : F.textos.clasesEnt != null ? decod(txt[F.textos.clasesEnt]).map(x => x.trim()) : []; // v1.53: Platino
     const sinAcentos = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     for (let i = 0; i < txt.length && !nomEnt.length; i++) {
       if (u16(txt[i], F.gen === 4 ? 0 : 2) !== td.length) continue;
@@ -678,18 +692,19 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
           });
         }
       }
-      if (vista) { // v1.06: IA (aiFlags) y objetos de curación (4) de cada entrenador
-        ent.ia = (d[28] | (d[29] << 8) | (d[30] << 16) | (d[31] << 24)) >>> 0;
-        ent.curas = [0, 1, 2, 3].map(k => d[16 + 2 * k] | (d[17 + 2 * k] << 8)).filter(Boolean).map(k => obj(k)).filter(Boolean);
+      if (vista || fam === 'pt') { // v1.06: IA (aiFlags) y objetos de curación (4) de cada entrenador; v1.53: Platino
+        const qI = vista ? 28 : 12, qO = vista ? 16 : 4;
+        ent.ia = (d[qI] | (d[qI + 1] << 8) | (d[qI + 2] << 16) | (d[qI + 3] << 24)) >>> 0;
+        ent.curas = [0, 1, 2, 3].map(k => d[qO + 2 * k] | (d[qO + 1 + 2 * k] << 8)).filter(Boolean).map(k => obj(k)).filter(Boolean);
       }
-      if (vista) {
+      if (clasesEnt.length) {
         // v0.80: clase del entrenador y marca de jefe (líderes, Alto Mando, Campeón, rival, jefe del Team Rocket)
         const cl = clasesEnt[d[1]];
         if (cl) ent.clase = cl;
         // Registros sin usar: sin nombre ni clase, o con el equipo de relleno que dejó Rojo Fuego (un Ekans de nivel 5; v1.51: solo ahí: en
         // Esmeralda, un entrenador al que le tocaba un Ekans de nivel 5 desaparecía de la lista al releer la ROM;
         // en Rojo Fuego son 100, casi todos entrenadores de Hoenn que vienen del código de Rubí/Zafiro)
-        const relleno = fam === 'frlg' && ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
+        const relleno = (fam === 'pt' && PT.sinUso.has(i) && (ent.equipo?.length ?? 0) <= (i >= 840 && i <= 842 ? 6 : 2)) || fam === 'frlg' && ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
         if (!nomEnt[i] || relleno) { ent.sin_uso = !cl || relleno || (!nomEnt[i] && ent.equipo?.length <= 1); if (ent.sin_uso || !nomEnt[i]) ent.nombre = ent.sin_uso ? `Sin usar (n.º ${i})` : `${cl} (n.º ${i})`; }
         const k = sinAcentos(cl ?? '').toUpperCase();
         // v1.30: en Esmeralda los rivales (Bruno/Aura), Blasco, Máximo y los líderes y administradores de los equipos Aqua y
@@ -703,6 +718,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         // dificultad subida cambiaba de tramo al rival.
         const T0 = fam === 'frlg' ? (i >= 326 && i <= 334) || (i >= 426 && i <= 428) || (i >= 414 && i <= 416) : FJ ? FJ.t0.has(i) : null;
         const T2 = !!FJ && FJ.t2.has(i);
+        if (FJ?.aliados?.has(i)) ent.aliado = true;
+        if (fam === 'pt' && FJ.rival.has(i)) ent.clase = 'Rival'; // en el juego su clase es «Entrenador»
         ent.jefe = jefe ? { ...(FJ?.rival.has(i) ? { rival: true } : {}), tramo: T2 || /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : T0 != null ? (T0 ? 0 : 1) : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) || (!!FJ && (FJ.rival.has(i) || FJ.equipos.has(i) || FJ.otros.has(i))) } : null;
       }
       entrenadores.push(ent);
@@ -771,6 +788,14 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   let regalos = null;
   if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) { // v1.30: también Esmeralda; v1.37: Rubí/Zafiro
     try { const r = leerRegalos3(gba.datos, { especie: esp, objeto: obj }); if (r.length) regalos = r; } catch { avisos.push('No se pudieron leer los regalos.'); }
+  }
+
+  if (fam === 'pt') { // v1.53
+    try {
+      const a9 = { d: await rom.arm9(), ram: 0x2000000 }, ov = (await rom.overlays()).find(o => o.id === 78);
+      const r = leerRegalos4({ a9, ov: { d: await rom.overlay(ov), ram: 0 }, scr: narc(await rom.archivo('fielddata/script/scr_seq.narc')) }, { especie: esp, objeto: obj });
+      if (r.length) regalos = r;
+    } catch { avisos.push('No se pudieron leer los iniciales y regalos.'); }
   }
 
   // ---- Combates fijos de Rojo Fuego / Verde Hoja (v1.10)

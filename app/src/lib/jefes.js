@@ -110,8 +110,40 @@ const ORDEN_RS = z => [
   { lugar: 'Calle Victoria (Blasco)', ids: () => [f(519)] },
   { lugar: 'Liga Pokémon', ids: () => [f(261), f(262), f(263), f(264), f(335)] },
 ];
+// v1.53: Platino (pret/pokeplatinum). Los combates del rival van de tres en tres. Orden de la historia.
+export const ORDEN_PT = [
+  { lugar: 'Ruta 201 (rival)', ids: rivalF(850) },
+  { lugar: 'Ruta 203 (rival)', ids: rivalF(247) },
+  { lugar: 'Gimnasio de Ciudad Pirita', ids: () => [f(246)] },
+  { lugar: 'Valle Eólico (Equipo Galaxia)', ids: () => [f(295)] },
+  { lugar: 'Gimnasio de Ciudad Vetusta', ids: () => [f(315)] },
+  { lugar: 'Edificio Galaxia de Ciudad Vetusta', ids: () => [f(406)] },
+  { lugar: 'Gimnasio de Ciudad Corazón', ids: () => [f(318)] },
+  { lugar: 'Ruta 209 (rival)', ids: rivalF(470) },
+  { lugar: 'Gimnasio de Ciudad Rocavelo', ids: () => [f(317)] },
+  { lugar: 'Gimnasio de Ciudad Pradera', ids: () => [f(316)] },
+  { lugar: 'Ciudad Pradera (rival)', ids: rivalF(473) },
+  { lugar: 'Pueblo Caelestis (Equipo Galaxia)', ids: () => [f(913)] },
+  { lugar: 'Ciudad Canal (rival)', ids: rivalF(476) },
+  { lugar: 'Gimnasio de Ciudad Canal', ids: () => [f(250)] },
+  { lugar: 'Lago Valor (Equipo Galaxia)', ids: () => [f(408)] },
+  { lugar: 'Lago Veraz (Equipo Galaxia)', ids: () => [f(405)] },
+  { lugar: 'Gimnasio de Ciudad Puntaneva', ids: () => [f(319)] },
+  { lugar: 'Edificio Galaxia de Ciudad Rocavelo', ids: () => [f(403), f(409)] },
+  { lugar: 'Columna Lanza (Equipo Galaxia)', ids: () => [f(528), f(407)] },
+  { lugar: 'Mundo Distorsión', ids: () => [f(404)] },
+  { lugar: 'Gimnasio de Ciudad Marina', ids: () => [f(320)] },
+  { lugar: 'Liga Pokémon (rival)', ids: rivalF(479) },
+  { lugar: 'Alto Mando', ids: () => [f(261), f(262), f(263), f(264), f(267)] },
+  { lugar: 'Zona de Combate', ids: () => [f(921), f(922)] },
+  { lugar: 'Montaña Dura (Equipo Galaxia)', ids: () => [f(926), f(927)] },
+  { lugar: 'Zona Sobrevivir (rival)', ids: rivalF(837) },
+  { lugar: 'Café Revancha (revanchas)', ids: () => [858, 857, 860, 854, 859, 856, 853, 855].map(f) },
+  { lugar: 'Alto Mando (revancha)', ids: () => [866, 867, 868, 869, 870].map(f) },
+  { lugar: 'Zona Sobrevivir (rival, tras 20 victorias en la Liga)', ids: rivalF(871) },
+];
 const esZafiro = p => /^AXP/.test(p.manifiesto?.codigo_juego ?? '');
-const esFR = p => ['frlg', 'e', 'rs'].includes(p.manifiesto?.juego_base);
+const esFR = p => ['frlg', 'e', 'rs', 'pt'].includes(p.manifiesto?.juego_base);
 
 /**
  * p: paquete del hack; variante: 1-3 (inicial del jugador para el rival).
@@ -130,13 +162,13 @@ export function resumenJefes(p, variante = 1) {
     const pg = p.reglas?.parches_gba;
     const jb = p.manifiesto?.juego_base;
     const hf = pg?.limite ? calcularHitos(p, pg, jb) : null; // v1.33: también Esmeralda (sus líderes van en orden fijo y tienen su hito)
-    const lideres = jb === 'e' || jb === 'rs' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
+    const lideres = jb === 'e' || jb === 'rs' || jb === 'pt' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
     const topeFR = id => {
       if (!hf) return null;
       const h = hf.hitos.find(x => x.ents?.includes(id)) ?? (lideres.includes(id) ? hf.hitos.find(x => x.id === `med${rango(lideres, id) + 1}`) : null);
       return h?.tope ?? null;
     };
-    for (const b of jb === 'e' ? ORDEN_E : jb === 'rs' ? ORDEN_RS(esZafiro(p)) : ORDEN_FRLG) {
+    for (const b of jb === 'e' ? ORDEN_E : jb === 'rs' ? ORDEN_RS(esZafiro(p)) : jb === 'pt' ? ORDEN_PT : ORDEN_FRLG) {
       const ents = b.ids(variante).map(id => E.get(id)).filter(t => t?.equipo?.length).map(t => ({ t, tramo: t.jefe?.tramo ?? null, tope: topeFR(t.id) }));
       if (ents.length) out.push({ lugar: b.lugar, entrenadores: ents });
     }
@@ -160,6 +192,6 @@ export function resumenJefes(p, variante = 1) {
 
 /** Nombre del inicial con el que el rival sale en la variante v (su primer combate) */
 export function inicialRival(p, v) {
-  const t = (p.entrenadores ?? []).find(x => x.id === (['e', 'rs'].includes(p.manifiesto?.juego_base) ? f([529, 532, 535][v - 1]) : esFR(p) ? f(326 + v - 1) : rival(1, v)));
+  const t = (p.entrenadores ?? []).find(x => x.id === (['e', 'rs'].includes(p.manifiesto?.juego_base) ? f([529, 532, 535][v - 1]) : p.manifiesto?.juego_base === 'pt' ? f(850 + v - 1) : esFR(p) ? f(326 + v - 1) : rival(1, v)));
   return t?.equipo?.at(-1)?.especie ?? null;
 }

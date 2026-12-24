@@ -165,7 +165,7 @@ export function mejoresMovimientos(e, nivel, movs, propios = [], { rnd = null, e
 // v1.05 (decisión del usuario): el primer combate del rival (laboratorio) no recibe Pokémon extra ni refuerzo de jefe, solo
 // la subida de nivel: con 4 Pokémon contra un inicial de nivel 5 era casi imposible. Cristal y Rojo Fuego/Verde Hoja.
 // v1.30: por juego (los números de entrenador se repiten entre Rojo Fuego y Esmeralda). Esmeralda: Bruno y Aura en la Ruta 103
-const PRIMER_RIVAL_JUEGO = { 'oro-plata': new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), cristal: new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), frlg: new Set(['entrenador-326', 'entrenador-327', 'entrenador-328']), e: new Set([520, 523, 526, 529, 532, 535, 853, 854].map(n => `entrenador-${n}`)), rs: new Set([520, 523, 526, 529, 532, 535].map(n => `entrenador-${n}`)) };
+const PRIMER_RIVAL_JUEGO = { pt: new Set(['entrenador-850', 'entrenador-851', 'entrenador-852']), 'oro-plata': new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), cristal: new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), frlg: new Set(['entrenador-326', 'entrenador-327', 'entrenador-328']), e: new Set([520, 523, 526, 529, 532, 535, 853, 854].map(n => `entrenador-${n}`)), rs: new Set([520, 523, 526, 529, 532, 535].map(n => `entrenador-${n}`)) };
 export const esPrimerRival = (id, juego) => !!PRIMER_RIVAL_JUEGO[juego]?.has(id);
 export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true, semilla = 1, libre = false }) {
   const esp = new Map(p.especies.map(e => [e.id, e]));

@@ -158,7 +158,7 @@ export function rivalConIniciales(p, entrenadores, iniciales) {
   const ctx = preparar(p);
   const movs = movsDe(p);
   const lineas = [...iniciales].filter(([de, a]) => de !== a).map(([de, a]) => [linea(ctx, de), a]);
-  return entrenadores.filter(t => (/^Rival\b/.test(t.nombre) || /^(Rival|Campeón)$/.test(t.clase ?? '') || t.jefe?.rival) && t.equipo?.some(m => lineas.some(([s]) => s.has(m.especie)))).map(t0 => {
+  return entrenadores.filter(t => (/^Rival\b/.test(t.nombre) || /^(Rival|Campeón)$/.test(t.clase ?? '') || t.jefe?.rival || t.aliado) && t.equipo?.some(m => lineas.some(([s]) => s.has(m.especie)))).map(t0 => {
     const t = structuredClone(t0);
     for (const m of t.equipo) {
       const l = lineas.find(([s]) => s.has(m.especie));

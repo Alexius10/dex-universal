@@ -8,6 +8,8 @@ import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
+import { escribirRegalos4 } from './regalos4.js'; // v1.53
+import { codigoNDS } from './codigo-nds.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
 import { escribirTorre3 } from './torre3.js';
@@ -51,10 +53,13 @@ export function escribirGen5(buffer, base, editado) {
   if (g3) A = almacenGBA(G3, base.manifiesto.lectura?.tmCompat ?? -1);
   else {
     const R = romEditable(buffer), crudos = {};
+    let codigo = null;
     A = {
       lista: ruta => { crudos[ruta] = R.leer(ruta); return narc(crudos[ruta]).map(x => x.slice()); },
       guardar: (ruta, lista) => R.escribir(ruta, construirNARC(crudos[ruta], lista)),
-      resultado: () => ({ rom: R.rom, paginas: R.paginas }),
+      codigo: () => (codigo ??= codigoNDS(R)),
+      cerrarCodigo: () => codigo?.cerrar(),
+      resultado: () => ({ rom: R.rom, paginas: R.paginas, movidos: R.movidos }),
     };
   }
   const cambios = [], noAplicados = [];
@@ -291,14 +296,15 @@ export function escribirGen5(buffer, base, editado) {
         cambios.push(`${t.nombre} (n.º ${o.indice}): equipo`);
       } catch (err) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): ${err.message}.`); }
     }
-    if (g3 && o.ia != null && (t.ia !== o.ia || !igual(t.curas ?? [], o.curas ?? []))) { // v1.06
+    const rIA = g3 ? 28 : 12, rCu = g3 ? 16 : 4; // v1.53: también Platino
+    if ((g3 || base.manifiesto.juego_base === 'pt') && o.ia != null && (t.ia !== o.ia || !igual(t.curas ?? [], o.curas ?? []))) { // v1.06
       try {
         if ((t.curas ?? []).length > 4) throw new Error('como mucho 4 objetos de curación');
         const its = [0, 1, 2, 3].map(k => (t.curas?.[k] ? idx(iObj, t.curas[k], 'El objeto') : 0));
         datosEnt ??= { lista: A.lista(rutaEnt) };
         const rec = datosEnt.lista[o.indice];
-        its.forEach((v, k) => { rec[16 + 2 * k] = v & 255; rec[17 + 2 * k] = v >> 8; });
-        const ia = (t.ia ?? o.ia) >>> 0; rec[28] = ia & 255; rec[29] = (ia >>> 8) & 255; rec[30] = (ia >>> 16) & 255; rec[31] = ia >>> 24;
+        its.forEach((v, k) => { rec[rCu + 2 * k] = v & 255; rec[rCu + 1 + 2 * k] = v >> 8; });
+        const ia = (t.ia ?? o.ia) >>> 0; rec[rIA] = ia & 255; rec[rIA + 1] = (ia >>> 8) & 255; rec[rIA + 2] = (ia >>> 16) & 255; rec[rIA + 3] = ia >>> 24;
         cambios.push(`${t.nombre} (n.º ${o.indice}): ${t.ia !== o.ia ? 'IA' : ''}${t.ia !== o.ia && !igual(t.curas ?? [], o.curas ?? []) ? ' y ' : ''}${!igual(t.curas ?? [], o.curas ?? []) ? 'objetos de curación' : ''}`);
       } catch (err) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): ${err.message}.`); }
     }
@@ -376,6 +382,19 @@ export function escribirGen5(buffer, base, editado) {
       });
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     }
+  }
+
+  if (base.manifiesto.juego_base === 'pt' && !igual(editado.regalos ?? [], base.regalos ?? [])) { // v1.53
+    try {
+      const RS = 'fielddata/script/scr_seq.narc', scr = A.lista(RS), txt = A.lista(F.rutaTextos), letra = A.lista('graphic/pl_font.narc')[1], espN = new Map(editado.especies.map(e => [e.id, e]));
+      let txtTocado = false;
+      const r = escribirRegalos4({ C: A.codigo(), scr, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 }, nEspecies: F.textos.especies }, base.regalos, editado.regalos, {
+        ixEsp: id => iEsp.get(id), ixObj: id => iObj.get(id), tipo: id => espN.get(id)?.tipos?.[0],
+      });
+      if (r.guiones) A.guardar(RS, scr);
+      if (txtTocado) A.guardar(F.rutaTextos, txt);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Iniciales y regalos: ${err.message}.`); }
   }
 
   // ---- División física/especial de Rojo Fuego / Verde Hoja (v1.24): el código de combate (los bytes 10 ya van arriba)
@@ -469,6 +488,7 @@ export function escribirGen5(buffer, base, editado) {
   if (!igual(editado.tabla_tipos, base.tabla_tipos)) noAplicados.push('Los cambios en la tabla de tipos todavía no se escriben en la ROM.');
 
   for (const k of tocado) A.guardar(rutas[k], archivos[k]);
+  if (!g3) A.cerrarCodigo();
   return { ...A.resultado(), cambios, noAplicados };
 }
 
