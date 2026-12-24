@@ -3,6 +3,7 @@
 // (Bulbasaur, Destructor, la lista de MT…). Los datos de evolución y movimientos por nivel van en un bloque por especie
 // apuntado por una tabla de punteros de 16 bits dentro de su banco de 16 KB.
 
+import { buscarFirma as buscar } from './buscar.js';
 import { leerSalvajes2, escribirSalvajes2, localizar2, nombresLugares } from './salvajes2.js';
 import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js';
 import { leerRegalos2, escribirRegalos2 } from './regalos2.js';
@@ -61,15 +62,6 @@ function tablaMovs(d, paso) {
   return -1;
 }
 
-function buscar(d, patron, desde = 0) {
-  const n = patron.length;
-  for (let i = desde; i + n <= d.length; i++) {
-    let ok = true;
-    for (let j = 0; j < n; j++) if (patron[j] !== null && d[i + j] !== patron[j]) { ok = false; break; }
-    if (ok) return i;
-  }
-  return -1;
-}
 // Inicio de una lista de nombres a partir de varias «anclas» (v0.47): si el usuario renombra una, sirven las demás.
 // anclas: [posición desde 1, nombre]; ancho = 10 para tablas de ancho fijo, null para cadenas seguidas con 0x50
 function buscarLista(d, car, anclas, ancho = null) {

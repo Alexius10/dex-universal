@@ -1,5 +1,5 @@
 <script>
-  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
+  import { avisar } from '../lib/dialogo.svelte.js';
   // Plantillas (v0.49): varios ajustes de una vez, en un solo paso (se deshace de una vez y deja copia antes).
   import Icono from './Icono.svelte';
   import { quitarRevivir, ballsPrimeraTienda, REVIVIR } from '../lib/objetosAzar.js';

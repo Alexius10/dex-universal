@@ -1,5 +1,5 @@
 <script>
-  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
+  import { avisar } from '../lib/dialogo.svelte.js';
   // Cambios en bloque (v0.49): captura, huevos y niveles de los salvajes para todo el juego de una vez.
   // Captura y huevos se calculan sobre el valor del juego base (aplicar dos veces no acumula); los niveles se suman a los actuales.
   let { ix, ed, hack } = $props();

@@ -6,6 +6,7 @@
 // Entradas: 0-649 especies; luego huevos y formas (tabla FORMAS). Hacks ampliados como Boundless Black 2
 // añaden un bloque al final con las especies nuevas en el mismo orden que sus datos de especie.
 
+import { buscarFirma } from './buscar.js';
 import { u16, u32 } from './nds.js';
 
 export const TAM_ENTRADA = 4608 + 64; // píxeles (en teselas) + 2 paletas de 16 colores
@@ -38,11 +39,7 @@ export function lz11(d) {
   return o;
 }
 
-const buscar = (d, s) => {
-  const c = [...s].map(x => x.charCodeAt(0));
-  for (let i = 0; i + 4 <= d.length; i++) if (d[i] === c[0] && d[i + 1] === c[1] && d[i + 2] === c[2] && d[i + 3] === c[3]) return i;
-  return -1;
-};
+const buscar = (d, s) => buscarFirma(d, [...s].map(x => x.charCodeAt(0)));
 
 function paleta(d, destino, off) {
   const p = d && buscar(d, 'TTLP');

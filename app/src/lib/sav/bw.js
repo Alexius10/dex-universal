@@ -1,7 +1,6 @@
 // Partidas de Pokémon Negro/Blanco (.sav de 512 KB)
 import { descifrar, cifrar, leerCampos, textoUTF16, rd16, rd32, wr16 } from './pk5.js';
 
-export const TAM_SAV_BW = 0x80000;
 const EQUIPO = 0x18e00, CAJAS = 0x400, ENTRENADOR = 0x19400, DINERO = 0x21200;
 
 export function crc16(d, off, len) {

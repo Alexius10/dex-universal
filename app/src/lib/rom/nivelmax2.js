@@ -11,6 +11,7 @@
 // Caramelo Raro infinito: el «jp UseDisposableItem» final del efecto del Caramelo Raro pasa a «ret».
 // Las rutinas y la tabla van al final de un banco con relleno libre (marca «FLVL»); en el banco 0 solo hay 13 bytes.
 
+import { buscarTodas as todos } from './buscar.js';
 import { ram2, BANCO0 } from './familia2.js';
 
 const BANCO = 0x4000;
@@ -23,14 +24,6 @@ const OFS = 0x3c00;                       // dentro del banco: últimos 1024 byt
 //  - azalea: bandera de evento cumplida y el rival de Pueblo Azalea ya no está esperando (su escena vuelve a 0 al ganarle).
 export const TIPO = { evento: 0, johto: 1, kanto: 2, escena: 3, azalea: 4 };
 
-function todos(d, patron, desde = 0, hasta = d.length) {
-  const r = [];
-  fuera: for (let i = desde; i <= hasta - patron.length; i++) {
-    for (let j = 0; j < patron.length; j++) if (patron[j] != null && d[i + j] !== patron[j]) continue fuera;
-    r.push(i);
-  }
-  return r;
-}
 const _ = null;
 
 /** Banco y posición del parche si la ROM ya lo lleva */

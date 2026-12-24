@@ -83,7 +83,7 @@
     <span><b>{daninos.filter(m => cat(m) !== catTipo(m.tipo)).length}</b> distintos de su tipo</span>
   </div>
   <div class="acciones">
-    {#if oficial && difOficial.length}<button class="prim" disabled={ocupado} onclick={aplicarOficial}>Aplicar las categorías oficiales ({difOficial.length})</button>{:else if oficial}<span class="ok-of"><Icono n="hecho" tam={18} grosor={2.4} />Coinciden con las oficiales</span>{/if}
+    {#if oficial && difOficial.length}<button class="prim" disabled={ocupado} onclick={aplicarOficial}>Aplicar las categorías oficiales ({difOficial.length})</button>{:else if oficial}<span class="ok-of"><Icono n="hecho" tam={18} />Coinciden con las oficiales</span>{/if}
     {#if !enBase}<button disabled={ocupado} onclick={desactivar}>Desactivar</button>{/if}
   </div>
   <label class="chk-ajuste"><input type="checkbox" checked={ajuste} disabled={ocupado} onchange={e => cambiarAjuste(e.currentTarget.checked)} /><span>Ajustar los ataques de los entrenadores{hack.base.manifiesto.juego_base === 'e' ? ' y del Frente Batalla' : hack.base.manifiesto.juego_base === 'rs' ? ' y de la Torre Batalla' : ''} a su categoría

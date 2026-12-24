@@ -2,8 +2,7 @@
   // Receta del hack (v0.83): las capas que se aplican siempre en el mismo orden desde el juego original, y los
   // cambios a mano, que van encima. Desde aquí se abre cada herramienta o se quita su capa.
   import { avisar } from '../lib/dialogo.svelte.js';
-  import { PERFILES } from '../lib/dificultad.js';
-  let { ix, ed, hack, abrir, disponibles, manuales, nMejoras } = $props();
+  let { ed, hack, abrir, disponibles, manuales, nMejoras } = $props();
 
   const r = $derived(hack.hijo.receta ?? {});
   const cifras = $derived.by(() => { hack.hijo; return ed.resumenReceta(); });

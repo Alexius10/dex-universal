@@ -19,13 +19,6 @@ import { azarAprendizaje, azarMT, azarTutores } from './aleatorioMovs.js';
 import { aplicarDificultad, ajustarAFisicoEspecial } from './dificultad.js';
 import { sinIntercambio } from './evoluciones.js';
 
-export const CAPAS = [
-  ['regulacion', 'Regulación actual'],
-  ['aleatorio', 'Aleatorio'],
-  ['evo', 'Evoluciones'],
-  ['dificultad', 'Dificultad'],
-];
-
 /** v1.36: el ajuste de ataques va con la división física/especial salvo que se quite (reglas.ajustar_categoria = false) */
 export const ajusteCategoria = reglas => reglas?.categoria_dano === 'por_movimiento' && reglas?.ajustar_categoria !== false;
 export const recetaVacia = r => !r || !(r.regulacion || r.aleatorio || r.evo || r.dificultad);

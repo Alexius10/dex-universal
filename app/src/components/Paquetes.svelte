@@ -1,5 +1,5 @@
 <script>
-  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
+  import { confirmar } from '../lib/dialogo.svelte.js';
   import { VERSION } from '../lib/version.js';
   import { COLOR_JUEGO } from '../lib/juegos-color.js';
   // Colores claros (Amarillo, Oro…): texto oscuro encima para que se lea

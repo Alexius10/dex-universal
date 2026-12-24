@@ -29,7 +29,7 @@
   {@const d = ui.dialogo}
   <div class="velo" onclick={() => cerrarDialogo(false)} role="presentation"></div>
   <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby={d.texto ? 'dlg-x' : undefined} bind:this={caja}>
-    <span class="d-ico" class:peligro={d.peligro}><Icono n={d.peligro ? 'aviso' : 'original'} tam={22} grosor={2} /></span>
+    <span class="d-ico" class:peligro={d.peligro}><Icono n={d.peligro ? 'aviso' : 'original'} tam={22} /></span>
     <h2 id="dlg-t">{d.titulo}</h2>
     {#if d.texto}<p id="dlg-x">{d.texto}</p>{/if}
     {#if d.lista?.length}<ul>{#each d.lista as x}<li>{x}</li>{/each}</ul>{/if}
@@ -43,9 +43,9 @@
 {#if ui.aviso}
   {#key ui.aviso.id}
   <div class="toast" class:error={ui.aviso.tipo === 'error'} role="status">
-    <Icono n={ui.aviso.tipo === 'error' ? 'aviso' : 'hecho'} tam={18} grosor={2.4} />
+    <Icono n={ui.aviso.tipo === 'error' ? 'aviso' : 'hecho'} tam={18} />
     <span>{ui.aviso.texto}</span>
-    {#if ui.aviso.deshacer}<button onclick={deshacer}>Deshacer</button>{:else}<button class="x" aria-label="Cerrar aviso" onclick={cerrarAviso}><Icono n="cerrar" tam={16} grosor={2.4} /></button>{/if}
+    {#if ui.aviso.deshacer}<button onclick={deshacer}>Deshacer</button>{:else}<button class="x" aria-label="Cerrar aviso" onclick={cerrarAviso}><Icono n="cerrar" tam={16} /></button>{/if}
   </div>
   {/key}
 {/if}

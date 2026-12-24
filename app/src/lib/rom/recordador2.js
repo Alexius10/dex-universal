@@ -8,6 +8,7 @@
 // (Caramelo Raro, LearnLevelMoves, enseñar MT, menú de la tienda, etc.), no por dirección fija.
 // Delante del código se guarda «MREC» + tipo de coste + 3 bytes (dinero en binario o n.º del objeto) para poder releerlo.
 
+import { buscarTodas as todos } from './buscar.js';
 import { ram2 } from './familia2.js';
 
 const BANCO = 0x4000;
@@ -18,14 +19,6 @@ const ATTR_REC = [0x00, 0x00, 0x00, 0x00, 0xc0, 0x02, 0x50]; // objeto clave, no
 const MARCA = [0x4d, 0x52, 0x45, 0x43];
 const MAX = 40; // la lista va en la zona del equipo rival (solo se usa en combate): ram2().listaLibre
 
-function todos(d, patron, desde = 0, hasta = d.length) {
-  const r = [];
-  fuera: for (let i = desde; i <= hasta - patron.length; i++) {
-    for (let j = 0; j < patron.length; j++) if (patron[j] != null && d[i + j] !== patron[j]) continue fuera;
-    r.push(i);
-  }
-  return r;
-}
 const dir = o => (o % BANCO) + 0x4000;
 const w = (d, o) => d[o] | (d[o + 1] << 8);
 const uno = (d, p, a, b) => { const r = todos(d, p, a, b); return r.length === 1 ? r[0] : null; };
@@ -204,8 +197,6 @@ export function escribirRecordador2(d, loc, coste, textos, poner, reservar) {
     for (const [i, e] of abs) { const x = base + et[e]; c[i] = x & 255; c[i + 1] = x >> 8; }
     return { c, ini: et.ini };
   };
-  // las instrucciones «dw(…)» dejan un byte de más delante: se quitan
-  const limpiarNull = c => c;
   const n = ensamblar(0).c.length;
   const p = reservar(loc.banco, n), a = dir(p);
   const { c, ini } = ensamblar(a);

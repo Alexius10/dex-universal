@@ -113,13 +113,13 @@ export function localizarCodigo2(d, L) {
   const ENTRADA_GTN_OP = [0x79, 0xfe, null, 0x20, null, 0x3e, null, 0xcd];
   let nEntrada = ENTRADA_RTP.length;
   const OP = esOroPlata(d); // imprescindible: el patrón de Oro y Plata también encaja a mitad del código de Cristal
-  let rtp = -1, gtn = -1, refRtp = -1, refGtn = -1;
+  let rtp = -1, gtn = -1, refRtp = -1;
   for (const r of refs) {
     for (let o = r; o > r - 0x60; o--) {
       if (!OP && igualA(d, o, ENTRADA_RTP) && rtp < 0) { rtp = o; refRtp = r; break; }
       if (OP && igualA(d, o, ENTRADA_RTP_OP) && rtp < 0) { rtp = o; refRtp = r; nEntrada = 5; break; }
-      if (OP && igualA(d, o, ENTRADA_GTN_OP) && gtn < 0) { gtn = o; refGtn = r; break; }
-      if (!OP && igualA(d, o, ENTRADA_GTN) && gtn < 0) { gtn = o; refGtn = r; break; }
+      if (OP && igualA(d, o, ENTRADA_GTN_OP) && gtn < 0) { gtn = o; break; }
+      if (!OP && igualA(d, o, ENTRADA_GTN) && gtn < 0) { gtn = o; break; }
     }
   }
   if (rtp < 0 || gtn < 0) return null;

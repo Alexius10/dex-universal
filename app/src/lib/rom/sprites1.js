@@ -6,6 +6,7 @@
 // - Compresión propia de 1.ª gen (dos planos de bits con RLE, codificación delta y XOR), según el
 //   descompresor documentado por la comunidad (pret/pokered).
 // - Colores: tabla de paleta por especie (n.º de Pokédex) y tabla de paletas de Super Game Boy.
+import { buscarFirma } from './buscar.js';
 import { nuevoConjunto, fondoTransparente, rgb15 } from './sprites-comun.js';
 
 const BANCO = 0x4000;
@@ -85,10 +86,7 @@ function dibujar(p) {
 }
 
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
-function buscar(d, patron) {
-  for (let i = 0; i + patron.length <= d.length; i++) { let ok = true; for (let k = 0; k < patron.length && ok; k++) ok = patron[k] < 0 || d[i + k] === patron[k]; if (ok) return i; }
-  return -1;
-}
+const buscar = (d, patron) => buscarFirma(d, patron.map(x => (x < 0 ? null : x)));
 
 function paletas(d) {
   // Paleta de cada especie (por n.º de Pokédex): verde ×3, rojo ×3, cian ×3, verde (Caterpie)…

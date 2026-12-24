@@ -5,20 +5,13 @@
 // de 32 bytes (1 bit por movimiento, 1 = especial) y cambia esas 10 comparaciones por una llamada que mira la tabla.
 // Las rutinas devuelven acarreo si el ataque es físico y sin acarreo si es especial, igual que «cp SPECIAL».
 
+import { buscarTodas as todos } from './buscar.js';
 import { BANCO0 } from './familia2.js';
 
 const MARCA = [0x46, 0x43, 0x41, 0x54]; // «FCAT», seguida de las rutinas (dónde empieza, en BANCO0)
 const TABLA = 0x3fe0;                    // 32 bytes hasta el final del banco 0
 
 // Busca un patrón con comodines (null) en [desde, hasta)
-function todos(d, patron, desde = 0, hasta = d.length) {
-  const r = [];
-  fuera: for (let i = desde; i <= hasta - patron.length; i++) {
-    for (let j = 0; j < patron.length; j++) if (patron[j] != null && d[i + j] !== patron[j]) continue fuera;
-    r.push(i);
-  }
-  return r;
-}
 const esParcheado = d => MARCA.every((b, i) => d[BANCO0(d).categorias + i] === b);
 
 /** Lugares del código que deciden por tipo. Devuelve null si la ROM no tiene la forma esperada. */

@@ -3,7 +3,7 @@
   import { guardarSprites } from '../lib/sprites.svelte.js';
   import Sprite from './Sprite.svelte';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
-  import { leerRomGen5, FAMILIAS } from '../lib/rom/gen5.js';
+  import { leerRomGen5 } from '../lib/rom/gen5.js';
   import { leerSavBW } from '../lib/sav/bw.js';
   import { nivelDeExp } from '../lib/sav/pk5.js';
   import { colorTipo } from '../lib/ui.js';

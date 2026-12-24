@@ -45,7 +45,7 @@
   import { listarRoms, guardarRom, leerRomGuardada, borrarRom } from '../lib/biblioteca.js';
   import { tamEntrenador2 } from '../lib/rom/entrenadores2.js';
   import { otraVersion, ponerExclusivos } from '../lib/exclusivos.js';
-  import { aplicarDificultad, esJefe, PERFILES, tramosDe, tramoJefe, hashTexto, esPrimerRival } from '../lib/dificultad.js';
+  import { PERFILES, tramosDe, esPrimerRival } from '../lib/dificultad.js';
   // hack: { hijo, base } si el juego activo es una copia editable de una ROM leída; si no, null
   let { abrirFicha, ix, ed, hack, hacks, importados, mapaBase, cargarNombres, cargarOficial, guardarPaqueteRom, crearHack, elegir, irVista, romSesion = $bindable(null) } = $props();
 
@@ -55,7 +55,6 @@
   $effect(() => { if (error && errEl) errEl.scrollIntoView({ block: 'center' }); });
   let resultado = $state.raw(null);
   const hex = n => n.toString(16).padStart(8, '0');
-  const ROM = 'Extraído de la ROM del usuario';
 
   // ---- Juegos base guardados en este dispositivo
   let roms = $state([]), guardarEnDispositivo = $state(true), avisoBiblio = $state('');
@@ -208,7 +207,6 @@
   let buscaEnt = $state(''), soloEsp = $state(false), guardandoEnt = $state(false), editando = $state(null);
   // En 1.ª y 2.ª generación no hay combates dobles
   const es2 = $derived(esGen2(hack?.base.manifiesto.juego_base)); // v1.49: Cristal, Oro y Plata
-  const esCristal = $derived(hack?.base.manifiesto.juego_base === 'cristal');
   const sinCombate = $derived(['cristal', 'oro-plata', 'amarillo', 'rojo-azul'].includes(hack?.base.manifiesto.juego_base));
   // Cristal: los equipos comparten un espacio fijo en la ROM; se muestra cuánto queda
   const espacioEnt = $derived(hack?.base.manifiesto.lectura?.espacio_entrenadores ?? null);
@@ -227,7 +225,7 @@
     return ents.filter(t => (verSinUso || !t.sin_uso) && (q ? t.nombre.toLowerCase().includes(q) || (t.clase ?? '').toLowerCase().includes(q) || String(t.indice) === q || t.equipo.some(m => nombreEsp(m.especie).toLowerCase() === q) : !soloEsp || t.combate !== 'individual' || baseEnt.get(t.id)?.combate !== 'individual' || JSON.stringify(baseEnt.get(t.id)?.equipo) !== JSON.stringify(t.equipo)));
   });
   // ---- Dificultad automática (de momento, Cristal): se calcula desde el juego original
-  let difPct = $state(20), difEvo = $state(true), difJefes = $state(true), difMsg = $state('');
+  let difPct = $state(20), difEvo = $state(true), difMsg = $state('');
   // v0.59: perfiles y jefes por tramos. La configuración se guarda en el hack (fragua.difCfg)
   const TRAMOS_DEF = PERFILES.dificil.jefes.tramos;
   const TRAMOS = $derived(tramosDe(hack?.base.manifiesto.juego_base));
@@ -308,7 +306,6 @@
     catch (e) { error = e.message; }
     guardandoEnt = false;
   }
-  const baseEntMap = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
   // v1.06: entrenadores que pueden pasar a dobles (2 o más Pokémon y en uso)
   const paraDobles = $derived(ents.filter(t => t.combate === 'individual' && !t.sin_uso && (t.equipo?.length ?? 0) >= 2 && !esPrimerRival(t.id, hack.base.manifiesto.juego_base)));
   async function cambiarCombate(lista, combate) {
@@ -430,7 +427,7 @@
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto y sin intercambios' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Cómo evoluciona cada uno; quita las de intercambio' },
     ...(['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = nMejoras3(ix.reglas.parches_gba); return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: nMejoras3(ix.reglas.parches_gba) }] : []), // v1.33: Esmeralda; topes/final no cuentan
-    ...(es2 && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo, pc.recordador].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
+    ...(es2 && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo, pc.gsball, pc.recordador].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
     ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'sustituir', t: 'Sustituir', d: 'Cambia un Pokémon o un movimiento por otro en todo el juego' }] : []),
   ] : []);
   // v1.47: el inicio del hack en tres pestañas: lo que cambia mucho de una vez, lo que se toca uno a uno y lo que se mira
@@ -473,7 +470,7 @@
       <li><span class="c-ico"><Icono n="descargar" tam={22} /></span><b>Genera y juega</b><small>ROM nueva y parche .bps</small></li>
     </ol>
     <div class="archivo">
-      <div class="arch-cab"><span class="paso"><Icono n="mas" tam={18} grosor={2.2} /></span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
+      <div class="arch-cab"><span class="paso"><Icono n="mas" tam={18} /></span><div><b>Nuevo hack</b><small>Carga la ROM original, sin modificar</small></div></div>
       <label class="campo">Nombre del hack<input bind:value={nombre} placeholder="Mi hack" aria-label="Nombre del nuevo hack" /></label>
       {#if roms.length}
         <p class="eleccion">Desde un juego guardado en este dispositivo:</p>
@@ -527,7 +524,7 @@
     {/if}
     {#if !seccion && bienvenida === hackId && herramientas.some(x => x.k === 'rapido')}
       <div class="bienv entra">
-        <p class="b-ok"><span class="b-ico"><Icono n="hecho" tam={18} grosor={2.6} /></span><span><b>{hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')} reconocido</b><small>{limpia ? 'Copia limpia verificada. ' : ''}Todo se hace en tu dispositivo.</small></span></p>
+        <p class="b-ok"><span class="b-ico"><Icono n="hecho" tam={18} /></span><span><b>{hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')} reconocido</b><small>{limpia ? 'Copia limpia verificada. ' : ''}Todo se hace en tu dispositivo.</small></span></p>
         <h2>¿Cómo quieres empezar?</h2>
         <p class="sub">Puedes cambiar de idea en cualquier momento.</p>
         <button class="b-op oscura" onclick={() => abrir('rapido')}>
@@ -554,7 +551,7 @@
             </span>
           </div>
           <p><span>Basado en {hack.base.manifiesto.nombre.replace(/ \(ROM.*$/, '')}</span>
-            {#if limpia}<span class="sello ok"><Icono n="hecho" tam={13} grosor={3} />Copia original verificada</span>
+            {#if limpia}<span class="sello ok"><Icono n="hecho" tam={13} />Copia original verificada</span>
             {:else}<button class="sello" aria-expanded={verSello} onclick={() => (verSello = !verSello)}>{idiomaRom ? `ROM en ${idiomaRom}` : 'ROM sin verificar'}<Icono n="info" tam={14} /></button>{/if}
           </p>
           {#if verSello && !limpia}<p class="nota sello-txt">{#if idiomaRom}Fragua está hecha y probada con las ediciones españolas. Con esta puedes cambiar los datos, pero alguna mejora del juego puede no estar disponible.{:else}Esta ROM no coincide con ninguna copia original española de la lista pública No-Intro. Suele ser un hack de otra persona o una copia retocada. Se puede usar igual: prueba el resultado antes de empezar una partida larga.{/if}</p>{/if}
@@ -568,7 +565,7 @@
       </div>
       {#if avisos.length}
         <button class="avisos-ini" onclick={() => abrir('generar')}>
-          <Icono n="aviso" tam={18} grosor={2.2} />
+          <Icono n="aviso" tam={18} />
           <span><b>{avisos.length === 1 ? '1 aviso antes de generar' : `${avisos.length} avisos antes de generar`}</b><small>{avisos[0].texto}</small></span>
           <span class="ir">Revisar</span>
         </button>
@@ -598,11 +595,11 @@
       <p class="sub otro"><button class="enlace" onclick={() => elegir(hack.base.manifiesto.comparar_con ?? 'negro2-blanco2')}>Salir del hack</button> · <button class="enlace" onclick={() => abrir('cambios')}>Copias, duplicar y empezar de nuevo</button></p>
     {:else}
       {@const info = [...secciones, ...herramientas, { k: 'generar', t: 'Generar ROM', d: '' }, { k: 'cambios', t: 'Cambios', d: '' }, { k: 'receta', t: 'Receta del hack', d: '' }].find(x => x.k === seccion)}
-      <button class="volver" onclick={salirSeccion}><Icono n="volver" tam={18} grosor={2.2} />Secciones</button>
+      <button class="volver" onclick={salirSeccion}><Icono n="volver" tam={18} />Secciones</button>
       {#key seccion}<div class="entra">
       <div class="sec-cab">
         <h2 class="sec-tit"><span class="t-ico"><Icono n={seccion} tam={24} /></span>{info?.t ?? ''}</h2>
-        {#if secHijo.length}<button class="reset-sec" onclick={() => resetSeccion(secHijo, info?.t ?? '')}><Icono n="original" tam={16} grosor={2} />{capasActivas.length ? 'Quitar cambios a mano' : 'Volver al original'}</button>{/if}
+        {#if secHijo.length}<button class="reset-sec" onclick={() => resetSeccion(secHijo, info?.t ?? '')}><Icono n="original" tam={16} />{capasActivas.length ? 'Quitar cambios a mano' : 'Volver al original'}</button>{/if}
       </div>
       {#key hack.hijo.manifiesto.id}
       {#if seccion === 'entrenadores'}
@@ -722,7 +719,7 @@
       {:else if seccion === 'mt'}
         <MaquinasTutores {ix} {ed} {hack} />
       {:else if seccion === 'receta'}
-        <Receta {ix} {ed} {hack} {abrir} disponibles={herramientas.map(x => x.k)} {manuales} nMejoras={resumen.nMejoras} />
+        <Receta {ed} {hack} {abrir} disponibles={herramientas.map(x => x.k)} {manuales} nMejoras={resumen.nMejoras} />
       {:else if seccion === 'aleatorio'}
         <Aleatorio {ix} {ed} {hack} solo />
       {:else if seccion === 'dificultad'}
@@ -828,21 +825,21 @@
         {/if}
         <ol class="pasos">
           <li class:hecho={nCambios > 0}>
-            <span class="num">{#if nCambios > 0}<Icono n="hecho" tam={16} grosor={2.6} />{:else}1{/if}</span>
+            <span class="num">{#if nCambios > 0}<Icono n="hecho" tam={16} />{:else}1{/if}</span>
             <div class="p-txt">
               <b>Revisa los cambios</b>
               <small>{nCambios === 0 ? 'Todavía no hay cambios: la ROM saldría igual que la original.' : nCambios === 1 ? '1 cambio respecto al juego base.' : `${nCambios} cambios respecto al juego base.`}</small>
               <button class="enlace" onclick={() => abrir('cambios')}>Ver la lista de cambios</button>
               {#if avisos.length}
                 <div class="avisos-gen">
-                  <b><Icono n="aviso" tam={16} grosor={2.2} />{avisos.length === 1 ? '1 cosa que revisar' : `${avisos.length} cosas que revisar`} (no impiden generar)</b>
+                  <b><Icono n="aviso" tam={16} />{avisos.length === 1 ? '1 cosa que revisar' : `${avisos.length} cosas que revisar`} (no impiden generar)</b>
                   <ul>{#each avisos as a}<li>{a.texto}{#if a.seccion} <button class="enlace" onclick={() => abrir(a.seccion)}>Ir</button>{/if}</li>{/each}</ul>
                 </div>
               {/if}
             </div>
           </li>
           <li class:hecho={romLista}>
-            <span class="num">{#if romLista}<Icono n="hecho" tam={16} grosor={2.6} />{:else}2{/if}</span>
+            <span class="num">{#if romLista}<Icono n="hecho" tam={16} />{:else}2{/if}</span>
             <div class="p-txt">
               <b>ROM base</b>
               {#if romLista}
@@ -854,7 +851,7 @@
             </div>
           </li>
           <li class:hecho={!!resultado}>
-            <span class="num">{#if resultado}<Icono n="hecho" tam={16} grosor={2.6} />{:else}3{/if}</span>
+            <span class="num">{#if resultado}<Icono n="hecho" tam={16} />{:else}3{/if}</span>
             <div class="p-txt">
               <b>Generar y descargar</b>
               <small>Se crea una ROM nueva y un parche .bps; la ROM original no se toca.</small>
@@ -862,7 +859,7 @@
               {#if fase >= 0}
                 <ol class="progreso" aria-label="Progreso">
                   {#each ['Abrir la ROM', 'Escribir los cambios', 'Crear el parche'] as t, i}
-                    <li class:hecho={i < fase} class:activo={i === fase}><span class="pr-ico">{#if i < fase}<Icono n="hecho" tam={14} grosor={3} />{/if}</span>{t}</li>
+                    <li class:hecho={i < fase} class:activo={i === fase}><span class="pr-ico">{#if i < fase}<Icono n="hecho" tam={14} />{/if}</span>{t}</li>
                   {/each}
                 </ol>
               {/if}

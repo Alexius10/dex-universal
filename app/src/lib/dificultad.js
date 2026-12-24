@@ -164,7 +164,6 @@ export function mejoresMovimientos(e, nivel, movs, propios = [], { rnd = null, e
  */
 // v1.05 (decisión del usuario): el primer combate del rival (laboratorio) no recibe Pokémon extra ni refuerzo de jefe, solo
 // la subida de nivel: con 4 Pokémon contra un inicial de nivel 5 era casi imposible. Cristal y Rojo Fuego/Verde Hoja.
-export const PRIMER_RIVAL = new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3', 'entrenador-326', 'entrenador-327', 'entrenador-328']);
 // v1.30: por juego (los números de entrenador se repiten entre Rojo Fuego y Esmeralda). Esmeralda: Bruno y Aura en la Ruta 103
 const PRIMER_RIVAL_JUEGO = { 'oro-plata': new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), cristal: new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), frlg: new Set(['entrenador-326', 'entrenador-327', 'entrenador-328']), e: new Set([520, 523, 526, 529, 532, 535, 853, 854].map(n => `entrenador-${n}`)), rs: new Set([520, 523, 526, 529, 532, 535].map(n => `entrenador-${n}`)) };
 export const esPrimerRival = (id, juego) => !!PRIMER_RIVAL_JUEGO[juego]?.has(id);
@@ -424,7 +423,7 @@ export function reforzarJefe(p, t0, cfg, semilla, aux) {
   const k = tramoJefe(t0);
   if (k == null || !t0.equipo?.length) return t0;
   const tr = cfg.tramos[k];
-  const { esp, movs, evolucionada, minNivel, candidatos, total, ids } = aux;
+  const { esp, movs, ids } = aux;
   const rnd = azar(semilla ^ (t0.jefe !== undefined ? t0.indice * 104729 : t0.crudo.clase * 7919 + t0.crudo.n * 104729));
   const t = structuredClone(t0);
   const propios = t0.con_movimientos ? t0.equipo.map(m => m.movimientos ?? []) : [];

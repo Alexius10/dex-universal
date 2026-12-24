@@ -73,7 +73,6 @@ function armar(partes, base) {
   for (const x of partes) { if (x.l) continue; if (x.r) { const v = base + pos[x.r] + PTR; out.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24); } else out.push(x); }
   return out;
 }
-const B = (...v) => v;
 
 function construirScript(es, coste, codificar, base) {
   const w16 = v => [v & 255, v >> 8], w32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24];

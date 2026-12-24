@@ -39,8 +39,8 @@ export const LEGENDARIOS3 = new Set(['articuno', 'zapdos', 'moltres', 'mewtwo', 
   'regirock', 'regice', 'registeel', 'kyogre', 'groudon', 'rayquaza', 'latios', 'latias', 'mew']);
 const EVENTO = new Set(['lugia', 'ho-oh', 'deoxys', 'latios', 'latias', 'mew']);
 
-// v1.40: registro de 12 bytes de gBattleMoves: efecto, potencia, tipo, precisión, PP, prob. de efecto, objetivo, prioridad, banderas, 3 libres
-const pareceMovimiento = (d, o) => d[o] <= 214 && d[o + 2] <= 17 && d[o + 3] <= 100 && d[o + 4] && d[o + 4] <= 40 && d[o + 5] <= 100 && d[o + 6] <= 0x40 && (d[o + 7] <= 5 || d[o + 7] >= 0xf9) && d[o + 10] <= 17 && d[o + 11] === 0; // byte 10: tipo de la categoría con Físico/Especial
+// v1.40 (v1.51: hasta 64 PP, que es lo que deja el editor; con más de 40 se tomaba un movimiento por un combate fijo): registro de 12 bytes de gBattleMoves: efecto, potencia, tipo, precisión, PP, prob. de efecto, objetivo, prioridad, banderas, 3 libres
+const pareceMovimiento = (d, o) => d[o] <= 214 && d[o + 2] <= 17 && d[o + 3] <= 100 && d[o + 4] && d[o + 4] <= 64 && d[o + 5] <= 100 && d[o + 6] <= 0x40 && (d[o + 7] <= 5 || d[o + 7] >= 0xf9) && d[o + 10] <= 17 && d[o + 11] === 0; // byte 10: tipo de la categoría con Físico/Especial
 /** Busca los combates fijos. maxEsp: número de especies internas válidas. Devuelve [{ off, forma, especie (índice), nivel, extra: [offs] }] */
 export function localizarEncuentros3(d, maxEsp = 412) {
   const out = [];

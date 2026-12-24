@@ -1,15 +1,14 @@
 <script>
   import { esGen2 } from '../lib/rom/familia2.js';
-  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
+  import { avisar } from '../lib/dialogo.svelte.js';
   // Actualizar a la regulación actual (v0.57: movimientos; v0.58: Pokémon). Compara cada movimiento con el juego más reciente en que existe
   // y aplica de una vez los campos elegidos. Después se puede retocar uno a uno en Movimientos.
   import { cargarResuelto } from '../lib/datos.js';
-  import { cargarFuentes, proponerMovimientos, aplicarMovimiento, CAMPOS_MOV, proponerEspecies, aplicarEspecie, CAMPOS_ESP, nombreStat, precisionQueSeQueda } from '../lib/actualizar.js';
+  import { cargarFuentes, proponerMovimientos, CAMPOS_MOV, proponerEspecies, CAMPOS_ESP, nombreStat, precisionQueSeQueda } from '../lib/actualizar.js';
   let { ix, ed, hack, importados } = $props();
 
   const porMovimiento = $derived(ix.reglas.categoria_dano !== 'por_tipo');
   const es2 = $derived(esGen2(hack.base.manifiesto.juego_base));
-  const esCristal = $derived(hack.base.manifiesto.juego_base === 'cristal');
   const conProb = $derived(['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base)); // v1.06
   let fuentes = $state.raw(null), cargando = $state(false), error = $state(''), msg = $state('');
   let campos = $state(Object.fromEntries(Object.keys(CAMPOS_MOV).map(k => [k, true])));

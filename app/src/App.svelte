@@ -1,7 +1,7 @@
 <script>
   import Avisos from './components/Avisos.svelte'; // v1.45
   import { grupo } from './lib/autoguardar.svelte.js'; // v1.47
-  import { contexto, textoInforme, fallo } from './lib/informe.js';
+  import { contexto, fallo } from './lib/informe.js';
   import { avisar, ui, cerrarDialogo } from './lib/dialogo.svelte.js';
   import { alCambiarEnOtraPestana, hayAlmacen } from './lib/datos.js';
   import Icono from './components/Icono.svelte';
@@ -44,14 +44,6 @@
     partida: ['Partida', 'Abre tu archivo de guardado (.sav) para ver y editar tu equipo y tus cajas.'],
     juegos: ['Juegos', 'El juego activo decide qué datos ves en Pokédex, Movimientos y Tipos, y con qué datos se valida tu partida.'],
     ajustes: ['Ajustes', 'Apariencia, novedades y acerca de Fragua.'],
-  };
-  const ICONOS = {
-    hack: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
-    partida: 'M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7',
-    pokedex: 'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z',
-    movimientos: 'M13 2 4 14h7l-1 8 9-12h-7z',
-    tipos: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
-    juegos: 'M7 3h10v18H7zM10 7h4M10 17h4',
   };
   let indice = $state.raw([]), importados = $state.raw([]);
   let actual = $state(''), ix = $state.raw(null), validacion = $state.raw(null);
@@ -236,17 +228,6 @@
       const choques = choquesConReceta(h, edCapa, nueva);
       h = quitarChoques(h, choques, 'sobran');
       if (choques.n && preguntar && await confirmar({ titulo: '¿Quitar los cambios a mano que tapan la receta?', texto: `Hay ${choques.n === 1 ? 'un cambio a mano' : `${choques.n} cambios a mano`} en lo mismo que cambia ahora la receta. Los cambios a mano mandan siempre: si los dejas, ahí no se verá la receta.`, lista: choques.lista, si: 'Quitarlos', no: 'Dejarlos' })) h = quitarChoques(h, choques);
-      return aplicar(h);
-    },
-    // Hack rápido (v0.62): varias secciones y reglas en un solo paso de deshacer
-    aplicarTodo: (porSeccion = {}, reglas = {}, fragua = null) => {
-      let h = structuredClone(edHijo);
-      for (const [s, lista] of Object.entries(porSeccion)) for (const ent of lista) h = fijarEntidad(h, edCapa, s, ent);
-      for (const [k, v] of Object.entries(reglas)) {
-        if (v == null) { if (h.reglas) { delete h.reglas[k]; if (!Object.keys(h.reglas).length) delete h.reglas; } }
-        else h.reglas = { ...(h.reglas ?? {}), [k]: v };
-      }
-      if (fragua) h = { ...h, fragua: { ...(h.fragua ?? {}), ...Object.fromEntries(Object.entries(fragua).filter(([, v]) => v !== undefined)) } };
       return aplicar(h);
     },
     // Regla + cambios de datos en un solo paso de deshacer (v0.52: Repelente infinito coloca y retira objetos)
@@ -469,7 +450,7 @@
       try { mapa = await (await fetch('mapas/gen5.json')).json(); } catch { mapa = null; }
       ui.sinGuardar = !(await hayAlmacen());
       importados = await listarImportados();
-      let ini = 'escarlata-purpura';
+      let ini = 'cristal';
       try { ini = localStorage.getItem('dex-paquete') || ini; } catch {}
       if (![...indice.map(i => i.id), ...importados.map(p => p.manifiesto.id)].includes(ini)) ini = indice[0].id;
       await elegir(ini);

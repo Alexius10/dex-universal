@@ -4,14 +4,10 @@
 // dirección, sin cambiar una sola instrucción, y se cambia el número de banco en cada sitio que la llama o que lee la tabla
 // (pret/pokegold: engine/pokemon/evolve.asm, party_menu.asm, breeding.asm, items/item_effects.asm y predef_pointers.asm;
 // comprobado en las dos ROM españolas). En el banco nuevo, todo lo que no es esa rutina queda para los datos: de 5,6 a 14 KB.
+import { buscarTodas as todos } from './buscar.js';
 const BANCO = 0x4000;
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const _ = null;
-function todos(d, p, ini = 0, fin = d.length) {
-  const r = [];
-  for (let i = ini; i + p.length <= fin; i++) { let ok = true; for (let k = 0; k < p.length && ok; k++) ok = p[k] === _ || d[i + k] === p[k]; if (ok) r.push(i); }
-  return r;
-}
 
 /** t: posición de la tabla de punteros. Devuelve { banco, codigo, sitios } o null si algo no tiene la forma esperada. */
 export function localizarEvo2(d, t) {
@@ -29,7 +25,12 @@ export function localizarEvo2(d, t) {
   const pre = todos(d, [lo(aprender), hi(aprender), banco, lo(rellenar), hi(rellenar), banco, lo(trasCombate), hi(trasCombate), banco]);
   if (pre.length !== 1 || !pide(3, [2, 5, 8].map(k => pre[0] + k)) || !pide(3, llamadas(evolve)) || !pide(4, llamadas(previa))) return null;
   // Lecturas de la tabla desde otros bancos: Luna Ball (3), movimientos huevo (4) y menú de las piedras (2)
-  const leer = (patron, n, patBanco) => { const r = todos(d, patron); return r.length === 1 && pide(n, patBanco.flatMap(p => todos(d, p, r[0], r[0] + 0x40)).map(o => o + 1)); };
+  // v1.51: el Recordador de Fragua (recordador2.js) también lee la tabla, con el mismo comienzo que los movimientos huevo: sus 4 sitios se
+  // cambian aparte. Antes, en un hack que ya lo llevaba, no se podía pasar la tabla y no se guardaba ningún movimiento por nivel.
+  const rec = todos(d, [0x3d, 0x4f, 0x06, 0x00, 0x21, lo(T), hi(T), 0x09, 0x09, 0x3e, banco, 0xcd, _, _, 0x3e, banco, 0xcd, _, _, 0x23, 0xa7, 0x20, _, 0x11, _, _, 0x3e, banco, 0xcd, _, _, 0x23, 0xa7, 0x28, _, 0x47, 0x3e, banco, 0xcd]);
+  if (rec.length > 1) return null;
+  for (const o of rec) sitios.push(...[10, 15, 27, 37].map(k => o + k));
+  const leer = (patron, n, patBanco) => { const r = todos(d, patron).filter(o => o !== rec[0] + 4); return r.length === 1 && pide(n, patBanco.flatMap(p => todos(d, p, r[0], r[0] + 0x40)).map(o => o + 1)); };
   const far = [[0x3e, banco, 0xcd, _, 0x31]];
   if (!leer([0x21, lo(T), hi(T), 0x09, 0x09, 0x3e, banco, 0xcd, _, _, 0xc1], 3, far)) return null;
   if (!leer([0x21, lo(T), hi(T), 0x09, 0x09, 0x3e, banco, 0xcd, _, _, 0x3e], 4, far)) return null;

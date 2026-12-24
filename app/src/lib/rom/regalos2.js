@@ -5,6 +5,8 @@
 // Solo se incluyen los regalos cuyo script se ha encontrado exactamente; los que da el código del juego
 // (Shuckle, Huevo Raro) y el Spearow de Kenya (su recado depende de la especie) no se tocan.
 
+import { buscarTodas as buscar } from './buscar.js';
+import { enGuion } from './guiones2.js';
 import { esOroPlata, cmd2 } from './familia2.js';
 
 // op: firma en Oro y Plata si es distinta (null: no está en esos juegos)
@@ -18,15 +20,6 @@ const REGALOS = [
   { id: 'cr-regalo-dratini', nombre: 'Dratini de la Guarida Dragón', firma: [0x86, 0x2d, 0x93, 0x0f, 0x00, 0x00], op: null, desp: 1 },
 ];
 
-function buscar(d, firma) {
-  const out = [];
-  for (let i = 0; i + firma.length <= d.length; i++) {
-    let ok = true;
-    for (let k = 0; k < firma.length && ok; k++) ok = d[i + k] === firma[k];
-    if (ok) out.push(i);
-  }
-  return out;
-}
 
 // v0.70: las firmas llevan la especie y el nivel originales, así que en una ROM con regalos ya cambiados no se encontraban (no
 // se podían volver a editar en un hack sobre otro). Al escribir regalos se guarda una tabla con sus posiciones, con la marca
@@ -56,7 +49,7 @@ export function localizarRegalos2(d) {
   for (const g of REGALOS) {
     const firma = esOP && g.op !== undefined ? g.op : g.firma;
     if (!firma) continue;
-    const h = buscar(d, firma);
+    const h = enGuion(d, g.id, firma);
     if (h.length !== 1) continue;
     const o = h[0] + (g.desp ?? 0);
     // Referencias a la especie en la escena de elección del inicial (pokepic, cry, getmonname), hasta 80 bytes antes

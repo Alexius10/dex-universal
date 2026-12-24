@@ -14,6 +14,8 @@
 // La primera vez que se cambia alguno, se guarda en la ROM una tabla con las posiciones (marca FENC1, banco 0x7D)
 // para poder releerlos aunque ya no lleven la especie original.
 
+import { buscarTodas as buscar } from './buscar.js';
+import { enGuion } from './guiones2.js';
 import { version2, esOroPlata, cmd2 } from './familia2.js';
 
 const FIJOS = [
@@ -72,15 +74,6 @@ const MARCA = [0x46, 0x45, 0x4e, 0x43, 0x31]; // FENC1
 const BANCO_TABLA = 0x7d;
 const NADA = 0xffffff;
 
-function buscar(d, firma) {
-  const out = [];
-  for (let i = 0; i + firma.length <= d.length; i++) {
-    let ok = true;
-    for (let k = 0; k < firma.length && ok; k++) ok = d[i + k] === firma[k];
-    if (ok) out.push(i);
-  }
-  return out;
-}
 const banco = o => o >> 14;
 
 const nIntercambios = d => (esOroPlata(d) ? 6 : 7);
@@ -89,6 +82,7 @@ function tablaIntercambios(d) {
     && e.subarray(3, 14).includes(0x50) && e.subarray(19, 30).includes(0x50) && e[3] !== 0x50 && e[19] !== 0x50;
   const hits = [], n = nIntercambios(d);
   for (let i = 0; i + n * 32 <= d.length; i++) {
+    if (d[i] > 3 || !d[i + 1] || d[i + 1] > 251 || !d[i + 2] || d[i + 2] > 251 || d[i + 30] > 2 || d[i + 32] > 3 || d[i + 62] > 2) continue; // v1.51: descarte rápido
     let ok = true;
     for (let k = 0; k < n && ok; k++) ok = valida(d.subarray(i + 32 * k, i + 32 * k + 32));
     if (ok) { hits.push(i); i += n * 32 - 1; }
@@ -146,14 +140,14 @@ export function localizarEncuentros2(d, nombreDe = null) {
   if (t) return t;
   const out = [], v = version2(d), OP = v !== 'cristal';
   for (const f of OP ? FIJOS_OP(v) : FIJOS) {
-    const h = buscar(d, f.firma);
+    const h = enGuion(d, f.id, f.firma, f.veces);
     if (!h.length || h.length !== (f.veces ?? 1)) continue;
     const sp = [], nv = [];
     for (const x of h) { const o = x + (f.desp ?? 0); sp.push(o + 1, ...refsAntes(d, o, d[o + 1])); nv.push(o + 2); }
     out.push({ id: f.id, sp: [...new Set(sp)], nv, pide: null, genero: null, menu: null });
   }
   for (const f of OP ? CASINO_OP(v) : CASINO) {
-    const h = buscar(d, f.firma);
+    const h = enGuion(d, f.id, f.firma, f.veces);
     if (h.length !== (f.veces ?? 1)) continue;
     const o = h[f.cual ?? 0];
     out.push({ id: f.id, sp: [o + 1, ...refsAntes(d, o, d[o + 1])], nv: [o + 2], pide: null, genero: null, menu: menuCasino(d, o, nombreDe?.(d[o + 1]), f.cual ?? 0) });

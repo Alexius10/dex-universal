@@ -1,5 +1,5 @@
 <script>
-  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
+  import { avisar } from '../lib/dialogo.svelte.js';
   // Cambiar de golpe las evoluciones por intercambio (imposibles jugando solo) y, si se quiere, las de amistad,
   // por evolución a un nivel o con una piedra. Valores propuestos por Claude; el usuario los cambia antes de aplicar.
   let { ix, ed, solo = false } = $props();

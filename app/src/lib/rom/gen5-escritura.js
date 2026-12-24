@@ -20,7 +20,7 @@ import { calcularHitos, hitosParaRom } from '../nivelmax.js';
 import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
 import { escribirGB } from './gb.js';
-import { escribirEquipo, leerEquipo, tamMiembro } from './equipos.js';
+import { escribirEquipo, tamMiembro } from './equipos.js';
 import { escribirZona5, escribirZona4 } from './zonas.js';
 
 const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 'lento'];
@@ -60,7 +60,6 @@ export function escribirGen5(buffer, base, editado) {
   const cambios = [], noAplicados = [];
   const ij = base.indices_juego ?? {};
   const iMov = invertir(ij.movimientos), iHab = invertir(ij.habilidades), iObj = invertir(ij.objetos), iTipo = invertir(ij.tipos), iEsp = invertir(ij.especies);
-  const nombre = (lista, id) => lista.find(x => x.id === id)?.nombre ?? id;
   const bEsp = new Map(base.especies.map(e => [e.id, e])), bMov = new Map(base.movimientos.map(m => [m.id, m]));
 
   const rutas = { personal: F.personal, nivel: F.aprend, evo: F.evos, mov: F.movs };
@@ -140,8 +139,11 @@ export function escribirGen5(buffer, base, editado) {
         hechos.push('habilidades');
       }
       const mq = x => [...(x.aprendizaje?.maquinas ?? [])].sort();
-      if (!igual(mq(e), mq(o))) {
-        const quiere = new Set(e.aprendizaje.maquinas);
+      // v1.51: si cambia lo que enseña alguna MT, se comparan las posiciones y no los nombres: al intercambiar dos MT, un Pokémon que
+      // aprende solo una de ellas tiene la misma lista de movimientos pero en otra MT (antes se quedaba con la posición vieja)
+      const posMT = (x, l) => { const s = new Set(x.aprendizaje?.maquinas ?? []); return l.filter(m => s.has(m.movimiento)).map(m => m.id); };
+      if (!igual(mq(e), mq(o)) || (mtsCambian && !igual(posMT(e, listaMaqE), posMT(o, base.maquinas)))) {
+        const quiere = new Set(e.aprendizaje?.maquinas ?? []);
         const enLista = new Set(listaMaqE.map(m => m.movimiento));
         for (const m of quiere) if (!enLista.has(m)) throw new Error(`${m} no se enseña con ninguna MT/MO de este juego`);
         for (const m of listaMaqE) {

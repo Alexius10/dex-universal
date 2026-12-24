@@ -3,6 +3,7 @@
 // enseña un segundo Pokémon tuyo «fantasma». Con este arreglo, en ese caso el combate es individual.
 // En CreateNPCTrainerParty, «gBattleTypeFlags |= gTrainers[n].doubleBattle» se cambia por una llamada a una rutina que
 // solo pone la marca de doble si hay al menos 2 Pokémon en el equipo que no sean huevos y tengan PS. Fuente: asm/dobles3.s
+import { buscarTodas } from './buscar.js';
 const PTR = 0x08000000;
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const u32 = (d, o) => (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0;
@@ -20,12 +21,7 @@ const ORIGINAL_E = hex('104a0f49089b059c1819c0004018017e1068084310600a48089a059b
 // v1.37: Rubí/Zafiro: como Rojo Fuego, pero gBattleTypeFlags es de 16 bits (ldrb r0,[r0,#0x18]; ldrh r1,[r2]; orrs; strh)
 const ORIGINAL_RS = hex('104a0e49089c059be018c0004018007e1188084310800948089c059aa118c900091820310878');
 const RUTINA_RS = RUTINA.replace('07490868012210430860', '07490888012210430880');
-const nuevoE = imm => [0x08, 0x98, 0x05, 0x9b, 0xc0, 0x18, 0xc0, 0x00, imm, 0x49, 0x40, 0x18, 0x02, 0x4b, 0x00, 0xf0, 0x01, 0xf8, 0x07, 0xe0, 0x18, 0x47, 0xc0, 0x46];
-function buscar(d, p, desde, hasta) {
-  const r = [];
-  for (let i = desde; i < hasta - p.length; i++) { let ok = true; for (let k = 0; k < p.length; k++) if (p[k] !== null && d[i + k] !== p[k]) { ok = false; break; } if (ok) r.push(i); }
-  return r;
-}
+const buscar = (d, p, desde, hasta) => buscarTodas(d, p, desde, hasta - 1);
 /** GetMonData y gPlayerParty: del comando checkpartymove original o de la rutina de «MO sin enseñarlas» */
 function partyYDatos(d) {
   for (let i = 0x100000; i < Math.min(d.length, 0x400000); i += 4) {

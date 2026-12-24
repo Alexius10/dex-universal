@@ -22,7 +22,6 @@ export function datosRepelente(p, original) {
 
 // Centro Pokémon portátil (v0.67): el objeto clave «Botiquín» (hueco sin usar 0x19); desde v0.82 va en la mochila al
 // empezar (antes sustituía al Antídoto del suelo de la Ruta 30, que vuelve si estaba así). Se renombra en la lista de objetos.
-export const esRuta30 = o => /^Ruta 30\b/.test(o.lugar ?? '') && !o.oculto;
 export function datosBotiquin(p, original) {
   const OBJ = p.indices_juego?.objetos ?? {};
   const bot = OBJ[0x19], ant = OBJ[0x09];

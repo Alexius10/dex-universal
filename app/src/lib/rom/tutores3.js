@@ -4,7 +4,6 @@
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const u32 = (d, o) => (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0;
 // v1.32: Esmeralda: 30 tutores (los 15 de Rojo Fuego + 15 de Johto) y compatibilidad u32 por especie.
-export const N_TUTORES3 = 15;
 const FORMA = {
   frlg: { n: 15, ancho: 2, original: [5, 14, 25, 34, 38, 68, 69, 102, 118, 135, 138, 86, 153, 157, 164] },
   e: { n: 30, ancho: 4, original: [5, 14, 25, 34, 38, 68, 69, 102, 118, 135, 138, 86, 153, 157, 164, 223, 205, 244, 173, 196, 203, 189, 8, 207, 214, 129, 111, 9, 7, 210] },

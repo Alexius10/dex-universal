@@ -1,5 +1,5 @@
 <script>
-  import { especiesJuego, movimientosJuego } from '../lib/ui.js';
+  import { especiesJuego } from '../lib/ui.js';
   // Editor de los Pokémon salvajes de una zona (Crear hack)
   import ElegirPokemon from './ElegirPokemon.svelte';
   import Paso from './Paso.svelte';

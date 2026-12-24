@@ -327,9 +327,6 @@ input[type=file]{font:15px var(--texto);max-width:100%}
 .lista .ranura{width:36px;height:36px;flex:none;display:grid;place-items:center}
 
 /* ---------- Crear hack: juegos compatibles */
-.compat{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0;padding:0;list-style:none}
-.compat li{font-size:13px;font-weight:600;color:var(--sub);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
-.compat-tit{margin:22px 0 0}
 
 /* ---------- Toques de juego (v0.27)
    El color del juego activo (--juego) marca la cabecera y la ficha de entrenador; las cajas de aviso

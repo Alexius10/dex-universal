@@ -1,6 +1,6 @@
 <script>
   import { esGen2 } from '../lib/rom/familia2.js';
-  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
+  import { confirmar } from '../lib/dialogo.svelte.js';
   // Objetos del suelo (visibles y ocultos) y tiendas de un hack de Cristal, Rojo Fuego o Esmeralda, con las ayudas de Nuzlocke y el aleatorio
   import { azarSuelo } from '../lib/objetosAzar.js';
   import { MAX_TIENDA } from '../lib/rom/objetos2.js';

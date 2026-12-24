@@ -1,5 +1,5 @@
 <script>
-  import { confirmar, avisar } from '../lib/dialogo.svelte.js';
+  import { confirmar } from '../lib/dialogo.svelte.js';
   import { datosRepelente, esRuta29, datosBotiquin } from '../lib/mejoras.js';
   // Herramienta Mejoras del juego (Cristal): límite de nivel y Caramelo Raro infinito (v0.51), Repelente infinito (v0.52).
   import Icono from './Icono.svelte';
@@ -109,7 +109,6 @@
     if (v === '' || !Number.isFinite(Number(v))) { input.value = r.final.tope; return; }
     poner({ topes: todos(), final: limpiar(v) });
   }
-  const COND = { 0: 'al jugar ese combate', 1: 'medallas de Johto', 2: 'medallas de Kanto' };
 </script>
 
 <p class="sub">Cambios en cómo funciona el juego. Cada uno se activa por separado.</p>
@@ -150,7 +149,7 @@
     <span><b>Celebi (GS Ball)</b><small>{enBase.gsball ? 'La ROM base ya lo lleva.' : 'La GS Ball, que en este cartucho solo daba un evento ya imposible, está en la mochila desde el principio. Cuando Kurt te haga las Poké Balls, enséñasela: se la queda un día y, al devolvértela, puedes ir con ella al santuario del Encinar a por Celebi (nivel 30).'}</small></span></label>
   {/if}
 </div>
-{#if cfg.caramelo && !cfg.limite}<p class="aviso-c"><Icono n="aviso" tam={16} grosor={2.2} />Sin el límite, el Caramelo Raro infinito permite subir a nivel 100 desde el principio.</p>{/if}
+{#if cfg.caramelo && !cfg.limite}<p class="aviso-c"><Icono n="aviso" tam={16} />Sin el límite, el Caramelo Raro infinito permite subir a nivel 100 desde el principio.</p>{/if}
 
 {#if cfg.limite}
   <h3>Topes del límite de nivel</h3>
@@ -174,7 +173,7 @@
       </li>
     {/each}
     <li class="final">
-      <span class="n"><Icono n="hecho" tam={14} grosor={2.6} /></span>
+      <span class="n"><Icono n="hecho" tam={14} /></span>
       <div class="t"><b>Después de todo</b><small>Hasta el combate final ({r.final.quien || 'Rojo'})</small></div>
       {#if personal}
         <label class="v"><input type="number" min="1" max="100" inputmode="numeric" value={r.final.tope} aria-label="Tope final" onchange={e => tFinal(e.currentTarget.value, e.currentTarget)} /></label>

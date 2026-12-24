@@ -9,11 +9,11 @@
 </script>
 
 <span class="paso">
-  <button type="button" onclick={() => poner(Number(valor) - 1)} disabled={Number(valor) <= min} aria-label="Bajar {etiqueta}"><Icono n="menos" tam={16} grosor={2.4} /></button>
+  <button type="button" onclick={() => poner(Number(valor) - 1)} disabled={Number(valor) <= min} aria-label="Bajar {etiqueta}"><Icono n="menos" tam={16} /></button>
   <input type="number" {min} {max} value={valor} aria-label={etiqueta} inputmode="numeric"
     oninput={e => { valor = e.currentTarget.value === '' ? '' : Number(e.currentTarget.value); cambio?.(valor); }}
     onblur={e => { if (e.currentTarget.value !== '') poner(e.currentTarget.value); }} />
-  <button type="button" onclick={() => poner(Number(valor) + 1)} disabled={Number(valor) >= max} aria-label="Subir {etiqueta}"><Icono n="mas" tam={16} grosor={2.4} /></button>
+  <button type="button" onclick={() => poner(Number(valor) + 1)} disabled={Number(valor) >= max} aria-label="Subir {etiqueta}"><Icono n="mas" tam={16} /></button>
 </span>
 
 <style>

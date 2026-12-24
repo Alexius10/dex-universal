@@ -9,6 +9,7 @@
 //    El resto funciona como el original: pasan los salvajes de nivel igual o mayor que el primer Pokémon no debilitado.
 // Las rutinas van al espacio libre de sus bancos (reservar). wRepelEffect se guarda con la partida.
 
+import { buscarTodas as todos } from './buscar.js';
 import { ram2 } from './familia2.js';
 
 const BANCO = 0x4000;
@@ -16,14 +17,6 @@ const REPEL = 0x14, ATTR_LEN = 7;
 const ATTR_CLAVE = [0x00, 0x00, 0x00, 0x00, 0x80, 0x02, 0x40]; // precio 0, sin efecto, CANT_TOSS, bolsillo KEY_ITEM, menú CURRENT / batalla NOUSE
 const _ = null;
 
-function todos(d, patron, desde = 0, hasta = d.length) {
-  const r = [];
-  fuera: for (let i = desde; i <= hasta - patron.length; i++) {
-    for (let j = 0; j < patron.length; j++) if (patron[j] != null && d[i + j] !== patron[j]) continue fuera;
-    r.push(i);
-  }
-  return r;
-}
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const dir = o => (o % BANCO) + (o < BANCO ? 0 : 0x4000);
 const rom = (banco, a) => banco * BANCO + a - (banco ? 0x4000 : 0);

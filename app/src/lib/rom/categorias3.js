@@ -7,6 +7,7 @@
 //   repetida del mismo valor más adelante.
 // - Cmd_datahpupdate (Contraataque y Manto Espejo): el tipo se lee del byte 10 en vez del 2, también con Poder Oculto.
 // La IA no se toca. Fuente: asm/categorias3.s
+import { buscarTodas } from './buscar.js';
 const PTR = 0x08000000;
 const u16 = (d, o) => d[o] | (d[o + 1] << 8);
 const u32 = (d, o) => (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0;
@@ -17,11 +18,7 @@ export const ESPECIAL = 10;
 // v1.33: Esmeralda: el tipo está en sl (r10), no en sb: al volver se hace «mov rX, sl». Misma rutina con esos dos cambios.
 const RUTINA_E = RUTINA.replace('48466047', '50466047').replace('49466047', '51466047');
 
-function buscar(d, p, desde, hasta) {
-  const r = [];
-  for (let i = desde; i < hasta - p.length; i++) { let ok = true; for (let k = 0; k < p.length; k++) if (p[k] != null && d[i + k] !== p[k]) { ok = false; break; } if (ok) r.push(i); }
-  return r;
-}
+const buscar = (d, p, desde, hasta) => buscarTodas(d, p, desde, hasta - 1);
 const destinoB = (d, o) => { const x = u16(d, o); if ((x & 0xf800) !== 0xe000) return null; let off = (x & 0x7ff) << 1; if (off & 0x800) off -= 0x1000; return o + 4 + off; };
 
 // Ventanas: [mov rX,sb; cmp rX,#n; b<cond> +0; b destino]

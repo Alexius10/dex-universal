@@ -4,20 +4,13 @@
 // pasa a «call stub / scf / ret». El stub lee wCurInput: con B pulsado usa la velocidad de la bici (STEP_BIKE), si no la
 // normal, y salta a .DoStep. No afecta a la bici, al surf ni al hielo. El stub va al espacio libre del mismo banco.
 
+import { buscarTodas as todos } from './buscar.js';
 import { ram2 } from './familia2.js';
 
 const BANCO = 0x4000;
 const STEP_WALK = 1, STEP_BIKE = 2, STEP_ICE = 4, B_BOTON = 0x02;
 const _ = null;
 
-function todos(d, patron, desde = 0, hasta = d.length) {
-  const r = [];
-  fuera: for (let i = desde; i <= hasta - patron.length; i++) {
-    for (let j = 0; j < patron.length; j++) if (patron[j] != null && d[i + j] !== patron[j]) continue fuera;
-    r.push(i);
-  }
-  return r;
-}
 const dir = o => (o % BANCO) + 0x4000;
 
 /** .fast / .walk / .ice de DoPlayerMovement. { andar, doStep, parcheado } o null */

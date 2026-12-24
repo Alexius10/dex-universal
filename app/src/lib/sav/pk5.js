@@ -200,7 +200,6 @@ export function generarPID({ tid, sid, variocolor, umbral, genero, bitHab }) {
   }
   throw new Error('No se pudo generar un PID válido.');
 }
-export const esVariocolor = (pid, tid, sid) => ((tid ^ sid ^ (pid >>> 16) ^ (pid & 0xffff)) >>> 0) < 8;
 
 /** Escribe PID, especie, forma y banderas de género en un PK5 descifrado (copia). */
 export function aplicarIdentidad(plano, { pid, especie, forma = 0, genero }) {

@@ -65,6 +65,7 @@ export function localizar2(d) {
   // Cabeceras de mapa: 26 punteros crecientes a grupos de cabeceras de 9 bytes
   let mapas = null;
   for (let t = 0; t + 52 < d.length && !mapas; t++) {
+    if (d[t + 1] >> 6 !== 1 || d[t + 3] >> 6 !== 1 || d[t + 5] >> 6 !== 1) continue; // v1.51: descarte rápido: los punteros van de 0x4000 a 0x7FFF
     const w = [...Array(26)].map((_, i) => u16(d, t + 2 * i));
     if (!w.every(x => x >= 0x4000 && x < 0x8000)) continue;
     let ok = true;
@@ -101,6 +102,7 @@ export function localizar2(d) {
   // Oro y Plata: 6 conjuntos (ninguno, bosque, cañón, rocas, sin uso, ciudad); Golpe Roca es el 4.º. El 1.º, el
   // 5.º y el 6.º apuntan a la misma lista y el código del juego los descarta: en esos mapas no sale nada de los árboles.
   if (esOroPlata(d)) for (let t = 0; t + 12 < d.length && !arboles; t++) {
+    if (d[t + 1] >> 6 !== 1 || d[t + 3] >> 6 !== 1 || d[t + 5] >> 6 !== 1) continue;
     const w = [...Array(6)].map((_, i) => u16(d, t + 2 * i));
     if (!w.every(x => x >= 0x4000 && x < 0x8000) || w[0] !== w[4] || w[0] !== w[5] || !(w[0] < w[1] && w[1] < w[2] && w[2] < w[3])) continue;
     const B = Math.floor(t / BANCO) * BANCO;
@@ -108,6 +110,7 @@ export function localizar2(d) {
     if (w.every(x => (listaArbol(B + x - 0x4000)?.entradas.length ?? 0) >= 2)) arboles = { t, B, w, roca: 3, sinUso: [0, 4, 5] };
   }
   else for (let t = 0; t + 16 < d.length && !arboles; t++) {
+    if (d[t + 1] >> 6 !== 1 || d[t + 3] >> 6 !== 1 || d[t + 5] >> 6 !== 1) continue;
     const w = [...Array(8)].map((_, i) => u16(d, t + 2 * i));
     if (!w.every(x => x >= 0x4000 && x < 0x8000) || !w.every((x, i) => !i || x >= w[i - 1]) || w[0] === w[7]) continue;
     const B = Math.floor(t / BANCO) * BANCO;
