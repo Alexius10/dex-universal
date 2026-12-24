@@ -10,7 +10,8 @@ import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 
 import { escribirRegalos3 } from './regalos3.js';
 import { escribirRegalos4 } from './regalos4.js'; // v1.53
 import { escribirTutores4, escribirMT4 } from './tutores4.js'; // v1.55
-import { escribirObjetos4 } from './objetos4.js'; // v1.54
+import { escribirObjetos4, tablaObjetos4 } from './objetos4.js'; // v1.54
+import { escribirParches4 } from './parches4.js'; // v1.59
 import { codigoNDS } from './codigo-nds.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
@@ -537,6 +538,17 @@ export function escribirGen5(buffer, base, editado) {
       if (r.guiones) A.guardar(RS, scr);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Objetos y tiendas: ${err.message}.`); }
+  }
+
+  // ---- Mejoras del juego de Platino (v1.59)
+  if (base.manifiesto.juego_base === 'pt' && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
+    try {
+      const RO = 'itemtool/itemdata/pl_item_data.narc', txt = A.lista(F.rutaTextos), datos = A.lista(RO), C = A.codigo();
+      const r = escribirParches4({ C, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; } }, datosObjeto: ix => { const t = tablaObjetos4(C.arm9()); if (t < 0) throw new Error('no se reconoce la tabla de objetos'); return datos[u16(C.arm9(), t + ix * 8)]; } }, editado.reglas?.parches_gba, base.reglas?.parches_gba);
+      if (r.tocaTextos) A.guardar(F.rutaTextos, txt);
+      if (r.objetos) A.guardar(RO, datos);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
   }
 
   if (nombresEsp4.length || nombresMov4.length) { // v1.58: al final, para que los demás cambios encuentren los nombres de la ROM

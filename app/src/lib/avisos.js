@@ -74,7 +74,7 @@ export function avisosHack(p, base) {
   // v1.29: lo mismo en Rojo Fuego / Verde Hoja (parches_gba): Repelente a la venta y Botiquín con Nuzlocke
   const pg = p.reglas?.parches_gba;
   if (pg?.repelente) {
-    const rep = p.indices_juego?.objetos?.[0x56];
+    const rep = p.indices_juego?.objetos?.[p.manifiesto?.juego_base === 'pt' ? 79 : 0x56];
     const nombre = p.objetos?.find(o => o.id === rep)?.nombre ?? 'Repelente';
     const tiendas = (p.tiendas ?? []).filter(t => t.objetos.includes(rep)).map(t => t.nombre);
     if (rep && tiendas.length) out.push({ texto: `Repelente infinito: ${nombre} sigue a la venta (${lista(tiendas, 3)}); al ser objeto clave no conviene venderlo (comprar varios no tiene sentido).`, seccion: 'objetos' });

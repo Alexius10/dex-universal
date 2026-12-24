@@ -20,6 +20,7 @@
   import Guia from './Guia.svelte';
   import Obtenibles from './Obtenibles.svelte';
   import { avisosHack } from '../lib/avisos.js';
+  import { verificarRom } from '../lib/verificarRom.js'; // v1.59
   import { resumenHack, esLimpia } from '../lib/resumenHack.js';
   import { pantalla } from '../lib/pantalla.svelte.js';
   import { propios, guardarPropio, borrarPropio, propioDe } from '../lib/perfilesPropios.svelte.js';
@@ -157,7 +158,7 @@
   // El resultado (enlaces de descarga) se libera al generar otro o al cambiar de hack
   function soltarResultado() {
     if (resultado) { URL.revokeObjectURL(resultado.rom); URL.revokeObjectURL(resultado.parche); }
-    resultado = null;
+    resultado = null; verificacion = null;
   }
   let hackDelResultado = null;
   $effect(() => { const firma = hack ? JSON.stringify(hack.hijo) : ''; if (resultado && firma !== hackDelResultado) soltarResultado(); });
@@ -188,14 +189,27 @@
       const falta = 1300 - (performance.now() - t0);
       if (falta > 0 && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) await new Promise(r => setTimeout(r, falta));
       const limpio = hack.hijo.manifiesto.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'hack';
+      const blob = new Blob([r.rom], { type: 'application/octet-stream' });
       resultado = {
         cambios: r.cambios, noAplicados: r.noAplicados,
-        rom: URL.createObjectURL(new Blob([r.rom], { type: 'application/octet-stream' })), parche: URL.createObjectURL(new Blob([parche])),
+        rom: URL.createObjectURL(blob), parche: URL.createObjectURL(new Blob([parche])),
         nombreRom: `${limpio}.${ext}`, nombreParche: `${limpio}.bps`, tamParche: parche.length,
       };
       hackDelResultado = JSON.stringify(hack.hijo);
+      comprobarResultado(blob, base, $state.snapshot(ix.p), resultado);
     } catch (e) { error = e.message; }
     paso = '';
+  }
+  const num = n => n.toLocaleString('es-ES');
+  // v1.59: la ROM recién hecha se vuelve a leer desde cero y se compara con el hack
+  let verificacion = $state.raw(null);
+  async function comprobarResultado(blob, base, pedido, para) {
+    verificacion = { estado: 'mirando' };
+    await new Promise(r => setTimeout(r, 60)); // que se vean ya los botones de descarga
+    let v;
+    try { v = { estado: 'hecho', ...verificarRom(base, pedido, (await leerRomGen5(lectorDeArchivo(blob), mapaBase, await cargarNombres(), cargarOficial, {})).paquete) }; }
+    catch (e) { v = { estado: 'error', texto: e.message }; }
+    if (resultado === para) verificacion = v;
   }
   // ---- Entrenadores: tipo de combate
   const GBA = ['frlg', 'e', 'rs'];
@@ -426,7 +440,7 @@
     ...((sinCombate && espacioEnt) || ['frlg', 'e', 'rs', 'pt'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto y sin intercambios' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Cómo evoluciona cada uno; quita las de intercambio' },
-    ...(['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = nMejoras3(ix.reglas.parches_gba); return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: nMejoras3(ix.reglas.parches_gba) }] : []), // v1.33: Esmeralda; topes/final no cuentan
+    ...(['frlg', 'e', 'rs', 'pt'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = nMejoras3(ix.reglas.parches_gba); return n ? `${n} activada${n === 1 ? '' : 's'}` : hack.base.manifiesto.juego_base === 'pt' ? 'Texto rápido, MT reutilizables, Repelente infinito…' : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: nMejoras3(ix.reglas.parches_gba) }] : []), // v1.33: Esmeralda; topes/final no cuentan
     ...(es2 && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo, pc.gsball, pc.recordador].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
     ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'sustituir', t: 'Sustituir', d: 'Cambia un Pokémon o un movimiento por otro en todo el juego' }] : []),
   ] : []);
@@ -869,7 +883,19 @@
         </ol>
         {#if resultado}
           <div class="resultado">
-            <h3>Listo: {resultado.cambios.length} {resultado.cambios.length === 1 ? 'elemento cambiado' : 'elementos cambiados'}</h3>
+            <h3>Tu ROM está lista</h3>
+            {#if verificacion}
+              <div class="verif" role="status">
+                {#if verificacion.estado === 'mirando'}<p>Abriendo la ROM nueva para comprobar que los cambios están dentro…</p>
+                {:else if verificacion.estado === 'error'}<p class="error">La ROM nueva no se ha podido volver a leer ({verificacion.texto}). No juegues con ella y cuéntamelo.</p>
+                {:else if verificacion.mal.length || verificacion.extra.length}
+                  <p><b>Comprobado: están {num(verificacion.bien)} de {num(verificacion.total)} cambios.</b> He vuelto a abrir la ROM nueva y hay cosas que no son como las pediste.</p>
+                  {#if verificacion.mal.length}<details open><summary>No han quedado como pediste ({num(verificacion.mal.length)})</summary><ul>{#each verificacion.mal.slice(0, 60) as t, k (k)}<li>{t}</li>{/each}</ul></details>{/if}
+                  {#if verificacion.extra.length}<details><summary>Han cambiado sin pedirlo ({num(verificacion.extra.length)})</summary><ul>{#each verificacion.extra.slice(0, 60) as t, k (k)}<li>{t}</li>{/each}</ul></details>{/if}
+                {:else if verificacion.total}<p><b>Comprobado: {verificacion.total === 1 ? 'el cambio está' : `los ${num(verificacion.total)} cambios están`} en la ROM.</b> La he vuelto a abrir desde cero, la he comparado con tu hack y coincide todo; lo que no tocaste sigue igual. Falta lo que solo se ve jugando.</p>
+                {:else}<p><b>La ROM nueva se lee bien.</b> No había cambios de datos que comparar.</p>{/if}
+              </div>
+            {/if}
             {#if resultado.noAplicados.length}<div class="aviso-bloque"><b>No se ha podido escribir (revísalo antes de jugar):</b><ul>{#each resultado.noAplicados as c}<li>{c}</li>{/each}</ul></div>{/if}
             <div class="acciones">
               <a class="boton prim con-ico" href={resultado.rom} download={resultado.nombreRom}><Icono n="descargar" tam={18} />Descargar ROM (.{resultado.nombreRom.split(".").pop()})</a>
@@ -1074,6 +1100,9 @@
   .prim-mini { background: var(--red) !important; border-color: var(--red) !important; color: var(--sobre-acento) !important; }
   .guardar { font-size: 14px; color: var(--sub); margin-top: 6px; }
   .resultado h3 { margin: 0 0 10px; }
+  .verif { margin: 0 0 12px; padding: 10px 12px; background: var(--hundido); border: 1px solid var(--line); }
+  .verif p { margin: 0; }
+  .verif details { margin-top: 6px; }
   .aviso-bloque { margin-top: 10px; padding: 10px; border-radius: 10px; background: color-mix(in srgb, #e0a100 14%, transparent); }
   .aviso-bloque ul, details ul { margin: 6px 0 0; padding-left: 20px; }
   .lista .sub { margin-left: auto; }

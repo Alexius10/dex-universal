@@ -1,6 +1,6 @@
 <script>
   // v1.14: mejoras del juego de Rojo Fuego / Verde Hoja (regla parches_gba); v1.33: también Esmeralda.
-  import { datosRepelente3 } from '../lib/mejoras.js';
+  import { datosRepelente3, MEJORAS_PT } from '../lib/mejoras.js';
   import { confirmar } from '../lib/dialogo.svelte.js';
   import { calcularHitos } from '../lib/nivelmax.js';
   let { ix, ed, hack } = $props();
@@ -13,6 +13,8 @@
     for (const k of Object.keys(nuevo)) if (!nuevo[k]) delete nuevo[k];
     try { await ed.reglaYDatos('parches_gba', Object.keys(nuevo).length ? nuevo : null, datos, restaurar); msg = 'Guardado.'; return true; } catch (e) { error = e.message; return false; }
   }
+  const esPt = $derived(hack.base.manifiesto.juego_base === 'pt'); // v1.59: Platino, de momento con parte de las mejoras
+  const tiene = k => !esPt || MEJORAS_PT.includes(k);
   // v1.23: límite de nivel (mismos dos modos que en Cristal: automático o personalizado)
   const esRS = $derived(hack.base.manifiesto.juego_base === 'rs'); // v1.37: Rubí/Zafiro
   const esE = $derived(hack.base.manifiesto.juego_base === 'e' || esRS); // en casi todo, Rubí/Zafiro va como Esmeralda
@@ -67,15 +69,15 @@
 <p class="nota">Cambios en el propio juego. Se notan al empezar una partida nueva con la ROM generada.</p>
 {#if error}<p class="error">{error}</p>{/if}
 {#if msg}<p class="ok">{msg}</p>{/if}
-<label class="op"><input type="checkbox" checked={!!cfg.limite} disabled={!!enBase.limite} onchange={e => poner({ limite: e.currentTarget.checked, ...(e.currentTarget.checked ? {} : { topes: undefined, final: undefined }) })} />
+{#if !esPt}<label class="op"><input type="checkbox" checked={!!cfg.limite} disabled={!!enBase.limite} onchange={e => poner({ limite: e.currentTarget.checked, ...(e.currentTarget.checked ? {} : { topes: undefined, final: undefined }) })} />
   <span><b>Límite de nivel</b><small>{enBase.limite ? 'La ROM base ya lo lleva: solo se pueden cambiar los topes.' : `Tus Pokémon no pueden pasar del nivel del próximo combate importante (${esRS ? `rival, líder, Blasco, Equipo ${/^AXP/.test(hack.base.manifiesto.codigo_juego ?? '') ? 'Aqua' : 'Magma'} o Alto Mando` : esE ? 'rival, líder, Blasco, Team Aqua, Team Magma o Alto Mando' : 'rival, líder, Giovanni o Alto Mando'}) hasta que lo ganes. Los topes se ven y se cambian abajo.`}</small></span></label>
 <label class="op"><input type="checkbox" checked={!!cfg.tickets} disabled={!!enBase.tickets} onchange={e => poner({ tickets: e.currentTarget.checked })} />
-  <span><b>{esRS ? 'Ticket Eón' : 'Tickets de evento'}</b><small>{enBase.tickets ? 'La ROM base ya los lleva.' : esRS ? 'El Ticket Eón, que solo se daba en eventos ya imposibles, está en la mochila desde el principio. Enséñaselo al marinero del puerto de Ciudad Calagua para viajar a la Isla del Sur (Latias en Rubí, Latios en Zafiro). Como en el juego original, el barco solo zarpa después de ganar la Liga.' : esE ? 'El Ticket Eón, el Misti-ticket, el Ori-ticket y el Mapa Viejo, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Calagua para viajar a Isla del Sur (Latios o Latias), Roca Ombligo (Lugia y Ho-Oh), Isla Origen (Deoxys) e Isla Suprema (Mew). Como en el juego original, el barco solo zarpa después de ganar la Liga.' : 'El Misti-ticket y el Ori-ticket, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Carmín para viajar a Roca Ombligo (Lugia y Ho-Oh) e Isla Origen (Deoxys).'}</small></span></label>
+  <span><b>{esRS ? 'Ticket Eón' : 'Tickets de evento'}</b><small>{enBase.tickets ? 'La ROM base ya los lleva.' : esRS ? 'El Ticket Eón, que solo se daba en eventos ya imposibles, está en la mochila desde el principio. Enséñaselo al marinero del puerto de Ciudad Calagua para viajar a la Isla del Sur (Latias en Rubí, Latios en Zafiro). Como en el juego original, el barco solo zarpa después de ganar la Liga.' : esE ? 'El Ticket Eón, el Misti-ticket, el Ori-ticket y el Mapa Viejo, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Calagua para viajar a Isla del Sur (Latios o Latias), Roca Ombligo (Lugia y Ho-Oh), Isla Origen (Deoxys) e Isla Suprema (Mew). Como en el juego original, el barco solo zarpa después de ganar la Liga.' : 'El Misti-ticket y el Ori-ticket, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Carmín para viajar a Roca Ombligo (Lugia y Ho-Oh) e Isla Origen (Deoxys).'}</small></span></label>{/if}
 <label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />
   <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : 'Un Repelente que no se gasta, en objetos clave desde el principio: úsalo para encenderlo y otra vez para apagarlo. Los Repelentes del suelo pasan a Superrepelente y deja de venderse.'}</small></span></label>
 {#each [
   ['botiquin', 'Botiquín', 'Un objeto clave nuevo, en la mochila desde el principio, que cura a todo el equipo cuando quieras, como un Centro Pokémon portátil.'],
-  ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: sin el límite de nivel puedes subir el equipo hasta el 100.'],
+  ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: ' + (esPt ? 'puedes' : 'sin el límite de nivel puedes') + ' subir el equipo hasta el 100.'],
   ['recordador', 'Recordador de movimientos', 'Objeto clave nuevo que viene en la mochila: al usarlo eliges un Pokémon y le haces recordar un movimiento que haya olvidado, como con el tutor de movimientos del juego, en cualquier sitio y con el coste que elijas (gratis, dinero o un objeto).'],
   ['dobles', 'Combates dobles solo con 2 Pokémon', 'Si un entrenador de combate doble te reta cuando solo tienes un Pokémon que pueda luchar, el combate pasa a ser individual. Sin esto, el juego saca un segundo Pokémon tuyo «fantasma». Útil si usas «Hacer dobles».'],
   ['mo', 'MO sin enseñarlas', (esE ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Buceo' : 'Corte, Surf, Fuerza, Golpe Roca y Cascada') + ' se pueden usar con solo tener la MO en la mochila (y la medalla que pide el juego); las hace el primer Pokémon del equipo. Vuelo y Destello se usan desde el menú del equipo, así que siguen necesitando un Pokémon que los sepa.'],
@@ -84,7 +86,7 @@
   ['mt', 'MT reutilizables', 'Las MT no se gastan al enseñarlas, como en los juegos recientes. Ej.: con una MT Terremoto puedes enseñárselo a todo el equipo.'],
   ['obediencia', 'Obediencia total', 'Los Pokémon intercambiados te obedecen aunque no tengas las medallas. Útil si cambias los regalos o los intercambios por Pokémon de nivel alto.'],
   ...(esE && !esRS ? [['tutores', 'Tutores reutilizables', 'Los 10 tutores que en Esmeralda enseñan una sola vez (Contoneo, Desenrollar, Corte Furia, Mimético, Metrónomo, Sonámbulo, Sustituto, Puño Dinámico, Doble Filo y Explosión) enseñan siempre que quieras, sin el aviso de «solo una vez». En una partida guardada con alguno ya usado, ese tutor vuelve a enseñar.']] : []),
-] as [k, t, d] (k)}
+].filter(([k]) => tiene(k)) as [k, t, d] (k)}
   <label class="op"><input type="checkbox" checked={!!cfg[k]} disabled={!!enBase[k]} onchange={e => poner({ [k]: e.currentTarget.checked ? (k === 'recordador' ? { tipo: 'gratis' } : true) : false })} />
     <span><b>{t}</b><small>{enBase[k] ? `La ROM base ya lo lleva.${k === 'recordador' ? ' Puedes cambiar lo que cuesta.' : ''}` : d}</small></span></label>
   {#if k === 'recordador' && cfg.recordador}
@@ -130,7 +132,7 @@
   </ol>
   <p class="nota">Antes del primer combate, el tope es el del primero.</p>
 {/if}
-<details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto.{esE && !esRS ? '' : ' No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.'}</p></details>
+{#if !esPt}<details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto.{esE && !esRS ? '' : ' No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.'}</p></details>{/if}
 
 <style>
   .rec-coste { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: -4px 0 8px 34px; font-size: 0.92em; }

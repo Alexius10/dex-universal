@@ -38,9 +38,11 @@ export function datosBotiquin(p, original) {
 
 // v1.17: Repelente infinito en Rojo Fuego / Verde Hoja: los Repelentes (0x56) del suelo pasan a Superrepelente (0x53) y
 // se quita de las tiendas (como objeto clave, comprarlo o recogerlo otra vez no tiene sentido).
+/** v1.59: mejoras que tiene Platino por ahora (en 3.ª generación, todas) */
+export const MEJORAS_PT = ['caramelo', 'repelente', 'mt', 'texto', 'obediencia'];
 export function datosRepelente3(p) {
   const OBJ = p.indices_juego?.objetos ?? {};
-  const rep = OBJ[0x56], sup = OBJ[0x53];
+  const pt = p.manifiesto?.juego_base === 'pt', rep = OBJ[pt ? 79 : 0x56], sup = OBJ[pt ? 76 : 0x53]; // v1.59: Platino
   if (!rep || !sup) return null;
   const obj = (p.objetos_mapa ?? []).filter(o => o.objeto === rep).map(o => ({ ...structuredClone(o), objeto: sup }));
   const tie = (p.tiendas ?? []).filter(t => t.objetos.includes(rep)).map(t => ({ ...structuredClone(t), objetos: t.objetos.filter(x => x !== rep) }));

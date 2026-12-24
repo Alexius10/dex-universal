@@ -12,6 +12,7 @@ import { localizarTutores3, leerTutores3 } from './tutores3.js';
 import { leerFrente3 } from './frente3.js';
 import { leerTorre3 } from './torre3.js';
 import { leerParches3 } from './parches3.js';
+import { leerParches4, OV_COMBATE, OV_MOCHILA } from './parches4.js'; // v1.59
 import { leerCategorias3 } from './categorias3.js';
 import { leerEncuentros4, RUTA_TRATOS4 } from './encuentros4.js';
 import { leerEncuentros3, leerCasino3, leerIntercambios3, etiquetar as etiquetarEnc3 } from './encuentros3.js';
@@ -865,6 +866,10 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // v1.14: mejoras del juego de un hack hecho por Fragua (Rojo Fuego / Verde Hoja)
   let parches3 = null;
   if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) { try { parches3 = leerParches3(gba.datos, gba.o.objetos); } catch { parches3 = null; } } // v1.33: Esmeralda
+  if (fam === 'pt') try { // v1.59: Platino
+    const lista = await rom.overlays(), ov = async id => { const o = lista.find(x => x.id === id); return { d: await rom.overlay(o), ram: o.ram }; };
+    parches3 = leerParches4({ a9: await rom.arm9(), ov16: await ov(OV_COMBATE), ov84: await ov(OV_MOCHILA) });
+  } catch { parches3 = null; }
   // v1.29: coste del Recordador: el índice del objeto pasa a su id
   if (parches3?.recordador?.tipo === 'objeto') { const k = parches3.recordador.objetoIdx, id = idObjArr[k]?.id ?? mapa.objetos?.[k]; parches3.recordador = id ? { tipo: 'objeto', objeto: id } : { tipo: 'gratis' }; }
   // v1.24: división física/especial puesta por Fragua: la categoría sale del byte 10 de cada movimiento

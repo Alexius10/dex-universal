@@ -8,7 +8,7 @@ import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspeci
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarHabilidades } from './aleatorio.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
 import { aplicarDificultad, PERFILES, hashTexto } from './dificultad.js';
-import { datosRepelente, datosBotiquin, datosRepelente3 } from './mejoras.js';
+import { datosRepelente, datosBotiquin, datosRepelente3, MEJORAS_PT } from './mejoras.js';
 import { sinIntercambio } from './evoluciones.js';
 
 /**
@@ -93,7 +93,8 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   if (reglaJefes !== undefined) reglas.jefes_cristal = reglaJefes;
   const mj = o.mejoras ?? {};
   // v1.25: Rojo Fuego / Verde Hoja: las mejoras van en reglas.parches_gba
-  if (['frlg', 'e', 'rs'].includes(base.manifiesto?.juego_base)) { // v1.33: también Esmeralda; v1.37: Rubí/Zafiro
+  const jb = base.manifiesto?.juego_base;
+  if (['frlg', 'e', 'rs', 'pt'].includes(jb)) { // v1.33: también Esmeralda; v1.37: Rubí/Zafiro; v1.59: Platino
     const pgAntes = p0.reglas?.parches_gba, pgBase = base.reglas?.parches_gba;
     if (!mj.repelente && pgAntes?.repelente && !pgBase?.repelente) {
       const dr = datosRepelente3(structuredClone(base));
@@ -102,7 +103,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
         for (const s of ['objetos_mapa', 'tiendas']) { const i = ids(s); p[s] = (p[s] ?? structuredClone(p0[s] ?? [])).map(x => (i.has(x.id) ? structuredClone(original(s, x.id)) : x)); toca.add(s); }
       }
     }
-    const CLAVES = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles'];
+    const CLAVES = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles'].filter(k => jb !== 'pt' || MEJORAS_PT.includes(k));
     if (CLAVES.some(k => mj[k])) {
       const pg = {};
       for (const k of CLAVES) if (mj[k] && k !== 'repelente') pg[k] = true;

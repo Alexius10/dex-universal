@@ -50,7 +50,7 @@ export async function abrirNDS(leer) {
   async function overlays() {
     const tabla = await leer(u32(cab, 0x50), u32(cab, 0x54));
     const out = [];
-    for (let i = 0; i + 32 <= tabla.length; i += 32) out.push({ id: u32(tabla, i), fid: u32(tabla, i + 0x18), comprimido: !!((u32(tabla, i + 0x1c) >>> 24) & 1) });
+    for (let i = 0; i + 32 <= tabla.length; i += 32) out.push({ id: u32(tabla, i), ram: u32(tabla, i + 4), fid: u32(tabla, i + 0x18), comprimido: !!((u32(tabla, i + 0x1c) >>> 24) & 1) });
     return out;
   }
   async function overlay(ov) {

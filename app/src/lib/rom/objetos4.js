@@ -143,13 +143,18 @@ export function escribirObjetos4({ C, scr, ev, nEnc, nLug }, base, editado, { ix
 /** Precio y bolsillo de cada objeto (pl_item_data.narc, con una tabla objeto → registro en el arm9). Map índice → { precio, bolsillo } */
 const BOLS4 = ['objetos', 'objetos', 'balls', 'mt', 'bayas', 'cartas', 'objetos', 'clave'];
 export function atributosObjetos4(a9, datos) {
+  const i = tablaObjetos4(a9); if (i < 0) return null;
+  const m = new Map();
+  for (let k = 1; k < 468; k++) { const d = datos[u16(a9, i + k * 8)]; if (d && u16(a9, i + k * 8)) m.set(k, { precio: u16(d, 0), bolsillo: BOLS4[(u16(d, 8) >> 7) & 15] ?? null }); }
+  return m;
+}
+/** Tabla del arm9 objeto → registro de datos (8 bytes por objeto) o -1 */
+export function tablaObjetos4(a9) {
   for (let i = 0; i + 468 * 8 <= a9.length; i += 2) {
     if (u16(a9, i + 8) !== 1 || u16(a9, i + 14) !== 1) continue;
     let ok = true; for (let k = 2; k < 8 && ok; k++) ok = u16(a9, i + k * 8) === k && u16(a9, i + k * 8 + 6) === k; // las siete primeras Poké Balls
     if (!ok) continue;
-    const m = new Map();
-    for (let k = 1; k < 468; k++) { const d = datos[u16(a9, i + k * 8)]; if (d && u16(a9, i + k * 8)) m.set(k, { precio: u16(d, 0), bolsillo: BOLS4[(u16(d, 8) >> 7) & 15] ?? null }); }
-    return m;
+    return i;
   }
-  return null;
+  return -1;
 }

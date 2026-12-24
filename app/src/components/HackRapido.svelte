@@ -6,12 +6,13 @@
   import { cargarFuentes } from '../lib/actualizar.js';
   import { calcularHackRapido, recetaDeRapido } from '../lib/hackRapido.js';
   import { PERFILES } from '../lib/dificultad.js';
+  import { MEJORAS_PT } from '../lib/mejoras.js'; // v1.59
   import { propios, propioDe, describir, guardarPropio } from '../lib/perfilesPropios.svelte.js';
   import { crearCodigo, leerCodigo, claveJuego } from '../lib/codigoRapido.js';
   let { ix, ed, hack, importados, irA } = $props();
 
-  const es2 = esGen2(hack.base.manifiesto.juego_base), esFRLG = ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base), esE = ['e', 'rs'].includes(hack.base.manifiesto.juego_base), esRS = hack.base.manifiesto.juego_base === 'rs'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
-  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles'].map(k => [k, ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
+  const es2 = esGen2(hack.base.manifiesto.juego_base), esFRLG = ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base), esE = ['e', 'rs'].includes(hack.base.manifiesto.juego_base), esRS = hack.base.manifiesto.juego_base === 'rs', esPt = hack.base.manifiesto.juego_base === 'pt'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
+  let o = $state({ regMov: true, regEsp: true, salv: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles'].map(k => [k, esPt ? MEJORAS_PT.includes(k) : ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
   let propioCodigo = $state(null), textoCodigo = $state(''), errCodigo = $state(''), codigo = $state(hack.hijo.fragua?.codigoRapido ?? ''), copiado = $state(false);
@@ -21,7 +22,7 @@
     try {
       const r = leerCodigo(textoCodigo);
       if (r.juego !== claveJuego(hack.base.manifiesto)) throw new Error(r.juego === 'vh' || claveJuego(hack.base.manifiesto) === 'vh' ? 'Este código es de otro juego (Rojo Fuego y Verde Hoja tienen códigos distintos porque sus Pokémon salvajes no son los mismos).' : 'Este código es de otro juego.');
-      const mejoras = es2 || esFRLG ? { ...o.mejoras, ...r.o.mejoras } : { ...o.mejoras };
+      const mejoras = es2 || esFRLG || esPt ? { ...o.mejoras, ...r.o.mejoras } : { ...o.mejoras };
       Object.assign(o, r.o, { mejoras });
       if (r.propio) { propioCodigo = r.propio; o.perfil = 'propio:codigo'; }
       textoCodigo = '';
@@ -142,6 +143,15 @@
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.texto} /><span>Texto rápido por defecto<small class="exp">Las partidas nuevas empiezan con el texto en Rápido.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.obediencia} /><span>Obediencia total<small class="exp">Los Pokémon intercambiados te obedecen aunque te falten medallas.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.dobles} /><span>Combates dobles solo con 2 Pokémon<small class="exp">Con un solo Pokémon que pueda luchar, el combate doble pasa a individual.</small></span></label>
+  </fieldset>
+{:else if esPt}
+  <fieldset class="hr-paso">
+    <legend>5. Mejoras del juego</legend>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.caramelo} /><span>Caramelo Raro infinito<small class="exp">Uno en la mochila desde el principio que no se gasta.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.repelente} /><span>Repelente infinito<small class="exp">Objeto clave que se activa y se quita a voluntad.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mt} /><span>MT reutilizables<small class="exp">Enseñar una MT no la gasta.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.texto} /><span>Texto rápido por defecto<small class="exp">Las partidas nuevas empiezan con el texto en Rápido.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.obediencia} /><span>Obediencia total<small class="exp">Los Pokémon intercambiados te obedecen aunque te falten medallas.</small></span></label>
   </fieldset>
 {/if}
 
