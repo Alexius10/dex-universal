@@ -11,7 +11,7 @@ import { escribirRegalos3 } from './regalos3.js';
 import { escribirRegalos4 } from './regalos4.js'; // v1.53
 import { escribirTutores4, escribirMT4 } from './tutores4.js'; // v1.55
 import { escribirObjetos4 } from './objetos4.js'; // v1.54
-import { escribirParches4, escribirNivel4, sinBucleTrofeo, GUION_PROPIO } from './parches4.js'; // v1.59
+import { escribirParches4, escribirNivel4, taparExperiencia4, sinBucleTrofeo, GUION_PROPIO } from './parches4.js'; // v1.59
 import { codigoNDS } from './codigo-nds.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
@@ -20,7 +20,7 @@ import { escribirTorre3 } from './torre3.js';
 import { escribirParches3 } from './parches3.js';
 import { localizarMochila3, escribirMochila3 } from './mochila3.js';
 import { localizarDobles3, escribirDobles3 } from './dobles3.js';
-import { escribirNivel3, leerNivel3 } from './nivel3.js';
+import { escribirNivel3, leerNivel3, escribirGuarderia3 } from './nivel3.js';
 import { escribirCategorias3, leerCategorias3 } from './categorias3.js';
 import { calcularHitos, hitosParaRom } from '../nivelmax.js';
 import { escribirNombres4 } from './nombres4.js';
@@ -466,6 +466,7 @@ export function escribirGen5(buffer, base, editado) {
       const hitos = hitosParaRom(r.hitos, r.final.tope);
       const antes = base.reglas?.parches_gba?.limite ? JSON.stringify(leerNivel3(A.datos)) : null;
       escribirNivel3(A.datos, A.poner, A.reservar, hitos, r.final.tope, jg3 === 'e' ? 0x867 : jg3 === 'rs' ? 0x807 : 0x820);
+      if (escribirGuarderia3(A.datos, A.poner, A.reservar, G3.o.stats) && antes) cambios.push('Límite de nivel: la Guardería ya no lo pasa'); // v1.63
       const ahora = JSON.stringify({ caps: hitos.map(h => h.tope), final: r.final.tope });
       if (antes !== ahora) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);
     } catch (err) { noAplicados.push(`Límite de nivel: ${err.message}.`); }
@@ -573,6 +574,7 @@ export function escribirGen5(buffer, base, editado) {
     try {
       const r = calcularHitos(editado, editado.reglas?.parches_gba ?? {}, 'pt');
       if (escribirNivel4(A.codigo(), hitosParaRom(r.hitos, r.final.tope), r.final.tope)) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);
+      if (taparExperiencia4(A.codigo()) && base.reglas?.parches_gba?.limite) cambios.push('Límite de nivel: un combate o la Guardería ya no lo pasan'); // v1.63
     } catch (err) { noAplicados.push(`Límite de nivel: ${err.message}.`); }
   }
 

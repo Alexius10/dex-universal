@@ -61,6 +61,9 @@ const P = {
   vivos: ['f8b5 071c .... .... 0025 061c 2c1c 002e 0bdd 381c 211c .... .... .... .... 0028 00d0 6d1c 641c b442 f3db 281c f8bd', 0], // cuántos Pokémon del equipo pueden luchar
   evento: ['.... .... 0749 6118 0904 090c .... .... 051c 201c .... .... 8542 01d1 0120 38bd 0020 38bd 4340 0000', 0], // SystemVars_CheckDistributionEvent
   nvObjeto: ['0028 0cd0 301c a121 0022 .... .... 6428 05d2 201c', 10], nvGuarderia: ['281c 211c .... .... 201c a121 0022 .... .... 6428 13d0 201c 0821 0022', 14], nvCombate: ['0028 06d0 301c a121 0022 .... .... 6428 00d1 .... 6068', 10],
+  // v1.63: sitios que suman la experiencia de golpe (combate, recoger de la Guardería, cuentas de la señora) y experiencia de un nivel
+  expCombate: ['5148 0a50 301c 0821 13aa .... ....', 10], expGuarderia: ['02aa 0818 0290 201c 0821 .... .... 201c', 10], expCaja: ['201c 0821 0022 .... .... 0090 4019 0090 201c 0821 00aa .... ....', 22],
+  expNivel: ['38b5 051c 0521 0022 .... .... 041c 281c a121 0022 .... .... 011c 201c .... .... 38bd', 28],
   vencido: ['10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd', 0], // Script_IsTrainerDefeated y, 28 bytes después, Script_SetTrainerDefeated
   volver: ['f8b5 82b0 0d1c 041c e868 .... .... 061c e868 .... .... 071c e868 .... .... 0090 e868', 0], // FieldBattleDTO_UpdateFieldSystem
   partida: ['08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 262c', 0],
@@ -151,10 +154,31 @@ const montar = (s, refs) => d => {
   }
   return b;
 };
+// El tope vigente: la misma rutina del límite, sin comparar con el nivel
+const COD_TOPE = () => COD.nivel.replace('{valor} 041c', 'c046 c046 c046').replace('8442 00d3 6424 201c', 'c046 c046 c046 c046');
+/** v1.63: la experiencia que se suma de golpe no pasa de la del nivel tope. Con la rutina del límite ya puesta. true si cambia algo */
+export function taparExperiencia4(C) {
+  const a = C.arm9(), B = C.base9, cam = C.overlay(OV_CAMPO), com = C.overlay(OV_COMBATE);
+  const T = { com: [com, OV_COMBATE, sitio(com.d, 'expCombate')], gua: [cam, OV_CAMPO, sitio(cam.d, 'expGuarderia')], caja: [cam, OV_CAMPO, sitio(cam.d, 'expCaja')] };
+  if (Object.values(T).some(([, , o]) => o < 0)) throw new Error('no se reconoce el reparto de experiencia');
+  const des = Object.fromEntries(Object.entries(T).map(([k, [ov, , o]]) => [k, destino(ov.d, o, ov.ram)]));
+  if (Object.values(des).every(propio)) return false;
+  if (Object.values(des).some(propio) || des.com !== des.gua) throw new Error('no se reconoce el reparto de experiencia');
+  const o3 = sitio(com.d, 'nvCombate'), f = o3 < 0 ? 0 : destino(com.d, o3, com.ram), p = propio(f) ? aOffset9(a, f) : null, nv = sitio(a, 'expNivel');
+  if (p == null || nv < 0) throw new Error('falta el límite de nivel');
+  const refs = {}; let o = p; // las direcciones que usa la rutina del límite, tal como quedaron en la ROM
+  for (const t of COD.nivel.trim().split(/\s+/)) { if (t[0] === '{') refs[t.slice(1, -1)] = destino(a, o, f - p); else if (t[0] === '<') refs[t.slice(1, -1)] = u32(a, o); o += '{<'.includes(t[0]) ? 4 : 2; }
+  const base = destino(a, nv, B), leeCaja = destino(cam.d, T.caja[2] - 16, cam.ram);
+  const tope = C.reservar(montar(COD_TOPE(), refs));
+  const tMon = C.reservar(montar(COD.tapa, { tope, leer: refs.valor, base, poner: des.com })), tCaja = C.reservar(montar(COD.tapa, { tope, leer: leeCaja, base, poner: des.caja }));
+  for (const [k, x] of [['com', tMon], ['gua', tMon], ['caja', tCaja]]) { const [ov, id, q] = T[k]; C.poner(id, ov.ram + q, blThumb(ov.ram + q, x)); }
+  return true;
+}
 const COD = {
   mo: 'f8b5 1ca1 0022 5300 cb5a 8342 04d0 0132 082a f8db ff20 f8bd 144d ad18 {partida} 061c {mochila} 1249 4018 6422 0188 a942 03d0 0430 013a f9d1 ece7 301c {equipo} 051c {cuantos} 071c 0024 bc42 e2da 281c 211c {pokemon} 4c21 0022 {valor} 0028 01d0 0134 f1e7 201c f8bd c046 a401 0000 5c03 0000',
   doble: '70b5 061c 0468 0d9d 012c 09d1 0221 0d42 06d0 7068 {vivos} 0228 01da 0221 8d43 211c 281c 70bd',
   nivel: 'f8b5 84b0 {valor} 041c {partida} 0390 {entrenador} {medallas} 061c 1a4d 6f78 002f 28d0 013f f800 0230 2818 0090 0178 0129 03d1 4188 8e42 1ad2 f1e7 4188 0029 04d0 6846 {derrotado} 0028 11d1 0098 8188 0029 04d0 6846 {derrotado} 0028 08d1 0098 c188 0029 dcd0 6846 {derrotado} 0028 d7d0 0098 4078 00e0 2878 8442 00d3 6424 201c 04b0 f8bd c046 <tabla>',
+  tapa: 'f8b5 0446 1646 {tope} 0546 642d 14d2 2046 0521 0022 {leer} 2946 {base} 0746 3068 b842 08d9 2046 0821 0022 {leer} b842 00d2 3846 3060 2046 0821 3246 {poner} f8bd',
   volver: 'f8b5 041c 0d1c {original} 2068 0121 0842 11d0 8421 0842 0ed1 6069 0128 0bd1 e169 0029 02d0 281c {marcar} 616a 0029 02d0 281c {marcar} f8bd',
   equipo: '08b5 281c {mo} 08bd',
   orden: '10b5 281c {mo} 011c ff29 00d1 0621 0298 002f 10bd',

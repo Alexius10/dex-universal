@@ -100,3 +100,38 @@ export function escribirNivel3(d, poner, reservar, hitos, final, medallas = 0x82
   poner(q, [...MARCA, ...cod, ...lits, ...sitios.flatMap(w32), ...tabla]);
   poner(m.gmd, [0x00, 0x4b, 0x18, 0x47, ...w32(r + 1 + PTR)]);
 }
+
+// v1.63: la Guardería. El juego suma de golpe la experiencia de todos los pasos: con el nivel por debajo del tope, podía pasarlo.
+// En los dos sitios que la suman (al recoger el Pokémon y al calcular los niveles que dice y cobra la señora) no pasa de la que
+// corresponde al nivel tope. Fuente: asm/guarderia3.s
+const RUTINA_G = '68460030643002466846f0b4041c161c164b00f02af8051c642d1dd2201c0b210022134b00f021f81c2148431149085c65218900484310494018a90047583068b84209d9201c19210022094b00f00df8b84200d2381c3060201c1921321c074b00f003f8f0bc064b18471847';
+const EXP_CUBO = [0, 1, 8, 27, 64, 125, 216].flatMap(v => [v, 0, 0, 0]);
+/** stats: dirección de los datos de los Pokémon (28 bytes cada uno). true si cambia algo; false si ya estaba */
+export function escribirGuarderia3(d, poner, reservar, stats) {
+  const m = localizarNivel3(d); if (!m?.parcheado) throw new Error('falta el límite de nivel');
+  const busca = off => { // add r2,sp,#off; mov r0,sp; movs r1,#EXP; bl poner; mov r0,sp; bl …
+    const P = [off >> 2, 0xaa, 0x68, 0x46, 0x19, 0x21], r = [];
+    for (let o = 0x8000; o < 0x200000; o += 2) if (P.every((b, k) => d[o + k] === b) && blDest(d, o + 6) != null && d[o + 10] === 0x68 && d[o + 11] === 0x46 && blDest(d, o + 12) != null) r.push(o);
+    return r.length === 1 ? r[0] : -1;
+  };
+  const S = [[0x64, busca(0x64)], [0x50, busca(0x50)]];
+  if (S.some(([, o]) => o < 0)) {
+    let ya = 0;
+    for (let o = 0x8000; o < 0x200000; o += 4) if (u16(d, o) === 0x4b00 && u16(d, o + 2) === 0x4718) { const q = u32(d, o + 4) - 1 - PTR; if (q > 0 && q + 108 < d.length && hex(RUTINA_G).every((b, k) => k === 4 || d[q + k] === b)) ya++; }
+    if (ya === 2) return false;
+    throw new Error('no se reconoce el cálculo de la Guardería');
+  }
+  let exp = -1; for (let o = 0x100000; o + 28 <= d.length && exp < 0; o += 4) if (EXP_CUBO.every((b, k) => d[o + k] === b)) exp = o;
+  const cod = hex(m.tabla === TABLA_RS ? RUTINA_RS : RUTINA), ini = hex('f0b500270025'); let tope = -1;
+  for (let k = 0; k + 6 < cod.length; k += 2) if (ini.every((b, j) => cod[k + j] === b)) tope = m.r + k;
+  let caja = null; for (let o = S[1][1] - 2; o > S[1][1] - 0x20; o -= 2) if (d[o] === 0x19 && d[o + 1] === 0x21 && blDest(d, o + 2) != null) { caja = blDest(d, o + 2); break; }
+  if (exp < 0 || tope < 0 || caja == null || !(stats > 0)) throw new Error('no se reconoce el cálculo de la Guardería');
+  const w32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, v >>> 24];
+  for (const [off, o] of S) {
+    const p = o % 4 ? o + 2 : o, vuelve = o + 10, c = hex(RUTINA_G); c[4] = off;
+    const q = reservar(c.length + 24);
+    poner(q, [...c, ...[tope + 1 + PTR, (off === 0x64 ? m.gmd : caja) + 1 + PTR, stats + 0x13 + PTR, exp + PTR, blDest(d, o + 6) + 1 + PTR, vuelve + 1 + PTR].flatMap(w32)]);
+    poner(p, [0x00, 0x4b, 0x18, 0x47, ...w32(q + 1 + PTR)]);
+  }
+  return true;
+}

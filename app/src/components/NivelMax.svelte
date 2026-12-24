@@ -146,7 +146,7 @@
   {/if}
   {#if !oroPlata}
   <label class="op"><input type="checkbox" checked={!!cfg.gsball} disabled={!!enBase.gsball} onchange={e => poner({ gsball: e.currentTarget.checked })} />
-    <span><b>Celebi (GS Ball)</b><small>{enBase.gsball ? 'La ROM base ya lo lleva.' : 'La GS Ball, que en este cartucho solo daba un evento ya imposible, está en la mochila desde el principio. Cuando Kurt te haga las Poké Balls, enséñasela: se la queda un día y, al devolvértela, puedes ir con ella al santuario del Encinar a por Celebi (nivel 30).'}</small></span></label>
+    <span><b>Celebi (GS Ball)</b><small>{enBase.gsball ? 'La ROM base ya lo lleva.' : 'La GS Ball, que en este cartucho solo daba un evento ya imposible, está en la mochila desde el principio. Cuando César te haga las Poké Balls, enséñasela: se la queda un día y, al devolvértela, puedes ir con ella al santuario del Encinar a por Celebi (nivel 30).'}</small></span></label>
   {/if}
 </div>
 {#if cfg.caramelo && !cfg.limite}<p class="aviso-c"><Icono n="aviso" tam={16} />Sin el límite, el Caramelo Raro infinito permite subir a nivel 100 desde el principio.</p>{/if}

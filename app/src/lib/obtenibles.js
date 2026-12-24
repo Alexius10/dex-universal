@@ -19,7 +19,7 @@ export function obtenibles(p) {
   for (const r of p.encuentros ?? []) {
     const x = res.get(r.especie);
     if (!x) continue;
-    if (r.tipo === 'evento' && r.id === 'cr-evento-celebi' && p.reglas?.parches_cristal?.gsball) x.otro.push(`Combate fijo: Santuario del Encinar con la GS Ball de la mochila (antes, dásela a Kurt) (nivel ${r.nivel})`);
+    if (r.tipo === 'evento' && r.id === 'cr-evento-celebi' && p.reglas?.parches_cristal?.gsball) x.otro.push(`Combate fijo: Santuario del Encinar con la GS Ball de la mochila (antes, dásela a César) (nivel ${r.nivel})`);
     else if (r.tipo === 'evento' && /^g3-fijo-/.test(r.id) && p.reglas?.parches_gba?.tickets) x.otro.push(`Combate fijo: ${r.lugar.replace(/; necesita.*\)/, ', con el ticket de la mochila)')} (nivel ${r.nivel})`); // v1.14
     else if (r.tipo === 'evento' && p.manifiesto?.juego_base === 'pt' && p.reglas?.parches_gba?.tickets && /Carné Socio|Carta Pr Oak|Flauta Azur/.test(r.lugar)) x.otro.push(`Combate fijo: ${r.lugar.replace(/ \(con (el|la) (Carné Socio|Carta Pr Oak|Flauta Azur).*\)/, ' (con $1 $2 de la mochila, después de la Liga)')} (nivel ${r.nivel})`); // v1.61
     else if (r.tipo === 'evento') x.evento.push(r.lugar);
