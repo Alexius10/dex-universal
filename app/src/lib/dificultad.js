@@ -14,6 +14,13 @@ export const LEGENDARIOS = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249,
 // Movimientos que no se eligen para los jefes: se debilitan, dependen de otro estado o fallan solos
 const EVITAR = new Set(['self-destruct', 'explosion', 'dream-eater', 'focus-punch', 'snore', 'sleep-talk', 'last-resort', 'belch', 'synchronoise', 'false-swipe']);
 
+// v1.58: juegos que ya traen cada ataque como físico o especial: no se ajustan los ataques de los entrenadores
+export const DIVISION_DE_SERIE = new Set(['pt', 'hgss', 'bw', 'b2w2']);
+// v1.58: 4.ª generación. Movimientos que debilitan al que los usa, dependen de su objeto o fallan casi siempre en manos de la IA
+const G4 = new Set(['pt', 'hgss']);
+const EVITAR4 = new Set(['memento', 'healing-wish', 'lunar-dance', 'natural-gift', 'fling', 'trump-card', 'me-first', 'copycat', 'captivate', 'grudge', 'imprison', 'recycle', 'teleport', 'splash', 'follow-me', 'helping-hand', 'spit-up', 'swallow', 'camouflage', 'worry-seed', 'gastro-acid', 'future-sight', 'doom-desire']);
+const evita = (id, movs) => EVITAR.has(id) || (movs.g4 && EVITAR4.has(id));
+
 export const CLASES_JEFE = /^(Líder|Alto Mando|Campeón|Campeona|Rival|Entrenador|Entrenadora)\b/;
 // v0.80: en 3.ª gen el lector marca cada entrenador con `jefe` ({ tramo, variado } o null)
 export const esJefe = t => (t.jefe !== undefined ? !!t.jefe : CLASES_JEFE.test(t.nombre));
@@ -55,7 +62,9 @@ function nivelesMinimos(especies) {
 export function movsDe(p) {
   const pm = (p.reglas?.categoria_dano ?? 'por_tipo') !== 'por_tipo';
   const ct = new Map((p.tipos ?? []).map(t => [t.id, t.categoria]));
-  return new Map((p.movimientos ?? []).map(m => [m.id, { ...m, cat: categoriaEfectiva(m, pm, ct) }]));
+  const r = new Map((p.movimientos ?? []).map(m => [m.id, { ...m, cat: categoriaEfectiva(m, pm, ct) }]));
+  r.g4 = G4.has(p.manifiesto?.juego_base);
+  return r;
 }
 // v0.91 (petición del usuario): un Pokémon físico (Ataque > At. Esp. + 15 %) solo lleva ataques físicos, uno especial solo
 // especiales; los mixtos, de los dos. Los de estado, siempre. Si no tiene ninguno de su categoría, se permiten los demás.
@@ -133,16 +142,16 @@ const azarDe = (e, nivel) => azar([...(e?.id ?? '')].reduce((h, c) => (h * 31 + 
 
 export function mejoresMovimientos(e, nivel, movs, propios = [], { rnd = null, enEquipo = null } = {}) {
   // Candidatos: lo que aprende por nivel y los movimientos que ya llevaba (MT de los líderes, por ejemplo)
-  const aprende = [...new Set([...(e?.aprendizaje?.nivel ?? []).filter(([n]) => n <= nivel).map(([, m]) => m), ...propios])].filter(m => movs.has(m) && !EVITAR.has(m));
+  const aprende = [...new Set([...(e?.aprendizaje?.nivel ?? []).filter(([n]) => n <= nivel).map(([, m]) => m), ...propios])].filter(m => movs.has(m) && !evita(m, movs));
   const valor = id => { const m = movs.get(id); return (m.potencia ?? 0) * ((m.precision ?? 100) / 100) * (e.tipos.includes(m.tipo) ? 1.5 : 1); };
   let dano = deSuCategoria(e, aprende.filter(id => (movs.get(id).potencia ?? 0) > 1), movs);
   // si por nivel no tiene ataques de su categoría, se buscan entre sus MT, MO y tutores
   if (dano.length && !dano.some(id => encaja(e, movs.get(id)) && movs.get(id).cat !== 'estado') && movs.get(dano[0])?.cat) {
-    const mt = [...(e?.aprendizaje?.maquinas ?? []), ...(e?.aprendizaje?.tutor ?? [])].filter(id => movs.has(id) && !EVITAR.has(id) && !MO_MAPA.has(id) && (movs.get(id).potencia ?? 0) > 1 && encaja(e, movs.get(id)));
+    const mt = [...(e?.aprendizaje?.maquinas ?? []), ...(e?.aprendizaje?.tutor ?? [])].filter(id => movs.has(id) && !evita(id, movs) && !MO_MAPA.has(id) && (movs.get(id).potencia ?? 0) > 1 && encaja(e, movs.get(id)));
     if (mt.length) dano = mt;
   }
   dano = dano.sort((a, b) => valor(b) - valor(a));
-  const estado = aprende.filter(id => !((movs.get(id).potencia ?? 0) > 1));
+  const estado = aprende.filter(id => !((movs.get(id).potencia ?? 0) > 1) && !(movs.g4 && movs.get(id).categoria !== 'estado')); // v1.58: en 4.ª, sin los de potencia variable (Hierba Lazo, Contraataque)
   const elegidos = [];
   const tipos = new Set();
   for (const id of dano) if (elegidos.length < 3 && !tipos.has(movs.get(id).tipo)) { elegidos.push(id); tipos.add(movs.get(id).tipo); }
@@ -182,7 +191,7 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     return id;
   };
   // Candidatos para el Pokémon extra: especies del juego no legendarias, por tipo
-  let candidatos = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && e.aprendizaje?.nivel?.length && !(e.id === 'unown' && esGen2(p.manifiesto?.juego_base)));
+  let candidatos = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && e.aprendizaje?.nivel?.length && !(e.id === 'unown' && (esGen2(p.manifiesto?.juego_base) || G4.has(p.manifiesto?.juego_base))));
   // v0.80: en 3.ª gen (Rojo Fuego/Esmeralda) solo Pokémon que aparecen en el juego (salvajes o en equipos) y sus
   // evoluciones; si no, los jefes de Kanto acababan con Pokémon de Hoenn que no se pueden conseguir. Cristal no cambia.
   if (base.some(t => t.jefe !== undefined) && (p.zonas ?? []).length) {
@@ -241,7 +250,8 @@ export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true,
     return t;
   });
   // v0.91: los ataques de cada Pokémon, de su categoría (con la división física/especial del hack si la tiene)
-  return out.map(t => iaCuras3(t.con_movimientos && !t.sin_uso ? ajustarCategoria(t, aux) : t, jefes, p.manifiesto?.juego_base));
+  const ajustar = !DIVISION_DE_SERIE.has(p.manifiesto?.juego_base); // v1.58
+  return out.map(t => iaCuras3(ajustar && t.con_movimientos && !t.sin_uso ? ajustarCategoria(t, aux) : t, jefes, p.manifiesto?.juego_base));
 }
 
 // v1.06: en 3.ª gen la IA y los objetos de curación van en cada entrenador (aiFlags y 4 objetos). Solo jefes, salvo el
@@ -282,6 +292,7 @@ const VARIADOS = new Set([9, 42, 51, 55, 63]); // rival, ejecutivos y Rojo: Pok�
 
 export const OBJ_TIPO = { normal: 'silk-scarf', fire: 'charcoal', water: 'mystic-water', electric: 'magnet', grass: 'miracle-seed', ice: 'never-melt-ice', fighting: 'black-belt', poison: 'poison-barb', ground: 'soft-sand', flying: 'sharp-beak', psychic: 'twisted-spoon', bug: 'silver-powder', rock: 'hard-stone', ghost: 'spell-tag', dragon: 'dragon-fang', dark: 'black-glasses', steel: 'metal-coat' };
 const BAYAS = ['sitrus-berry', 'lum-berry'];
+const APOYO4 = ['life-orb', 'focus-sash', 'expert-belt', 'wide-lens', 'muscle-band', 'wise-glasses', 'sitrus-berry', 'lum-berry']; // v1.58
 const APOYO = ['scope-lens', 'bright-powder', 'focus-band', 'kings-rock', 'sitrus-berry', 'lum-berry'];
 // Movimientos de estado útiles, por preferencia: dormir y paralizar primero; luego mejoras según sea físico o especial
 const DORMIR = ['spore', 'sleep-powder', 'hypnosis', 'lovely-kiss', 'sing'];
@@ -289,8 +300,10 @@ const ESTADO_FIS = [...DORMIR, 'glare', 'thunder-wave', 'stun-spore', 'swords-da
 // Las MO de mapa no se ponen a los jefes en «lógicos» (todos acababan con Fuerza o Vuelo); Surf y Cascada sí
 const MO_MAPA = new Set(['cut', 'fly', 'strength', 'flash', 'whirlpool', 'rock-smash']);
 const ESTADO_ESP = [...DORMIR, 'glare', 'thunder-wave', 'stun-spore', 'amnesia', 'growth', 'recover', 'soft-boiled', 'milk-drink', 'moonlight', 'morning-sun', 'synthesis', 'toxic', 'confuse-ray', 'light-screen', 'leech-seed', 'double-team'];
+const ESTADO_FIS4 = ['dark-void', ...ESTADO_FIS, 'yawn', 'dragon-dance', 'bulk-up', 'rock-polish', 'will-o-wisp', 'stealth-rock', 'roost'], ESTADO_ESP4 = ['dark-void', ...ESTADO_ESP, 'yawn', 'nasty-plot', 'calm-mind', 'will-o-wisp', 'roost', 'slack-off', 'heal-order']; // v1.58
 // Ataques con turno de carga o de recarga, o que dependen de repetirse: valen menos al elegir
 const PESO = { 'hyper-beam': 0.6, 'solar-beam': 0.55, 'sky-attack': 0.5, 'skull-bash': 0.5, 'razor-wind': 0.5, dig: 0.85, fly: 0.85, thrash: 0.9, outrage: 0.9, 'petal-dance': 0.9, rollout: 0.4, 'fury-cutter': 0.4, 'ice-ball': 0.4, 'hyper-fang': 1, present: 0, magnitude: 0.7 };
+const PESO4 = { ...PESO, 'giga-impact': 0.6, 'rock-wrecker': 0.6, 'roar-of-time': 0.6, 'shadow-force': 0.6, 'draco-meteor': 0.75, 'leaf-storm': 0.75, overheat: 0.75, superpower: 0.85, 'head-smash': 0.7, 'sucker-punch': 0.8, dive: 0.7, bounce: 0.7 }; // v1.58
 
 export const PERFILES = {
   normal: { nombre: 'Normal', porcentaje: 0, evolucionar: false, jefes: null }, // v0.87: como el original, pero sin repetidos
@@ -308,7 +321,7 @@ const barajar = (a, rnd) => { a = [...a]; for (let i = a.length - 1; i > 0; i--)
 function aprendibles(e, nivel, movs, mt, propios = []) {
   const a = e?.aprendizaje ?? {};
   const l = [...(a.nivel ?? []).filter(([n]) => n <= nivel).map(([, m]) => m), ...(mt ? [...(a.maquinas ?? []), ...(a.tutor ?? [])] : []), ...propios];
-  return [...new Set(l)].filter(m => movs.has(m) && !EVITAR.has(m));
+  return [...new Set(l)].filter(m => movs.has(m) && !evita(m, movs));
 }
 
 /** 4 movimientos para un Pokémon de jefe según el tramo */
@@ -321,11 +334,11 @@ export function movimientosJefe(e, nivel, movs, { modo = 'logicos', mt = true, p
   if (!dano.length) dano = danoTodos;
   const estado = pool.filter(id => pot(id) <= 1 && movs.get(id).categoria !== 'fisico' && movs.get(id).categoria !== 'especial');
   const stab = id => e.tipos.includes(movs.get(id).tipo);
-  const valor = id => pot(id) * ((movs.get(id).precision ?? 100) / 100) * (stab(id) ? 1.5 : 1) * (PESO[id] ?? 1);
+  const valor = id => pot(id) * ((movs.get(id).precision ?? 100) / 100) * (stab(id) ? 1.5 : 1) * ((movs.g4 ? PESO4 : PESO)[id] ?? 1);
   const fisico = (e?.stats?.ataque ?? 0) >= (e?.stats?.at_esp ?? 0); // para elegir el de estado útil
   // Maldición solo para los que no son de tipo Fantasma (en ellos resta PS)
   // (y solo para los lentos: baja la Velocidad)
-  const ESTADO_BUENO = (fisico ? ESTADO_FIS : ESTADO_ESP).filter(id => id !== 'curse' || (!e.tipos.includes('ghost') && (e?.stats?.velocidad ?? 100) < 70));
+  const ESTADO_BUENO = (movs.g4 ? (fisico ? ESTADO_FIS4 : ESTADO_ESP4) : fisico ? ESTADO_FIS : ESTADO_ESP).filter(id => id !== 'curse' || (!e.tipos.includes('ghost') && (e?.stats?.velocidad ?? 100) < 70));
   const elegidos = [], tipos = new Set();
   if (modo === 'aleatorios') {
     const d = barajar(dano, rnd), s = barajar(estado, rnd);
@@ -373,7 +386,7 @@ export function objetosJefe(equipo, esp, movs, modo, ids) {
       const st = (m.movimientos ?? []).map(id => movs.get(id)).filter(x => x && (x.potencia ?? 0) > 1 && e?.tipos.includes(x.tipo)).sort((a, b) => b.potencia - a.potencia)[0];
       const t = st && OBJ_TIPO[st.tipo];
       if (t && hay(t) && !usados.has(t)) o = t;
-      else o = APOYO.find(x => hay(x) && !usados.has(x)) ?? BAYAS.find(hay) ?? null;
+      else o = (movs.g4 ? APOYO4 : APOYO).find(x => hay(x) && !usados.has(x)) ?? BAYAS.find(hay) ?? null;
     }
     if (o) usados.add(o);
     return o;

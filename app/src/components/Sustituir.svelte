@@ -8,6 +8,7 @@
   import { especiesJuego, movimientosJuego, CATEGORIA, categoriaMov } from '../lib/ui.js';
   let { ix, abrirFicha } = $props();
 
+  const esPt = $derived(ix.p.manifiesto?.juego_base === 'pt'); // v1.58
   let pestana = $state('pokemon');
   const especies = $derived(especiesJuego(ix).filter(e => !e.forma_de));
   const movs = $derived(movimientosJuego(ix));
@@ -15,10 +16,11 @@
   // ---- Dónde aparece cada Pokémon
   const usoEsp = $derived.by(() => {
     const u = new Map();
-    const add = (id, k) => { if (!id) return; const x = u.get(id) ?? { ent: 0, zon: 0, reg: 0, evo: 0 }; x[k]++; u.set(id, x); };
+    const add = (id, k) => { if (!id) return; const x = u.get(id) ?? { ent: 0, zon: 0, reg: 0, enc: 0, evo: 0 }; x[k]++; u.set(id, x); };
     for (const t of ix.p.entrenadores ?? []) for (const m of t.equipo ?? []) add(m.especie, 'ent');
     for (const z of ix.p.zonas ?? []) { const vistos = new Set(); for (const m of z.metodos ?? []) for (const r of m.ranuras ?? []) vistos.add(r.especie); vistos.forEach(id => add(id, 'zon')); }
     for (const r of ix.p.regalos ?? []) add(r.especie, 'reg');
+    for (const r of ix.p.encuentros ?? []) { add(r.especie, 'enc'); add(r.pide, 'enc'); } // v1.58
     for (const e of ix.p.especies) for (const v of e.evoluciones ?? []) add(v.a, 'evo');
     return u;
   });
@@ -40,7 +42,7 @@
     return { aprenden, ents, mt: mt?.nombre ?? null };
   });
   const uid = Math.random().toString(36).slice(2);
-  const usoTxt = x => [x.zon && `${x.zon} ${x.zon === 1 ? 'zona' : 'zonas'} de salvajes`, x.ent && `${x.ent} ${x.ent === 1 ? 'equipo' : 'equipos'} de entrenador`, x.reg && 'regalo o inicial', x.evo && 'evolución de otro Pokémon'].filter(Boolean).join(', ');
+  const usoTxt = x => [x.zon && `${x.zon} ${x.zon === 1 ? 'zona' : 'zonas'} de salvajes`, x.ent && `${x.ent} ${x.ent === 1 ? 'equipo' : 'equipos'} de entrenador`, x.reg && 'regalo o inicial', x.enc && 'combate fijo, errante, premio o intercambio', x.evo && 'evolución de otro Pokémon'].filter(Boolean).join(', ');
 </script>
 
 <p class="sub">En este juego no caben Pokémon ni movimientos nuevos: todos sus huecos están ocupados. Lo que sí puedes hacer es convertir uno que ya existe en otro: nombre, tipos, estadísticas, movimientos que aprende y evoluciones.</p>
@@ -61,7 +63,7 @@
         <div class="e-txt">
           <b>{elegida.nombre}</b>
           <span class="tipos">{#each elegida.tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span>
-          <small>{u ? `Aparece en: ${usoTxt(u)}. Esos sitios pasarán a tener el Pokémon nuevo.` : 'No aparece en salvajes, entrenadores ni regalos, ni es evolución de otro: buen candidato.'}</small>
+          <small>{u ? `Aparece en: ${usoTxt(u)}. Esos sitios pasarán a tener el Pokémon nuevo.` : 'No aparece en salvajes, entrenadores regalos ni combates fijos, ni es evolución de otro: buen candidato.'}</small>
         </div>
       </div>
       <div class="acciones"><button class="prim con-ico" onclick={() => abrirFicha('especie', elegida.id)}><Icono n="editar" tam={18} />Editar su ficha</button></div>
@@ -99,9 +101,9 @@
   <div class="nota-caja">
     <b>Qué cambia y qué no</b>
     <ul>
-      <li>Cambia: nombre (como mucho tan largo como el más largo del juego), tipo, potencia, precisión, PP, probabilidad del efecto y, con Físico/Especial activado, su categoría.</li>
+      <li>Cambia: nombre{esPt ? '' : ' (como mucho tan largo como el más largo del juego)'}, tipo, potencia, precisión, {esPt ? 'PP y si es físico, especial o de estado' : 'PP, probabilidad del efecto y, con Físico/Especial activado, su categoría'}.</li>
       <li>No cambia: su efecto (por ejemplo, quemar o subir el Ataque), la animación ni la descripción.</li>
-      <li>Los nombres de movimientos comparten espacio: si alargas uno, puede que haya que acortar otro.</li>
+      {#if esPt}<li>El nombre puede tener hasta 12 letras.</li>{:else}<li>Los nombres de movimientos comparten espacio: si alargas uno, puede que haya que acortar otro.</li>{/if}
     </ul>
   </div>
 {/if}

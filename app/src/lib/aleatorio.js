@@ -242,6 +242,9 @@ export const MO_NECESARIAS = {
   // v1.30: también Rojo Fuego / Verde Hoja y Esmeralda (niveles aproximados de las zonas a las que se llega antes de necesitarla)
   frlg: [['cut', 'Corte', 15], ['surf', 'Surf', 30], ['strength', 'Fuerza', 38]],
   e: [['cut', 'Corte', 15], ['rock-smash', 'Golpe Roca', 20], ['strength', 'Fuerza', 25], ['surf', 'Surf', 30], ['dive', 'Buceo', 38], ['waterfall', 'Cascada', 40]],
+  // v1.58: Platino. Golpe Roca (Senda Desolada), Corte (gimnasio de Ciudad Vetusta), Surf (hacia Ciudad Canal), Treparrocas (Lago Agudeza y Monte
+  // Corona), Fuerza y Cascada (Calle Victoria). Vuelo y Despejar no hacen falta
+  pt: [['rock-smash', 'Golpe Roca', 8], ['cut', 'Corte', 16], ['surf', 'Surf', 30], ['rock-climb', 'Treparrocas', 35], ['strength', 'Fuerza', 40], ['waterfall', 'Cascada', 41]],
 }; // nivel máximo de los salvajes de las zonas a las que se llega antes de necesitarla (aproximado)
 export function asegurarMO(p, zonas, regalos, rnd, necesarias) {
   const ctx = preparar(p);

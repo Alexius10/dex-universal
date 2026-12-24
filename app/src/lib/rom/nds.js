@@ -127,6 +127,14 @@ const CAR4 = (() => {
   return t;
 })();
 
+/** v1.58: nombre → códigos del juego, o null si alguna letra no existe */
+export function codificar4(s) {
+  INV4 ??= new Map([...CAR4].map(([k, c]) => [c, k]).reverse());
+  const r = [...s].map(c => INV4.get(c));
+  return r.includes(undefined) ? null : r;
+}
+let INV4 = null;
+
 /** Texto cifrado de Gen 4 -> lista de cadenas. */
 export function textosGen4(d) {
   const n = u16(d, 0), semilla = u16(d, 2);

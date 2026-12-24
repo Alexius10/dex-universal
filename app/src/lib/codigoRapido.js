@@ -14,7 +14,7 @@ const MEJORAS2 = ['recordador'];
 const EXTRA2 = ['hab', 'habFijas'];
 // v1.25: mejoras solo de Rojo Fuego / Verde Hoja
 const MEJORAS3 = ['tickets', 'dobles'];
-const JUEGOS = { cristal: 'C', oro: 'O', plata: 'P', frlg: 'R', vh: 'V', e: 'E', rubi: 'U', zafiro: 'Z' }; // v1.37: Rubí y Zafiro aparte (salvajes distintos) // v1.30: Esmeralda // v1.04: Rojo Fuego; v1.08: Verde Hoja aparte (salvajes distintos)
+const JUEGOS = { cristal: 'C', oro: 'O', plata: 'P', frlg: 'R', vh: 'V', e: 'E', rubi: 'U', zafiro: 'Z', pt: 'T' }; // v1.37: Rubí y Zafiro aparte (salvajes distintos) // v1.30: Esmeralda // v1.04: Rojo Fuego; v1.08: Verde Hoja aparte (salvajes distintos)
 /** Clave del juego para el código: Verde Hoja (código de juego BPG) se distingue de Rojo Fuego */
 // v1.49: Oro y Plata aparte (salvajes distintos)
 export const claveJuego = m => m?.juego_base === 'oro-plata' ? (/^AAX/i.test(m?.codigo_juego ?? '') ? 'plata' : 'oro') : m?.juego_base === 'rs' ? (/^AXP/i.test(m?.codigo_juego ?? '') || /^rom-axp/i.test(m?.id ?? '') ? 'zafiro' : 'rubi') : (m?.juego_base === 'frlg' && (/^BPG/i.test(m?.codigo_juego ?? '') || /^rom-bpg/i.test(m?.id ?? '') || m?.id === 'rom-2ca11d59') ? 'vh' : m?.juego_base);
@@ -41,7 +41,7 @@ const control = t => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1296, 
 /** o: opciones del Hack rápido; propio: { nombre, cfg } si el perfil es propio */
 export function crearCodigo(juego, o, propio = null) {
   const j = JUEGOS[juego];
-  if (!j) throw new Error('El código del Hack rápido solo existe de momento para Cristal, Rojo Fuego y Verde Hoja.');
+  if (!j) throw new Error('El código del Hack rápido todavía no existe para este juego.');
   let bits = 0;
   CASILLAS.forEach((k, i) => { if (o[k]) bits |= 1 << i; });
   MEJORAS.forEach((k, i) => { if (o.mejoras?.[k]) bits |= 1 << (CASILLAS.length + i); });

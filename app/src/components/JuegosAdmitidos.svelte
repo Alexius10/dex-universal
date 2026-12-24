@@ -2,7 +2,7 @@
   // v1.46: qué se puede cambiar en cada juego (sacado de las secciones que ofrece la app con cada ROM)
   const NIVELES = [
     { t: 'Se puede cambiar casi todo', j: ['Oro', 'Plata', 'Cristal', 'Rubí', 'Zafiro', 'Esmeralda', 'Rojo Fuego', 'Verde Hoja'], x: 'Pokémon, ataques, entrenadores, salvajes, objetos, tiendas, regalos y MT. Además: juego al azar, dificultad, Nuzlocke, límite de nivel y mejoras como el Repelente infinito.' },
-    { t: 'En marcha', j: ['Platino'], x: 'Pokémon, ataques, entrenadores, salvajes, evoluciones sin intercambio, iniciales, regalos, fósiles, objetos, tiendas, MT, tutores, combates fijos, errantes e intercambios. Las mejoras del juego llegarán en las próximas versiones.' },
+    { t: 'En marcha', j: ['Platino'], x: 'Pokémon, ataques, entrenadores, salvajes, evoluciones sin intercambio, iniciales, regalos, fósiles, objetos, tiendas, MT, tutores, combates fijos, errantes, intercambios, aleatorio, dificultad y Hack rápido. Las mejoras del juego llegarán en las próximas versiones.' },
     { t: 'Datos y combates', j: ['HeartGold', 'SoulSilver', 'Negro', 'Blanco', 'Negro 2', 'Blanco 2'], x: 'Pokémon, ataques, entrenadores, salvajes y evoluciones sin intercambio.' },
     { t: 'Solo datos', j: ['Amarillo'], x: 'Pokémon, ataques y evoluciones sin intercambio.' },
   ];

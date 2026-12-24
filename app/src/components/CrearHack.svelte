@@ -148,7 +148,7 @@
       await crearHack(idNuevo, n, idBase);
       nombre = '';
       // v0.72: primeros pasos tras crear un hack de Cristal (Jugar ya / Crear con detalle)
-      bienvenida = ['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(base.manifiesto.juego_base) ? idNuevo : null; // v1.29: también Rojo Fuego / Verde Hoja
+      bienvenida = ['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt'].includes(base.manifiesto.juego_base) ? idNuevo : null; // v1.29: también Rojo Fuego / Verde Hoja
     } catch (e) { error = e.message; }
     paso = '';
   }
@@ -415,20 +415,20 @@
     ...((ix.p.frente ?? []).length ? [hack.base.manifiesto.juego_base === 'rs' ? { k: 'frente', t: 'Torre Batalla', d: 'Los Pokémon de sus rivales', c: nSec('frente') } : { k: 'frente', t: 'Frente Batalla', d: 'Rivales, alquiler y Ases', c: nSec('frente') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
-    ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: ['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' : 'Lo principal en una pantalla: aleatorio y dificultad' }] : []),
+    ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: ['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' : 'Lo principal en una pantalla: aleatorio y dificultad' }] : []),
     ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Equipos de líderes, rival y Alto Mando, en orden' }] : []),
     ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Qué hay en cada sitio: Pokémon, entrenadores, objetos y tiendas' }] : []),
     ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué Pokémon se pueden conseguir y dónde' }] : []),
     { k: 'bloque', t: 'En bloque', d: 'Cambia algo de todos los Pokémon a la vez: captura, huevos, niveles' },
     ...((ix.p.movimientos ?? []).length ? [{ k: 'actualizar', t: 'Regulación actual', d: 'Movimientos y Pokémon con los datos de los juegos nuevos' }] : []),
-    ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'aleatorio', t: 'Aleatorio', d: (ix.p.regalos ?? []).length ? 'Cambia al azar salvajes, entrenadores e iniciales' : 'Cambia al azar salvajes, entrenadores y movimientos' }] : []),
+    ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'aleatorio', t: 'Aleatorio', d: (ix.p.regalos ?? []).length ? 'Cambia al azar salvajes, entrenadores e iniciales' : 'Cambia al azar salvajes, entrenadores y movimientos' }] : []),
     ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'categorias', t: 'Físico/Especial', d: ix.reglas.categoria_dano === 'por_movimiento' ? 'Activado: cada ataque es físico o especial por sí mismo' : 'Que cada ataque sea físico o especial por sí mismo, no por su tipo' }] : []),
-    ...((sinCombate && espacioEnt) || ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),
+    ...((sinCombate && espacioEnt) || ['frlg', 'e', 'rs', 'pt'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto y sin intercambios' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Cómo evoluciona cada uno; quita las de intercambio' },
     ...(['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = nMejoras3(ix.reglas.parches_gba); return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: nMejoras3(ix.reglas.parches_gba) }] : []), // v1.33: Esmeralda; topes/final no cuentan
     ...(es2 && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo, pc.gsball, pc.recordador].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
-    ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'sustituir', t: 'Sustituir', d: 'Cambia un Pokémon o un movimiento por otro en todo el juego' }] : []),
+    ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'sustituir', t: 'Sustituir', d: 'Cambia un Pokémon o un movimiento por otro en todo el juego' }] : []),
   ] : []);
   // v1.47: el inicio del hack en tres pestañas: lo que cambia mucho de una vez, lo que se toca uno a uno y lo que se mira
   const DE_PEST = { sustituir: 'mano', jefes: 'revisar', guia: 'revisar', dex: 'revisar' };
@@ -530,7 +530,7 @@
         <button class="b-op oscura" onclick={() => abrir('rapido')}>
           <span class="b-op-ico"><Icono n="rapido" tam={22} /></span>
           <b>Jugar ya</b>
-          <small>Eliges dificultad y mejoras en una pantalla y generas el parche en un par de minutos.</small>
+          <small>Eliges {herramientas.some(x => x.k === 'nivel' || x.k === 'mejoras3') ? 'dificultad y mejoras' : 'aleatorio y dificultad'} en una pantalla y generas el parche en un par de minutos.</small>
         </button>
         <button class="b-op" onclick={() => (bienvenida = null)}>
           <span class="b-op-ico"><Icono n="editar" tam={22} /></span>
@@ -740,7 +740,7 @@
           </div>
           <p class="nota">Subir niveles: a todos los entrenadores. Ej.: con 20 %, un Pokémon de nivel 10 pasa a nivel 12.</p>
           <h4>Jefes</h4>
-          <p class="nota">{es2 ? 'Líderes, rival, Alto Mando, Lance, Rojo y ejecutivos del Team Rocket.' : 'Líderes, rival, Giovanni y Alto Mando.'}</p>
+          <p class="nota">{es2 ? 'Líderes, rival, Alto Mando, Lance, Rojo y ejecutivos del Team Rocket.' : hack?.base.manifiesto.juego_base === 'pt' ? 'Líderes, rival, Equipo Galaxia, Alto Mando y Cintia, también en las revanchas.' : 'Líderes, rival, Giovanni y Alto Mando.'}</p>
           <div class="dif-fila">
             <label>Qué hacer<select bind:value={difModo} onchange={tocarDif} aria-label="Refuerzo de los jefes">
               <option value="tramos">Por etapas: más fuertes cuanto más avanzas</option>
@@ -758,7 +758,7 @@
               <label class="chk ex"><input type="checkbox" bind:checked={difJ.mt} onchange={tocarDif} /><span>{(ix.p.tutores_gb ?? []).length || !es2 ? 'Incluir MT y tutores' : 'Incluir MT'}<small class="exp">También pueden llevar ataques que solo se aprenden con MT{(ix.p.tutores_gb ?? []).length || !es2 ? ' o con un tutor' : ''}.</small></span></label>
             </div>
             <div class="dif-fila col">
-              {#if es2 || ['frlg', 'e', 'rs'].includes(hack?.base.manifiesto.juego_base)}
+              {#if es2 || ['frlg', 'e', 'rs', 'pt'].includes(hack?.base.manifiesto.juego_base)}
               <label class="chk ex"><input type="checkbox" bind:checked={difJ.ia} onchange={tocarDif} /><span>Jefes que piensan mejor<small class="exp">Eligen ataques eficaces según los tipos y no pierden turnos con ataques de estado cuando les quedan pocos PS.</small></span></label>
               <label class="chk ex"><input type="checkbox" bind:checked={difJ.curas} onchange={tocarDif} /><span>Más curas en combate<small class="exp">Usan más pociones, y mejores cuanto más avanzas: de Superpoción a Restaurar Todo.</small></span></label>
               {/if}

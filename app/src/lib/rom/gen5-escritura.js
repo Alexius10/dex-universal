@@ -21,6 +21,7 @@ import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3 } from './nivel3.js';
 import { escribirCategorias3, leerCategorias3 } from './categorias3.js';
 import { calcularHitos, hitosParaRom } from '../nivelmax.js';
+import { escribirNombres4 } from './nombres4.js';
 import { escribirEncuentros4, especiesErrantes4, distinguirErrantes4, RUTA_TRATOS4 } from './encuentros4.js';
 import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
@@ -50,6 +51,7 @@ export function escribirGen5(buffer, base, editado) {
   // Almacén: listas de registros por clave y forma de devolverlas a la ROM (NARC en DS, tablas en GBA)
   let A;
   const G3 = g3 ? abrirGBA(new Uint8Array(buffer)) : null;
+  const nombresEsp4 = [], nombresMov4 = []; // v1.58
   // v1.11: nombres de especie tal como están en la ROM antes de escribir nada (para encontrar el menú del Casino)
   const nombres3 = G3 && G3.o.nombresEsp >= 0 ? G3.datos.slice(G3.o.nombresEsp, G3.o.nombresEsp + 11 * 450) : null;
   const nombre3De = i => { if (!nombres3) return null; const r = []; for (let k = 0; k < 11 && nombres3[i * 11 + k] !== 0xff; k++) r.push(nombres3[i * 11 + k]); return r.length ? r : null; };
@@ -203,6 +205,7 @@ export function escribirGen5(buffer, base, editado) {
     if (hechos.length) { tocado.add('personal'); cambios.push(`${e.nombre}: ${hechos.join(', ')}`); }
     if (e.nombre !== o.nombre) {
       if (g3 && G3.o.nombresEsp >= 0) { try { nombre3(G3.o.nombresEsp, 11, idx(iEsp, e.id, 'El Pokémon'), e.nombre); cambios.push(`${o.nombre} → ${e.nombre}: nombre`); } catch (err) { noAplicados.push(`${e.nombre}: ${err.message}.`); } }
+      else if (base.manifiesto.juego_base === 'pt') nombresEsp4.push({ n: idx(iEsp, e.id, 'El Pokémon'), antes: o.nombre, nombre: e.nombre }); // v1.58
       else noAplicados.push(`${e.nombre}: el cambio de nombre todavía no se escribe en la ROM.`);
     }
   }
@@ -245,7 +248,9 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
     if (!igual(m.efecto ?? null, o.efecto ?? null) && !(g3 && hechos.includes('probabilidad del efecto') && igual({ ...m.efecto, probabilidad: 0 }, { ...o.efecto, probabilidad: 0 }))) noAplicados.push(`${m.nombre}: el efecto secundario todavía no se escribe en la ROM.`);
     if (g3 && m.nombre !== o.nombre && G3.o.nombresMov >= 0) { try { nombre3(G3.o.nombresMov, 13, idx(iMov, m.id, 'El movimiento'), m.nombre); cambios.push(`${o.nombre} → ${m.nombre}: nombre`); } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); } }
-    if ((!g3 && m.nombre !== o.nombre) || m.descripcion !== o.descripcion) noAplicados.push(`${m.nombre}: ${g3 ? 'la descripción todavía no se escribe' : 'el nombre y la descripción todavía no se escriben'} en la ROM.`);
+    const nom4 = base.manifiesto.juego_base === 'pt'; // v1.58
+    if (nom4 && m.nombre !== o.nombre) nombresMov4.push({ n: idx(iMov, m.id, 'El movimiento'), antes: o.nombre, nombre: m.nombre });
+    if ((!g3 && !nom4 && m.nombre !== o.nombre) || m.descripcion !== o.descripcion) noAplicados.push(`${m.nombre}: ${g3 || nom4 ? 'la descripción todavía no se escribe' : 'el nombre y la descripción todavía no se escriben'} en la ROM.`);
     if (hechos.length) { tocado.add('mov'); cambios.push(`${m.nombre}: ${hechos.join(', ')}`); }
   }
 
@@ -532,6 +537,15 @@ export function escribirGen5(buffer, base, editado) {
       if (r.guiones) A.guardar(RS, scr);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Objetos y tiendas: ${err.message}.`); }
+  }
+
+  if (nombresEsp4.length || nombresMov4.length) { // v1.58: al final, para que los demás cambios encuentren los nombres de la ROM
+    try {
+      const txt = A.lista(F.rutaTextos), letra = A.lista('graphic/pl_font.narc')[1];
+      const r = escribirNombres4({ banco: n => txt[n], poner: (n, b) => { txt[n] = b; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 }, nombresEsp4, nombresMov4);
+      if (r.cambios.length) A.guardar(F.rutaTextos, txt);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Nombres: ${err.message}.`); }
   }
 
   // ---- Otras secciones que aún no se escriben

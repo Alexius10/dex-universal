@@ -16,13 +16,13 @@ import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspeci
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS, azarHabilidades, azarObjetosSalvaje, azarFrente } from './aleatorio.js';
 import { obtenibles, viaPrincipal } from './obtenibles.js';
 import { azarAprendizaje, azarMT, azarTutores } from './aleatorioMovs.js';
-import { aplicarDificultad, ajustarAFisicoEspecial } from './dificultad.js';
+import { aplicarDificultad, ajustarAFisicoEspecial, DIVISION_DE_SERIE } from './dificultad.js';
 import { sinIntercambio } from './evoluciones.js';
 
 /** v1.36: el ajuste de ataques va con la división física/especial salvo que se quite (reglas.ajustar_categoria = false) */
 // v1.53: no en los juegos que ya traen la división de serie (de la 4.ª generación en adelante): cambiaba ataques de los entrenadores sin
 // que nadie lo pidiera
-export const ajusteCategoria = (reglas, base) => reglas?.categoria_dano === 'por_movimiento' && reglas?.ajustar_categoria !== false && !['pt', 'hgss', 'bw', 'b2w2'].includes(base?.manifiesto?.juego_base);
+export const ajusteCategoria = (reglas, base) => reglas?.categoria_dano === 'por_movimiento' && reglas?.ajustar_categoria !== false && !DIVISION_DE_SERIE.has(base?.manifiesto?.juego_base);
 export const recetaVacia = r => !r || !(r.regulacion || r.aleatorio || r.evo || r.dificultad);
 export const necesitaFuentes = r => !!(r?.regulacion && (r.regulacion.movs || r.regulacion.esp));
 

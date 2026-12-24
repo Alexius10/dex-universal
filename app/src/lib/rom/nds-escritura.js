@@ -76,13 +76,30 @@ export function romEditable(buffer) {
   const movidos = [], fatIni = fat.slice(), anotar = (id, en, lon) => { const de = u32(fatIni, id * 8); movidos.push({ en, lon, de, lonDe: u32(fatIni, id * 8 + 4) - de }); };
   const leerId = id => { const [a, b] = rango(id); return rom.slice(a, b); };
   const escribir = (ruta, datos) => escribirId(idDeRuta(ruta), datos);
+  // v1.58: huecos que dejan los archivos al cambiar de sitio (también los de un hack anterior). Sin esto, hacer un hack sobre otro varias
+  // veces llenaba la ROM. id: el archivo que se va a mover, cuyo sitio actual también vale
+  function hueco(id, len) {
+    if (esDSi) return -1;
+    const h = k => u32(rom, k), oc = [[0, 0x4000], [h(0x20), h(0x20) + h(0x2c) + 12], [h(0x30), h(0x30) + h(0x3c)], [h(0x40), h(0x40) + h(0x44)], [h(0x48), h(0x48) + h(0x4c)], [h(0x50), h(0x50) + h(0x54)], [h(0x58), h(0x58) + h(0x5c)]];
+    if (h(0x68)) oc.push([h(0x68), h(0x68) + 0x2400]);
+    for (let i = 0; i < nArch; i++) if (i !== id) { const [a, b] = rango(i); if (b > a) oc.push([a, b]); }
+    oc.sort((x, y) => x[0] - y[0]);
+    let p = 0, mejor = -1, sobra = Infinity;
+    for (const [a, b] of oc) { const q = alinear(p); if (a - q >= Math.max(len, 0x1000) && a - q - len < sobra) { mejor = q; sobra = a - q - len; } p = Math.max(p, b); }
+    return mejor;
+  }
   function escribirId(id, datos) {
     const [a, b] = rango(id);
     let ini = a;
     if (datos.length > b - a) {
-      ini = libre;
-      if (ini + datos.length > rom.length) throw new Error('No queda espacio libre en la ROM para los datos modificados.');
-      libre = alinear(ini + datos.length); anotar(id, ini, datos.length);
+      ini = hueco(id, datos.length);
+      if (ini < 0) {
+        ini = libre;
+        if (ini + datos.length > rom.length) throw new Error('No queda espacio libre en la ROM para los datos modificados.');
+        libre = alinear(ini + datos.length);
+      }
+      for (let i = movidos.length; i--;) if (movidos[i].en < ini + datos.length && ini < movidos[i].en + movidos[i].lon) movidos.splice(i, 1); // lo que había ahí ya no está
+      anotar(id, ini, datos.length);
     }
     marcar(ini, datos.length); marcar(fatOff + id * 8, 8); marcar(0, 0x220);
     if (ini === a && datos.length < b - a) { marcar(a, b - a); rom.fill(0xff, a + datos.length, b); }
