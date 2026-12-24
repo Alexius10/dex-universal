@@ -125,6 +125,36 @@ export const HITOS_RS = z => [
   { id: 'am4', tipo: 0, nombre: 'Alto Mando 4', ents: entG(264) },
   { id: 'campeon', tipo: 0, nombre: 'Campeón', ents: entG(335) },
 ];
+// v1.61: Platino. El rival de la Ruta 201 no cuenta: si se pierde, la historia sigue y el tope se quedaría en el de su equipo.
+export const HITOS_PT = [
+  { id: 'rival-r203', tipo: 0, nombre: 'Rival en la Ruta 203', ents: R3(247) },
+  { id: 'med1', tipo: 1, numero: 1, nombre: '1.ª medalla', ents: entG(246) },
+  { id: 'eolico', tipo: 0, nombre: 'Equipo Galaxia en el Valle Eólico', ents: entG(295) },
+  { id: 'med2', tipo: 1, numero: 2, nombre: '2.ª medalla', ents: entG(315) },
+  { id: 'edificio-vetusta', tipo: 0, nombre: 'Equipo Galaxia en Ciudad Vetusta', ents: entG(406) },
+  { id: 'med3', tipo: 1, numero: 3, nombre: '3.ª medalla', ents: entG(318) },
+  { id: 'rival-r209', tipo: 0, nombre: 'Rival en la Ruta 209', ents: R3(470) },
+  { id: 'med4', tipo: 1, numero: 4, nombre: '4.ª medalla', ents: entG(317) },
+  { id: 'med5', tipo: 1, numero: 5, nombre: '5.ª medalla', ents: entG(316) },
+  { id: 'rival-pradera', tipo: 0, nombre: 'Rival en Ciudad Pradera', ents: R3(473) },
+  { id: 'caelestis', tipo: 0, nombre: 'Helio en Pueblo Caelestis', ents: entG(913) },
+  { id: 'rival-canal', tipo: 0, nombre: 'Rival en Ciudad Canal', ents: R3(476) },
+  { id: 'med6', tipo: 1, numero: 6, nombre: '6.ª medalla', ents: entG(250) },
+  { id: 'lago-valor', tipo: 0, nombre: 'Equipo Galaxia en el Lago Valor', ents: entG(408) },
+  { id: 'lago-veraz', tipo: 0, nombre: 'Equipo Galaxia en el Lago Veraz', ents: entG(405) },
+  { id: 'med7', tipo: 1, numero: 7, nombre: '7.ª medalla', ents: entG(319) },
+  { id: 'helio-rocavelo', tipo: 0, nombre: 'Helio en Ciudad Rocavelo', ents: entG(403) },
+  { id: 'saturno', tipo: 0, nombre: 'Saturno en Ciudad Rocavelo', ents: entG(409) },
+  { id: 'columna-lanza', tipo: 0, nombre: 'Equipo Galaxia en la Columna Lanza', ents: entG(528, 407) },
+  { id: 'distorsion', tipo: 0, nombre: 'Helio en el Mundo Distorsión', ents: entG(404) },
+  { id: 'med8', tipo: 1, numero: 8, nombre: '8.ª medalla', ents: entG(320) },
+  { id: 'rival-liga', tipo: 0, nombre: 'Rival en la Liga Pokémon', ents: R3(479) },
+  { id: 'am1', tipo: 0, nombre: 'Alto Mando 1', ents: entG(261) },
+  { id: 'am2', tipo: 0, nombre: 'Alto Mando 2', ents: entG(262) },
+  { id: 'am3', tipo: 0, nombre: 'Alto Mando 3', ents: entG(263) },
+  { id: 'am4', tipo: 0, nombre: 'Alto Mando 4', ents: entG(264) },
+  { id: 'campeon', tipo: 0, nombre: 'Campeona', ents: entG(267) },
+];
 /** v1.33: hitos para la tabla de la ROM (3.ª gen): cada entrada admite 3 entrenadores. Un hito con más (el rival de
  *  Esmeralda: Aura y Bruno) se parte en dos entradas seguidas: la segunda lleva el tope del hito siguiente, así que ganar
  *  a cualquiera de los dos deja el tope del siguiente hito (la rutina toma el tope de la entrada siguiente a la última ganada). */
@@ -154,7 +184,7 @@ const maxNv = t => Math.max(0, ...(t?.equipo ?? []).map(m => m.nivel ?? 0));
  * cfg = { topes: {id: n}, final: n|null } (reglas.parches_cristal). Devuelve { hitos: [...], final: {auto, tope, quien} }.
  */
 export function calcularHitos(p, cfg = {}, juego = 'cristal') {
-  const LISTA = juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : hitosGen2(p.manifiesto?.juego_base), FIN = ['frlg', 'e', 'rs'].includes(juego) ? [] : FINAL;
+  const LISTA = juego === 'pt' ? HITOS_PT : juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : hitosGen2(p.manifiesto?.juego_base), FIN = ['frlg', 'e', 'rs', 'pt'].includes(juego) ? [] : FINAL;
   const E = new Map((p.entrenadores ?? []).map(t => [t.id, t]));
   const nombreDe = ids => [...new Set(ids.map(id => E.get(id)?.nombre).filter(Boolean))].map(n => n.replace(/ n\.º.*$/, '')).join(' / ');
   // Grupos: el n-ésimo de cada grupo es el n-ésimo combate más flojo

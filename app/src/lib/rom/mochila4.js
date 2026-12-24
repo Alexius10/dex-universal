@@ -36,10 +36,12 @@ function actual(C, aOffset) {
 }
 export const leerMochila4 = (C, aOffset) => actual(C, aOffset).lista;
 
-/** Añade objetos: [[bolsillo, índice, cantidad]]. Los que ya estaban se conservan */
+/** Deja puesta la lista completa: [[bolsillo, índice, cantidad]]. Devuelve false si ya era esa */
 export function darAlEmpezar4(C, aOffset, nuevos) {
-  const { p, original, lista } = actual(C, aOffset), l = lista.slice(), dentro = {}, t = [];
-  for (const x of nuevos) { const y = l.find(z => z[1] === x[1]); if (y) { y[0] = x[0]; y[2] = Math.max(y[2], x[2]); } else l.push(x); }
+  const { p, original, lista } = actual(C, aOffset), l = [], dentro = {}, t = [];
+  for (const x of nuevos) { const y = l.find(z => z[1] === x[1]); if (y) y[2] = Math.max(y[2], x[2]); else l.push(x.slice()); }
+  const clave = z => JSON.stringify(z.map(x => x.slice(1)).sort((a, b) => a[0] - b[0]));
+  if (clave(l) === clave(lista)) return false;
   for (const [b, ix, n] of l) {
     const [ini, caben] = SITIOS[b] ?? [0, 0], k = dentro[b] = (dentro[b] ?? -1) + 1;
     if (k >= caben) throw new Error('no caben más objetos en ese bolsillo');
@@ -47,4 +49,5 @@ export function darAlEmpezar4(C, aOffset, nuevos) {
   }
   const dir = C.reservar(d => { const c = CODIGO.slice(); c.splice(4, 4, ...blThumb(d + 4, original)); return [...c, ...t, 0, 0, 0, 0]; });
   const v = dir + 1; C.poner(null, C.base9 + p, [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24]);
+  return true;
 }

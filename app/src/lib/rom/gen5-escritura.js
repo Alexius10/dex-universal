@@ -10,8 +10,8 @@ import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 
 import { escribirRegalos3 } from './regalos3.js';
 import { escribirRegalos4 } from './regalos4.js'; // v1.53
 import { escribirTutores4, escribirMT4 } from './tutores4.js'; // v1.55
-import { escribirObjetos4, tablaObjetos4 } from './objetos4.js'; // v1.54
-import { escribirParches4 } from './parches4.js'; // v1.59
+import { escribirObjetos4 } from './objetos4.js'; // v1.54
+import { escribirParches4, escribirNivel4, sinBucleTrofeo, GUION_PROPIO } from './parches4.js'; // v1.59
 import { codigoNDS } from './codigo-nds.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
@@ -381,6 +381,9 @@ export function escribirGen5(buffer, base, editado) {
   }
   if (encs) A.guardar(F.encuentros, encs);
   if (sueltos) A.guardar(RUTA_SUELTOS4, sueltos);
+  if (sueltos && new Set(editado.zonas.flatMap(z => z.metodos).find(m => m.clave === 'trofeo')?.ranuras.map(r => r.especie) ?? [1, 2, 3]).size < 3) {
+    try { sinBucleTrofeo(A.codigo()); } catch (err) { noAplicados.push(`Jardín Trofeo: con menos de tres especies distintas el juego se colgaría y no se ha podido evitar (${err.message}).`); }
+  }
 
   // ---- Iniciales y regalos de Rojo Fuego (v0.99)
   if (g3 && !igual(editado.regalos ?? [], base.regalos ?? [])) {
@@ -543,12 +546,23 @@ export function escribirGen5(buffer, base, editado) {
   // ---- Mejoras del juego de Platino (v1.59)
   if (base.manifiesto.juego_base === 'pt' && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
     try {
-      const RO = 'itemtool/itemdata/pl_item_data.narc', txt = A.lista(F.rutaTextos), datos = A.lista(RO), C = A.codigo();
-      const r = escribirParches4({ C, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; } }, datosObjeto: ix => { const t = tablaObjetos4(C.arm9()); if (t < 0) throw new Error('no se reconoce la tabla de objetos'); return datos[u16(C.arm9(), t + ix * 8)]; } }, editado.reglas?.parches_gba, base.reglas?.parches_gba);
+      const RO = 'itemtool/itemdata/pl_item_data.narc', RS = 'fielddata/script/scr_seq.narc', scr = A.lista(RS), txt = A.lista(F.rutaTextos), datos = A.lista(RO), C = A.codigo();
+      const r = escribirParches4({ C, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; } }, datos, guion: { leer: () => scr[GUION_PROPIO], poner: g => { scr[GUION_PROPIO] = g; } }, ixDe: id => iObj.get(id), nombreDe: id => base.objetos.find(o => o.id === id)?.nombre ?? id }, editado.reglas?.parches_gba, base.reglas?.parches_gba);
+      const pg = editado.reglas?.parches_gba ?? {}, pb = base.reglas?.parches_gba ?? {};
+      if (pb.limite && !pg.limite) r.noAplicados.push('Límite de nivel: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
       if (r.tocaTextos) A.guardar(F.rutaTextos, txt);
       if (r.objetos) A.guardar(RO, datos);
+      if (r.tocaGuion) A.guardar(RS, scr);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
+  }
+
+  // el límite de nivel se escribe siempre que esté activo: sus topes dependen de los equipos (v1.61)
+  if (base.manifiesto.juego_base === 'pt' && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) {
+    try {
+      const r = calcularHitos(editado, editado.reglas?.parches_gba ?? {}, 'pt');
+      if (escribirNivel4(A.codigo(), hitosParaRom(r.hitos, r.final.tope), r.final.tope)) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);
+    } catch (err) { noAplicados.push(`Límite de nivel: ${err.message}.`); }
   }
 
   if (nombresEsp4.length || nombresMov4.length) { // v1.58: al final, para que los demás cambios encuentren los nombres de la ROM

@@ -147,11 +147,17 @@
 {:else if esPt}
   <fieldset class="hr-paso">
     <legend>5. Mejoras del juego</legend>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.limite} /><span>Límite de nivel<small class="exp">Tus Pokémon no pasan del nivel del próximo combate importante hasta que lo ganes.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.caramelo} /><span>Caramelo Raro infinito<small class="exp">Uno en la mochila desde el principio que no se gasta.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.repelente} /><span>Repelente infinito<small class="exp">Objeto clave que se activa y se quita a voluntad.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.botiquin} /><span>Botiquín<small class="exp">Un objeto que cura a todo el equipo fuera de combate, sin gastarse.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.recordador} /><span>Recordador de movimientos<small class="exp">Un objeto para recordar movimientos olvidados, gratis y en cualquier sitio.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.tickets} /><span>Objetos de evento<small class="exp">Carné Socio, Carta Pr Oak, Flauta Azur y Ll. Secreta en la mochila (Darkrai, Shaymin, Arceus y las formas de Rotom).</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mo} /><span>MO sin enseñarlas<small class="exp">Corte, Surf, Fuerza, Golpe Roca, Cascada y Treparrocas con solo tener la MO. Vuelo y Despejar, no.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mt} /><span>MT reutilizables<small class="exp">Enseñar una MT no la gasta.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.texto} /><span>Texto rápido por defecto<small class="exp">Las partidas nuevas empiezan con el texto en Rápido.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.obediencia} /><span>Obediencia total<small class="exp">Los Pokémon intercambiados te obedecen aunque te falten medallas.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.dobles} /><span>Combates dobles solo con 2 Pokémon<small class="exp">Con un solo Pokémon que pueda luchar, el combate doble pasa a individual.</small></span></label>
   </fieldset>
 {/if}
 

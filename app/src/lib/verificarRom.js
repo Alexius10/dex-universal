@@ -1,8 +1,9 @@
 // v1.59: comprobación tras generar: la ROM nueva se vuelve a leer desde cero, como si fuera de otro, y se compara con el hack.
 // Dice cuántos cambios están y cuáles no. No dice si el juego los usa bien: eso solo se ve jugando.
+import { calcularHitos } from './nivelmax.js';
 const SEC = [['especies', 'Pokémon'], ['movimientos', 'Movimiento'], ['entrenadores', 'Entrenador'], ['zonas', 'Salvajes'], ['regalos', 'Regalo'], ['encuentros', 'Combate fijo o intercambio'], ['objetos_mapa', 'Objeto del suelo'], ['tiendas', 'Tienda'], ['maquinas', 'MT'], ['tutores', 'Tutor'], ['frente', 'Frente Batalla']];
 const CAMPOS = { stats: 'estadísticas', tipos: 'tipos', habilidades: 'habilidades', habilidad_oculta: 'habilidad', aprendizaje: 'movimientos que aprende', evoluciones: 'evoluciones', nombre: 'nombre', ratio_captura: 'ratio de captura', equipo: 'equipo', objetos: 'objetos', combate: 'tipo de combate', metodos: 'Pokémon', ranuras: 'Pokémon', especie: 'Pokémon', nivel: 'nivel', objeto: 'objeto', movimiento: 'movimiento', potencia: 'potencia', precision: 'precisión', pp: 'PP', tipo: 'tipo', categoria: 'categoría', prioridad: 'prioridad', ia: 'inteligencia' };
-const MEJ = { limite: 'Límite de nivel', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', correr: 'Correr', mt: 'MT reutilizables', texto: 'Texto rápido', obediencia: 'Obediencia total', botiquin: 'Botiquín', mo: 'MO sin enseñarlas', recordador: 'Recordador de movimientos', tickets: 'Tickets de evento', dobles: 'Combates dobles solo con 2 Pokémon', tutores: 'Tutores reutilizables', gsball: 'GS Ball' };
+const MEJ = { limite: 'Límite de nivel', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', correr: 'Correr', mt: 'MT reutilizables', texto: 'Texto rápido', obediencia: 'Obediencia total', botiquin: 'Botiquín', mo: 'MO sin enseñarlas', recordador: 'Recordador de movimientos', tickets: 'Tickets de evento', mochila: 'Objetos en la mochila', dobles: 'Combates dobles solo con 2 Pokémon', tutores: 'Tutores reutilizables', gsball: 'GS Ball' };
 // lo que no es un cambio del juego: datos internos de lectura y textos que Fragua toma del juego oficial
 const FUERA = new Set(['id', 'crudo', 'descripcion', 'descripcion_de', 'descripcion_cambio']);
 const orden = v => (Array.isArray(v) ? v.map(orden) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, orden(v[k])])) : v);
@@ -38,9 +39,12 @@ export function verificarRom(base, hack, leido) {
   }
   for (const r of ['parches_gba', 'parches_cristal']) {
     const h = hack.reglas?.[r] ?? {}, b = base.reglas?.[r] ?? {}, n = leido.reglas?.[r] ?? {};
-    const no = Object.keys(MEJ).filter(k => !!h[k] !== !!b[k]); // las mejoras cuentan como un cambio, igual que en el resto de la app
-    const fallan = no.filter(k => !!n[k] !== !!h[k]).map(k => MEJ[k]);
-    if (no.length) total++;
+    // el coste del Recordador, los objetos de la mochila y los topes cuentan además de si la mejora está puesta
+    const topes = (p, x) => { try { const c = calcularHitos({ ...p, manifiesto: base.manifiesto }, x, r === 'parches_gba' ? base.manifiesto?.juego_base : undefined); return J([c.hitos.map(y => y.tope), c.final.tope]); } catch { return ''; } };
+    const V = (p, x, k) => (!x[k] ? '' : k === 'limite' ? topes(p, x) : k === 'recordador' || k === 'mochila' ? J(x[k]) : '1');
+    const ks = Object.keys(MEJ), no = ks.filter(k => V(hack, h, k) !== V(base, b, k)); // las mejoras cuentan como un cambio, igual que en el resto de la app
+    const fallan = ks.filter(k => V(leido, n, k) !== V(hack, h, k)).map(k => MEJ[k]);
+    if (no.length || fallan.length) total++;
     if (fallan.length) mal.push(`Mejoras del juego: ${fallan.join(', ')}`);
   }
   if ((hack.reglas?.categoria_dano ?? '') !== (base.reglas?.categoria_dano ?? '')) { total++; if ((leido.reglas?.categoria_dano ?? '') !== (hack.reglas?.categoria_dano ?? '')) mal.push('División física/especial'); }

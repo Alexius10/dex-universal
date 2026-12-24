@@ -6,7 +6,7 @@ export function resumenHack(hack, reglas) {
   const pc = reglas.parches_cristal ?? {}, jc = reglas.jefes_cristal ?? {};
   const mejoras = MEJ.filter(([k]) => pc[k]).map(([, t]) => t);
   const pg = reglas.parches_gba ?? {}; // v1.14: Rojo Fuego / Verde Hoja
-  if (pg.tickets) mejoras.push(hack.base.manifiesto.juego_base === 'rs' ? 'Ticket Eón' : 'Tickets de evento');
+  if (pg.tickets) mejoras.push(hack.base.manifiesto.juego_base === 'rs' ? 'Ticket Eón' : hack.base.manifiesto.juego_base === 'pt' ? 'Objetos de evento' : 'Tickets de evento');
   if (pg.repelente) mejoras.push('Repelente infinito');
   if (pg.botiquin) mejoras.push('Botiquín');
   if (pg.caramelo) mejoras.push('Caramelo Raro infinito');
@@ -19,6 +19,7 @@ export function resumenHack(hack, reglas) {
   if (pg.mt) mejoras.push('MT reutilizables');
   if (pg.obediencia) mejoras.push('Obediencia total');
   if (pg.tutores) mejoras.push('Tutores reutilizables');
+  if (pg.mochila?.length) mejoras.push('Objetos en la mochila al empezar'); // v1.61
   const nMejoras = mejoras.length; // las de «Mejoras del juego» (la IA y las curas van en Dificultad)
   if (jc.ia) mejoras.push('IA de los jefes');
   if (jc.curas) mejoras.push('Más curas de los jefes');

@@ -109,6 +109,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
       for (const k of CLAVES) if (mj[k] && k !== 'repelente') pg[k] = true;
       if (mj.recordador) pg.recordador = typeof pgAntes?.recordador === 'object' ? structuredClone(pgAntes.recordador) : { tipo: 'gratis' }; // v1.29: se conserva el coste
       if (mj.limite) pg.topes = {};
+      if (pgAntes?.mochila) pg.mochila = structuredClone(pgAntes.mochila); // v1.61: los objetos elegidos a mano se conservan
       if (mj.repelente) {
         p.objetos_mapa = structuredClone(base.objetos_mapa ?? []); p.tiendas = structuredClone(base.tiendas ?? []);
         const dr = datosRepelente3(p);
@@ -122,8 +123,8 @@ export function calcularHackRapido(p0, base, fuentes, o) {
       // lo que la ROM base ya lleva no se puede quitar: se conserva
       for (const [k, v] of Object.entries(pgBase ?? {})) if (v && pg[k] == null) pg[k] = structuredClone(v);
       reglas.parches_gba = pg;
-      resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr en interiores', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Botiquín', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos', mj.tickets && 'tickets de evento', mj.dobles && 'dobles solo con 2 Pokémon'].filter(Boolean).join(', ')}`);
-    } else if (pgAntes && !pgBase) reglas.parches_gba = null;
+      resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr en interiores', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Botiquín', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos', mj.tickets && (jb === 'pt' ? 'objetos de evento' : 'tickets de evento'), mj.dobles && 'dobles solo con 2 Pokémon'].filter(Boolean).join(', ')}`);
+    } else if (pgAntes && !pgBase) reglas.parches_gba = pgAntes.mochila ? { mochila: structuredClone(pgAntes.mochila) } : null;
     else if (pgBase) reglas.parches_gba = structuredClone(pgBase);
     const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));
     return { porSeccion, reglas, fragua: { dificultad: toca.has('entrenadores') ? memoria ?? {} : undefined, difCfg: pf && (pf.porcentaje || pf.jefes) ? { porcentaje: pf.porcentaje, evolucionar: pf.evolucionar ?? true, modo: pf.modo ?? 'tramos', perfil: o.perfil, nombre: pr?.nombre, semilla: o.semilla, jefes: typeof pf.jefes === 'object' ? pf.jefes : null } : undefined }, resumen };

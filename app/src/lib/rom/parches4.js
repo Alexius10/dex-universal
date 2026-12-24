@@ -7,12 +7,28 @@
 import { u16, u32, codificar4 } from './nds.js';
 import { w16 } from './nds-escritura.js';
 import { blThumb, aOffset9, abrirTextos4, cerrarTextos4 } from './codigo-nds.js';
-import { darAlEmpezar4 } from './mochila4.js';
+import { darAlEmpezar4, leerMochila4 } from './mochila4.js';
+import { tablaObjetos4 } from './objetos4.js';
+import { localizarMT4 } from './tutores4.js';
 
-export const OV_REPEL = 6, OV_COMBATE = 16, OV_MOCHILA = 84;
-const REPELENTE = 0x4f, CARAMELO = 0x32, BANCO_MOCHILA = 7, BANCO_DESC = 391;
+// v1.61:
+// - Botiquín y Recordador: dos objetos clave nuevos (113 y 114, que el juego no usa). Usarlos lanza un guion propio (scr_seq 397, que
+//   el juego tampoco usa, números 9900 y 9901). La tabla de usos de objetos se copia a la ITCM con una entrada más para cada uno.
+// - mo: las dos funciones que buscan quién sabe una MO miran además si la MO está en la mochila; la usa el primero que no sea un huevo.
+// - dobles: sin esto, un entrenador puesto como doble saca un segundo Pokémon tuyo que no existe.
+// - tickets: Carné Socio (Darkrai), Carta Pr Oak (Shaymin), Flauta Azur (Arceus) y Ll. Secreta (formas de Rotom) en la mochila, y la
+//   comprobación «¿se recibió el evento?» responde siempre que sí. Lo demás que pide cada historia (la Liga, la Dex Nacional) no cambia.
+// - limite: quien mira si un Pokémon ha llegado al 100 (experiencia en combate, Caramelo Raro y Guardería) recibe 100 cuando está en el
+//   tope. El tope sale de una tabla: medallas o entrenadores vencidos. Para saber a qué jefes se ha ganado, al acabar cada combate se
+//   apunta el entrenador como vencido (el juego ya lo hace con los normales; con los jefes no, y nadie más mira esas marcas).
+// - mochila: objetos elegidos para empezar la partida.
+export const BOTIQUIN4 = 113, RECORDADOR4 = 114, GUION_PROPIO = 397;
+const ID_GUION = 9900, USOS = 25, MARCA = [0x46, 0x52, 0x41, 0x47, 1];
+const EVENTOS = [454, 452, 455, 467];
+export const OV_REPEL = 6, OV_CAMPO = 5, OV_COMBATE = 16, OV_MOCHILA = 84;
+const REPELENTE = 0x4f, CARAMELO = 0x32, BANCO_MOCHILA = 7, BANCO_DESC = 391, BANCO_COMUN = 213;
 const SUPER_ENCENDIDO = 0xff;
-export const NOMBRES4 = { texto: 'Texto rápido', mt: 'MT reutilizables', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito' };
+export const NOMBRES4 = { texto: 'Texto rápido', mt: 'MT reutilizables', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', botiquin: 'Botiquín', recordador: 'Recordador de movimientos', mo: 'MO sin enseñarlas', dobles: 'Combates dobles solo con 2 Pokémon', tickets: 'Objetos de evento' };
 
 // patrón: pares hex; «..» vale cualquiera
 const patron = s => s.trim().split(/\s+/).flatMap(p => p.match(/../g)).map(x => (x === '..' ? -1 : parseInt(x, 16)));
@@ -36,30 +52,158 @@ const P = {
   obediencia: ['.... .... 0828 .... 0cb0 0020 f8bd 0a98 0a26', 6], // 8 medallas: el salto a «puede desobedecer»
   usar: ['4d2d 03d0 4c2d 01d0 4f2d 05d1 201c 291c .... ....', 16], // la mochila: usar un repelente
   gastar: ['38b5 041c 0d1c .... .... .... .... 0028 09d1 ..48 0021 2152 4520 8000 2058 3e21 .... .... 38bd', 0], // TryUseRepel
+  usos: ['0028 05d1 0c20 0a1c 4243 0848 8058 7047 0128 05d1 0c20 0a1c 4243 0548 8058 7047 0c20 0a1c 4243 0348 8058 7047', 44], // ItemUseFunction_Get: tres punteros a la tabla
+  menu: ['f8b5 051c 2868 161c .... .... 071c 2868 .... .... 041c 381c .... .... 7220 0022 0749 8000', 0], // usar desde el menú lanza un guion
+  campo: ['18b5 81b0 0022 041c 0092 081c 218d 131c .... .... 021c 2068 0249 .... .... 01b0 18bd', 0], // con el botón Y
+  quien: ['0028 1dd1 201c 3621 0022 .... .... 8542 14d0 201c 3721 0022 .... .... 8542 0dd0 201c 3821 0022 .... .... 8542 06d0 201c 3921 0022 .... .... 8542 01d1 301c f8bd 761c be42 d3db .... .... ....', 70], // Party_HasMonWithMove
+  busca: ['.... .... 0006 070e .... .... 1d4e 0180 31d0 0198 c068 .... .... 311c .... .... 4c21 0022 041c .... ....', 8], // orden «¿quién sabe este movimiento?»
+  doble: ['042f cddb 0098 .... .... 0143 0098 0160 0498 .... .... 12b0 f8bd', 6], // fin de Trainer_Encounter: suma el tipo de combate del entrenador
+  vivos: ['f8b5 071c .... .... 0025 061c 2c1c 002e 0bdd 381c 211c .... .... .... .... 0028 00d0 6d1c 641c b442 f3db 281c f8bd', 0], // cuántos Pokémon del equipo pueden luchar
+  evento: ['.... .... 0749 6118 0904 090c .... .... 051c 201c .... .... 8542 01d1 0120 38bd 0020 38bd 4340 0000', 0], // SystemVars_CheckDistributionEvent
+  nvObjeto: ['0028 0cd0 301c a121 0022 .... .... 6428 05d2 201c', 10], nvGuarderia: ['281c 211c .... .... 201c a121 0022 .... .... 6428 13d0 201c 0821 0022', 14], nvCombate: ['0028 06d0 301c a121 0022 .... .... 6428 00d1 .... 6068', 10],
+  vencido: ['10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd', 0], // Script_IsTrainerDefeated y, 28 bytes después, Script_SetTrainerDefeated
+  volver: ['f8b5 82b0 0d1c 041c e868 .... .... 061c e868 .... .... 071c e868 .... .... 0090 e868', 0], // FieldBattleDTO_UpdateFieldSystem
+  partida: ['08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 262c', 0],
+  trofeo: ['a800 2058 8642 f3d0 8742 f1d0 0098 291c', 6], // TrophyGarden_AddNewMon: repite el sorteo si sale uno de los dos anteriores
   pasos: ['10b5 0c1c .... .... .... .... 0178 .... .... .... 0170 0078 0028 07d1 7f21 201c 0901 0022', 12], // un paso con repelente
 };
 const sitio = (d, k) => { const i = unico(d, P[k][0]); return i < 0 ? -1 : i + P[k][1]; };
 
 /** ctx: { a9, ov6, ov16, ov84 }. Devuelve { texto, mt… } con lo que ya lleva la ROM; null si no lleva nada; undefined en lo no reconocido */
-export function leerParches4({ a9, ov16, ov84 }) {
+export function leerParches4({ a9, ov16, ov84, propios }) {
   const r = {}, si = (k, f) => { try { if (f()) r[k] = true; } catch { /* no se reconoce: no está */ } };
   si('texto', () => { const o = sitio(a9, 'texto'); return o >= 0 && a9[o] === 2; });
   si('mt', () => { const o = sitio(a9, 'mt'); return o >= 0 && a9[o + 1] === 0xe0; });
   si('caramelo', () => { const o = sitio(a9, 'caramelo'); return o >= 0 && propio(destino(a9, o, 0x2000000)); });
   si('obediencia', () => { const o = sitio(ov16.d, 'obediencia'); return o >= 0 && u16(ov16.d, o) === 0x46c0; });
   si('repelente', () => { const o = sitio(ov84.d, 'usar'); return o >= 0 && propio(destino(ov84.d, o, ov84.ram)); });
+  si('mo', () => { const o = sitio(a9, 'quien'); return o >= 0 && u16(a9, o) >> 11 === 0x1e && propio(destino(a9, o, 0x2000000)); });
+  si('dobles', () => { const o = sitio(a9, 'doble'); return o >= 0 && u16(a9, o) >> 11 === 0x1e && propio(destino(a9, o, 0x2000000)); });
+  si('tickets', () => { const o = sitio(a9, 'evento'); return o >= 0 && u16(a9, o) === 0x2001 && u16(a9, o + 2) === 0x4770; });
+  try { const n = leerNivel4({ a9, ov16 }); if (n) { r.limite = true; r.leidos = n; } } catch { /* no se reconoce */ }
+  const m = leerMarca(propios);
+  if (m?.que & 1) r.botiquin = true;
+  if (m?.que & 2) r.recordador = m.tipo === 1 ? { tipo: 'dinero', cantidad: m.valor } : m.tipo === 2 ? { tipo: 'objeto', objetoIdx: m.valor } : { tipo: 'gratis' };
+  try {
+    const l = leerMochila4({ base9: 0x2000000, arm9: () => a9 }, aOffset9).filter(([, ix]) => !(ix === CARAMELO && r.caramelo) && !(ix === REPELENTE && r.repelente) && !(ix === BOTIQUIN4 && r.botiquin) && !(ix === RECORDADOR4 && r.recordador) && !(EVENTOS.includes(ix) && r.tickets));
+    if (l.length) r.mochilaIdx = l.map(([, ix, n]) => [ix, n]);
+  } catch { /* no se reconoce */ }
   return Object.keys(r).length ? r : null;
 }
 
-const texto = s => { const r = []; s.split('\n').forEach((l, k) => { if (k) r.push(0xe000); const c = codificar4(l); if (!c) throw new Error('hay letras que el juego no tiene'); r.push(...c); }); return [...r, 0xffff]; };
+// ---- Límite de nivel: tabla { primer tope, cuántos, … { tipo, tope siguiente, 3 números } }
+const TAM_NIVEL = COD => COD.trim().split(/\s+/).reduce((n, p) => n + ('{<'.includes(p[0]) ? 4 : 2), 0);
+function tablaNivel(a9, ov16) {
+  const o = sitio(ov16.d, 'nvCombate'); if (o < 0) return null;
+  const f = destino(ov16.d, o, ov16.ram); if (!propio(f)) return null;
+  const p = aOffset9(a9, f); if (p == null) return null;
+  const t = u32(a9, p + TAM_NIVEL(COD.nivel) - 4), q = aOffset9(a9, t);
+  return q == null ? null : { q, n: a9[q + 1] };
+}
+function leerNivel4({ a9, ov16 }) {
+  const t = tablaNivel(a9, ov16); if (!t) return null;
+  const topes = [a9[t.q], ...Array.from({ length: t.n }, (_, k) => a9[t.q + 3 + k * 8])];
+  return { caps: topes.slice(0, -1), final: topes.at(-1) };
+}
+/** hitos: hitosParaRom(...). Devuelve true si ha cambiado algo */
+export function escribirNivel4(C, hitos, final) {
+  const a = C.arm9(), ov16 = C.overlay(OV_COMBATE), B = C.base9, t = [hitos[0].tope, hitos.length];
+  hitos.forEach((h, k) => { const s = hitos[k + 1]?.tope ?? final; t.push(h.tipo, s); const n = h.tipo === 1 ? [h.numero, 0, 0] : [0, 1, 2].map(j => h.indices[j] ?? 0); for (const v of n) t.push(v & 255, v >> 8); });
+  const ya = tablaNivel(a, ov16);
+  if (ya) {
+    if (ya.n !== hitos.length) throw new Error('la ROM lleva otra lista de combates');
+    if (t.every((v, k) => a[ya.q + k] === v)) return false;
+    C.poner(null, B + ya.q, t); return true;
+  }
+  const busca = (d, k) => { const o = sitio(d, k); if (o < 0) throw new Error('no se reconoce esa parte del juego'); return o; };
+  const campo = C.overlay(OV_CAMPO), p = busca(a, 'partida'), v = busca(a, 'vencido'), w = busca(a, 'volver'), o1 = busca(a, 'nvObjeto'), o2 = busca(campo.d, 'nvGuarderia'), o3 = busca(ov16.d, 'nvCombate'), med = busca(ov16.d, 'obediencia') - 6;
+  let ent = -1; for (let i = 0; i + 12 <= a.length; i += 2) if (u16(a, i) === 0xb508 && u16(a, i + 2) === 0x2101 && u16(a, i + 8) === 0x1d00 && u16(a, i + 10) === 0xbd08) { try { if (destino(a, i + 4, B) === B + p + 0x18) { if (ent >= 0) throw 0; ent = i; } } catch (e) { if (e === 0) throw new Error('no se reconoce esa parte del juego'); } }
+  let llama = -1; for (let i = 0; i + 4 <= a.length; i += 2) if (u16(a, i) >> 11 === 0x1e && u16(a, i + 2) >> 11 === 0x1f && destino(a, i, B) === B + w) { if (llama >= 0) throw new Error('no se reconoce esa parte del juego'); llama = i; }
+  const valor = destino(a, o1, B);
+  if (ent < 0 || llama < 0 || destino(campo.d, o2, campo.ram) !== valor || destino(ov16.d, o3, ov16.ram) !== valor) throw new Error('no se reconoce esa parte del juego');
+  const tabla = C.reservar(t), f = C.reservar(montar(COD.nivel, { valor, partida: B + p, entrenador: B + ent, medallas: destino(ov16.d, med, ov16.ram), derrotado: B + v, tabla }));
+  const g = C.reservar(montar(COD.volver, { original: B + w, marcar: B + v + 28 }));
+  C.poner(null, B + llama, blThumb(B + llama, g));
+  C.poner(null, B + o1, blThumb(B + o1, f)); C.poner(OV_CAMPO, campo.ram + o2, blThumb(campo.ram + o2, f)); C.poner(OV_COMBATE, ov16.ram + o3, blThumb(ov16.ram + o3, f));
+  return true;
+}
+/** Jardín Trofeo: el juego sortea hasta que sale un Pokémon distinto de los dos anteriores; con menos de tres especies en la lista no
+ *  acabaría nunca (el juego se cuelga). Quita esa repetición. true si lo ha cambiado (v1.61) */
+export function sinBucleTrofeo(C) {
+  const { d, ram } = C.overlay(OV_REPEL), o = sitio(d, 'trofeo');
+  if (o < 0) { if (unico(d, 'a800 2058 8642 c046 8742 c046 0098 291c') >= 0) return false; throw new Error('no se reconoce esa parte del juego'); }
+  C.poner(OV_REPEL, ram + o, [0xc0, 0x46]); C.poner(OV_REPEL, ram + o + 4, [0xc0, 0x46]);
+  return true;
+}
 
-/** ctx: { C, textos: { banco, poner }, datosObjeto: ix → registro }. quiere/base: { texto: true… }. Devuelve { cambios, noAplicados, objetos, tocaTextos } */
-export function escribirParches4({ C, textos, datosObjeto }, quiere, base) {
-  const cambios = [], noAplicados = [], alEmpezar = []; let tocaTextos = false, objetos = false;
+/** Marca al final del guion propio: qué objetos usa y lo que cuesta el Recordador */
+function leerMarca(g) {
+  const o = (g?.length ?? 0) - 12; if (o < 0 || MARCA.some((b, k) => g[o + k] !== b)) return null;
+  return { que: g[o + 5], tipo: g[o + 6], valor: u32(g, o + 8) };
+}
+/** Plantilla de código (tools/ds/tpl.py): pares hex; {x} es un salto a refs.x y <x> su dirección. Devuelve dir → bytes */
+const montar = (s, refs) => d => {
+  const b = [];
+  for (const p of s.trim().split(/\s+/)) {
+    if (p[0] === '{') b.push(...blThumb(d + b.length, refs[p.slice(1, -1)]));
+    else if (p[0] === '<') { const v = refs[p.slice(1, -1)]; b.push(v & 255, (v >>> 8) & 255, (v >>> 16) & 255, v >>> 24); }
+    else b.push(...p.match(/../g).map(x => parseInt(x, 16)));
+  }
+  return b;
+};
+const COD = {
+  mo: 'f8b5 1ca1 0022 5300 cb5a 8342 04d0 0132 082a f8db ff20 f8bd 144d ad18 {partida} 061c {mochila} 1249 4018 6422 0188 a942 03d0 0430 013a f9d1 ece7 301c {equipo} 051c {cuantos} 071c 0024 bc42 e2da 281c 211c {pokemon} 4c21 0022 {valor} 0028 01d0 0134 f1e7 201c f8bd c046 a401 0000 5c03 0000',
+  doble: '70b5 061c 0468 0d9d 012c 09d1 0221 0d42 06d0 7068 {vivos} 0228 01da 0221 8d43 211c 281c 70bd',
+  nivel: 'f8b5 84b0 {valor} 041c {partida} 0390 {entrenador} {medallas} 061c 1a4d 6f78 002f 28d0 013f f800 0230 2818 0090 0178 0129 03d1 4188 8e42 1ad2 f1e7 4188 0029 04d0 6846 {derrotado} 0028 11d1 0098 8188 0029 04d0 6846 {derrotado} 0028 08d1 0098 c188 0029 dcd0 6846 {derrotado} 0028 d7d0 0098 4078 00e0 2878 8442 00d3 6424 201c 04b0 f8bd c046 <tabla>',
+  volver: 'f8b5 041c 0d1c {original} 2068 0121 0842 11d0 8421 0842 0ed1 6069 0128 0bd1 e169 0029 02d0 281c {marcar} 616a 0029 02d0 281c {marcar} f8bd',
+  equipo: '08b5 281c {mo} 08bd',
+  orden: '10b5 281c {mo} 011c ff29 00d1 0621 0298 002f 10bd',
+  menu: '014a 024b 1847 c046 <guion> <abrir>',
+  campo: '08b5 0249 {campo} 0020 08bd <guion>',
+};
+/** Función «dame la parte N de la partida»: ldr r3; movs r1,#N; bx r3 */
+function parte4(a, n, tabla) {
+  let r = -1;
+  for (let i = 0; i + 12 <= a.length; i += 4) if (u16(a, i) === 0x4b01 && u16(a, i + 2) === (0x2100 | n) && u16(a, i + 4) === 0x4718 && u32(a, i + 8) === tabla + 1) { if (r >= 0) return -1; r = i; }
+  return r;
+}
+
+// ---- Guion propio: 9900 cura al equipo, 9901 recuerda un movimiento
+const RES = 0x800c, QUIEN = 0x8005, NOTA_CURAR = 1166;
+function guionPropio(que, coste, T) {
+  const b = [], marcas = {}, saltos = [], h = (...v) => { for (const x of v) b.push(x & 255, (x >> 8) & 255); }, d = v => h(v & 0xffff, v >>> 16);
+  const en = n => { marcas[n] = b.length; }, si = (va, val, n) => { h(17, va, val, 28); b.push(1); saltos.push([b.length, n]); d(0); };
+  const decir = i => { if (i < 256) { h(44); b.push(i); } else { h(40, 0x8004, i, 45, 0x8004); } }, fin = () => h(49, 52, 97, 2), fundido = t => h(188, 6, 1, t, 0, 189);
+  saltos.push([0, 'cura'], [4, 'rec']); d(0); d(0); h(0xfd13);
+  en('cura'); h(96, 334, 78, NOTA_CURAR); decir(T.curado); h(79); fin();
+  en('rec'); h(96);
+  if (coste.tipo === 'dinero') { h(113, RES); d(coste.cantidad); si(RES, 0, 'pobre'); }
+  if (coste.tipo === 'objeto') { h(126, coste.ix, 1, RES); si(RES, 0, 'pobre'); }
+  fundido(0); h(401, 403, QUIEN, 161); fundido(1);
+  si(QUIEN, 0xff, 'nada'); h(408, QUIEN, RES); si(RES, 0, 'huevo'); h(543, RES, QUIEN); si(RES, 0, 'ninguno');
+  fundido(0); h(545, QUIEN, 547, RES, 161); fundido(1); si(RES, 0xff, 'nada');
+  if (coste.tipo === 'dinero') { h(112); d(coste.cantidad); }
+  if (coste.tipo === 'objeto') h(124, coste.ix, 1, RES);
+  en('nada'); h(97, 2);
+  for (const [n, t] of [['pobre', T.pobre], ['huevo', T.huevo], ['ninguno', T.ninguno]]) if (t != null) { en(n); decir(t); fin(); }
+  for (const [o, n] of saltos) { const v = marcas[n] - o - 4; for (let k = 0; k < 4; k++) b[o + k] = (v >> (8 * k)) & 255; }
+  while (b.length % 4) b.push(0);
+  const v = coste.tipo === 'dinero' ? coste.cantidad : coste.tipo === 'objeto' ? coste.ix : 0;
+  return Uint8Array.from([...b, ...MARCA, que, coste.tipo === 'dinero' ? 1 : coste.tipo === 'objeto' ? 2 : 0, 0, v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24]);
+}
+
+const texto = s => { const r = []; s.split('\n').forEach((l, k) => { if (k) r.push(0xe000); l.split('₽').forEach((x, j) => { if (j) r.push(0x1a8); const c = codificar4(x); if (!c) throw new Error('hay letras que el juego no tiene'); r.push(...c); }); }); return [...r, 0xffff]; };
+
+/** ctx: { C, textos: { banco, poner }, datos: registros de objetos, guion: { leer, poner }, ixDe: id → número }.
+ *  quiere/base: { texto: true… }. Devuelve { cambios, noAplicados, objetos, tocaTextos, tocaGuion } */
+export function escribirParches4({ C, textos, datos, guion, ixDe, nombreDe }, quiere, base) {
+  const cambios = [], noAplicados = []; let tocaTextos = false, objetos = false, tocaGuion = false;
+  const tabla = () => { const t = tablaObjetos4(C.arm9()); if (t < 0) throw new Error('no se reconoce la tabla de objetos'); return t; };
+  const datosObjeto = ix => datos[u16(C.arm9(), tabla() + ix * 8)];
   const q = quiere ?? {}, b = base ?? {};
   for (const k of Object.keys(b)) if (b[k] && !q[k] && NOMBRES4[k]) noAplicados.push(`${NOMBRES4[k]}: la ROM base ya lo lleva y no se puede quitar; se mantiene.`);
-  const nuevo = k => q[k] && !b[k];
-  const hacer = (k, f) => { if (!nuevo(k)) return; try { f(); cambios.push(NOMBRES4[k]); } catch (e) { noAplicados.push(`${NOMBRES4[k]}: ${e.message}.`); } };
+  const nuevo = k => q[k] && !b[k], fallo = new Set();
+  const hacer = (k, f) => { if (!nuevo(k)) return; try { f(); cambios.push(NOMBRES4[k]); } catch (e) { fallo.add(k); noAplicados.push(`${NOMBRES4[k]}: ${e.message}.`); } };
   const busca = (d, k) => { const o = sitio(d, k); if (o < 0) throw new Error('no se reconoce esa parte del juego'); return o; };
   const B = C.base9, bolsillo = ix => (u16(datosObjeto(ix), 8) >> 7) & 15;
 
@@ -71,7 +215,6 @@ export function escribirParches4({ C, textos, datosObjeto }, quiere, base) {
     // push {r3,lr}; cmp r1,#50; beq fin; bl quitar; fin: pop {r3,pc}
     const dir = C.reservar(d => [0x08, 0xb5, CARAMELO, 0x29, 0x01, 0xd0, ...blThumb(d + 6, quitar), 0x08, 0xbd]);
     C.poner(null, B + o, blThumb(B + o, dir));
-    alEmpezar.push([bolsillo(CARAMELO), CARAMELO, 1]);
   });
   hacer('repelente', () => {
     const m = C.overlay(OV_MOCHILA), p = C.overlay(OV_REPEL), o = busca(m.d, 'usar'), g = busca(m.d, 'gastar'), s = busca(p.d, 'pasos'), r = datosObjeto(REPELENTE);
@@ -95,8 +238,69 @@ export function escribirParches4({ C, textos, datosObjeto }, quiere, base) {
     textos.poner(BANCO_DESC, cerrarTextos4(td)); tocaTextos = true;
     w16(r, 0, 0); // objeto clave: sin precio, no se tira y va a su bolsillo
     w16(r, 8, (u16(r, 8) & 0x1f) | 0x20 | (7 << 7)); objetos = true;
-    alEmpezar.push([7, REPELENTE, 1]);
   });
-  if (alEmpezar.length) try { darAlEmpezar4(C, aOffset9, alEmpezar); } catch (e) { noAplicados.push(`Objetos en la mochila al empezar: ${e.message}.`); }
-  return { cambios, noAplicados, tocaTextos, objetos };
+  hacer('mo', () => {
+    const a = C.arm9(), q1 = busca(a, 'quien'), q2 = busca(a, 'busca'), p = busca(a, 'partida'), tab = B + p + 0x18, mo = localizarMT4(a), T = o => destino(a, o, B);
+    const bolsa = parte4(a, 3, tab), equipo = parte4(a, 2, tab);
+    if (bolsa < 0 || equipo < 0 || mo < 0) throw new Error('no se reconoce esa parte del juego');
+    if (u16(a, q1) !== 0x20ff || u16(a, q1 + 2) !== 0xbdf8 || u16(a, q1 + 4)) throw new Error('no se reconoce esa parte del juego');
+    if (u16(a, q2) !== 0x491d || u16(a, q2 + 2) !== 0x9800 || T(q2 + 14) !== B + equipo) throw new Error('no se reconoce esa parte del juego');
+    const lista = Array.from(a.subarray(mo + 184, mo + 200)), refs = { partida: B + p, mochila: B + bolsa, equipo: B + equipo, cuantos: T(q2 - 8), pokemon: T(q2 + 20), valor: T(q2 + 30) };
+    refs.mo = C.reservar(d => [...montar(COD.mo, refs)(d), ...lista]);
+    const f1 = C.reservar(montar(COD.equipo, refs)), f2 = C.reservar(montar(COD.orden, refs));
+    C.poner(null, B + q1, [...blThumb(B + q1, f1), 0xf8, 0xbd]);
+    C.poner(null, B + q2, blThumb(B + q2, f2));
+  });
+  // si el entrenador es de combate doble y solo te queda un Pokémon que pueda luchar, el combate pasa a individual
+  hacer('dobles', () => {
+    const o = busca(C.arm9(), 'doble'), vivos = B + busca(C.arm9(), 'vivos'), f = C.reservar(montar(COD.doble, { vivos }));
+    C.poner(null, B + o, blThumb(B + o, f));
+  });
+  hacer('tickets', () => C.poner(null, B + busca(C.arm9(), 'evento'), [1, 0x20, 0x70, 0x47])); // movs r0,#1; bx lr
+  // ---- Botiquín y Recordador
+  if (q.botiquin || b.botiquin || q.recordador || b.recordador) try {
+    const m0 = leerMarca(guion.leer()), que = (q.botiquin || b.botiquin ? 1 : 0) | (q.recordador || b.recordador ? 2 : 0), c = q.recordador ?? b.recordador;
+    const coste = c?.tipo === 'dinero' ? { tipo: 'dinero', cantidad: c.cantidad } : c?.tipo === 'objeto' ? { tipo: 'objeto', ix: ixDe(c.objeto) } : { tipo: 'gratis' };
+    if (coste.tipo === 'objeto' && !coste.ix) throw new Error('no se reconoce el objeto que cuesta el Recordador');
+    const t = abrirTextos4(textos.banco(BANCO_COMUN)), poner = s => { const c2 = texto(s), k = t.l.findIndex(x => x.length === c2.length && x.every((v, j) => v === c2[j])); return k >= 0 ? k : t.l.push(c2) - 1; };
+    const T = { curado: poner('Tu equipo se ha recuperado del todo.'), huevo: poner('Los Huevos no pueden recordar\nmovimientos.'), ninguno: poner('Ese Pokémon no tiene ningún movimiento\nque recordar.') };
+    if (coste.tipo !== 'gratis') T.pobre = poner(coste.tipo === 'dinero' ? `Cada movimiento cuesta ${coste.cantidad} ₽.\nNo tienes suficiente dinero.` : `Para recordar hace falta un objeto:\n${nombreDe(c.objeto)}. No te queda ninguno.`);
+    const g = guionPropio(que, coste, T), antes = guion.leer();
+    if (!(g.length === antes.length && g.every((v, k) => v === antes[k]))) {
+      if (!m0) { // la primera vez: la tabla de usos con dos entradas más
+        const a = C.arm9(), u = busca(a, 'usos'), men = busca(a, 'menu'), cam = busca(a, 'campo'), t0 = u32(a, u);
+        if (u32(a, u + 4) !== t0 + 4 || u32(a, u + 8) !== t0 + 8 || !(t0 > B && t0 - B + USOS * 12 < a.length)) throw new Error('no se reconoce esa parte del juego');
+        const usos = Array.from(a.subarray(t0 - B, t0 - B + USOS * 12)), p32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, v >>> 24], f = [];
+        for (const n of [0, 1]) f.push([C.reservar(montar(COD.menu, { guion: ID_GUION + n, abrir: B + men + 1 })), C.reservar(montar(COD.campo, { guion: ID_GUION + n, campo: B + cam }))]);
+        const nt = C.reservar([...usos, ...f.flatMap(([x, y]) => [...p32(x + 1), ...p32(y + 1), 0, 0, 0, 0])]);
+        [0, 4, 8].forEach(k => C.poner(null, B + u + k, p32(nt + k)));
+      }
+      const descRec = 'Hace que un Pokémon recuerde un\nmovimiento que ha olvidado.\n' + (coste.tipo === 'dinero' ? `Cada vez cuesta ${coste.cantidad} ₽.` : coste.tipo === 'objeto' ? `Cada vez gasta: ${nombreDe(c.objeto)}.` : 'No se gasta.');
+      const describe = (ix, s) => { const z = abrirTextos4(textos.banco(BANCO_DESC)); z.l[ix] = texto(s); textos.poner(BANCO_DESC, cerrarTextos4(z)); };
+      for (const [bit, ix, icono, uso, nom, varios, desc] of [[1, BOTIQUIN4, 464, USOS, 'Botiquín', 'Botiquines', 'Cura a todo el equipo en cualquier\nsitio. No se gasta.'], [2, RECORDADOR4, 93, USOS + 1, 'Recordador', 'Recordadores', descRec]]) {
+        if (!(que & bit) || (m0?.que ?? 0) & bit) continue;
+        const o = tabla() + ix * 8, r = new Uint8Array(datos[1].length); r[10] = uso; // sin precio, no se tira, se puede poner en el botón Y, bolsillo de objetos clave
+        w16(r, 8, 0x1f | 0x20 | 0x40 | (7 << 7)); datos.push(r); objetos = true;
+        const a = C.arm9(), ic = tabla() + icono * 8, k = datos.length - 1;
+        C.poner(null, B + o, [k & 255, k >> 8, ...a.subarray(ic + 2, ic + 6)]);
+        for (const [banco, s] of [[392, nom], [393, nom], [394, varios], [BANCO_DESC, desc]]) { const z = abrirTextos4(textos.banco(banco)); z.l[ix] = texto(s); textos.poner(banco, cerrarTextos4(z)); }
+        cambios.push(NOMBRES4[bit === 1 ? 'botiquin' : 'recordador']);
+      }
+      if (que & 2 && (m0?.que ?? 0) & 2) { describe(RECORDADOR4, descRec); cambios.push('Coste del Recordador'); }
+      textos.poner(BANCO_COMUN, cerrarTextos4(t)); tocaTextos = true;
+      guion.poner(g); tocaGuion = true;
+    }
+  } catch (e) { fallo.add('botiquin').add('recordador'); noAplicados.push(`Botiquín y Recordador: ${e.message}.`); }
+  // ---- Lista completa de la mochila al empezar: lo que piden las mejoras y lo elegido a mano
+  try {
+    const l = [], tiene = k => b[k] || (q[k] && !fallo.has(k));
+    if (tiene('tickets')) for (const ix of EVENTOS) l.push([7, ix, 1]);
+    if (tiene('repelente')) l.push([7, REPELENTE, 1]);
+    if (tiene('botiquin')) l.push([7, BOTIQUIN4, 1]);
+    if (tiene('recordador')) l.push([7, RECORDADOR4, 1]);
+    if (tiene('caramelo')) l.push([bolsillo(CARAMELO), CARAMELO, 1]);
+    for (const { objeto, n } of q.mochila ?? []) { const ix = ixDe(objeto); if (!ix) { noAplicados.push(`Mochila al empezar: no se reconoce ${objeto}.`); continue; } l.push([bolsillo(ix), ix, Math.max(1, Math.min(bolsillo(ix) === 3 ? 99 : 999, n))]); }
+    if (darAlEmpezar4(C, aOffset9, l) && JSON.stringify(q.mochila ?? []) !== JSON.stringify(b.mochila ?? [])) cambios.push('Objetos en la mochila al empezar');
+  } catch (e) { noAplicados.push(`Objetos en la mochila al empezar: ${e.message}.`); }
+  return { cambios, noAplicados, tocaTextos, objetos, tocaGuion };
 }
