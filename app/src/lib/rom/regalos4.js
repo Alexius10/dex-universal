@@ -47,10 +47,17 @@ function darHuevo(d, origen) {
   for (let o = 0; o + 6 <= d.length; o++) if (d[o] === 151 && d[o + 1] === 0 && especieValida(u16(d, o + 2)) && u16(d, o + 4) === origen) h.push(o);
   return h.length === 1 ? h[0] : -1;
 }
-/** Comparaciones «variable == uno de los iniciales» de un guion: [desplazamiento de la especie] o null si no son las esperadas */
+/** Comparaciones con los iniciales en un guion: [desplazamiento de la especie] o null si no son las esperadas. Se buscan por lo que
+ *  las rodea y no por la especie (v1.54): con un inicial de número bajo, como Bulbasaur (1), hay más comparaciones iguales. */
 function comparaciones(d, k, S) {
-  const l = GUIONES[k], v = k === 1064 ? 0x8008 : 0x800c, h = [];
-  for (let o = 0; o + 6 <= d.length; o++) if (d[o] === 17 && d[o + 1] === 0 && u16(d, o + 2) === v && S.includes(u16(d, o + 4)) && u16(d, o + 6) === 28 + (d[o + 6] === 29 ? 1 : 0)) h.push(o + 4);
+  const l = GUIONES[k], h = [], es = (o, v) => o + 8 <= d.length && u16(d, o) === 17 && u16(d, o + 2) === v && (u16(d, o + 6) === 28 || u16(d, o + 6) === 29);
+  if (k === 1064) { // tres seguidas que saltan al mismo sitio
+    const a = o => o + 13 + (u32(d, o + 9) | 0);
+    for (let o = 0; o + 39 <= d.length; o++) if (es(o, 0x8008) && es(o + 13, 0x8008) && es(o + 26, 0x8008) && a(o) === a(o + 13) && a(o) === a(o + 26)) h.push(o + 4, o + 17, o + 30);
+  } else for (let o = 0; o + 12 <= d.length; o++) if (u16(d, o) === 222 && u16(d, o + 2) === 0x800c) { // GetPlayerStarterSpecies; a veces con un SetVar delante de cada una
+    const paso = u16(d, o + 4) === 17 ? 13 : 19;
+    for (let q = o + paso - 9; es(q, 0x800c); q += paso) h.push(q + 4);
+  }
   return h.length === l.length && h.every((o, i) => u16(d, o) === S[l[i]]) ? h : null;
 }
 

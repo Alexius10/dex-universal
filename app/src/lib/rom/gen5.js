@@ -6,6 +6,7 @@ import { noAdmitido } from './comprobar.js';
 import { calcularHitos, capsDeRom } from '../nivelmax.js';
 import { leerRegalos3 } from './regalos3.js';
 import { leerRegalos4 } from './regalos4.js'; // v1.53
+import { leerObjetos4, atributosObjetos4 } from './objetos4.js'; // v1.54
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
 import { leerFrente3 } from './frente3.js';
 import { leerTorre3 } from './torre3.js';
@@ -633,6 +634,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   const objetos = [], objVistos = new Set();
   let attr3 = null; // v1.03: precio y bolsillo de cada objeto en 3.ª gen (para el aleatorio de objetos y el Nuzlocke)
   if (gba) try { attr3 = atributosObjetos3(gba.datos); } catch { attr3 = null; }
+  if (fam === 'pt') try { attr3 = atributosObjetos4(await rom.arm9(), narc(await rom.archivo('itemtool/itemdata/pl_item_data.narc'))); } catch { attr3 = null; } // v1.54
   for (let n = 1; n < nObj.length; n++) {
     const ident = idObjArr[n];
     if (!ident || !nObj[n] || nObj[n] === '???' || objVistos.has(ident.id)) continue;
@@ -822,6 +824,16 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // ---- Objetos del suelo y tiendas de Rojo Fuego y Esmeralda (v1.03)
   let objetos_mapa = null, tiendas = null;
+  if (fam === 'pt') { // v1.54
+    try {
+      let lugares = []; for (const t of txt) { try { const l = decod(t); if (l.some(x => /^(Ruta|Route|Percorso) 201$/.test(x)) && l.length < 200) { lugares = l; break; } } catch { /* otro */ } }
+      const nEnc = narc(await rom.archivo(F.encuentros)).length;
+      const r = leerObjetos4({ a9: await rom.arm9(), scr: narc(await rom.archivo('fielddata/script/scr_seq.narc')), ev: narc(await rom.archivo('fielddata/eventdata/zone_event.narc')), nEnc, nLug: lugares.length }, { objeto: obj, lugares });
+      if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa;
+      if (r.tiendas.length) tiendas = r.tiendas;
+      avisos.push(...r.avisos);
+    } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
+  }
   if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) {
     try { const r = leerObjetos3(gba.datos, { objeto: obj, prefijo: fam === 'e' ? 'em' : fam === 'rs' ? 'rs' : 'fr' }); if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa; if (r.tiendas.length) tiendas = r.tiendas; avisos.push(...r.avisos); } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
   }

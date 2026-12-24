@@ -17,6 +17,15 @@ function parametros(a) {
   return r[0];
 }
 
+/** Dónde está en el arm9 lo que en el juego queda en la dirección dir (código normal o ITCM/DTCM); null si no está */
+export function aOffset9(a, dir, base = 0x2000000) {
+  let p; try { p = parametros(a); } catch { return null; }
+  const ini = u32(a, p) - base, fin = u32(a, p + 4) - base, datos = u32(a, p + 8) - base;
+  if (dir >= base && dir < base + datos) return dir - base;
+  for (let o = ini, q = datos; o < fin; o += 12) { const d = u32(a, o), t = u32(a, o + 4); if (dir >= d && dir < d + t) return q + dir - d; q += t; }
+  return null;
+}
+
 /** R: romEditable(buffer). Los cambios se quedan en memoria hasta cerrar(). */
 export function codigoNDS(R) {
   const { rom } = R, h = o => u32(rom, o), base9 = h(0x28);

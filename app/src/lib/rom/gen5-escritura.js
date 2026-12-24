@@ -9,6 +9,7 @@ import { FAMILIAS } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
 import { escribirRegalos4 } from './regalos4.js'; // v1.53
+import { escribirObjetos4 } from './objetos4.js'; // v1.54
 import { codigoNDS } from './codigo-nds.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
@@ -480,6 +481,15 @@ export function escribirGen5(buffer, base, editado) {
   if (g3 && (!igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) || !igual(editado.tiendas ?? [], base.tiendas ?? []))) {
     if (!['frlg', 'e', 'rs'].includes(base.manifiesto.juego_base)) noAplicados.push('Los objetos del suelo y las tiendas de este juego todavía no se escriben.');
     else { const r = escribirObjetos3(A.datos, A.poner, base, editado, { ixObj: id => iObj.get(id), reservar: A.reservar }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
+  }
+
+  if (base.manifiesto.juego_base === 'pt' && (!igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) || !igual(editado.tiendas ?? [], base.tiendas ?? []))) { // v1.54
+    try {
+      const RS = 'fielddata/script/scr_seq.narc', scr = A.lista(RS);
+      const r = escribirObjetos4({ C: A.codigo(), scr, ev: A.lista('fielddata/eventdata/zone_event.narc'), nEnc: A.lista(F.encuentros).length, nLug: A.lista(F.rutaTextos).length ? 127 : 0 }, base, editado, { ixObj: id => iObj.get(id) });
+      if (r.guiones) A.guardar(RS, scr);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Objetos y tiendas: ${err.message}.`); }
   }
 
   // ---- Otras secciones que aún no se escriben

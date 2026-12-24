@@ -123,7 +123,7 @@ export function escribirZona4(d, metodos, fam) {
 
 /** Tabla de cabeceras de mapa de la 4.ª generación en el arm9: registros de 24 bytes con la zona de
  *  encuentros (HG/SS: u8 en 0; Platino: u16 en 14) y el nombre de lugar (u8 en 18). */
-export function cabecerasMapa4(a9, fam, nEnc, nLug) {
+export function cabecerasMapa4(a9, fam, nEnc, nLug, todas = false) { // v1.54: todas = también los mapas sin salvajes, con sus eventos
   const pt = fam === 'pt', NADA = pt ? 0xffff : 0xff;
   let mejor = null;
   for (let ini = 0; ini + 24 * 300 <= a9.length; ini += 4) {
@@ -138,6 +138,6 @@ export function cabecerasMapa4(a9, fam, nEnc, nLug) {
   }
   if (!mejor) return [];
   const r = [];
-  for (let k = 0; k < mejor.n; k++) { const b = mejor.ini + k * 24, w = pt ? u16(a9, b + 14) : a9[b]; if (w !== NADA) r.push({ zona: w, lugar: a9[b + 18] }); }
+  for (let k = 0; k < mejor.n; k++) { const b = mejor.ini + k * 24, w = pt ? u16(a9, b + 14) : a9[b]; if (w !== NADA || todas) r.push({ zona: w, lugar: a9[b + 18], ...(todas ? { eventos: u16(a9, b + 16) } : {}) }); }
   return r;
 }

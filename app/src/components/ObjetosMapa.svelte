@@ -17,6 +17,7 @@
   const idDe = $derived(new Map(objs.map(o => [o.nombre.toLowerCase(), o.id])));
   const baseSuelo = $derived(new Map((hack.base.objetos_mapa ?? []).map(x => [x.id, x])));
   const baseTiendas = $derived(new Map((hack.base.tiendas ?? []).map(x => [x.id, x])));
+  const esPt = $derived(ix.p.manifiesto?.juego_base === 'pt'); // v1.54
   const esCristal = $derived(esGen2(ix.p.manifiesto?.juego_base));
 
   let busca = $state(''), soloCambios = $state(false), sinRev = $state(true), error = $state(''), msg = $state(''), ocupado = $state(false);
@@ -51,17 +52,22 @@
     if (id !== x.objeto) await ed.guardar('objetos_mapa', { ...$state.snapshot(x), objeto: id });
   }
   async function quitarDeTienda(t, k) {
-    if (t.objetos.length <= 1) { error = `${t.nombre}: una tienda necesita al menos un objeto.`; return; }
+    if (t.objetos.length <= 1 && !(t.puede_vaciarse && t.id !== tiendas[0]?.id)) { error = `${t.nombre}: una tienda necesita al menos un objeto.`; return; }
     error = '';
     await ed.guardar('tiendas', { ...$state.snapshot(t), objetos: t.objetos.filter((_, i) => i !== k) });
   }
+  let recien = ''; // v1.54: al añadir, el campo se cierra y avisa otra vez: no es que ya se vendiera
   async function anadirATienda(t, texto) {
     if (!texto.trim()) return;
-    error = '';
     const id = idDe.get(texto.trim().toLowerCase());
+    if (id && recien === `${t.id} ${id}`) return;
+    error = '';
     if (!id) { error = `${t.nombre}: «${texto}» no es un objeto de este juego.`; return; }
-    if (t.objetos.length >= MAX_TIENDA) { error = `${t.nombre}: como mucho ${MAX_TIENDA} objetos.`; return; }
+    if (t.objetos.length >= (t.max ?? MAX_TIENDA)) { error = `${t.nombre}: como mucho ${t.max ?? MAX_TIENDA} objetos.`; return; }
     if (t.objetos.includes(id)) { error = `${t.nombre}: ya lo vende.`; return; }
+    const comun = esPt && t.puede_vaciarse && tiendas.find(x => x.puede_vaciarse && x.objetos.includes(id)); // v1.54: los seis tramos son la misma tienda
+    if (comun) { error = `«${nom.get(id)}» ya se vende ${comun.nombre.replace(/^Todas las ciudades, /, 'en todas las ciudades ')}. Quítalo de ahí antes de cambiarlo de tramo.`; return; }
+    recien = `${t.id} ${id}`; setTimeout(() => (recien = ''), 1000);
     await ed.guardar('tiendas', { ...$state.snapshot(t), objetos: [...t.objetos, id] });
   }
 </script>
@@ -114,13 +120,13 @@
         <div class="chips">
           {#each t.objetos as o, k}<span class="chip"><Objeto {ix} id={o} />{nom.get(o) ?? o}<button aria-label="Quitar {nom.get(o) ?? o} de {t.nombre}" onclick={() => quitarDeTienda(t, k)}>×</button></span>{/each}
         </div>
-        {#if t.objetos.length < MAX_TIENDA}
+        {#if t.objetos.length < (t.max ?? MAX_TIENDA)}
           {#key t.objetos.length}<ElegirObjeto {ix} valor={null} cambia={v => anadirATienda(t, v)} etiqueta="Añadir objeto a {t.nombre}" vacio="Añadir objeto" lista={objs.filter(o => !t.objetos.includes(o.id))} />{/key}
         {/if}
       </li>
     {/each}
   </ul>
-  <p class="nota">Como mucho {MAX_TIENDA} objetos por tienda.{esCristal ? ' Algunas tiendas cambian durante la historia (Ciudad Cerezo con y sin Pokédex, Pueblo Caoba con y sin el Team Rocket) y la 5.ª planta de Trigal según el día.' : ' Si una ciudad tiene varias tiendas (por ejemplo, las plantas del centro comercial), se numeran en el orden en que están en el juego.'}</p>
+  <p class="nota">Como mucho {MAX_TIENDA} objetos por tienda.{esPt ? ' En Platino, el primer dependiente vende lo mismo en todas las ciudades y su lista crece con tus medallas (caben 12 objetos por tramo y 63 en total); el segundo tiene productos propios de cada ciudad. Las MT salen siempre al final de la lista. Un objeto sin precio se vende gratis. No se cambian los sellos, los adornos del Subsuelo, las máquinas de bebidas ni los premios del Frente Batalla.' : esCristal ? ' Algunas tiendas cambian durante la historia (Ciudad Cerezo con y sin Pokédex, Pueblo Caoba con y sin el Team Rocket) y la 5.ª planta de Trigal según el día.' : ' Si una ciudad tiene varias tiendas (por ejemplo, las plantas del centro comercial), se numeran en el orden en que están en el juego.'}</p>
 </div>
 {/if}
 {/if}

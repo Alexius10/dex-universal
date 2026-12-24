@@ -85,5 +85,11 @@ export function avisosHack(p, base) {
     const hay = [...(p.objetos_mapa ?? []), ...(p.tiendas ?? []).flatMap(t => t.objetos.map(objeto => ({ objeto })))].some(x => revivir.has(x.objeto));
     if (habia && !hay) out.push({ texto: 'Parece un Nuzlocke (sin Revivir) y el Botiquín, como un Centro Pokémon, también revive a los debilitados: si juegas con esa regla, no lo uses con ellos.', seccion: 'mejoras3' });
   }
+  // v1.54: MO y objetos clave que estaban en el suelo y ya no: la partida puede quedarse sin salida
+  {
+    const O = new Map((base.objetos ?? []).map(o => [o.id, o])), hay = new Set([...(p.objetos_mapa ?? []).map(x => x.objeto), ...(p.tiendas ?? []).flatMap(t => t.objetos)]);
+    const falta = [...new Set((base.objetos_mapa ?? []).map(x => x.objeto))].filter(id => (O.get(id)?.bolsillo === 'clave' || /^hm\d/.test(id)) && !hay.has(id)).map(id => O.get(id)?.nombre ?? id);
+    if (falta.length) out.push({ texto: `Ya no ${falta.length === 1 ? 'está' : 'están'} en el suelo ni a la venta: ${lista(falta)}. Si hace${falta.length === 1 ? '' : 'n'} falta para avanzar, la partida puede quedarse atascada.`, seccion: 'objetos' });
+  }
   return out;
 }
