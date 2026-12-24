@@ -72,8 +72,9 @@ export function romEditable(buffer) {
 
   const leer = ruta => { const [a, b] = rango(idDeRuta(ruta)); return rom.slice(a, b); };
 
-  function escribir(ruta, datos) {
-    const id = idDeRuta(ruta);
+  const leerId = id => { const [a, b] = rango(id); return rom.slice(a, b); };
+  const escribir = (ruta, datos) => escribirId(idDeRuta(ruta), datos);
+  function escribirId(id, datos) {
     const [a, b] = rango(id);
     let ini = a;
     if (datos.length > b - a) {
@@ -85,11 +86,30 @@ export function romEditable(buffer) {
     if (ini === a && datos.length < b - a) { marcar(a, b - a); rom.fill(0xff, a + datos.length, b); }
     rom.set(datos, ini);
     w32(fat, id * 8, ini); w32(fat, id * 8 + 4, ini + datos.length);
-    // Tamaño total usado (lo usan los programas que recortan ROMs): que no se corten los datos añadidos
+    ajustarTamano();
+  }
+  // Tamaño total usado (lo usan los programas que recortan ROMs): que no se corten los datos añadidos
+  function ajustarTamano() {
+    marcar(0, 0x220);
     if (libre > fin) { if (esDSi) w32(rom, 0x210, Math.max(u32(rom, 0x210), libre)); else { w32(rom, 0x80, Math.max(u32(rom, 0x80), libre)); w16(rom, 0x15e, crc16(rom.subarray(0, 0x15e))); } }
   }
+  /** v1.53: arm9 nuevo. Crece en su sitio; lo que pise (tabla de overlays y archivos pequeños) pasa al final de la ROM */
+  function escribirArm9(d) {
+    marcar(0, 0x220);
+    const o = u32(rom, 0x20), viejo = u32(rom, 0x2c), pie = rom.slice(o + viejo, o + viejo + 12), conPie = u32(pie, 0) === 0xdec00621, finNuevo = o + d.length + (conPie ? 12 : 0);
+    const al = (ini, len) => { const q = libre; if (q + len > rom.length) throw new Error('No queda espacio libre en la ROM para los datos modificados.'); libre = alinear(q + len); marcar(q, len); rom.copyWithin(q, ini, ini + len); return q; };
+    if (d.length > viejo) {
+      if ([0x30, 0x40, 0x48, 0x68].some(k => u32(rom, k) >= o && u32(rom, k) < finNuevo)) throw new Error('No hay sitio para ampliar el código del juego.');
+      const t = u32(rom, 0x50), tl = u32(rom, 0x54);
+      if (tl && t < finNuevo && t >= o) w32(rom, 0x50, al(t, tl));
+      for (let i = 0; i < nArch; i++) { const [a, b] = rango(i); if (b > a && a < finNuevo && b > o) { const q = al(a, b - a); marcar(fatOff + i * 8, 8); w32(fat, i * 8, q); w32(fat, i * 8 + 4, q + b - a); } }
+    }
+    const lon = Math.max(finNuevo, o + viejo + (conPie ? 12 : 0)) - o;
+    marcar(o, lon); rom.fill(0xff, o, o + lon); rom.set(d, o); if (conPie) rom.set(pie, o + d.length);
+    ajustarTamano(); w32(rom, 0x2c, d.length); w16(rom, 0x15e, crc16(rom.subarray(0, 0x15e)));
+  }
 
-  return { rom, leer, escribir, paginas };
+  return { rom, leer, escribir, leerId, escribirId, escribirArm9, marcar, paginas };
 }
 
 // CRC-16 de la cabecera NDS (polinomio 0xA001, inicial 0xFFFF)
@@ -101,9 +121,17 @@ export function crc16(d) {
 
 // ---- CRC32 y parche BPS
 const TABLA = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+// v1.53: de 8 en 8 bytes (una ROM de DS tarda la mitad o menos)
+const TABLAS = (() => { const T = new Uint32Array(8 * 256); T.set(TABLA); for (let k = 1; k < 8; k++) for (let n = 0; n < 256; n++) { const v = T[(k - 1) * 256 + n]; T[k * 256 + n] = TABLA[v & 255] ^ (v >>> 8); } return T; })();
 export function crc32(d, c = 0) {
-  c = ~c >>> 0;
-  for (let i = 0; i < d.length; i++) c = TABLA[(c ^ d[i]) & 255] ^ (c >>> 8);
+  c = ~c;
+  const T = TABLAS, fin = d.length - (d.length % 8);
+  let i = 0;
+  for (; i < fin; i += 8) {
+    c ^= d[i] | (d[i + 1] << 8) | (d[i + 2] << 16) | (d[i + 3] << 24);
+    c = T[1792 + (c & 255)] ^ T[1536 + ((c >>> 8) & 255)] ^ T[1280 + ((c >>> 16) & 255)] ^ T[1024 + (c >>> 24)] ^ T[768 + d[i + 4]] ^ T[512 + d[i + 5]] ^ T[256 + d[i + 6]] ^ T[d[i + 7]];
+  }
+  for (; i < d.length; i++) c = TABLA[(c ^ d[i]) & 255] ^ (c >>> 8);
   return ~c >>> 0;
 }
 
