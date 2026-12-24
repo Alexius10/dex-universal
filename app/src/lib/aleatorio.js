@@ -11,6 +11,7 @@ import { esGen2 } from './rom/familia2.js';
 import { LEGENDARIOS, mejoresMovimientos, movimientosJefe, movsDe } from './dificultad.js';
 import { rolEspecie } from './aleatorioMovs.js';
 import { torreViable, ventana as ventanaTorre } from './rom/torre3.js';
+import { frenteViable4 } from './rom/frente4.js';
 
 /** Generador con semilla (mulberry32) */
 export function generador(semilla) {
@@ -325,7 +326,7 @@ export function azarObjetosSalvaje(p, rnd) {
 // MT y tutores incluidos). Naturaleza y reparto de esfuerzo según sea físico o especial; el objeto se conserva.
 const NAT_ROL = { fisico: ['adamant', 'jolly'], especial: ['modest', 'timid'], mixto: ['hardy', 'naive', 'hasty'] };
 const EV_ROL = { fisico: 2 | 8, especial: 16 | 8 }; // bits: PS 1, Ataque 2, Defensa 4, Velocidad 8, At. Esp. 16, Def. Esp. 32
-export function azarFrente(p, frente, rnd, { libre = false, torreEquipos = null } = {}) {
+export function azarFrente(p, frente, rnd, { libre = false, torreEquipos = null, equiposFrente = null } = {}) {
   const ctx = preparar(p), movs = movsDe(p);
   const porEquipo = new Map();
   const nuevoMon = (x, evitar) => {
@@ -339,23 +340,29 @@ export function azarFrente(p, frente, rnd, { libre = false, torreEquipos = null 
     x.movimientos = [...m, null, null, null, null].slice(0, 4);
     const rol = rolEspecie(e, 15), nat = NAT_ROL[rol];
     x.naturaleza = nat[Math.floor(rnd() * nat.length)];
-    if (x.tipo === 'frente' || x.tipo === 'torre') x.evs = EV_ROL[rol] ?? (2 | 16 | 8);
+    if (x.evs != null) x.evs = EV_ROL[rol] ?? (2 | 16 | 8);
   };
   const out = frente.map(x0 => {
     const x = structuredClone(x0);
-    const grupo = x.tipo === 'as' ? x.id.split('-').slice(0, 3).join('-') : x.id;
+    // v1.62: en Platino, sin repetir Pokémon dentro de cada tramo de la lista (como en el original): la Fábrica saca 6 de un tramo
+    const tramo = equiposFrente && x.tipo === 'frente' ? [150, 250, 350, 486, 622, 758, 894, 950].findIndex(t => Number(x.id.slice(3)) <= t) : -1;
+    const grupo = x.tipo === 'as' ? x.id.split('-').slice(0, 3).join('-') : tramo >= 0 ? `tramo-${tramo}` : x.id;
     if (!porEquipo.has(grupo)) porEquipo.set(grupo, { esp: new Set(), estado: new Set() });
     const eq = porEquipo.get(grupo);
     let n;
-    if (libre) { const c = ctx.pool.filter(e => !eq.esp.has(e.id)); n = c.length ? c[Math.floor(rnd() * c.length)].id : x.especie; }
+    if (x.tipo === 'sala') { // v1.62: en la Sala Batalla eliges el tipo del rival: cada uno cambia por otro que comparta un tipo con él
+      const ts = ctx.esp.get(x.especie)?.tipos ?? [], t = ts[Math.floor(rnd() * ts.length)] ?? null;
+      if (libre) { const c = ctx.pool.filter(e => !t || e.tipos.includes(t)); n = c.length ? c[Math.floor(rnd() * c.length)].id : x.especie; }
+      else n = parecida(ctx, x.especie, rnd, { tipo: t });
+    } else if (libre) { const c = ctx.pool.filter(e => !eq.esp.has(e.id)); n = c.length ? c[Math.floor(rnd() * c.length)].id : x.especie; }
     else n = parecida(ctx, x.especie, rnd, { evitar: eq.esp });
     eq.esp.add(n); x.especie = n;
     const e = ctx.esp.get(n);
-    const m = movimientosJefe(e, 100, movs, { modo: 'logicos', mt: true }, rnd, [], eq.estado);
+    const m = movimientosJefe(e, 100, movs, { modo: 'logicos', mt: true }, rnd, [], tramo >= 0 ? new Set() : eq.estado);
     x.movimientos = [...m, null, null, null, null].slice(0, 4);
     const rol = rolEspecie(e, 15), nat = NAT_ROL[rol];
     x.naturaleza = nat[Math.floor(rnd() * nat.length)];
-    if (x.tipo === 'frente' || x.tipo === 'torre') x.evs = EV_ROL[rol] ?? (2 | 16 | 8);
+    if (x.evs != null) x.evs = EV_ROL[rol] ?? (2 | 16 | 8);
     return x;
   });
   // v1.40: Torre Batalla. Cada entrenador tiene que poder formar un equipo de 3 sin especie ni objeto repetidos dentro
@@ -368,6 +375,25 @@ export function azarFrente(p, frente, rnd, { libre = false, torreEquipos = null 
     const vent = out.filter(x => x.tipo === 'torre' && x.id.startsWith(`bt${nivel}-`)).sort((u, v) => Number(u.id.split('-')[1]) - Number(v.id.split('-')[1])).slice(a, b);
     const vistos = new Set();
     for (const x of vent) { if (vistos.has(x.especie)) nuevoMon(x, new Set(vent.map(y => y.especie))); vistos.add(x.especie); }
+  }
+  // v1.62: Platino. Lo que dejaría al juego buscando sin fin se arregla cambiando otra vez los que se repiten (o, en la
+  // Sala Batalla, poniendo Pokémon del tipo que falta)
+  if (equiposFrente) for (let vuelta = 0; vuelta < 2000; vuelta++) {
+    const malos = frenteViable4(out, equiposFrente, x => ctx.esp.get(x.especie)?.tipos);
+    if (!malos.length) break;
+    const m = malos[0], g = new Set(m.ids), l = out.filter(x => g.has(x.id));
+    if (m.que === 'sala') {
+      const de = x => ctx.esp.get(x.especie)?.tipos ?? [], n = new Map(); for (const x of l) for (const t of de(x)) n.set(t, (n.get(t) ?? 0) + 1);
+      const c = l.filter(x => de(x).every(t => n.get(t) > 8)); // de los tipos que sobran
+      const x = c.length ? c[Math.floor(rnd() * c.length)] : l[Math.floor(rnd() * l.length)];
+      const q = ctx.pool.filter(e => e.tipos.includes(m.tipo)), fuera = new Set(ctx.pool.filter(e => !e.tipos.includes(m.tipo)).map(e => e.id));
+      if (!q.length) break; // ningún Pokémon tiene ya ese tipo
+      nuevoMon(x, fuera);
+    } else {
+      const nE = new Map(); for (const x of l) nE.set(x.especie, (nE.get(x.especie) ?? 0) + 1);
+      const rep = l.filter(x => nE.get(x.especie) > 1), x = (rep.length ? rep : l)[Math.floor(rnd() * (rep.length || l.length))];
+      nuevoMon(x, new Set(l.map(y => y.especie)));
+    }
   }
   return out;
 }

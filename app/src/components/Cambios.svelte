@@ -95,7 +95,7 @@
     if (s === 'objetos_mapa') return `${x.lugar}${x.oculto ? ' (oculto)' : ''}`;
     if (s === 'entrenadores') return `${x.nombre}${x.indice != null ? ` n.º ${x.indice}` : ''}`;
     if (s === 'encuentros') return x.lugar ? x.lugar[0].toUpperCase() + x.lugar.slice(1) : x.id;
-    if (s === 'frente') return x.tipo === 'as' ? x.lugar : x.tipo === 'torre' ? `Nivel ${x.id.slice(2).split('-')[0]}, n.º ${Number(x.id.split('-')[1]) + 1}` : `Rivales y alquiler, n.º ${Number(x.id.slice(3)) + 1}`;
+    if (s === 'frente') return x.tipo === 'as' ? x.lugar : x.tipo === 'sala' ? `Sala Batalla, n.º ${x.id.slice(3)}` : hack.base.manifiesto.juego_base === 'pt' ? `Rivales y alquiler, n.º ${x.id.slice(3)}` : x.tipo === 'torre' ? `Nivel ${x.id.slice(2).split('-')[0]}, n.º ${Number(x.id.split('-')[1]) + 1}` : `Rivales y alquiler, n.º ${Number(x.id.slice(3)) + 1}`;
     return x.nombre ?? x.id;
   }
 

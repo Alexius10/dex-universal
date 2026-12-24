@@ -63,16 +63,14 @@ export function listasEntrenadoresFrente(d) {
   }
   return null;
 }
+// v1.62: además de existir un equipo posible, el sorteo no puede quedarse sin salida después de elegir uno o dos (el juego no
+// vuelve atrás: seguiría buscando siempre)
 export function hayTres(c) {
-  for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) {
-    if (c[i].especie === c[j].especie || (c[i].objeto && c[i].objeto === c[j].objeto)) continue;
-    for (let k = j + 1; k < c.length; k++) {
-      const z = c[k];
-      if (z.especie === c[i].especie || z.especie === c[j].especie || (z.objeto && (z.objeto === c[i].objeto || z.objeto === c[j].objeto))) continue;
-      return true;
-    }
-  }
-  return false;
+  const cE = new Map(), cO = new Map(), uno = new Map(), choca = (a, b) => a[0] === b[0] || (a[1] && a[1] === b[1]);
+  for (const x of c) { cE.set(x.especie, (cE.get(x.especie) ?? 0) + 1); if (x.objeto) cO.set(x.objeto, (cO.get(x.objeto) ?? 0) + 1); uno.set(`${x.especie}|${x.objeto ?? ''}`, [x.especie, x.objeto]); }
+  if (c.length > 2 * Math.max(0, ...cE.values()) + 2 * Math.max(0, ...cO.values())) return true;
+  const L = [...uno.values()];
+  return L.length > 0 && L.every(a => { const r = L.filter(y => !choca(a, y)); return r.length > 0 && r.every(b => r.some(y => !choca(b, y))); });
 }
 
 /** especie(i), mov(i), obj(i) → ids */

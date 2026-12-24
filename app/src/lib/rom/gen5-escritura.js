@@ -15,6 +15,7 @@ import { escribirParches4, escribirNivel4, sinBucleTrofeo, GUION_PROPIO } from '
 import { codigoNDS } from './codigo-nds.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
+import { escribirFrente4, RUTAS_FRENTE4 } from './frente4.js'; // v1.62
 import { escribirTorre3 } from './torre3.js';
 import { escribirParches3 } from './parches3.js';
 import { localizarMochila3, escribirMochila3 } from './mochila3.js';
@@ -509,6 +510,16 @@ export function escribirGen5(buffer, base, editado) {
       const r = escribirFrente3(A.datos, A.poner, base.frente, editado.frente, { esp: id => iEsp.get(id), mov: id => iMov.get(id), obj: id => iObj.get(id) }, tope(ij.especies, 412), tope(ij.movimientos, 355));
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     }
+  }
+
+  // ---- Frente Batalla de Platino (v1.62)
+  if (base.manifiesto.juego_base === 'pt' && (base.frente ?? []).length && (!igual(editado.frente, base.frente) || editado.especies.some(e => bEsp.has(e.id) && !igual(e.tipos, bEsp.get(e.id).tipos)))) {
+    try {
+      const ar = Object.fromEntries(Object.entries(RUTAS_FRENTE4).map(([k, r]) => [k, A.lista(r)]));
+      const r = escribirFrente4(ar, () => A.codigo(), base, editado, { esp: id => iEsp.get(id), mov: id => iMov.get(id), obj: id => iObj.get(id), tipo: id => iTipo.get(id) });
+      for (const k of Object.keys(ar)) if (r.toca[k]) A.guardar(RUTAS_FRENTE4[k], ar[k]);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Frente Batalla: ${err.message}.`); }
   }
 
   // ---- MT y tutores de Platino (v1.55)

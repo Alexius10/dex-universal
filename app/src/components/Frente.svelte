@@ -5,6 +5,7 @@
   import ElegirObjeto from './ElegirObjeto.svelte'; // v1.48
   import { autoguardar, pendiente } from '../lib/autoguardar.svelte.js';
   import { torreViable } from '../lib/rom/torre3.js';
+  import { frenteViable4, ASES4 } from '../lib/rom/frente4.js'; // v1.62: Platino, con la Sala Batalla (tipo 'sala')
   // v1.40: también la Torre Batalla de Rubí y Zafiro (tipo 'torre': listas de nivel 50 y 100, sin Ases)
   // v1.35: Frente Batalla de Esmeralda. Los 882 Pokémon de los rivales (de ahí salen también los de alquiler de la
   // Fábrica Batalla) y los equipos de los 7 Ases. Se edita el Pokémon, los movimientos, el objeto y la naturaleza; el
@@ -28,16 +29,19 @@
   const objFrente = $derived((hack.base.manifiesto.lectura?.objetosFrente ?? []).filter(id => nomObj.has(id)));
 
   const esTorre = $derived(hack.base.manifiesto.juego_base === 'rs');
-  const conLista = x => x.tipo === 'frente' || x.tipo === 'torre'; // los que solo pueden llevar objetos de la tabla
+  const esPt = $derived(hack.base.manifiesto.juego_base === 'pt');
+  const conLista = x => esPt || x.tipo === 'frente' || x.tipo === 'torre'; // los que solo pueden llevar objetos de la tabla
+  const conEv = x => x.evs != null;
   let grupo = $state(hack.base.manifiesto.juego_base === 'rs' ? 't50' : 'frente'), busca = $state(''), cuantos = $state(20), abierto = $state(null);
   let error = $state(''), msg = $state('');
   const filtrados = $derived.by(() => {
     const q = busca.trim().toLowerCase();
-    return todos.filter(x => (grupo === 'frente' ? x.tipo === 'frente' : grupo === 't50' ? x.id.startsWith('bt50-') : grupo === 't100' ? x.id.startsWith('bt100-') : x.id.startsWith(`as-${grupo}-`)) &&
+    return todos.filter(x => (grupo === 'frente' || grupo === 'sala' ? x.tipo === grupo : grupo === 't50' ? x.id.startsWith('bt50-') : grupo === 't100' ? x.id.startsWith('bt100-') : x.id.startsWith(`as-${grupo}-`)) &&
       (!q || (nomEsp.get(x.especie) ?? x.especie).toLowerCase().includes(q) || x.movimientos.some(m => m && (nomMov.get(m) ?? '').toLowerCase().includes(q))));
   });
   $effect(() => { grupo; busca; cuantos = 20; });
-  const titulo = x => (x.tipo === 'as' ? x.lugar : x.tipo === 'torre' ? `Nivel ${x.id.slice(2).split('-')[0]}, n.º ${Number(x.id.split('-')[1]) + 1}` : `N.º ${Number(x.id.slice(3)) + 1}`);
+  const filtradosTotal = $derived(todos.filter(x => x.tipo === grupo).length);
+  const titulo = x => (x.tipo === 'as' ? x.lugar : x.tipo === 'torre' ? `Nivel ${x.id.slice(2).split('-')[0]}, n.º ${Number(x.id.split('-')[1]) + 1}` : `N.º ${Number(x.id.slice(3)) + (esPt ? 0 : 1)}`);
   const cambiado = x => { const b = base.get(x.id); return b && JSON.stringify(b) !== JSON.stringify(x); };
 
   let f = $state(null);
@@ -60,13 +64,18 @@
     if (f.obj.trim()) {
       objeto = idObj.get(f.obj.trim().toLowerCase());
       if (!objeto) return `El objeto «${f.obj}» no existe.`;
-      if (conLista(x) && !objFrente.includes(objeto)) return `Los rivales ${esTorre ? 'de la Torre' : 'del Frente'} no pueden llevar ${f.obj}: elige uno de la lista.`;
+      if (conLista(x) && !objFrente.includes(objeto)) return esPt ? `Un Pokémon del Frente no puede llevar ${f.obj}: ni objetos clave, ni MT, ni cartas.` : `Los rivales ${esTorre ? 'de la Torre' : 'del Frente'} no pueden llevar ${f.obj}: elige uno de la lista.`;
     }
-    if (conLista(x) && !f.evs) return 'Marca al menos una estadística para el esfuerzo.';
-    const nuevo = { ...$state.snapshot(x), especie: esp, movimientos, objeto, naturaleza: f.nat, ...(conLista(x) ? { evs: f.evs } : {}) };
+    if (conEv(x) && !f.evs) return 'Marca al menos una estadística para el esfuerzo.';
+    const nuevo = { ...$state.snapshot(x), especie: esp, movimientos, objeto, naturaleza: f.nat, ...(conEv(x) ? { evs: f.evs } : {}) };
     if (x.tipo === 'torre') { // v1.40: que todos los entrenadores puedan seguir formando equipo
       const malos = torreViable(todos.map(y => (y.id === x.id ? nuevo : $state.snapshot(y))), hack.base.manifiesto.lectura?.torreEquipos);
       if (malos.length) return `Con este cambio, ${malos.length} entrenador${malos.length === 1 ? '' : 'es'} de la Torre no podría${malos.length === 1 ? '' : 'n'} formar un equipo de 3 Pokémon distintos con objetos distintos y el juego se quedaría colgado. Elige otro Pokémon u otro objeto.`;
+    }
+    if (esPt) { // v1.62: que el juego no se quede buscando sin fin
+      const tipos = new Map(ix.p.especies.map(e => [e.id, e.tipos])), mira = l => frenteViable4(l, hack.base.manifiesto.lectura?.equiposFrente, y => tipos.get(y.especie));
+      const antes = new Set(mira($state.snapshot(todos)).map(m => m.texto)), malos = mira(todos.map(y => (y.id === x.id ? nuevo : $state.snapshot(y)))).filter(m => !antes.has(m.texto));
+      if (malos.length) return `Con este cambio, ${malos[0].texto}. El juego se quedaría colgado. Elige otro Pokémon u otro objeto.`;
     }
     if (JSON.stringify(nuevo) === JSON.stringify($state.snapshot(x))) return false;
     await ed.guardar('frente', nuevo);
@@ -82,16 +91,16 @@
   const resumenMovs = x => x.movimientos.filter(Boolean).map(m => nomMov.get(m) ?? m).join(' · ');
 </script>
 
-{#if esTorre}<p class="nota">Los rivales de la Torre Batalla sacan 3 Pokémon al azar de una lista: una para el nivel 50 y otra para el nivel 100, de {todos.filter(x => x.id.startsWith('bt50-')).length} cada una. Cuanto más avanzas, más abajo en la lista (y más fuertes). Un cambio aquí afecta a todos los rivales que usan ese Pokémon.</p>{:else}<p class="nota">Los rivales de todas las instalaciones salen de una misma lista de {todos.filter(x => x.tipo === 'frente').length} Pokémon, y de ella también los de alquiler de la Fábrica Batalla: un cambio aquí afecta a todos los sitios donde sale. Los Ases tienen sus equipos aparte. El nivel no se elige: lo pone cada instalación (nivel 50 o el de tu equipo en el modo libre).</p>{/if}
+{#if esPt}<p class="nota">{#if grupo === 'sala'}La Sala Batalla tiene su propia lista de {filtradosTotal} Pokémon. Eliges el tipo del rival y sale uno de ese tipo: cuanto más rango, más abajo en la lista. Argenta también saca los suyos de aquí.{:else if grupo === 'frente'}De esta lista de {filtradosTotal} Pokémon salen los rivales de la Torre, la Ruleta y el Castillo, tus acompañantes, y en la Fábrica los de alquiler, los rivales y Espinal: un cambio aquí afecta a todos los sitios donde sale.{:else}El equipo de {ASES4[grupo]?.[0]} en sus dos combates. Va aparte: cambiarlo no afecta a ningún otro rival.{/if} El nivel lo pone cada instalación.</p>{:else if esTorre}<p class="nota">Los rivales de la Torre Batalla sacan 3 Pokémon al azar de una lista: una para el nivel 50 y otra para el nivel 100, de {todos.filter(x => x.id.startsWith('bt50-')).length} cada una. Cuanto más avanzas, más abajo en la lista (y más fuertes). Un cambio aquí afecta a todos los rivales que usan ese Pokémon.</p>{:else}<p class="nota">Los rivales de todas las instalaciones salen de una misma lista de {todos.filter(x => x.tipo === 'frente').length} Pokémon, y de ella también los de alquiler de la Fábrica Batalla: un cambio aquí afecta a todos los sitios donde sale. Los Ases tienen sus equipos aparte. El nivel no se elige: lo pone cada instalación (nivel 50 o el de tu equipo en el modo libre).</p>{/if}
 <div class="filtros">
   <label>Grupo<select bind:value={grupo}>
     {#if esTorre}<option value="t50">Nivel 50</option><option value="t100">Nivel 100</option>{:else}
     <option value="frente">Rivales y alquiler</option>
-    {#each ASES as a, k}<option value={String(k)}>As de la {a}</option>{/each}{/if}
+    {#if esPt}<option value="sala">Sala Batalla</option>{#each ASES4 as [q, s], k}<option value={String(k)}>{q}, As de{s.startsWith('Castillo') ? 'l' : ' la'} {s}</option>{/each}{:else}{#each ASES as a, k}<option value={String(k)}>As de la {a}</option>{/each}{/if}{/if}
   </select></label>
   <label class="bus">Buscar<input type="search" bind:value={busca} placeholder="Pokémon o movimiento" /></label>
 </div>
-<p class="cuenta">{filtrados.length} Pokémon{todos.filter(cambiado).length ? ` · ${todos.filter(cambiado).length} cambiados` : ''}</p>
+<p class="cuenta">{filtrados.length} Pokémon{todos.filter(cambiado).length ? ` · ${todos.filter(cambiado).length} ${todos.filter(cambiado).length === 1 ? 'cambiado' : 'cambiados'}` : ''}</p>
 <datalist id="fre-mov">{#each movimientosJuego(ix) as m}<option value={m.nombre}></option>{/each}</datalist>
 <ul class="reg">
   {#each filtrados.slice(0, cuantos) as x (x.id)}
@@ -108,7 +117,7 @@
           <div class="movs4">{#each [0, 1, 2, 3] as k}<input list="fre-mov" bind:value={f.movs[k]} placeholder="Movimiento {k + 1}" aria-label="Movimiento {k + 1}" />{/each}</div>
           <div class="ob-c"><span>Objeto</span><ElegirObjeto {ix} bind:texto={f.obj} etiqueta="Objeto" vacio="Ninguno" lista={conLista(x) ? objFrente : null} /></div>
           <label>Naturaleza<select bind:value={f.nat}>{#each Object.entries(NAT) as [id, n]}<option value={id}>{n}</option>{/each}</select></label>
-          {#if conLista(x)}
+          {#if conEv(x)}
             <fieldset class="ev"><legend>Esfuerzo (se reparte entre las marcadas)</legend>
               {#each EV as [bit, n]}<label class="chk"><input type="checkbox" checked={(f.evs & bit) !== 0} onchange={e => (f.evs = e.currentTarget.checked ? f.evs | bit : f.evs & ~bit)} />{n}</label>{/each}
             </fieldset>
@@ -123,7 +132,7 @@
 {#if filtrados.length > cuantos}<button class="mas" onclick={() => (cuantos += 40)}>Ver más ({filtrados.length - cuantos} más)</button>{/if}
 {#if error}<p class="error">{error}</p>{/if}
 {#if msg}<p class="ok">{msg}</p>{/if}
-{#if grupo === 'frente' || esTorre}<p class="nota">Objetos: los rivales solo pueden llevar los {objFrente.length} objetos de la tabla {esTorre ? 'de la Torre' : 'del Frente'} (Restos, Cinta Elegida, bayas…). Si un equipo acaba con dos Pokémon iguales o con el mismo objeto, el juego elige otro Pokémon de la lista.{esTorre ? ' Fragua comprueba que cada rival siga pudiendo formar un equipo de 3 distintos.' : ''}</p>{/if}
+{#if esPt}<p class="nota">Pueden llevar cualquier objeto menos los clave, las MT y las cartas. Un rival nunca saca dos Pokémon iguales ni dos con el mismo objeto (ir sin objeto cuenta como uno): Fragua no deja guardar un cambio que impida a alguno formar equipo.</p>{:else if grupo === 'frente' || esTorre}<p class="nota">Objetos: los rivales solo pueden llevar los {objFrente.length} objetos de la tabla {esTorre ? 'de la Torre' : 'del Frente'} (Restos, Cinta Elegida, bayas…). Si un equipo acaba con dos Pokémon iguales o con el mismo objeto, el juego elige otro Pokémon de la lista.{esTorre ? ' Fragua comprueba que cada rival siga pudiendo formar un equipo de 3 distintos.' : ''}</p>{/if}
 
 <style>
   .filtros { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
