@@ -22,6 +22,8 @@
     for (const p of indice) { const k = motorDe(p); if (!g.has(k)) g.set(k, []); g.get(k).push(p); }
     return [...g.entries()].sort((a, b) => a[0] - b[0]);
   });
+  // v1.52: los juegos que la app no puede modificar (6.ª generación en adelante) van plegados; abierto si el activo es uno de ellos
+  const consultaAbierta = $derived(porGen.some(([g, l]) => g > 5 && l.some(p => p.id === actual)));
   const origen = p => p.manifiesto.autor === 'Extraído de la ROM del usuario' ? 'Leído de tu ROM' : p.manifiesto.extiende ? `Copia editable · ${nCambios(p)}` : 'Importado';
   const nCambios = p => { const n = contarCambios(p); return `${n} ${n === 1 ? 'cambio' : 'cambios'}`; };
   const json = $derived(hijoActivo ? JSON.stringify(hijoActivo, null, 1) : '');
@@ -95,16 +97,28 @@
   </section>
 {/if}
 
+  {#snippet gens(l)}
+  {#each l as [gen, lista]}
+      <h3>{gen}.ª generación</h3>
+      <div class="chips-juego">
+        {#each lista as p (p.id)}<button class:on={actual === p.id} class:claro={claro(COLOR_JUEGO[p.id])} style:--cj={COLOR_JUEGO[p.id] ?? 'var(--line2)'} onclick={() => elegir(p.id)}>{p.nombre.replace(/^Pokémon:? /, '')}</button>{/each}
+      </div>
+    {/each}
+  {/snippet}
+
 <section>
   <h2>Juegos oficiales</h2>
-  {#each porGen as [gen, lista]}
-    <h3>{gen}.ª generación</h3>
-    <div class="chips-juego">
-      {#each lista as p (p.id)}<button class:on={actual === p.id} class:claro={claro(COLOR_JUEGO[p.id])} style:--cj={COLOR_JUEGO[p.id] ?? 'var(--line2)'} onclick={() => elegir(p.id)}>{p.nombre.replace(/^Pokémon:? /, '')}</button>{/each}
-    </div>
-  {/each}
+  {@render gens(porGen.filter(([g]) => g <= 5))}
   <p class="sub">En los juegos de 1.ª a 5.ª generación, algunas descripciones proceden de juegos posteriores; se indica en cada caso.</p>
 </section>
+
+<details class="avanzado consulta" open={consultaAbierta}>
+  <summary>Solo consulta: 6.ª generación en adelante</summary>
+  <div class="avanzado-cuerpo">
+    <p class="sub">Fragua no puede modificar estos juegos. Puedes ver sus Pokémon, movimientos y tipos.</p>
+    {@render gens(porGen.filter(([g]) => g > 5))}
+  </div>
+</details>
 
 <details class="avanzado">
   <summary>Herramientas avanzadas</summary>
