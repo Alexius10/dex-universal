@@ -225,7 +225,7 @@ td.difiere{color:var(--red2);font-weight:700}
 .editor label{display:grid;gap:5px;font-size:13.5px;font-weight:600;color:var(--sub)}
 .editor label.chk{display:flex;color:var(--ink)}
 .editor input:not([type=checkbox]),.editor select,.editor textarea{width:100%;background:var(--card2)}
-.fila2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;align-items:end}
+.fila2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;align-items:end}
 .stats-ed{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:10px}
 .filamov{display:grid;grid-template-columns:72px minmax(0,1fr) 46px;gap:6px;align-items:center}
 .filamov:has(> button:not(.quitar)){grid-template-columns:minmax(0,1fr) auto}
@@ -352,9 +352,8 @@ input[type=file]{font:15px var(--texto);max-width:100%}
 
 /* Plataforma de combate bajo el sprite de la ficha */
 .sprite-cab{display:grid;justify-items:center}
-.sprite-cab .plataforma{display:block;width:126px;height:24px;margin-top:-18px;border-radius:50%;z-index:-1;
-  background:radial-gradient(closest-side,color-mix(in srgb,var(--c1,var(--juego)) 55%,rgba(0,0,0,.35)),color-mix(in srgb,var(--c1,var(--juego)) 30%,transparent) 62%,transparent 100%);
-  box-shadow:0 0 0 1.5px color-mix(in srgb,var(--c1,var(--juego)) 25%,transparent)}
+.sprite-cab .plataforma{display:block;width:126px;height:24px;margin-top:-18px;border-radius:50%;z-index:-1;box-shadow:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--c1,var(--juego)) 55%,rgba(0,0,0,.35)),color-mix(in srgb,var(--c1,var(--juego)) 30%,transparent) 62%,transparent 100%)}
 .sprite-cab:not(:has(img)) .plataforma{display:none}
 .ficha header:has(.sprite-cab img){min-height:156px}
 .sprite-cab:has(img)~h1,.sprite-cab:has(img)~.num,.sprite-cab:has(img)~.sub{padding-right:132px}
@@ -420,3 +419,18 @@ main:has(.dos-col),main:has(.lado-lado.dos){max-width:1320px}
 .chk.sub-chk { margin-left: 28px; }
 /* v1.57: móviles muy estrechos (320-359 px) */
 @media(max-width:359px){.movs th,.movs td{padding-left:4px;padding-right:4px}.movs td:first-child,.movs th:first-child{padding-left:8px}.movs td:last-child,.movs th:last-child{padding-right:8px}.lista .tipos{flex-direction:column;align-items:flex-end;gap:3px}}
+
+/* v1.72: nada se pisa ni se sale en móvil (solapes.py) */
+.lista .nom{min-width:0;overflow-wrap:break-word}.ficha h1{min-width:0;overflow-wrap:anywhere}
+.sprite-cab:has(img)~.tipos{max-width:calc(100% - 132px)}
+@media(max-width:600px){.lista .tipos{flex-direction:column;align-items:flex-end;gap:3px;flex:none}}
+@media(max-width:480px){.juego-btn b.largo{white-space:normal;font-size:12.5px;line-height:1.12;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.juego-btn small:has(+ b.largo){display:none}}
+@media(max-width:400px){.ficha header.hero h1{font-size:22px}}
+@media(max-width:359px){.lista button{gap:8px;padding-left:10px;padding-right:10px}.lista .nom{font-size:15px}.ficha header.hero h1{font-size:19px}
+  .ficha .sprite-cab{zoom:.8}.sprite-cab:has(img)~h1,.sprite-cab:has(img)~.num,.sprite-cab:has(img)~.sub{padding-right:104px}.sprite-cab:has(img)~.tipos{max-width:calc(100% - 104px)}
+  .movs{font-size:13px}.movs .tipo.peque{font-size:10.5px;padding:4px 5px}}
+.arch-cab>div{min-width:0}.arch-cab small{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+@media(max-width:359px){input.cant{width:64px;min-width:0}}
+fieldset>legend{float:left;width:100%;box-sizing:border-box;grid-column:1/-1;margin-bottom:8px;padding-left:0;padding-right:0}
+fieldset>legend+*{clear:both}
+@media(max-width:480px){.juego-btn b.largo{text-wrap:balance}}

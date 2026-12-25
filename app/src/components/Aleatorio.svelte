@@ -127,7 +127,7 @@
       <legend>Movimientos que aprenden</legend>
       <p class="nota">Aprenden a los mismos niveles que ahora, pero otros movimientos. No cambia cómo evolucionan.</p>
       <label>Qué pueden aprender<select bind:value={mo.modo} aria-label="Modo del aleatorio de movimientos">
-        <option value="estadisticas">Según sus estadísticas (físico, especial o ambos)</option>
+        <option value="estadisticas">Según sus estadísticas</option>
         <option value="general">Cualquier movimiento</option>
       </select></label>
       {#if mo.modo === 'estadisticas'}
@@ -159,7 +159,7 @@
     </div>
     <p class="nota">Vuelve a sortear solo esa parte; lo demás se queda como está.</p>
   {/if}
-  <div class="guardar-cfg"><input type="text" maxlength="30" placeholder="Nombre (por ejemplo, Nuzlocke caótico)" bind:value={nombreCfg} aria-label="Nombre de la configuración" /><button class="sec" onclick={guardarCfg}>Guardar estas opciones</button></div>
+  <div class="guardar-cfg"><input type="text" maxlength="30" placeholder="Nombre de estas opciones" bind:value={nombreCfg} aria-label="Nombre de la configuración" /><button class="sec" onclick={guardarCfg}>Guardar estas opciones</button></div>
   {#if msgCfg}<p class="nota">{msgCfg}</p>{/if}
   {#if error}<p class="error">{error}</p>{/if}
   {#if msg}<p class="ok">{msg}</p>{/if}

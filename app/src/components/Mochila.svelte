@@ -42,15 +42,15 @@
     {#each bols as x}<button role="tab" aria-selected={pestana === x.id} class:on={pestana === x.id} onclick={() => { pestana = x.id; error = ''; }}>{x.nombre} <small>{x.items.length}</small></button>{/each}
   </div>
   <div class="filamov">
-    <ElegirObjeto {ix} bind:texto={nuevo} vacio="Añadir objeto a {b.nombre}" etiqueta="Objeto a añadir" lista={opciones} />
+    <ElegirObjeto {ix} bind:texto={nuevo} vacio="Añadir objeto" etiqueta="Objeto a añadir" lista={opciones} />
     <button type="button" onclick={anadir}>Añadir</button>
   </div>
   {#if error}<p class="error">{error}</p>{/if}
-  {#if b.max > 1}<label class="chk">Cantidad a añadir <input class="cant" type="number" inputmode="numeric" bind:value={nuevoN} /></label>{/if}
+  {#if b.max > 1}<label class="chk cuantos">Cantidad a añadir <input class="cant" type="number" inputmode="numeric" bind:value={nuevoN} /></label>{/if}
   <table class="movs">
     <tbody>
       {#each b.items as it, i (it.indice)}
-        <tr><td><Objeto {ix} id={mapa.objetos[it.indice]} /> {nombreObj(it.indice)}</td>
+        <tr><td><span class="obj-f"><Objeto {ix} id={mapa.objetos[it.indice]} /><span>{nombreObj(it.indice)}</span></span></td>
           <td class="n">{#if b.max > 1}<input class="cant" type="number" inputmode="numeric" aria-label={`Cantidad de ${nombreObj(it.indice)}`} bind:value={it.cantidad} oninput={() => (sucio = true)} />{:else}1{/if}</td>
           <td class="n"><button class="peq" aria-label={`Quitar ${nombreObj(it.indice)}`} onclick={() => { b.items.splice(i, 1); sucio = true; }}>Quitar</button></td></tr>
       {:else}<tr><td class="sub">Vacío.</td></tr>{/each}
@@ -58,3 +58,8 @@
   </table>
   <div class="acciones"><button class="prim" disabled={!sucio} onclick={aplicar}>Aplicar cambios</button></div>
 </article>
+
+<style>
+  .cuantos { margin: 10px 0 12px; }
+  .obj-f { display: flex; align-items: center; gap: 8px; }
+</style>

@@ -135,7 +135,7 @@
     <p class="sub">Para corregir o ajustar datos a mano (estadísticas, tipos, movimientos…). Solo afecta a la app.</p>
     <form class="editor" onsubmit={crear}>
       <label>A partir de <select bind:value={baseNuevo}>{#each todos as p (p.id)}<option value={p.id}>{p.nombre}</option>{/each}</select></label>
-      <label>Nombre <input bind:value={nombreNuevo} placeholder="Por ejemplo: Mi Blaze Black corregido" /></label>
+      <label>Nombre <input bind:value={nombreNuevo} placeholder="Nombre de la copia" /></label>
       {#if errNuevo}<p class="error">{errNuevo}</p>{/if}
       <div class="acciones"><button type="submit" class="prim">Crear</button></div>
     </form>

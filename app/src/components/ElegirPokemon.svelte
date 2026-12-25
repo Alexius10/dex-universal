@@ -70,6 +70,7 @@
   .opciones { position: absolute; z-index: 30; left: -1px; right: -1px; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; background: var(--card); border: 1px solid var(--line2); border-radius: var(--r-ctl); box-shadow: var(--sombra-alta); max-height: 340px; overflow: auto; }
   .opciones li { display: flex; align-items: center; gap: 10px; padding: 4px 8px; min-height: 44px; border-radius: 10px; cursor: pointer; }
   .opciones li.sel, .opciones li:hover { background: var(--red-suave); }
-  .opciones .n { flex: 1; font-weight: 600; }
+  .opciones .n { flex: 1; min-width: 0; font-weight: 600; }
+  @media (max-width: 400px) { .opciones .tipos { flex-direction: column; align-items: flex-end; gap: 2px; } }
   @media (max-width: 420px) { .elegir > .tipos { display: none; } }
 </style>

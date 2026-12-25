@@ -97,7 +97,7 @@
   <div class="fila2">
     <label>Especie <input list="dl-especies" bind:value={especieTxt} /></label>
     {#if umbral !== 255 && umbral !== 0 && umbral !== 254}<label>Género <select bind:value={genero}><option value="macho">Macho</option><option value="hembra">Hembra</option></select></label>{/if}
-    <label class="chk"><input type="checkbox" bind:checked={variocolor} /> Variocolor <small class="sub">(de otro color, como los shiny)</small></label>
+    <label class="chk"><input type="checkbox" bind:checked={variocolor} /> <span>Variocolor <small class="sub">(shiny, de otro color)</small></span></label>
   </div>
   {#if eSel && eSel.id !== e.id}<p class="nota">Al cambiar de especie se recalculan la experiencia (según su ritmo de crecimiento), el género, la habilidad y las estadísticas. Los movimientos se conservan: revísalos.</p>{/if}
   <datalist id="dl-movs-pk">{#each opcionesMov as o}<option value={o}></option>{/each}</datalist>

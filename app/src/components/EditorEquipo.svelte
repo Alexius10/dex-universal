@@ -149,6 +149,7 @@
   .quitar { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line2); border-radius: 10px; background: none; color: var(--sub); cursor: pointer; flex: none; }
   .quitar:hover { color: var(--red2); border-color: var(--red); }
   @media (max-width: 420px) { .tipos-m { display: flex; } }
+  @media (max-width: 359px) { .fila { flex-wrap: wrap; } .tipos-m { flex: 1 0 100%; order: 3; justify-content: flex-start; } }
   .fila > .quitar { margin-left: auto; }
   .antes { margin: 0; font-size: 13px; color: var(--warn); }
   .antes.nuevo { color: var(--good); }

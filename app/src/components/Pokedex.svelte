@@ -17,7 +17,7 @@
   });
 </script>
 <div class="filtros">
-  <input type="search" placeholder="Buscar por nombre o número" bind:value={filtro.texto} aria-label="Buscar Pokémon" />
+  <input type="search" placeholder="Nombre o número" bind:value={filtro.texto} aria-label="Buscar Pokémon" />
   <select bind:value={filtro.tipo} aria-label="Filtrar por tipo">
     <option value="">Todos los tipos</option>
     {#each ix.p.tipos as t (t.id)}<option value={t.id}>{t.nombre}</option>{/each}

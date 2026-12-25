@@ -629,7 +629,7 @@
         {/if}
       {/if}
       <div class="filtros-ent">
-        <input type="search" placeholder="Buscar entrenador, número o Pokémon" bind:value={buscaEnt} aria-label="Buscar entrenador" />
+        <input type="search" placeholder="Nombre, número o Pokémon" bind:value={buscaEnt} aria-label="Buscar entrenador" />
       </div>
         {#if !sinCombate}<p class="sub">{cuenta.individual} individuales · {cuenta.doble} dobles{#if COMBATES.length > 2}{' · '}{cuenta.triple} triples · {cuenta.rotatorio} rotatorios{/if}</p>{/if}
       <details class="mas-info ops" open={soloEsp || verSinUso}>
@@ -789,7 +789,7 @@
                     <option value="original">Los originales</option>
                     <option value="ninguno">Ninguno</option>
                     <option value="bayas">Bayas</option>
-                    <option value="competitivos">De combate (Restos, Cinta Focus…)</option>
+                    <option value="competitivos">De combate</option>
                   </select></label>
                   <label>Potencia mínima<input type="number" min="0" max="250" step="5" bind:value={tr.potMin} oninput={tocarDif} aria-label="Potencia mínima: {TRAMOS[k]}" /></label>
                   <label>Potencia máxima<input type="number" min="0" max="250" step="5" bind:value={tr.potMax} oninput={tocarDif} aria-label="Potencia máxima: {TRAMOS[k]}" placeholder="Sin límite" /></label>
@@ -991,7 +991,7 @@
   .gen-inicio { min-height: 52px; border: 0; border-radius: 14px; background: var(--red); color: var(--sobre-acento); font: 700 16px var(--texto); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
   .avisos-ini { margin-top: 12px; width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: color-mix(in srgb, var(--ambar) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--ambar) 45%, transparent); border-radius: 16px; padding: 12px 14px; color: var(--ink); cursor: pointer; }
   .avisos-ini > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 2px; }
-  .avisos-ini small { font-size: 13px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .avisos-ini small { font-size: 13px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
   .avisos-ini .ir { font-weight: 700; font-size: 14px; }
   .bienv { max-width: 560px; margin: 10px auto 0; display: grid; gap: 14px; }
   .bienv h2 { margin: 6px 0 0; font: 800 clamp(28px, 7vw, 34px)/1.08 var(--display); letter-spacing: -.02em; }
@@ -1048,6 +1048,8 @@
   .como b { font: 700 14.5px var(--display); line-height: 1.2; }
   .como small { color: var(--sub); font-size: 12.5px; line-height: 1.3; }
   @media (max-width: 520px) { .como li { padding: 10px; } .como small { display: none; } }
+  @media (max-width: 400px) { .hack-cab { gap: 6px; padding-left: 12px; } .hack-nom b { font-size: 16px; white-space: normal; overflow-wrap: anywhere; } .hack-nom small { white-space: normal; } }
+  @media (max-width: 359px) { .hack-cab .gen-btn { padding-left: 10px; padding-right: 10px; } .hack-cab .gen-btn :global(svg) { display: none; } }
   .n-movil { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .pasos { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 0; }
   .pasos > li { display: flex; gap: 14px; position: relative; padding: 0 0 18px; }
@@ -1115,7 +1117,8 @@
   .cab-ent { display: flex; align-items: center; gap: 10px; }
   .resumen { display: block; margin-top: 2px; }
   .sin-salto { white-space: nowrap; }
-  .ents .nom .cambiado { display: inline-block; margin-left: 6px; }
+  .ents .nom .cambiado { display: inline-block; margin-right: 6px; }
+  @media (max-width: 480px) { .cab-ent:has(select) { flex-wrap: wrap; gap: 8px; } .cab-ent:has(select) .nom { flex: 1 1 100%; } }
   .mini { padding: 6px 12px; min-height: 38px; border: 1px solid var(--line2); background: var(--card); border-radius: 10px; font-weight: 600; cursor: pointer; }
   .ents li:last-child { border-bottom: 0; }
   .ents .nom { flex: 1; }
