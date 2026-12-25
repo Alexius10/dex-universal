@@ -66,7 +66,7 @@ export function escribirTutores4(C, base, editado, { ixMov }) {
 }
 
 // ---- MT
-const MO = [15, 19, 57, 70, 432, 249, 127, 431], PRIMERA = 328, OBJETOS = 391, DESC = 646;
+const MO = [15, 19, 57, 70, 432, 249, 127, 431], PRIMERA = 328;
 const COLOR = { fighting: 398, dragon: 399, water: 400, psychic: 401, normal: 402, poison: 403, ice: 404, grass: 405, fire: 406, dark: 407, steel: 408, electric: 409, ground: 410, ghost: 411, rock: 412, flying: 413, bug: 610 };
 export function localizarMT4(a) {
   for (let i = 0; i + 200 <= a.length; i += 2) {
@@ -88,7 +88,7 @@ function repartir(c, ancho, max = 215) {
   return [...l.flatMap((x, i) => (i ? [0xe000, ...x] : x)), 0xffff];
 }
 /** textos: { banco, poner, ancho }; tipoDe(mov) → tipo en el hack y en la base */
-export function escribirMT4(C, textos, base, editado, { ixMov, tipoDe, tipoBase }) {
+export function escribirMT4(C, textos, base, editado, { ixMov, tipoDe, tipoBase, objetos: OBJETOS = 391, desc: DESC = 646 }) {
   const cambios = [], noAplicados = [], a = C.arm9(), o = localizarMT4(a), t0 = tablaObjetos(a), bM = new Map((base.maquinas ?? []).map(m => [m.id, m]));
   if (o < 0) return { cambios, noAplicados: ['MT: no se encontró la tabla en la ROM.'] };
   let obj = null, desc = null;

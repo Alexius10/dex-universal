@@ -42,7 +42,7 @@ export function datosBotiquin(p, original) {
 export const MEJORAS_PT = ['limite', 'caramelo', 'repelente', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'vida', 'miel', 'feebas']; // v1.61: todas menos correr en interiores, que Platino ya lo permite
 export function datosRepelente3(p) {
   const OBJ = p.indices_juego?.objetos ?? {};
-  const pt = p.manifiesto?.juego_base === 'pt', rep = OBJ[pt ? 79 : 0x56], sup = OBJ[pt ? 76 : 0x53]; // v1.59: Platino
+  const pt = ['pt', 'dp'].includes(p.manifiesto?.juego_base), rep = OBJ[pt ? 79 : 0x56], sup = OBJ[pt ? 76 : 0x53]; // v1.59: Platino
   if (!rep || !sup) return null;
   const obj = (p.objetos_mapa ?? []).filter(o => o.objeto === rep).map(o => ({ ...structuredClone(o), objeto: sup }));
   const tie = (p.tiendas ?? []).filter(t => t.objetos.includes(rep)).map(t => ({ ...structuredClone(t), objetos: t.objetos.filter(x => x !== rep) }));

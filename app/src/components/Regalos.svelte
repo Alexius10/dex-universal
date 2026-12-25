@@ -69,7 +69,7 @@
         if (cambiados.length) await ed.guardarVarios('entrenadores', cambiados);
         n = cambiados.length;
       }
-      notas[x.id] = `${grupo.length ? `El nivel es común: también ${grupo.map(y => y.nombre.replace(/^Inicial: /, '')).join(' y ')}.` : ''}${n ? ` También se han cambiado ${n} equipos ${ix.p.manifiesto?.juego_base === 'pt' ? 'del rival, León y Maya' : 'del rival'}.` : ''}`.trim();
+      notas[x.id] = `${grupo.length ? `El nivel es común: también ${grupo.map(y => y.nombre.replace(/^Inicial: /, '')).join(' y ')}.` : ''}${n ? ` También se han cambiado ${n} equipos ${['pt', 'dp'].includes(ix.p.manifiesto?.juego_base) ? 'del rival, León y Maya' : 'del rival'}.` : ''}`.trim();
     }
   }
   // Campos editables de cada fila
@@ -98,7 +98,7 @@
 
 {#if titulo}<h2>Iniciales y regalos</h2>{/if}
 <datalist id="espr-{uid}">{#each especiesJuego(ix).filter(e => !e.forma_de) as e}<option value={e.nombre}></option>{/each}</datalist>
-<label class="chk"><input type="checkbox" bind:checked={rival} /> Al cambiar un inicial, cambiar también al rival{ix.p.manifiesto?.juego_base === 'pt' ? ' y a León y Maya' : ''}</label>
+<label class="chk"><input type="checkbox" bind:checked={rival} /> Al cambiar un inicial, cambiar también al rival{['pt', 'dp'].includes(ix.p.manifiesto?.juego_base) ? ' y a León y Maya' : ''}</label>
 <ul class="reg" use:auto.nodo>
   {#each regalos as x (x.id)}
     {@const b = base.get(x.id)}
@@ -120,8 +120,8 @@
 <p class="nota">Los tres iniciales comparten nivel en el juego, igual que Hitmonlee y Hitmonchan: al cambiar uno cambian todos.</p><details class="mas-info"><summary>Más información</summary><p>Los textos de la elección del inicial y del Dojo Karate se reescriben con el nombre nuevo. El resto (el vendedor de Magikarp, los empleados de Silph, el Prof. Oak más adelante…) sigue nombrando al Pokémon original. Los Pokémon del Casino de Azulona y los combates fijos (Snorlax, legendarios…) aún no se cambian aquí.</p></details>
 {:else if ['e', 'rs'].includes(ix.p.manifiesto?.juego_base)}
 <p class="nota">Los tres iniciales comparten nivel en el juego y no pueden llevar objeto: al cambiar el nivel de uno cambian todos. Algunos textos del juego pueden seguir nombrando al Pokémon original.</p>
-{:else if ix.p.manifiesto?.juego_base === 'pt'}
-<p class="nota">Los tres iniciales comparten nivel, igual que los siete fósiles. La pantalla de elección y las casas de Eevee y Porygon nombran al Pokémon nuevo.</p>
+{:else if ['pt', 'dp'].includes(ix.p.manifiesto?.juego_base)}
+<p class="nota">Los tres iniciales comparten nivel, igual que los siete fósiles. La pantalla de elección y {ix.p.manifiesto.juego_base === 'pt' ? 'las casas de Eevee y Porygon nombran' : 'la casa de Eevee nombran'} al Pokémon nuevo.</p>
 {:else}
 <p class="nota">Los textos del juego no cambian: el Prof. Elm, por ejemplo, seguirá diciendo el nombre del inicial original.</p><details class="mas-info"><summary>Más información</summary><p>Si cambias el Huevo, el Prof. Elm no reconocerá al Pokémon que nace y no te dará la Piedraeterna. El Shuckle de Ciudad Orquídea, el Huevo Raro y el Spearow de Kenya los da el código del juego o dependen de la especie, así que no se cambian aquí.</p></details>
 {/if}

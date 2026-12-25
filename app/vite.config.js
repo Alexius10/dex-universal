@@ -1,11 +1,25 @@
+import { createHash } from 'node:crypto';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
+
+// v1.66: política de seguridad de la página publicada. La app solo puede conectarse a su propia web y a las imágenes de
+// PokeAPI: aunque se colara código ajeno, el navegador no le dejaría enviar la ROM ni la partida a ningún sitio.
+const politica = {
+  name: 'politica-de-seguridad', apply: 'build',
+  transformIndexHtml: { order: 'post', handler: html => {
+    const enLinea = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+    const p = ["default-src 'none'", `script-src 'self' ${enLinea.join(' ')}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https://raw.githubusercontent.com/PokeAPI/", "font-src 'self' data:",
+      "connect-src 'self'", "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'none'"].join('; ');
+    return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n  <meta http-equiv="Content-Security-Policy" content="${p}" />\n  <meta name="referrer" content="no-referrer" />`);
+  } },
+};
 
 export default defineConfig({
   base: './',
   plugins: [
     svelte(),
+    politica,
     VitePWA({
       injectRegister: false,
       registerType: 'autoUpdate',

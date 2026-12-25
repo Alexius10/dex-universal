@@ -5,7 +5,7 @@
 import { noAdmitido } from './comprobar.js';
 import { calcularHitos, capsDeRom } from '../nivelmax.js';
 import { leerRegalos3 } from './regalos3.js';
-import { leerRegalos4 } from './regalos4.js'; // v1.53
+import { leerRegalos4, OV_ELECCION } from './regalos4.js'; // v1.53
 import { leerTutores4 } from './tutores4.js'; // v1.55
 import { leerObjetos4, atributosObjetos4 } from './objetos4.js'; // v1.54
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
@@ -96,19 +96,19 @@ export const FAMILIAS = {
   rs: { ...G3, nombre: 'Rubí / Zafiro', oficial: 'rubi-zafiro', max: { especies: 411, movimientos: 354, habilidades: 77, objetos: 348 } }, // v1.37
   e: { ...G3, nombre: 'Esmeralda', oficial: 'esmeralda', max: { especies: 411, movimientos: 354, habilidades: 77, objetos: 376 } },
   pt: {
-    ...G4, nombre: 'Platino', oficial: 'platino', rutaTextos: 'msgdata/pl_msg.narc',
+    ...G4, nombre: 'Platino', oficial: 'platino', rutaTextos: 'msgdata/pl_msg.narc', guiones: 'fielddata/script/scr_seq.narc', eventos: 'fielddata/eventdata/zone_event.narc', fuente: 'graphic/pl_font.narc',
     personal: 'poketool/personal/pl_personal.narc', aprend: 'poketool/personal/wotbl.narc', evos: 'poketool/personal/evo.narc', movs: 'poketool/waza/pl_waza_tbl.narc',
     huevoOverlay: 5, entrenadores: 'poketool/trainer/trdata.narc', trpoke: 'poketool/trainer/trpoke.narc', encuentros: 'fielddata/encountdata/pl_enc_data.narc',
-    textos: { especies: 412, movimientos: 647, descMov: 646, habilidades: 610, descHab: 612, objetos: 392, descObj: 391, tipos: 624, clasesEnt: 619 },
+    textos: { especies: 412, movimientos: 647, descMov: 646, habilidades: 610, descHab: 612, objetos: 392, descObj: 391, tipos: 624, clasesEnt: 619, categorias: 711 }, lugares: 127,
     max: { especies: 493, movimientos: 467, habilidades: 123, objetos: 467 }, especiales: [494, 495],
     mo: [15, 19, 57, 70, 432, 249, 127, 431], combateDoble: 2,
     formas: { 386: 496, 413: 499, 487: 501, 492: 502, 479: 503 },
   },
   dp: { // v1.65
-    ...G4, nombre: 'Diamante / Perla', oficial: 'diamante-perla', rutaTextos: 'msgdata/msg.narc',
+    ...G4, nombre: 'Diamante / Perla', oficial: 'diamante-perla', rutaTextos: 'msgdata/msg.narc', guiones: 'fielddata/script/scr_seq_release.narc', eventos: 'fielddata/eventdata/zone_event_release.narc', fuente: 'graphic/font.narc',
     personal: 'poketool/personal/personal.narc', aprend: 'poketool/personal/wotbl.narc', evos: 'poketool/personal/evo.narc', movs: 'poketool/waza/waza_tbl.narc',
     huevoOverlay: 5, entrenadores: 'poketool/trainer/trdata.narc', trpoke: 'poketool/trainer/trpoke.narc', encuentros: 'fielddata/encountdata/d_enc_data.narc', capsula: false,
-    textos: { especies: 362, movimientos: 588, descMov: 587, habilidades: 552, descHab: 554, objetos: 344, descObj: 343, tipos: 565, clasesEnt: 560 },
+    textos: { especies: 362, movimientos: 588, descMov: 587, habilidades: 552, descHab: 554, objetos: 344, descObj: 343, tipos: 565, clasesEnt: 560, categorias: 621 }, lugares: 112,
     max: { especies: 493, movimientos: 467, habilidades: 123, objetos: 464 }, especiales: [494, 495],
     mo: [15, 19, 57, 70, 432, 249, 127, 431], combateDoble: 2,
     formas: { 386: 496, 413: 499 },
@@ -826,13 +826,13 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   }
 
   let encuentros4 = null;
-  if (fam === 'pt') { // v1.53
+  if (esSinnoh(fam)) { // v1.53; v1.66: también Diamante y Perla
     try {
-      const a9 = { d: await rom.arm9(), ram: 0x2000000 }, ov = (await rom.overlays()).find(o => o.id === 78);
-      const r = leerRegalos4({ a9, ov: { d: await rom.overlay(ov), ram: 0 }, scr: narc(await rom.archivo('fielddata/script/scr_seq.narc')) }, { especie: esp, objeto: obj });
+      const a9 = { d: await rom.arm9(), ram: 0x2000000 }, ov = (await rom.overlays()).find(o => o.id === OV_ELECCION[fam]);
+      const r = leerRegalos4({ a9, ov: { d: await rom.overlay(ov), ram: 0 }, scr: narc(await rom.archivo(F.guiones)), juego: fam }, { especie: esp, objeto: obj });
       if (r.length) regalos = r;
     } catch { avisos.push('No se pudieron leer los iniciales y regalos.'); }
-    try { // v1.56
+    if (fam === 'pt') try { // v1.56
       const r = leerEncuentros4({ a9: { d: await rom.arm9(), ram: 0x2000000 }, scr: narc(await rom.archivo('fielddata/script/scr_seq.narc')), tratos: narc(await rom.archivo(RUTA_TRATOS4)) }, esp);
       if (r.length) encuentros4 = r;
     } catch { avisos.push('No se pudieron leer los combates fijos.'); }
@@ -871,11 +871,11 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // ---- Objetos del suelo y tiendas de Rojo Fuego y Esmeralda (v1.03)
   let objetos_mapa = null, tiendas = null;
-  if (fam === 'pt') { // v1.54
+  if (esSinnoh(fam)) { // v1.54; v1.66: también Diamante y Perla
     try {
       let lugares = []; for (const t of txt) { try { const l = decod(t); if (l.some(x => /^(Ruta|Route|Percorso) 201$/.test(x)) && l.length < 200) { lugares = l; break; } } catch { /* otro */ } }
       const nEnc = narc(await rom.archivo(F.encuentros)).length;
-      const r = leerObjetos4({ a9: await rom.arm9(), scr: narc(await rom.archivo('fielddata/script/scr_seq.narc')), ev: narc(await rom.archivo('fielddata/eventdata/zone_event.narc')), nEnc, nLug: lugares.length }, { objeto: obj, lugares });
+      const r = leerObjetos4({ a9: await rom.arm9(), scr: narc(await rom.archivo(F.guiones)), ev: narc(await rom.archivo(F.eventos)), nEnc, nLug: lugares.length, juego: fam }, { objeto: obj, lugares });
       if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa;
       if (r.tiendas.length) tiendas = r.tiendas;
       avisos.push(...r.avisos);

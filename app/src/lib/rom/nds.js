@@ -9,6 +9,9 @@ const u16 = (b, o) => b[o] | (b[o + 1] << 8);
 const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 export { u16, u32 };
 
+// v1.66: ningún código de estos juegos pasa de unos pocos MB; un tamaño mayor es un archivo dañado o preparado para bloquear el navegador
+const MAX_CODIGO = 32 << 20;
+
 export async function abrirNDS(leer) {
   const cab = await leer(0, 0x200);
   const titulo = String.fromCharCode(...cab.slice(0, 12)).replace(/\0+$/, '').trim();
@@ -24,7 +27,7 @@ export async function abrirNDS(leer) {
       let encontrado = null;
       for (;;) {
         const l = fnt[p++];
-        if (l === 0) break;
+        if (!l) break; // v1.66: también si la tabla se acaba (ROM dañada); antes no terminaba nunca
         const esDir = l & 0x80, n = l & 0x7f;
         const nombre = String.fromCharCode(...fnt.slice(p, p + n)); p += n;
         if (esDir) {
@@ -35,7 +38,7 @@ export async function abrirNDS(leer) {
           fid++;
         }
       }
-      if (!encontrado) throw new Error(`No existe ${ruta} en la ROM`);
+      if (!encontrado) throw new Error(`A la ROM le falta un archivo interno (${ruta}). Puede que esté dañada o que sea un hack que Fragua no puede leer.`);
       if (encontrado.fid !== undefined) return encontrado.fid;
       dir = encontrado.dir;
     }
@@ -64,7 +67,7 @@ export async function abrirNDS(leer) {
 
 // Archivo NARC -> lista de Uint8Array
 export function narc(d) {
-  if (String.fromCharCode(...d.slice(0, 4)) !== 'NARC') throw new Error('No es un NARC');
+  if (String.fromCharCode(...d.slice(0, 4)) !== 'NARC') throw new Error('La ROM está dañada: no se puede leer uno de sus archivos internos. Vuelve a copiarla entera.');
   let p = u16(d, 0x0c);
   const btafTam = u32(d, p + 4), n = u16(d, p + 8);
   const entradas = [];
@@ -179,6 +182,7 @@ export function descomprimirCodigo(datos) {
     const cab = d[n - 5], comp = Math.min(u32(d, n - 8) & 0xffffff, n);
     // Algunas herramientas de hacks no rellenan la cabecera con 0xFF: solo se comprueban los tamaños
     if (cab < 8 || cab > 0x20 || comp > n || comp < cab) continue;
+    if (extra > MAX_CODIGO) continue;
     const pase = n - comp;
     const fuente = d.subarray(pase, pase + comp - cab);
     const salida = new Uint8Array(n + extra - pase);

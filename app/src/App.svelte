@@ -103,8 +103,8 @@
     mensaje = '';
     if (!file) return;
     try {
-      const p = JSON.parse(await file.text());
-      if (!p?.manifiesto?.id) throw new Error('Falta manifiesto.id');
+      const p = JSON.parse(await file.text(), (k, v) => (k === '__proto__' ? undefined : v));
+      if (typeof p?.manifiesto?.id !== 'string' || !p.manifiesto.id) throw new Error('Falta manifiesto.id');
       if (indice.some(i => i.id === p.manifiesto.id)) throw new Error(`El id "${p.manifiesto.id}" coincide con un paquete oficial; usa otro`);
       olvidarCrudo(p.manifiesto.id);
       importados = [...importados.filter(x => x.manifiesto.id !== p.manifiesto.id), p];

@@ -24,6 +24,19 @@ async function listaZip(f) {
   return out;
 }
 
+/** Descomprime y para en cuanto sale más de lo que el .zip dice que ocupa (v1.66): así un .zip trucado no llena la memoria */
+async function inflar(datos, tam) {
+  const l = datos.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), trozos = []; let n = 0;
+  for (;;) {
+    const { done, value } = await l.read();
+    if (done) break;
+    n += value.length;
+    if (n > tam) { await l.cancel().catch(() => {}); return null; }
+    trozos.push(value);
+  }
+  return new Blob(trozos);
+}
+
 async function deZip(f, alAbrir) {
   const l = (await listaZip(f)).filter(x => ROM.test(x.nombre) && !/(^|\/)(__MACOSX\/|\._)/.test(x.nombre));
   if (!l.length) throw new Error('En este .zip no hay ningún archivo .gb, .gbc, .gba o .nds.');
@@ -36,7 +49,7 @@ async function deZip(f, alAbrir) {
   const cab = await trozo(f, x.pos, x.pos + 30);
   const ini = x.pos + 30 + u16(cab, 26) + u16(cab, 28), datos = f.slice(ini, ini + x.comp);
   let b;
-  try { b = x.metodo === 0 ? datos : await new Response(datos.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob(); } catch { b = null; }
+  try { b = x.metodo === 0 ? datos : await inflar(datos, x.tam); } catch { b = null; }
   if (!b || b.size !== x.tam) throw new Error('El .zip está dañado: el juego de dentro no se puede sacar entero.');
   return new File([b], x.nombre.split('/').pop(), { type: 'application/octet-stream' });
 }
@@ -47,7 +60,11 @@ export async function comprobarRom(file, alAbrir) {
   let c;
   try { c = await trozo(file, 0, 0x200); } catch { throw new Error('No se puede leer el archivo. Si está en la nube (Drive, iCloud…), descárgalo antes a este dispositivo.'); }
   const m4 = txt(c, 0, 4);
-  if (u32(c, 0) === 0x04034b50 || u32(c, 0) === 0x06054b50) return comprobarRom(await deZip(file, alAbrir));
+  if (u32(c, 0) === 0x04034b50 || u32(c, 0) === 0x06054b50) {
+    const r = await deZip(file, alAbrir), m = u32(await trozo(r, 0, 4), 0);
+    if (m === 0x04034b50) throw new Error('Dentro de este .zip hay otro .zip. Descomprímelo y elige el juego.'); // v1.66
+    return comprobarRom(r);
+  }
   if (m4 === 'Rar!' || (c[0] === 0x37 && c[1] === 0x7a && c[2] === 0xbc && c[3] === 0xaf) || (c[0] === 0x1f && c[1] === 0x8b)) throw new Error('Este archivo está comprimido en un formato que la app no abre (.rar, .7z o .gz). Descomprímelo y elige el archivo .gb, .gbc, .gba o .nds de dentro.');
   if (m4 === 'PATC' || m4 === 'BPS1' || m4 === 'UPS1' || (c[0] === 0xd6 && c[1] === 0xc3 && c[2] === 0xc4)) throw new Error('Este archivo es un parche, no un juego. Aplícalo antes sobre su ROM original y elige aquí la ROM que resulte.');
   // Game Boy: logo en la cabecera y tamaño declarado

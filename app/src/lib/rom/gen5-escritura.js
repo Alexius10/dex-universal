@@ -82,7 +82,7 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- v1.12: qué enseña cada MT en 3.ª gen (tabla de 58 u16; las MO no se tocan). La compatibilidad de las especies se
   // escribe con la lista nueva (mismas posiciones de bit)
-  const mtsCambian = (g3 || base.manifiesto.juego_base === 'pt') && !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
+  const mtsCambian = (g3 || sinnoh) && !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
   const listaMaqE = mtsCambian ? editado.maquinas.map(m => ({ ...m, bit: m.bit ?? base.maquinas.find(x => x.id === m.id)?.bit })) : base.maquinas;
   if (mtsCambian && g3) {
     for (const m of editado.maquinas) {
@@ -399,11 +399,11 @@ export function escribirGen5(buffer, base, editado) {
     }
   }
 
-  if (base.manifiesto.juego_base === 'pt' && !igual(editado.regalos ?? [], base.regalos ?? [])) { // v1.53
+  if (sinnoh && !igual(editado.regalos ?? [], base.regalos ?? [])) { // v1.53
     try {
-      const RS = 'fielddata/script/scr_seq.narc', scr = A.lista(RS), txt = A.lista(F.rutaTextos), letra = A.lista('graphic/pl_font.narc')[1], espN = new Map(editado.especies.map(e => [e.id, e]));
+      const RS = F.guiones, scr = A.lista(RS), txt = A.lista(F.rutaTextos), letra = A.lista(F.fuente)[1], espN = new Map(editado.especies.map(e => [e.id, e]));
       let txtTocado = false;
-      const r = escribirRegalos4({ C: A.codigo(), scr, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 }, nEspecies: F.textos.especies }, base.regalos, editado.regalos, {
+      const r = escribirRegalos4({ C: A.codigo(), scr, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 }, nEspecies: F.textos.especies, nCategorias: F.textos.categorias, juego: base.manifiesto.juego_base }, base.regalos, editado.regalos, {
         ixEsp: id => iEsp.get(id), ixObj: id => iObj.get(id), tipo: id => espN.get(id)?.tipos?.[0],
       });
       if (r.guiones) A.guardar(RS, scr);
@@ -414,7 +414,7 @@ export function escribirGen5(buffer, base, editado) {
 
   if (base.manifiesto.juego_base === 'pt' && !igual(editado.encuentros ?? [], base.encuentros ?? [])) { // v1.56
     try {
-      const RS = 'fielddata/script/scr_seq.narc', scr = A.lista(RS), tratos = A.lista(RUTA_TRATOS4), txt = A.lista(F.rutaTextos), letra = A.lista('graphic/pl_font.narc')[1], espN = new Map(editado.especies.map(e => [e.id, e]));
+      const RS = 'fielddata/script/scr_seq.narc', scr = A.lista(RS), tratos = A.lista(RUTA_TRATOS4), txt = A.lista(F.rutaTextos), letra = A.lista(F.fuente)[1], espN = new Map(editado.especies.map(e => [e.id, e]));
       let txtTocado = false;
       const r = escribirEncuentros4({ C: A.codigo(), scr, tratos, nEspecies: F.textos.especies, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 } }, base.encuentros, editado.encuentros, {
         ixEsp: id => iEsp.get(id), hembra: id => (espN.get(id)?.ratio_hembra === 1),
@@ -523,12 +523,12 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Frente Batalla: ${err.message}.`); }
   }
 
-  // ---- MT y tutores de Platino (v1.55)
-  if (base.manifiesto.juego_base === 'pt') {
+  // ---- MT y tutores de Platino (v1.55); v1.66: MT de Diamante y Perla, que no tienen tutores de los que se pagan con partes
+  if (sinnoh) {
     try {
-      const txt = A.lista(F.rutaTextos), letra = A.lista('graphic/pl_font.narc')[1], mE = new Map(editado.movimientos.map(m => [m.id, m.tipo])); let tocado = false;
+      const txt = A.lista(F.rutaTextos), letra = A.lista(F.fuente)[1], mE = new Map(editado.movimientos.map(m => [m.id, m.tipo])); let tocado = false;
       if (mtsCambian || (editado.maquinas ?? []).some(m => mE.get(m.movimiento) !== bMov.get(m.movimiento)?.tipo)) {
-        const r = escribirMT4(A.codigo(), { banco: n => txt[n], poner: (n, b) => { txt[n] = b; tocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 }, base, editado, { ixMov: id => iMov.get(id), tipoDe: id => mE.get(id), tipoBase: id => bMov.get(id)?.tipo });
+        const r = escribirMT4(A.codigo(), { banco: n => txt[n], poner: (n, b) => { txt[n] = b; tocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 }, base, editado, { ixMov: id => iMov.get(id), tipoDe: id => mE.get(id), tipoBase: id => bMov.get(id)?.tipo, objetos: F.textos.descObj, desc: F.textos.descMov });
         if (tocado) A.guardar(F.rutaTextos, txt);
         cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
       }
@@ -546,10 +546,10 @@ export function escribirGen5(buffer, base, editado) {
     else { const r = escribirObjetos3(A.datos, A.poner, base, editado, { ixObj: id => iObj.get(id), reservar: A.reservar }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
   }
 
-  if (base.manifiesto.juego_base === 'pt' && (!igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) || !igual(editado.tiendas ?? [], base.tiendas ?? []))) { // v1.54
+  if (sinnoh && (!igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) || !igual(editado.tiendas ?? [], base.tiendas ?? []))) { // v1.54
     try {
-      const RS = 'fielddata/script/scr_seq.narc', scr = A.lista(RS);
-      const r = escribirObjetos4({ C: A.codigo(), scr, ev: A.lista('fielddata/eventdata/zone_event.narc'), nEnc: A.lista(F.encuentros).length, nLug: A.lista(F.rutaTextos).length ? 127 : 0 }, base, editado, { ixObj: id => iObj.get(id) });
+      const RS = F.guiones, scr = A.lista(RS);
+      const r = escribirObjetos4({ C: A.codigo(), scr, ev: A.lista(F.eventos), nEnc: A.lista(F.encuentros).length, nLug: F.lugares, juego: base.manifiesto.juego_base }, base, editado, { ixObj: id => iObj.get(id) });
       if (r.guiones) A.guardar(RS, scr);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Objetos y tiendas: ${err.message}.`); }
@@ -580,7 +580,7 @@ export function escribirGen5(buffer, base, editado) {
 
   if (nombresEsp4.length || nombresMov4.length) { // v1.58: al final, para que los demás cambios encuentren los nombres de la ROM
     try {
-      const txt = A.lista(F.rutaTextos), letra = A.lista('graphic/pl_font.narc')[1];
+      const txt = A.lista(F.rutaTextos), letra = A.lista(F.fuente)[1];
       const r = escribirNombres4({ banco: n => txt[n], poner: (n, b) => { txt[n] = b; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 }, nombresEsp4, nombresMov4);
       if (r.cambios.length) A.guardar(F.rutaTextos, txt);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
