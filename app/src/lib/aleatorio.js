@@ -56,7 +56,8 @@ function linea(ctx, id) {
  *  misma nueva), 'global' (cada especie pasa a la misma nueva en todo el juego, sin repetir destino mientras se pueda) o
  *  'hueco' (cada hueco por su cuenta, sin repetir especie dentro del mismo método). Siempre con fuerza parecida.
  *  Los huecos de día/noche compartidos se igualan. */
-export function azarSalvajes(p, zonas, rnd, { modo = 'zona' } = {}) {
+export function azarSalvajes(p, zonas, rnd, { modo = 'zona', variedad = false } = {}) {
+  if (variedad && modo === 'zona') return igualarPesca(azarVariado(p, zonas, rnd));
   const ctx = preparar(p);
   const global = new Map(), destinos = new Set();
   const out = zonas.map(z => {
@@ -72,7 +73,40 @@ export function azarSalvajes(p, zonas, rnd, { modo = 'zona' } = {}) {
       return { ...structuredClone(m), ranuras: m.ranuras.map(r => ({ ...r, especie: pon(r.especie), crudo: { forma: 0, ...(r.crudo?.ranura != null ? { ranura: r.crudo.ranura } : {}) } })) };
     }) };
   });
-  // Huecos de pesca que comparten varias zonas: todas con el valor de la primera
+  return igualarPesca(out);
+}
+/** v1.73 «Más variedad entre rutas» (petición del usuario, 25-12-2026): misma regla de fuerza parecida, pero de los candidatos solo entran en el sorteo
+ *  los que menos zonas llevan ya. Se reparte de menos a más nivel (orden aproximado de la partida): primero la hierba y las cuevas; luego agua, pesca,
+ *  enjambres y demás. En una misma zona no se repite mientras queden candidatos. Solo con «Por zona»: en «Igual en todo el juego» ya no se
+ *  repite, y en «Cada aparición por separado» cada zona gasta tantos que no se nota. */
+function azarVariado(p, zonas, rnd) {
+  const ctx = preparar(p), usos = new Map(), out = structuredClone(zonas), mapas = out.map(() => new Map()), enZona = out.map(() => new Set());
+  const suelo = m => !m.condicion && m.hueco_hora == null && !/surf|agua|cana|pesca|radar|roca|cabez|arbol|miel|enjambre/.test(m.clave);
+  const media = ms => { const n = ms.flatMap(m => m.ranuras).filter(r => r.especie).map(r => ((r.nivel_min ?? r.nivel_max ?? 0) + (r.nivel_max ?? r.nivel_min ?? 0)) / 2); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : 999; };
+  const elegir = (id, k) => {
+    const t0 = total(ctx.esp.get(id)); let c = [];
+    for (const margen of [0.1, 0.2, 0.35, 1]) { c = ctx.pool.filter(e => e.id !== id && Math.abs(total(e) - t0) <= t0 * margen); if (c.length >= 3) break; }
+    const l = c.filter(e => !enZona[k].has(e.id)); if (l.length) c = l;
+    if (!c.length) return id;
+    const min = Math.min(...c.map(e => usos.get(e.id) ?? 0)); c = c.filter(e => (usos.get(e.id) ?? 0) === min);
+    const n = c[Math.floor(rnd() * c.length)].id;
+    if (!enZona[k].has(n)) { enZona[k].add(n); usos.set(n, (usos.get(n) ?? 0) + 1); }
+    return n;
+  };
+  const orden = out.map((z, k) => { const s = z.metodos.filter(suelo); return { z, k, n: media(s.length ? s : z.metodos) }; }).sort((a, b) => a.n - b.n || a.k - b.k);
+  for (const paso of [true, false]) for (const { z, k } of orden) for (const m of z.metodos) {
+    if (suelo(m) !== paso) continue;
+    for (const r of m.ranuras) {
+      r.crudo = { forma: 0, ...(r.crudo?.ranura != null ? { ranura: r.crudo.ranura } : {}) };
+      if (!r.especie) continue;
+      if (!mapas[k].has(r.especie)) mapas[k].set(r.especie, elegir(r.especie, k));
+      r.especie = mapas[k].get(r.especie);
+    }
+  }
+  return out;
+}
+// Huecos de pesca que comparten varias zonas: todas con el valor de la primera
+function igualarPesca(out) {
   const hueco = new Map();
   for (const z of out) for (const m of z.metodos) if (m.hueco_hora != null) {
     const k = `${m.hueco_hora}-${m.clave.includes('_noche_') ? 'n' : 'd'}`;

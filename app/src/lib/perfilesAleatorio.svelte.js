@@ -1,7 +1,7 @@
 // Configuraciones guardadas del Aleatorio (v0.95, petición del usuario): qué se cambia y cómo, con un nombre, en este
 // dispositivo, para usarlas en cualquier hack. No guardan la semilla.
 const CLAVE = 'fragua-perfiles-aleatorio';
-const CAMPOS = ['salv', 'modoSalv', 'todos', 'ent', 'libre', 'reg', 'modoIni', 'enc', 'mts', 'tut', 'hab', 'habFijas', 'objs', 'movs', 'mo'];
+const CAMPOS = ['salv', 'modoSalv', 'variedad', 'todos', 'ent', 'libre', 'reg', 'modoIni', 'enc', 'mts', 'tut', 'hab', 'habFijas', 'objs', 'fre', 'movs', 'mo'];
 function leer() { try { const v = JSON.parse(localStorage.getItem(CLAVE) ?? '[]'); return Array.isArray(v) ? v.filter(x => x?.id && x?.nombre && x?.cfg) : []; } catch { return []; } }
 export const configsAzar = $state({ lista: leer() });
 const escribir = () => { try { localStorage.setItem(CLAVE, JSON.stringify(configsAzar.lista)); } catch { /* sin almacenamiento */ } };

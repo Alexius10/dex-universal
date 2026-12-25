@@ -79,7 +79,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
       R.regalos = nuevos; hecho.regalos = nuevos.length;
       if (!a.ent) R.entrenadores = R.entrenadores.map(t => rivalConIniciales(v, [t], iniciales)[0] ?? t);
     }
-    if (a.salv && (R.zonas ?? []).length) { R.zonas = azarSalvajes(v, R.zonas, gen('salv'), { modo: a.modoSalv ?? 'zona' }); hecho.zonas = R.zonas.length; }
+    if (a.salv && (R.zonas ?? []).length) { R.zonas = azarSalvajes(v, R.zonas, gen('salv'), { modo: a.modoSalv ?? 'zona', variedad: !!a.variedad }); hecho.zonas = R.zonas.length; }
     if (a.ent && (R.entrenadores ?? []).length) { R.entrenadores = azarEntrenadores(v, R.entrenadores, gen('ent'), { iniciales, libre: !!a.libre }); hecho.entrenadores = R.entrenadores.filter(t => !t.sin_uso).length; }
     // v0.90: combates fijos, errantes, Casino e intercambios (con su propia semilla derivada, para no cambiar lo demás)
     if (a.enc && (R.encuentros ?? []).length) {

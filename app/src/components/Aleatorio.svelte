@@ -5,7 +5,7 @@
   // Aleatorio de salvajes, entrenadores, iniciales y regalos (parte de los datos originales; semilla reproducible)
   let { ix, ed, hack, solo = false } = $props();
 
-  let salv = $state(true), ent = $state(true), reg = $state(true), enc = $state(true), libre = $state(false), modoSalv = $state('zona'), todos = $state(false), modoIni = $state('parecida'), mts = $state(false), tut = $state(false), hab = $state(false), habFijas = $state(false), objs = $state(false), fre = $state(false), freLibre = $state(false);
+  let salv = $state(true), ent = $state(true), reg = $state(true), enc = $state(true), libre = $state(false), modoSalv = $state('zona'), variedad = $state(false), todos = $state(false), modoIni = $state('parecida'), mts = $state(false), tut = $state(false), hab = $state(false), habFijas = $state(false), objs = $state(false), fre = $state(false), freLibre = $state(false);
   // v0.61: movimientos que aprenden
   let movs = $state(false), mo = $state({ modo: 'estadisticas', umbral: 15, progresiva: true, stab1: true, pctStab: 30, pctEstado: 20, sinFulminantes: true, mt: false });
   const porTipo = $derived((ix.reglas.categoria_dano ?? 'por_tipo') === 'por_tipo');
@@ -16,7 +16,7 @@
 
   // v0.83: el aleatorio es una capa de la receta (se calcula desde el original, antes de las evoluciones y la dificultad)
   const previo = hack.hijo.receta?.aleatorio;
-  if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; enc = !!previo.enc; libre = !!previo.libre; modoSalv = previo.modoSalv ?? 'zona'; todos = !!previo.todos; modoIni = previo.modoIni ?? 'parecida'; mts = !!previo.mts; tut = !!previo.tut; hab = !!previo.hab; habFijas = !!previo.habFijas; objs = !!previo.objs; fre = !!previo.fre; freLibre = previo.fre === 'libre'; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
+  if (previo) { salv = previo.salv; ent = previo.ent; reg = previo.reg; enc = !!previo.enc; libre = !!previo.libre; modoSalv = previo.modoSalv ?? 'zona'; variedad = !!previo.variedad; todos = !!previo.todos; modoIni = previo.modoIni ?? 'parecida'; mts = !!previo.mts; tut = !!previo.tut; hab = !!previo.hab; habFijas = !!previo.habFijas; objs = !!previo.objs; fre = !!previo.fre; freLibre = previo.fre === 'libre'; movs = previo.movs; if (previo.mo) mo = { ...mo, ...previo.mo }; semilla = previo.semilla; }
   // v0.91: «Sortear otra vez» da semilla nueva solo a lo marcado; lo no marcado queda como estaba (si el aleatorio se
   // hizo antes de la v0.91 todo usa una sola secuencia, y la primera vez cambia también lo demás)
   const conCasino = $derived((hack.base.encuentros ?? []).some(x => x.tipo === 'casino'));
@@ -33,13 +33,14 @@
     if (fre && hay('frente')) a.fre = freLibre ? 'libre' : 'parecida';
     if (a.ent && libre) a.libre = true;
     if (a.salv && modoSalv !== 'zona') a.modoSalv = modoSalv;
+    if (a.salv && variedad && modoSalv === 'zona') a.variedad = true;
     if (a.salv && todos) a.todos = true;
     if (a.reg && modoIni !== 'parecida') a.modoIni = modoIni;
     if (!a.salv && !a.ent && !a.reg && !a.enc && !a.movs && !a.mts && !a.tut && !a.hab && !a.objs && !a.fre) { error = 'Marca al menos una opción.'; return; }
     if (a.movs) a.mo = { ...$state.snapshot(mo), umbral: Number(mo.umbral) || 0, pctStab: Number(mo.pctStab) || 0, pctEstado: Number(mo.pctEstado) || 0 };
     const actual = hack.hijo.receta?.aleatorio;
     // Sortear otra vez una parte: el resto de opciones, como están en la receta (no como estén marcadas ahora)
-    if (resortear && actual) { for (const k of ['salv', 'modoSalv', 'todos', 'ent', 'libre', 'reg', 'modoIni', 'enc', 'mts', 'tut', 'hab', 'habFijas', 'objs', 'fre', 'movs', 'mo', 'semilla']) { if (actual[k] !== undefined) a[k] = structuredClone($state.snapshot(actual[k])); else delete a[k]; } }
+    if (resortear && actual) { for (const k of ['salv', 'modoSalv', 'variedad', 'todos', 'ent', 'libre', 'reg', 'modoIni', 'enc', 'mts', 'tut', 'hab', 'habFijas', 'objs', 'fre', 'movs', 'mo', 'semilla']) { if (actual[k] !== undefined) a[k] = structuredClone($state.snapshot(actual[k])); else delete a[k]; } }
     const antiguo = actual && actual.v !== 2;
     if (!actual || !antiguo || resortear) {
       a.v = 2;
@@ -60,13 +61,13 @@
   let nombreCfg = $state(''), msgCfg = $state('');
   function cargarCfg(x) {
     const c = x.cfg;
-    salv = !!c.salv; modoSalv = c.modoSalv ?? 'zona'; todos = !!c.todos; ent = !!c.ent; libre = !!c.libre; reg = !!c.reg; modoIni = c.modoIni ?? 'parecida'; enc = c.enc !== undefined ? !!c.enc : enc; movs = !!c.movs; mts = !!c.mts; tut = !!c.tut; hab = !!c.hab; habFijas = !!c.habFijas; objs = !!c.objs; fre = !!c.fre; freLibre = c.fre === 'libre';
+    salv = !!c.salv; modoSalv = c.modoSalv ?? 'zona'; variedad = !!c.variedad; todos = !!c.todos; ent = !!c.ent; libre = !!c.libre; reg = !!c.reg; modoIni = c.modoIni ?? 'parecida'; enc = c.enc !== undefined ? !!c.enc : enc; movs = !!c.movs; mts = !!c.mts; tut = !!c.tut; hab = !!c.hab; habFijas = !!c.habFijas; objs = !!c.objs; fre = !!c.fre; freLibre = c.fre === 'libre';
     if (c.mo) mo = { ...mo, ...c.mo };
     msgCfg = `Cargada «${x.nombre}». Pulsa ${hack.hijo.receta?.aleatorio ? '«Actualizar aleatorio»' : '«Hacer aleatorio»'} para aplicarla.`;
   }
   function guardarCfg() {
     msgCfg = '';
-    try { guardarConfigAzar(nombreCfg, { salv, modoSalv, todos, ent, libre, reg, modoIni, enc, mts, tut, hab, habFijas, objs, ...(fre ? { fre: freLibre ? 'libre' : 'parecida' } : {}), movs, mo: $state.snapshot(mo) }); msgCfg = `Guardada «${nombreCfg.trim()}» en este dispositivo.`; nombreCfg = ''; }
+    try { guardarConfigAzar(nombreCfg, { salv, modoSalv, variedad, todos, ent, libre, reg, modoIni, enc, mts, tut, hab, habFijas, objs, ...(fre ? { fre: freLibre ? 'libre' : 'parecida' } : {}), movs, mo: $state.snapshot(mo) }); msgCfg = `Guardada «${nombreCfg.trim()}» en este dispositivo.`; nombreCfg = ''; }
     catch (e) { msgCfg = e.message; }
   }
   async function borrarCfg(x) { if (await confirmar({ titulo: `¿Borrar «${x.nombre}»?`, texto: 'Se borra solo la configuración guardada; tus hacks no cambian.', si: 'Borrar', peligro: true })) borrarConfigAzar(x.id); }
@@ -92,6 +93,7 @@
         <label class="chk ex"><input type="radio" name="modo-salv" checked={modoSalv === 'zona'} onchange={() => (modoSalv = 'zona')} /><span>Por zona<small class="exp">Dentro de cada zona, un Pokémon cambia siempre por el mismo. Ej.: en una ruta todos los Pidgey son Zubat; en la siguiente pueden ser otro.</small></span></label>
         <label class="chk ex"><input type="radio" name="modo-salv" checked={modoSalv === 'global'} onchange={() => (modoSalv = 'global')} /><span>Igual en todo el juego<small class="exp">Un Pokémon cambia siempre por el mismo. Ej.: todos los Pidgey del juego pasan a ser Zubat.</small></span></label>
         <label class="chk ex"><input type="radio" name="modo-salv" checked={modoSalv === 'hueco'} onchange={() => (modoSalv = 'hueco')} /><span>Cada aparición por separado<small class="exp">La que más variedad da. Ej.: en la misma ruta, un Pidgey puede ser Zubat y otro, Geodude.</small></span></label>
+        {#if modoSalv === 'zona'}<label class="chk ex"><input type="checkbox" bind:checked={variedad} /><span>Más variedad entre rutas<small class="exp">Un Pokémon no se repite en otra ruta mientras queden candidatos de fuerza parecida. Ej.: si Whismur sale en la primera ruta, en las siguientes salen otros. Con esto marcado, la misma semilla da otros salvajes.</small></span></label>{/if}
         <label class="chk ex"><input type="checkbox" bind:checked={todos} /><span>Que se puedan conseguir todos<small class="exp">Los Pokémon que no salen en ningún sitio del juego se añaden como salvajes en alguna zona. Los legendarios, no.</small></span></label>
       </div>{/if}
     {/if}
