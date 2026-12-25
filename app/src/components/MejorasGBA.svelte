@@ -18,7 +18,7 @@
     try { await ed.reglaYDatos('parches_gba', Object.keys(nuevo).length ? nuevo : null, datos, restaurar); msg = 'Guardado.'; return true; } catch (e) { error = e.message; return false; }
   }
   const esPt = $derived(hack.base.manifiesto.juego_base === 'pt'); // v1.59: Platino
-  const tiene = k => (esPt ? MEJORAS_PT.includes(k) : !['vida', 'miel', 'feebas'].includes(k));
+  const tiene = k => (esPt ? MEJORAS_PT.includes(k) : !['vida', 'miel', 'feebas', 'ivev'].includes(k));
   // v1.23: límite de nivel (mismos dos modos que en Cristal: automático o personalizado)
   const esRS = $derived(hack.base.manifiesto.juego_base === 'rs'); // v1.37: Rubí/Zafiro
   const esE = $derived(hack.base.manifiesto.juego_base === 'e' || esRS); // en casi todo, Rubí/Zafiro va como Esmeralda
@@ -109,6 +109,7 @@
   ...(!esPt && !esE ? [['evonac', 'Evolucionar sin la Pokédex Nacional', 'En el juego original, un Pokémon no puede evolucionar a otro posterior a Mew (de Johto o Hoenn) hasta que tienes la Pokédex Nacional, después de la Liga: empieza a evolucionar y se corta con «... ...?». Con esto evoluciona cuando le toca. Imprescindible si pones iniciales o salvajes de Johto o Hoenn. Vale también para una partida empezada.']] : []),
   ['vida', 'Barra de vida rápida', 'En combate, la barra de vida baja y sube en un segundo como mucho, aunque el Pokémon tenga mucha vida. En el original va de punto en punto. Vale también para una partida empezada.'],
   ['miel', 'Árboles de miel sin espera', 'El Pokémon llega nada más poner la miel, en vez de a las seis horas. Sigue habiendo una posibilidad entre diez de que no venga ninguno. Vale también para una partida empezada.'],
+  ['ivev', 'Naturaleza, IV y EV a la vista', 'En los datos del Pokémon, en la página de las características: en rojo, la que sube por su naturaleza, y en azul, la que baja. Con el botón A se ven sus IV (0 a 31), otra vez A y sus EV (0 a 255), y otra vez para volver. Funciona con los del equipo y los de las cajas, y en una partida empezada.'],
   ['feebas', 'Feebas en todo su lago', 'Feebas (o el Pokémon que hayas puesto en su lugar) pica en cualquier casilla de su lago del Monte Corona, la mitad de las veces. En el original solo pica en cuatro casillas, que cambian. Vale también para una partida empezada.'],
   ...(esE && !esRS ? [['tutores', 'Tutores reutilizables', 'Los 10 tutores que en Esmeralda enseñan una sola vez (Contoneo, Desenrollar, Corte Furia, Mimético, Metrónomo, Sonámbulo, Sustituto, Puño Dinámico, Doble Filo y Explosión) enseñan siempre que quieras, sin el aviso de «solo una vez». En una partida guardada con alguno ya usado, ese tutor vuelve a enseñar.']] : []),
 ].filter(([k]) => tiene(k)) as [k, t, d] (k)}

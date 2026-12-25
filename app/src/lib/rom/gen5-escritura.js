@@ -11,7 +11,7 @@ import { escribirRegalos3 } from './regalos3.js';
 import { escribirRegalos4 } from './regalos4.js'; // v1.53
 import { escribirTutores4, escribirMT4 } from './tutores4.js'; // v1.55
 import { escribirObjetos4 } from './objetos4.js'; // v1.54
-import { escribirParches4, escribirNivel4, taparExperiencia4, sinBucleTrofeo, GUION_PROPIO } from './parches4.js'; // v1.59
+import { escribirParches4, escribirNivel4, taparExperiencia4, sinBucleTrofeo, sinEquipo4, GUION_PROPIO } from './parches4.js'; // v1.59
 import { codigoNDS } from './codigo-nds.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
@@ -567,6 +567,12 @@ export function escribirGen5(buffer, base, editado) {
       if (r.tocaGuion) A.guardar(RS, scr);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
+  }
+
+  // v1.68: usar un objeto sobre un Pokémon sin tener ninguno colgaba el juego
+  if (base.manifiesto.juego_base === 'pt' && (editado.reglas?.parches_gba || base.reglas?.parches_gba || !igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []))) {
+    try { if (sinEquipo4(A.codigo()) && base.reglas?.parches_gba) cambios.push('Los objetos que se usan sobre un Pokémon ya no cuelgan el juego si aún no tienes ninguno'); }
+    catch (err) { noAplicados.push(`Objetos sin tener ningún Pokémon: ${err.message}.`); }
   }
 
   // el límite de nivel se escribe siempre que esté activo: sus topes dependen de los equipos (v1.61)
