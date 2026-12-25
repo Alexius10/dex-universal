@@ -20,11 +20,12 @@ export function avisosHack(p, base) {
   }
   // v0.81: Unown en Cristal. Como inicial o regalo cuelga el juego al enseñarlo (comprobado por el usuario);
   // como salvaje fuera de las Ruinas Alfa no sale hasta descifrar letras allí
-  if (esGen2(p.manifiesto?.juego_base)) {
+  const hg = p.manifiesto?.juego_base === 'hgss'; // v1.74: misma regla con los rompecabezas
+  if (esGen2(p.manifiesto?.juego_base) || hg) {
     const reg = (p.regalos ?? []).filter(x => x.especie === 'unown').map(x => x.nombre);
-    if (reg.length) out.push({ texto: `Unown como inicial o regalo cuelga el juego al enseñarlo: cámbialo en ${lista(reg)}.`, seccion: 'regalos' });
+    if (reg.length && !hg) out.push({ texto: `Unown como inicial o regalo cuelga el juego al enseñarlo: cámbialo en ${lista(reg)}.`, seccion: 'regalos' });
     const zon = (p.zonas ?? []).filter(z => !/ruinas alfa/i.test(z.nombre) && z.metodos.some(m => m.ranuras.some(r => r.especie === 'unown'))).map(z => z.nombre);
-    if (zon.length) out.push({ texto: `Unown salvaje fuera de las Ruinas Alfa no aparecerá hasta descifrar letras en las ruinas: ${lista(zon)}.`, seccion: 'salvajes' });
+    if (zon.length) out.push({ texto: `Unown salvaje fuera de las Ruinas Alfa no aparecerá hasta ${hg ? 'resolver un rompecabezas de' : 'descifrar letras en'} las ruinas: ${lista(zon)}.`, seccion: 'salvajes' });
   }
   // 2) Legendarios como salvajes normales (LEGENDARIOS va por número de Pokédex)
   const num = new Map(p.especies.map(e => [e.id, e.numero]));

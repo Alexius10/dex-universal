@@ -15,8 +15,16 @@
 
   // v1.56: ranuras de Platino que solo valen en ciertas condiciones
   const NOTAS = {
+    enjambreHG: 'Solo cuando el juego anuncia un enjambre en esta zona. Sustituye a las ranuras 1 y 2 de la hierba y usa sus niveles.',
     enjambre: 'Solo cuando el juego anuncia un enjambre en esta zona (tras la Liga). Sustituyen a las ranuras 1 y 2 de «Hierba» y usan sus niveles.',
     radar: 'Solo en la hierba que se agita al usar el Pokéradar. Sustituyen a las ranuras 5, 6, 11 y 12 de «Hierba» y usan sus niveles.',
+    radio: 'Solo con esa música puesta en la radio del Pokégear (con la Pokédex Nacional: los miércoles la de Hoenn y los jueves la de Sinnoh). El primero sustituye a las ranuras 3 y 4 de la hierba y el segundo, a la 5 y la 6, a cualquier hora y con sus niveles.',
+    pesca_noche: 'Solo de noche. Sustituye a la ranura 4 de «Caña Buena» y a la 2 de «Supercaña», con sus niveles.',
+    enjambre_agua: 'Solo cuando el juego anuncia un enjambre en esta zona. Usa los niveles del agua.',
+    safari: 'Los diez salen con la misma probabilidad.',
+    bloques: 'Aparecen al poner bloques suficientes de los que les gustan. Cada uno ocupa el sitio de uno de los diez de siempre.',
+    concurso: 'Los días de concurso, solo en el Parque Nacional.',
+    arbol: 'Salen al usar Golpe Cabeza contra un árbol.',
     gba: 'Solo con ese juego en la ranura de GBA de la consola o del emulador y la Pokédex Nacional. Sustituyen a las ranuras 9 y 10 de «Hierba» y usan sus niveles.',
   };
 
@@ -87,7 +95,7 @@
     </label>
   {:else}<p class="sub">{m.nombre}</p>{/if}
   {#if m.condicion}
-    {#if NOTAS[m.condicion]}<p class="nota">{NOTAS[m.condicion]}</p>{/if}
+    {#if (m.condicion === 'enjambre' && ix.p.manifiesto?.juego_base === 'hgss' ? NOTAS.enjambreHG : NOTAS[m.condicion])}<p class="nota">{m.condicion === 'enjambre' && ix.p.manifiesto?.juego_base === 'hgss' ? NOTAS.enjambreHG : NOTAS[m.condicion]}</p>{/if}
   {:else if m.sin_nivel}<p class="nota">Estos Pokémon sustituyen a las ranuras 3 y 4 de «Hierba» en esa franja del día y usan sus niveles; los niveles se cambian allí.</p>{/if}
   {#if m.hueco_hora != null}<p class="nota">Este Pokémon sale solo {m.clave.includes('_noche_') ? 'de noche' : 'de día'}; la otra franja se edita en su propia forma de encuentro.{#if m.nombre.includes('compartido')}{' '}Esta ranura la usa también otra zona de pesca: el cambio afecta a las dos.{/if}</p>{/if}
   {#if comunes}<p class="nota">En este juego los niveles de la hierba son los mismos por la mañana, de día y de noche: al cambiar uno cambia en las tres.</p>{/if}

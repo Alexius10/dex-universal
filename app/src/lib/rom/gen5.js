@@ -27,7 +27,7 @@ import { extraerSprites4 } from './sprites4.js';
 import { abrirGB, esGB, familiaGB, leerGB } from './gb.js';
 import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA, localizarSalvajes3, leerSalvajes3, nombresMapas3, texto3 } from './gba.js';
 import { leerEquipo, tamMiembro } from './equipos.js';
-import { leerZona5, leerZona4, leerSueltos4, RUTA_SUELTOS4, cabecerasMapa4, nombresUnicos, TEMPORADAS } from './zonas.js';
+import { leerZona5, leerZona4, leerSueltos4, RUTA_SUELTOS4, leerSueltosHG, RUTAS_HG, mapasHGSS, enjambresHGSS, cabecerasMapa4, nombresUnicos, TEMPORADAS } from './zonas.js';
 import { abrirNDS, narc, textosGen4, textosGen5, u16 } from './nds.js';
 
 // Formatos de datos por generación
@@ -72,8 +72,20 @@ const DP = {
   t0: new Set([246, 315, 317, 295, 406, ...rangoE(247, 249)]), t2: new Set(rangoE(837, 842)),
   sinUso: new Set([...rangoE(5, 9), ...rangoE(50, 52), 54, ...rangoE(58, 64), 77, 86, 87, 97, 98, 100, 101, 109, 112, ...rangoE(115, 118), ...rangoE(122, 126), 131, ...rangoE(149, 152), ...rangoE(155, 158), 165, 169, ...rangoE(176, 179), 181, 182, ...rangoE(197, 200), ...rangoE(207, 223), 238, 239, ...rangoE(241, 243), ...rangoE(251, 255), 291, 321, 334, 336, 347, ...rangoE(349, 354), ...rangoE(363, 365), ...rangoE(374, 376), 384, 385, 387, 391, 402, 411, 413, 424, 429, ...rangoE(432, 441), 448, 449, ...rangoE(461, 464), ...rangoE(466, 469), 484, 485, 487, 493, 495, 501, 502, 511, 605, 651, 652, ...rangoE(778, 816), 826]), // con el Rattata de nivel 5 de relleno
 };
+// v1.74: HeartGold y SoulSilver (pret/pokeheartgold). Mismos números en los dos. El primer combate con el rival (Ciudad Cerezo) es contra un
+// «Chico» (495-497) porque aún no tiene nombre. Los de Kanto van en el último tramo, como en Oro, Plata y Cristal.
+const HG = {
+  rival: new Set([1, 263, 264, ...rangoE(266, 272), ...rangoE(285, 291).filter(n => n < 290), ...rangoE(489, 491), ...rangoE(495, 497)]),
+  equipos: new Set([478, 479, ...rangoE(485, 488), 700, 706]), otros: new Set([260, 498]), // Rojo y Eusine
+  aliados: new Set([675, 735, 736, 737]), // Lance en la base del Team Rocket y el rival en la Guarida Dragón
+  t0: new Set([20, 21, 30, 486, 1, 266, 269, ...rangoE(495, 497)]),
+  t2: new Set([...rangoE(253, 261), ...rangoE(285, 287), ...rangoE(489, 491), 700, ...rangoE(712, 727), 733, 734]),
+  // registros que el juego no usa (restos de Oro y Plata, revanchas sueltas y los Ases del Frente, que llevan su equipo en otro sitio)
+  sinUso: new Set([3, 11, 19, 40, 63, 87, 88, 105, 106, 107, 138, 141, 165, 166, 167, 168, 169, 170, 171, 174, 175, 176, 177, 180, 194, 207, 208, 210, 221, 225, 226, 229, 243, 262, 265, 273, 292, 295, 304, 305, 306, 307, 338, 340, 341, 342, 343, 344, 345, 347, 372, 375, 376, 377, 385, 387, 394, 416, 426, 442, 443, 473, 474, 475, 476, 477, 504, 506, 508, 511, 514, 516, 519, 521, 524, 526, 529, 531, 532, 533, 534, 535, 536, 540, 541, 542, 543, 544, 667, 668, 669, 670, 671, 707, 708, 709, 710, 711]),
+};
 const esSinnoh = fam => fam === 'pt' || fam === 'dp';
-const FAM_JEFES = { pt: PT, dp: DP, e: { rival: E_RIVAL, equipos: E_EQUIPOS, otros: E_OTROS, t0: E_TRAMO0, t2: E_TRAMO2 }, rs: RS };
+const conIA4 = fam => esSinnoh(fam) || fam === 'hgss'; // v1.74
+const FAM_JEFES = { pt: PT, dp: DP, hgss: HG, e: { rival: E_RIVAL, equipos: E_EQUIPOS, otros: E_OTROS, t0: E_TRAMO0, t2: E_TRAMO2 }, rs: RS };
 const G5 = {
   gen: 5, rutaTextos: 'a/0/0/2', personal: 'a/0/1/6', aprend: 'a/0/1/8', evos: 'a/0/1/9', movs: 'a/0/2/1',
   p: { min: 0x38, genero: 0x12, crecimiento: 0x15, habs: [0x18, 0x19, 0x1a], mt: 0x28 }, offCombate: 2,
@@ -116,7 +128,8 @@ export const FAMILIAS = {
   },
   hgss: {
     ...G4, nombre: 'HeartGold / SoulSilver', oficial: 'heartgold-soulsilver', huevo: 'a/2/2/9', entrenadores: 'a/0/5/5', trpoke: 'a/0/5/6', encuentros: 'a/0/3/7',
-    textos: { especies: 237, movimientos: 750, descMov: 749, habilidades: 720, descHab: 722, objetos: 222, descObj: 221, tipos: 735 },
+    textos: { especies: 237, movimientos: 750, descMov: 749, habilidades: 720, descHab: 722, objetos: 222, descObj: 221, tipos: 735, clasesEnt: 730 },
+    soul: { encuentros: 'a/1/3/6' }, // v1.74: cada cartucho lleva los salvajes de los dos y usa los suyos
     max: { especies: 493, movimientos: 467, habilidades: 123, objetos: 536 }, especiales: [494, 495],
     mo: [15, 19, 57, 70, 250, 249, 127, 431], combateDoble: 2,
     // Formas: posición de sus datos al final de la tabla de especies
@@ -136,9 +149,10 @@ export const FAMILIAS = {
   },
 };
 
+export const esSoul = codigo => /^IPG/i.test(codigo ?? '');
 export const esPerla = codigo => /^APA/i.test(codigo ?? '');
 /** Rutas y datos del juego; en Diamante y Perla dependen de la versión (v1.65) */
-export const familia = (fam, codigo) => (fam === 'dp' && esPerla(codigo) ? { ...FAMILIAS.dp, ...FAMILIAS.dp.perla } : FAMILIAS[fam]);
+export const familia = (fam, codigo) => (fam === 'dp' && esPerla(codigo) ? { ...FAMILIAS.dp, ...FAMILIAS.dp.perla } : fam === 'hgss' && esSoul(codigo) ? { ...FAMILIAS.hgss, ...FAMILIAS.hgss.soul } : FAMILIAS[fam]);
 
 export function detectarFamilia(titulo, codigo) {
   const t = (titulo || '').toUpperCase(), c = (codigo || '').slice(0, 3);
@@ -727,7 +741,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
           });
         }
       }
-      if (vista || esSinnoh(fam)) { // v1.06: IA (aiFlags) y objetos de curación (4) de cada entrenador; v1.53: Platino
+      if (vista || conIA4(fam)) { // v1.06: IA (aiFlags) y objetos de curación (4) de cada entrenador; v1.53: Platino
         const qI = vista ? 28 : 12, qO = vista ? 16 : 4;
         ent.ia = (d[qI] | (d[qI + 1] << 8) | (d[qI + 2] << 16) | (d[qI + 3] << 24)) >>> 0;
         ent.curas = [0, 1, 2, 3].map(k => d[qO + 2 * k] | (d[qO + 1 + 2 * k] << 8)).filter(Boolean).map(k => obj(k)).filter(Boolean);
@@ -739,7 +753,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         // Registros sin usar: sin nombre ni clase, o con el equipo de relleno que dejó Rojo Fuego (un Ekans de nivel 5; v1.51: solo ahí: en
         // Esmeralda, un entrenador al que le tocaba un Ekans de nivel 5 desaparecía de la lista al releer la ROM;
         // en Rojo Fuego son 100, casi todos entrenadores de Hoenn que vienen del código de Rubí/Zafiro)
-        const relleno = (fam === 'dp' && DP.sinUso.has(i) && (ent.equipo?.length ?? 0) <= 2) || (fam === 'pt' && PT.sinUso.has(i) && (ent.equipo?.length ?? 0) <= (i >= 840 && i <= 842 ? 6 : 2)) || fam === 'frlg' && ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
+        const relleno = (fam === 'hgss' && HG.sinUso.has(i) && d.length > 0) || (fam === 'dp' && DP.sinUso.has(i) && (ent.equipo?.length ?? 0) <= 2) || (fam === 'pt' && PT.sinUso.has(i) && (ent.equipo?.length ?? 0) <= (i >= 840 && i <= 842 ? 6 : 2)) || fam === 'frlg' && ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
         if (!nomEnt[i] || relleno) { ent.sin_uso = !cl || relleno || (!nomEnt[i] && ent.equipo?.length <= 1); if (ent.sin_uso || !nomEnt[i]) ent.nombre = ent.sin_uso ? `Sin usar (n.º ${i})` : `${cl} (n.º ${i})`; }
         const k = sinAcentos(cl ?? '').toUpperCase();
         // v1.30: en Esmeralda los rivales (Bruno/Aura), Blasco, Máximo y los líderes y administradores de los equipos Aqua y
@@ -754,8 +768,9 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         const T0 = fam === 'frlg' ? (i >= 326 && i <= 334) || (i >= 426 && i <= 428) || (i >= 414 && i <= 416) : FJ ? FJ.t0.has(i) : null;
         const T2 = !!FJ && FJ.t2.has(i);
         if (FJ?.aliados?.has(i)) ent.aliado = true;
-        if (esSinnoh(fam) && FJ.rival.has(i)) ent.clase = 'Rival'; // en el juego su clase es «Entrenador»
-        ent.jefe = jefe ? { ...(FJ?.rival.has(i) ? { rival: true } : {}), tramo: T2 || /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : T0 != null ? (T0 ? 0 : 1) : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) || (!!FJ && (FJ.rival.has(i) || FJ.equipos.has(i) || FJ.otros.has(i))) } : null;
+        if (conIA4(fam) && FJ.rival.has(i)) ent.clase = 'Rival'; // en el juego su clase es «Entrenador»
+        ent.jefe = jefe && !(fam === 'hgss' && (HG.aliados.has(i) || i === 2)) ? { // v1.74: los que luchan a tu lado no son jefes; el 2 es la demostración de captura
+          ...(FJ?.rival.has(i) ? { rival: true } : {}), tramo: T2 || /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : T0 != null ? (T0 ? 0 : 1) : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) || (!!FJ && (FJ.rival.has(i) || FJ.equipos.has(i) || FJ.otros.has(i))) } : null;
       }
       entrenadores.push(ent);
     });
@@ -786,6 +801,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         for (const c of cabecerasMapa4(await rom.arm9(), fam, encs.length, lugares.length))
           if (!nombreDe.has(c.zona)) nombreDe.set(c.zona, propio(lugares[c.lugar]) || null);
       }
+      let mapasHG = null, enjambresHG = null;
+      if (fam === 'hgss' && lugares.length) { mapasHG = mapasHGSS(await rom.arm9(), encs.length, lugares.length, k => propio(lugares[k])); enjambresHG = mapasHG && enjambresHGSS(await rom.arm9(), mapasHG); if (!enjambresHG) avisos.push('No se pudo leer dónde hay enjambres.'); }
       const formaDe5 = new Map(especies.filter(e => e.forma_de).map(e => [`${e.forma_de}|${e.indice_forma}`, e.id]));
       const lista = [];
       const poner = (z, i) => {
@@ -798,10 +815,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         lista.push({ indice: i, nombre: z.nombre ?? (nombreDe.get(i) || `Zona ${i}`), ...(z.descripcion ? { descripcion: z.descripcion } : {}), temporadas: z.temporadas, metodos });
       };
       if (esSinnoh(fam)) try { for (const z of leerSueltos4(narc(await rom.archivo(RUTA_SUELTOS4)), esPerla(rom.codigo))) poner(z, z.indice); } catch { avisos.push('No se pudieron leer los árboles de miel ni los Pokémon del día.'); } // v1.56
-      encs.forEach((f, i) => poner(F.gen === 5 ? leerZona5(f) : leerZona4(f, fam), i));
+      encs.forEach((f, i) => poner(F.gen === 5 ? leerZona5(f) : leerZona4(f, fam, enjambresHG?.get(i)), i));
+      if (fam === 'hgss') try { // v1.74
+        for (const z of leerSueltosHG({ safari: narc(await rom.archivo(RUTAS_HG.safari)), arboles: narc(await rom.archivo(RUTAS_HG.arboles)), concurso: await rom.archivo(RUTAS_HG.concurso) }, mapasHG)) poner(z, z.indice);
+      } catch { avisos.push('No se pudieron leer la Zona Safari, los árboles ni el Concurso de Captura de Bichos.'); }
       const unicos = nombresUnicos(lista.map(z => z.nombre));
       lista.forEach((z, k) => zonas.push({ id: `zona-${z.indice}`, ...z, nombre: unicos[k] }));
-      if (fam === 'hgss') avisos.push('HeartGold/SoulSilver: los enjambres y los Pokémon de la radio (Hoenn/Sinnoh) se conservan como están.');
     } else if (gba) {
       // v0.79: 3.ª gen desde la ROM (gWildMonHeaders), con el nombre del lugar de cada mapa
       const ini = localizarSalvajes3(gba.datos);

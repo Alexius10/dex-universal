@@ -24,7 +24,7 @@ const total = e => Object.values(e?.stats ?? {}).reduce((s, x) => s + x, 0);
 function preparar(p) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
   // v0.81: en Cristal, Unown nunca sale al azar: como inicial o regalo cuelga el juego al enseñarlo, y salvaje fuera de las Ruinas Alfa no aparece hasta descifrar letras
-  const fuera = esGen2(p.manifiesto?.juego_base) ? new Set(['unown']) : new Set();
+  const fuera = esGen2(p.manifiesto?.juego_base) || p.manifiesto?.juego_base === 'hgss' ? new Set(['unown']) /* v1.74: en HeartGold y SoulSilver tampoco sale hasta resolver un rompecabezas de las ruinas */ : new Set();
   const pool = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && total(e) > 0 && !fuera.has(e.id));
   return { esp, pool };
 }
@@ -280,6 +280,8 @@ export const MO_NECESARIAS = {
   // v1.58: Platino. Golpe Roca (Senda Desolada), Corte (gimnasio de Ciudad Vetusta), Surf (hacia Ciudad Canal), Treparrocas (Lago Agudeza y Monte
   // Corona), Fuerza y Cascada (Calle Victoria). Vuelo y Despejar no hacen falta
   pt: [['rock-smash', 'Golpe Roca', 8], ['cut', 'Corte', 16], ['surf', 'Surf', 30], ['rock-climb', 'Treparrocas', 35], ['strength', 'Fuerza', 40], ['waterfall', 'Cascada', 41]],
+  // v1.74: las de Cristal; niveles aproximados
+  hgss: [['cut', 'Corte', 12], ['surf', 'Surf', 19], ['strength', 'Fuerza', 23], ['whirlpool', 'Torbellino', 26], ['waterfall', 'Cascada', 32]],
   dp: [['rock-smash', 'Golpe Roca', 8], ['cut', 'Corte', 16], ['surf', 'Surf', 30], ['rock-climb', 'Treparrocas', 35], ['strength', 'Fuerza', 40], ['waterfall', 'Cascada', 41]], // v1.65: las mismas; niveles aproximados
 }; // nivel máximo de los salvajes de las zonas a las que se llega antes de necesitarla (aproximado)
 export function asegurarMO(p, zonas, regalos, rnd, necesarias) {

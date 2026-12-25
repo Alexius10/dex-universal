@@ -167,8 +167,39 @@ export const ORDEN_DP = [
   { lugar: 'Zona de Combate (rival)', ids: rivalF(837) },
   { lugar: 'Zona de Combate (rival, tras 20 victorias en la Liga)', ids: rivalF(840) },
 ];
+// v1.74: HeartGold y SoulSilver. Variantes del rival: con Chikorita, Cyndaquil o Totodile
+const rivalH = (...ns) => v => [f(ns[v - 1])];
+export const ORDEN_HGSS = [
+  { lugar: 'Ciudad Cerezo (rival)', ids: rivalH(495, 496, 497) },
+  { lugar: 'Gimnasio de Ciudad Malva', ids: () => [f(20)] },
+  { lugar: 'Pozo Slowpoke (Team Rocket)', ids: () => [f(486)] },
+  { lugar: 'Gimnasio de Pueblo Azalea', ids: () => [f(21)] },
+  { lugar: 'Pueblo Azalea (rival)', ids: rivalH(1, 266, 269) },
+  { lugar: 'Gimnasio de Ciudad Trigal', ids: () => [f(30)] },
+  { lugar: 'Torre Quemada (rival)', ids: rivalH(263, 267, 270) },
+  { lugar: 'Gimnasio de Ciudad Iris', ids: () => [f(31)] },
+  { lugar: 'Ciudad Orquídea (Eusine)', ids: () => [f(498)] },
+  { lugar: 'Gimnasio de Ciudad Orquídea', ids: () => [f(34)] },
+  { lugar: 'Gimnasio de Ciudad Olivo', ids: () => [f(33)] },
+  { lugar: 'Escondite Rocket de Pueblo Caoba', ids: () => [f(488), f(479)] },
+  { lugar: 'Gimnasio de Pueblo Caoba', ids: () => [f(32)] },
+  { lugar: 'Torre Radio (Petrel)', ids: () => [f(487)] },
+  { lugar: 'Subterráneo de Trigal (rival)', ids: rivalH(288, 289, 271) },
+  { lugar: 'Torre Radio (Team Rocket)', ids: () => [f(706), f(478), f(485)] },
+  { lugar: 'Gimnasio de Ciudad Endrino', ids: () => [f(35)] },
+  { lugar: 'Calle Victoria (rival)', ids: rivalH(264, 268, 272) },
+  { lugar: 'Alto Mando', ids: () => [245, 247, 418, 246, 244].map(f) },
+  { lugar: 'Kanto', ids: () => [255, 258, 256, 257, 254, 253, 259, 261].map(f) },
+  { lugar: 'Monte Moon (rival)', ids: rivalH(285, 286, 287) },
+  { lugar: 'Guarida Dragón (Lance y Débora)', ids: () => [f(733), f(734)] },
+  { lugar: 'Meseta Añil (rival)', ids: rivalH(489, 490, 491) },
+  { lugar: 'Alto Mando (revancha)', ids: () => [702, 703, 704, 705, 701].map(f) },
+  { lugar: 'Dojo Karate de Ciudad Azafrán (revanchas)', ids: () => [712, 713, 714, 715, 716, 717, 718, 719, 720, 721, 722, 723, 724, 725, 726, 727].map(f) },
+  { lugar: 'Monte Plateado (Rojo)', ids: () => [f(260)] },
+  { lugar: 'Cataratas Tohjo (Giovanni, evento)', ids: () => [f(700)] },
+];
 const esZafiro = p => /^AXP/.test(p.manifiesto?.codigo_juego ?? '');
-const esFR = p => ['frlg', 'e', 'rs', 'pt', 'dp'].includes(p.manifiesto?.juego_base);
+const esFR = p => ['frlg', 'e', 'rs', 'pt', 'dp', 'hgss'].includes(p.manifiesto?.juego_base);
 
 /**
  * p: paquete del hack; variante: 1-3 (inicial del jugador para el rival).
@@ -187,13 +218,13 @@ export function resumenJefes(p, variante = 1) {
     const pg = p.reglas?.parches_gba;
     const jb = p.manifiesto?.juego_base;
     const hf = pg?.limite ? calcularHitos(p, pg, jb) : null; // v1.33: también Esmeralda (sus líderes van en orden fijo y tienen su hito)
-    const lideres = jb === 'e' || jb === 'rs' || jb === 'pt' || jb === 'dp' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
+    const lideres = jb === 'e' || jb === 'rs' || jb === 'pt' || jb === 'dp' || jb === 'hgss' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
     const topeFR = id => {
       if (!hf) return null;
       const h = hf.hitos.find(x => x.ents?.includes(id)) ?? (lideres.includes(id) ? hf.hitos.find(x => x.id === `med${rango(lideres, id) + 1}`) : null);
       return h?.tope ?? null;
     };
-    for (const b of jb === 'e' ? ORDEN_E : jb === 'rs' ? ORDEN_RS(esZafiro(p)) : jb === 'pt' ? ORDEN_PT : jb === 'dp' ? ORDEN_DP : ORDEN_FRLG) {
+    for (const b of jb === 'e' ? ORDEN_E : jb === 'rs' ? ORDEN_RS(esZafiro(p)) : jb === 'pt' ? ORDEN_PT : jb === 'dp' ? ORDEN_DP : jb === 'hgss' ? ORDEN_HGSS : ORDEN_FRLG) {
       const ents = b.ids(variante).map(id => E.get(id)).filter(t => t?.equipo?.length).map(t => ({ t, tramo: t.jefe?.tramo ?? null, tope: topeFR(t.id) }));
       if (ents.length) out.push({ lugar: b.lugar, entrenadores: ents });
     }
@@ -217,6 +248,6 @@ export function resumenJefes(p, variante = 1) {
 
 /** Nombre del inicial con el que el rival sale en la variante v (su primer combate) */
 export function inicialRival(p, v) {
-  const t = (p.entrenadores ?? []).find(x => x.id === (['e', 'rs'].includes(p.manifiesto?.juego_base) ? f([529, 532, 535][v - 1]) : p.manifiesto?.juego_base === 'dp' ? f(247 + v - 1) : p.manifiesto?.juego_base === 'pt' ? f(850 + v - 1) : esFR(p) ? f(326 + v - 1) : rival(1, v)));
+  const t = (p.entrenadores ?? []).find(x => x.id === (['e', 'rs'].includes(p.manifiesto?.juego_base) ? f([529, 532, 535][v - 1]) : p.manifiesto?.juego_base === 'dp' ? f(247 + v - 1) : p.manifiesto?.juego_base === 'hgss' ? f(495 + v - 1) : p.manifiesto?.juego_base === 'pt' ? f(850 + v - 1) : esFR(p) ? f(326 + v - 1) : rival(1, v)));
   return t?.equipo?.at(-1)?.especie ?? null;
 }

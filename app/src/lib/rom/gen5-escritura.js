@@ -29,7 +29,7 @@ import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './e
 import { escribirObjetos3 } from './objetos3.js';
 import { escribirGB } from './gb.js';
 import { escribirEquipo, tamMiembro } from './equipos.js';
-import { escribirZona5, escribirZona4, escribirSueltos4, RUTA_SUELTOS4, SUELTOS4 } from './zonas.js';
+import { escribirZona5, escribirZona4, escribirSueltos4, RUTA_SUELTOS4, SUELTOS4, escribirSueltosHG, RUTAS_HG } from './zonas.js';
 
 const CRECIMIENTO = ['medio', 'erratico', 'fluctuante', 'parabolico', 'rapido', 'lento'];
 const CLASE = ['estado', 'fisico', 'especial'], CLASE4 = ['fisico', 'especial', 'estado'];
@@ -48,6 +48,7 @@ const tope = (m, min) => Math.max(min, ...Object.keys(m ?? {}).map(Number).map(k
 export function escribirGen5(buffer, base, editado) {
   if (['amarillo', 'rojo-azul', 'cristal', 'oro-plata'].includes(base.manifiesto.juego_base)) return escribirGB(buffer, base, editado);
   const F = familia(base.manifiesto.juego_base, base.manifiesto.codigo_juego), sinnoh = ['pt', 'dp'].includes(base.manifiesto.juego_base); // v1.65
+  const hgss = base.manifiesto.juego_base === 'hgss'; // v1.74
   if (!F) throw new Error('Este juego base todavía no se puede escribir.');
   const g4 = F.gen <= 4, g3 = F.gen === 3, rutaEnt = F.entrenadores;
   // Almacén: listas de registros por clave y forma de devolverlas a la ROM (NARC en DS, tablas en GBA)
@@ -64,6 +65,7 @@ export function escribirGen5(buffer, base, editado) {
     A = {
       lista: ruta => { crudos[ruta] = R.leer(ruta); return narc(crudos[ruta]).map(x => x.slice()); },
       guardar: (ruta, lista) => R.escribir(ruta, construirNARC(crudos[ruta], lista)),
+      leer: ruta => R.leer(ruta), escribir: (ruta, d) => R.escribir(ruta, d),
       codigo: () => (codigo ??= Object.assign(codigoNDS(R), { juego: base.manifiesto.juego_base })),
       cerrarCodigo: () => codigo?.cerrar(),
       resultado: () => ({ rom: R.rom, paginas: R.paginas, movidos: R.movidos }),
@@ -307,7 +309,7 @@ export function escribirGen5(buffer, base, editado) {
       } catch (err) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): ${err.message}.`); }
     }
     const rIA = g3 ? 28 : 12, rCu = g3 ? 16 : 4; // v1.53: también Platino
-    if ((g3 || sinnoh) && o.ia != null && (t.ia !== o.ia || !igual(t.curas ?? [], o.curas ?? []))) { // v1.06
+    if ((g3 || sinnoh || hgss) && o.ia != null && (t.ia !== o.ia || !igual(t.curas ?? [], o.curas ?? []))) { // v1.06
       try {
         if ((t.curas ?? []).length > 4) throw new Error('como mucho 4 objetos de curación');
         const its = [0, 1, 2, 3].map(k => (t.curas?.[k] ? idx(iObj, t.curas[k], 'El objeto') : 0));
@@ -336,7 +338,7 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- Pokémon salvajes
   const bZon = new Map((base.zonas ?? []).map(z => [z.id, z]));
-  let encs = null, z3 = null, sueltos = null;
+  let encs = null, z3 = null, sueltos = null, sueltosHG = null;
   const escritos3 = new Map();
   const espDe = new Map(editado.especies.map(e => [e.id, e]));
   for (const z of editado.zonas ?? []) {
@@ -375,6 +377,7 @@ export function escribirGen5(buffer, base, editado) {
       }
       if (F.gen < 4 || !F.encuentros) throw new Error('los Pokémon salvajes de este juego todavía no se escriben');
       if (o.indice >= SUELTOS4 && sinnoh) { sueltos ??= A.lista(RUTA_SUELTOS4); escribirSueltos4(sueltos, o.indice, metodos, esPerla(base.manifiesto.codigo_juego)); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.56
+      if (o.indice >= SUELTOS4 && hgss) { sueltosHG ??= { safari: A.lista(RUTAS_HG.safari), arboles: A.lista(RUTAS_HG.arboles), concurso: A.leer(RUTAS_HG.concurso), tocado: new Set() }; escribirSueltosHG(sueltosHG, o.indice, metodos); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.74
       encs ??= A.lista(F.encuentros);
       encs[o.indice] = F.gen === 5 ? escribirZona5(encs[o.indice], metodos) : escribirZona4(encs[o.indice], metodos, base.manifiesto.juego_base);
       cambios.push(`${z.nombre}: Pokémon salvajes`);
@@ -382,6 +385,7 @@ export function escribirGen5(buffer, base, editado) {
   }
   if (encs) A.guardar(F.encuentros, encs);
   if (sueltos) A.guardar(RUTA_SUELTOS4, sueltos);
+  if (sueltosHG) for (const k of sueltosHG.tocado) (k === 'concurso' ? A.escribir : A.guardar)(RUTAS_HG[k], sueltosHG[k]);
   if (sueltos && new Set(editado.zonas.flatMap(z => z.metodos).find(m => m.clave === 'trofeo')?.ranuras.map(r => r.especie) ?? [1, 2, 3]).size < 3) {
     try { sinBucleTrofeo(A.codigo()); } catch (err) { noAplicados.push(`Jardín Trofeo: con menos de tres especies distintas el juego se colgaría y no se ha podido evitar (${err.message}).`); }
   }
