@@ -8,7 +8,7 @@
   import { especiesJuego, movimientosJuego, CATEGORIA, categoriaMov } from '../lib/ui.js';
   let { ix, abrirFicha } = $props();
 
-  const esPt = $derived(ix.p.manifiesto?.juego_base === 'pt'); // v1.58
+  const esPt = $derived(['pt', 'dp'].includes(ix.p.manifiesto?.juego_base)); // v1.58
   let pestana = $state('pokemon');
   const especies = $derived(especiesJuego(ix).filter(e => !e.forma_de));
   const movs = $derived(movimientosJuego(ix));

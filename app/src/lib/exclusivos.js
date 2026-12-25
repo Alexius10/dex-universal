@@ -2,6 +2,7 @@
 // Parejas de Pokémon salvajes que solo salen en una de las dos versiones, en el mismo orden [versión A, versión B].
 // Sacadas comparando las tablas de salvajes de Rojo Fuego y Verde Hoja españolas (comprobado con las dos ROMs: 17 y 17).
 import { claveJuego } from './codigoRapido.js';
+import { HUECOS_DP } from './exclusivosDP.js';
 
 const PAREJAS = {
   // [Rojo Fuego, Verde Hoja]
@@ -47,6 +48,11 @@ const EJEMPLO = { 'oro-plata': 'en el Encinar, Caterpie y Weedle', frlg: 'en la 
 
 /** Datos de la otra versión para el juego del hack, o null si no hay pareja de versión */
 export function otraVersion(manifiesto) {
+  if (manifiesto?.juego_base === 'dp') { // v1.67: van por hueco, porque un mismo Pokémon tiene parejas distintas según la zona
+    const lado = /^APA/i.test(manifiesto.codigo_juego ?? '') ? 1 : 0;
+    return { esta: ['Diamante', 'Perla'][lado], otra: ['Diamante', 'Perla'][1 - lado], ejemplo: 'en la Ruta 218, Mr. Mime y Glameow', conOtra: true, lado, huecos: HUECOS_DP,
+      mapa: new Map(['murkrow misdreavus', 'stunky glameow', 'scyther pinsir', 'seel spheal'].map(x => x.split(' ')).map(x => [x[lado], x[1 - lado]])), soloOtra: SOLO_DP[1 - lado], solo: SOLO_DP[lado] };
+  }
   const base = manifiesto?.juego_base, par = PAREJAS[base];
   if (!par) return null;
   const lado = ['vh', 'zafiro', 'plata'].includes(claveJuego(manifiesto)) ? 1 : 0; // v1.39: Zafiro
@@ -62,6 +68,39 @@ export function otraVersion(manifiesto) {
   };
 }
 
+// Los que solo salen salvajes en Diamante y los que solo salen en Perla (con el Pokéradar, el árbol de miel y sin nada)
+const SOLO_DP = [['silcoon', 'murkrow', 'aron', 'stunky', 'larvitar', 'kecleon', 'mightyena', 'mr-mime', 'skuntank', 'scyther', 'seel', 'dewgong'],
+  ['cascoon', 'dustox', 'misdreavus', 'slowpoke', 'stantler', 'bagon', 'sudowoodo', 'houndoom', 'glameow', 'purugly', 'pinsir', 'spheal', 'sealeo']];
+/** Diamante y Perla: solo se tocan los huecos que siguen llevando el Pokémon de su versión */
+function ponerPorHueco(zonas, ov, modo) {
+  const out = new Map(), deZona = new Map(zonas.map(z => [z.id, z])), cambiables = [], turno = new Map();
+  const ver = (h, i) => (out.get(h.zona) ?? deZona.get(h.zona))?.metodos.find(m => m.clave === h.metodo)?.ranuras?.[i];
+  const poner = c => { if (!out.has(c.h.zona)) out.set(c.h.zona, structuredClone(deZona.get(c.h.zona))); ver(c.h, c.i).especie = c.a; c.hecho = true; };
+  const cuenta = id => { let n = 0; for (const z of deZona.values()) for (const m of (out.get(z.id) ?? z).metodos) for (const r of m.ranuras ?? []) if (r.especie === id) n++; return n; };
+  const yaHay = new Set(ov.soloOtra.filter(id => cuenta(id)));
+  for (const h of ov.huecos) h.ranuras.forEach((i, k) => {
+    const de = h.par[ov.lado], a = h.par[1 - ov.lado];
+    if (ver(h, i)?.especie === de) cambiables.push({ h, i, de, a, k, n: h.ranuras.length });
+  });
+  if (modo === 'otra') cambiables.forEach(poner);
+  else {
+    // la mitad de los huecos de cada sitio; si solo hay uno, un sitio sí y otro no. Lo que sale en las dos versiones no se toca
+    const solo = new Set(ov.solo);
+    for (const c of cambiables) {
+      if (yaHay.has(c.a) || !ov.soloOtra.includes(c.a)) continue;
+      if (c.n === 1) { const k = `${c.de} ${c.a}`, t = turno.get(k) ?? 0; turno.set(k, t + 1); if (t % 2 === 1) poner(c); } else if (c.k % 2 === 1) poner(c);
+    }
+    // si alguno se ha quedado fuera, se le da un hueco sin dejar sin sitio a otro
+    for (const id of ov.soloOtra) if (!cuenta(id)) { const c = cambiables.find(x => !x.hecho && x.a === id && cuenta(x.de) > 1); if (c) { poner(c); continue; }
+      // su único hueco lo ocupa el que solo sale aquí: se usa otro del mismo sitio, de un Pokémon que también salga en otra parte
+      const p = cambiables.find(x => !x.hecho && x.a === id); if (!p) continue;
+      const rs = (out.get(p.h.zona) ?? deZona.get(p.h.zona)).metodos.find(m => m.clave === p.h.metodo).ranuras, i = rs.findLastIndex((r, k) => k !== p.i && cuenta(r.especie) > 1 && !solo.has(r.especie) && !ov.soloOtra.includes(r.especie));
+      if (i >= 0) poner({ ...p, i });
+    }
+  }
+  return { zonas: [...out.values()], cambiadas: out.size, sinSitio: ov.soloOtra.filter(id => !cuenta(id)) };
+}
+
 const ranurasDe = m => m.ranuras ?? [];
 
 /**
@@ -71,6 +110,7 @@ const ranurasDe = m => m.ranuras ?? [];
  * Devuelve { zonas (solo las que cambian), cambiadas, sinSitio: [especies de la otra versión que no se pudieron poner] }
  */
 export function ponerExclusivos(zonas, ov, modo = 'dos') {
+  if (ov.huecos) return ponerPorHueco(zonas, ov, modo);
   // Las parejas que ya tienen el Pokémon de la otra versión en algún sitio se dan por hechas (aplicarlo dos veces no cambia nada)
   const yaHay = new Set(zonas.flatMap(z => z.metodos.flatMap(m => ranurasDe(m).map(x => x.especie))));
   const out = [], puestos = new Set(), turno = new Map(); // turno: sitios de una sola ranura sin repetidos, se alternan entre zonas

@@ -6,8 +6,12 @@ import { abrirTextos4, cerrarTextos4 } from './codigo-nds.js';
 import { ajustarLineas } from './regalos4.js';
 import { codificar4 } from './nds.js';
 
-const ESP = 412, ESP_LISTAS = [413, 712, 715, 716], CASAS = [360, 126, 159, 74, 97, 180, 643, 370];
-const MOV = 647, MOV_MAY = 648, MOV_FRASES = 0, LARGO_ESP = 10, LARGO_MOV = 12, ANCHO_MOV = 72;
+// v1.67: Diamante y Perla (la lista de la Pokédex usa allí los nombres normales)
+const BANCOS = {
+  pt: { ESP: 412, ESP_LISTAS: [413, 712, 715, 716], CASAS: [360, 126, 159, 74, 97, 180, 643, 370], MOTES: 370, MOV: 647, MOV_MAY: 648 },
+  dp: { ESP: 362, ESP_LISTAS: [363], CASAS: [320, 118, 67, 89, 171, 584, 326], MOTES: 326, MOV: 588, MOV_MAY: 589 },
+};
+const MOV_FRASES = 0, LARGO_ESP = 10, LARGO_MOV = 12, ANCHO_MOV = 72;
 const sinFin = c => (c.at(-1) === 0xffff ? c.slice(0, -1) : c);
 const letra = c => (c >= 0x12b && c <= 0x15e) || (c >= 0x15f && c <= 0x19e);
 /** Cambia un nombre entero (no un trozo de otra palabra). Dentro de las frases, un espacio del nombre puede ser un salto de línea */
@@ -27,7 +31,8 @@ function codigo(nombre, largo) {
 }
 
 /** especies y movimientos: [{ n (número en el juego), antes, nombre }]. textos: { banco, poner, ancho } */
-export function escribirNombres4(textos, especies, movimientos) {
+export function escribirNombres4(textos, especies, movimientos, juego = 'pt') {
+  const { ESP, ESP_LISTAS, CASAS, MOTES, MOV, MOV_MAY } = BANCOS[juego];
   const cambios = [], noAplicados = [], abiertos = new Map();
   const banco = k => { if (!abiertos.has(k)) abiertos.set(k, abrirTextos4(textos.banco(k))); return abiertos.get(k).l; };
   const pares = [];
@@ -44,7 +49,7 @@ export function escribirNombres4(textos, especies, movimientos) {
       l.forEach((c, i) => {
         let r = c, marcas = [], hay = false;
         pares.forEach(([de, a], j) => { const y = cambiar(r, de, [0xd000 + j]); if (y) { r = y; marcas[j] = a; hay = true; } });
-        if (hay) { r = r.flatMap(v => (v >= 0xd000 && v < 0xd000 + pares.length ? marcas[v - 0xd000] : [v])); l[i] = k === 370 ? r : ajustarLineas(r, textos.ancho); }
+        if (hay) { r = r.flatMap(v => (v >= 0xd000 && v < 0xd000 + pares.length ? marcas[v - 0xd000] : [v])); l[i] = k === MOTES ? r : ajustarLineas(r, textos.ancho); }
       });
     }
   }

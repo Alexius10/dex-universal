@@ -832,8 +832,8 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
       const r = leerRegalos4({ a9, ov: { d: await rom.overlay(ov), ram: 0 }, scr: narc(await rom.archivo(F.guiones)), juego: fam }, { especie: esp, objeto: obj });
       if (r.length) regalos = r;
     } catch { avisos.push('No se pudieron leer los iniciales y regalos.'); }
-    if (fam === 'pt') try { // v1.56
-      const r = leerEncuentros4({ a9: { d: await rom.arm9(), ram: 0x2000000 }, scr: narc(await rom.archivo('fielddata/script/scr_seq.narc')), tratos: narc(await rom.archivo(RUTA_TRATOS4)) }, esp);
+    try { // v1.56; v1.67: también Diamante y Perla
+      const r = leerEncuentros4({ a9: { d: await rom.arm9(), ram: 0x2000000 }, scr: narc(await rom.archivo(F.guiones)), tratos: narc(await rom.archivo(RUTA_TRATOS4)), juego: fam, perla: esPerla(rom.codigo) }, esp);
       if (r.length) encuentros4 = r;
     } catch { avisos.push('No se pudieron leer los combates fijos.'); }
   }
