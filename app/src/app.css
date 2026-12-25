@@ -404,6 +404,7 @@ main:has(.dos-col),main:has(.lado-lado.dos){max-width:1320px}
 .beta{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:99px;font:700 12px var(--texto);letter-spacing:.02em;background:var(--red-suave);color:var(--red2);cursor:help}
 .tabs button{position:relative}
 .beta-dot{position:absolute;top:6px;right:calc(50% - 18px);width:7px;height:7px;border-radius:99px;background:var(--ambar)}
+@media(min-width:900px){.beta-dot{top:7px;right:5px}}
 .tema-btn.on{border-color:var(--red);color:var(--red)}
 .cargando-blq{display:flex;align-items:center;gap:12px;justify-content:center;padding:28px 12px;color:var(--sub);font-size:15px}
 .girar{width:22px;height:22px;border-radius:99px;border:3px solid var(--red-suave);border-top-color:var(--red);animation:girar-g .8s linear infinite}

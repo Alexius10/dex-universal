@@ -65,12 +65,12 @@
   .aj { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; margin-bottom: 14px; }
   h2 { margin: 0 0 12px; display: flex; align-items: center; gap: 8px; font: 700 18px var(--display); }
   h2 :global(svg) { color: var(--red); }
-  .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .seg button { min-height: 56px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card2); color: var(--ink); display: grid; place-content: center; gap: 2px; cursor: pointer; font: 600 15px var(--texto); }
+  .seg { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .seg button { min-width: 0; min-height: 56px; padding: 6px 4px; text-align: center; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card2); color: var(--ink); display: grid; place-content: center; gap: 2px; cursor: pointer; font: 600 15px var(--texto); }
   .seg button small { font-size: 12px; color: var(--sub); font-weight: 500; }
   .seg button.on { border-color: var(--red); background: var(--red-suave); }
   .nov { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-  .nov li { display: grid; grid-template-columns: 78px 1fr; gap: 10px; font-size: 14.5px; line-height: 1.45; }
+  .nov li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; font-size: 14.5px; line-height: 1.45; }
   .nov b { color: var(--red); font-variant-numeric: tabular-nums; }
   .link { margin-top: 10px; background: none; border: 0; padding: 0; min-height: 36px; color: var(--red); font: 700 14px var(--texto); cursor: pointer; }
   p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
