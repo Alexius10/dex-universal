@@ -155,6 +155,10 @@ export const HITOS_PT = [
   { id: 'am4', tipo: 0, nombre: 'Alto Mando 4', ents: entG(264) },
   { id: 'campeon', tipo: 0, nombre: 'Campeona', ents: entG(267) },
 ];
+// v1.69: Diamante y Perla: los mismos combates con los mismos números, sin los que solo tiene Platino; Fantina es la 5.ª medalla y Brega la 3.ª
+const HP = id => HITOS_PT.find(h => h.id === id);
+export const HITOS_DP = [HP('rival-r203'), HP('med1'), HP('eolico'), HP('med2'), HP('edificio-vetusta'), HP('rival-r209'), { ...HP('med3'), ents: entG(317) }, { ...HP('med4'), ents: entG(316) }, HP('rival-pradera'), { ...HP('med5'), ents: entG(318) },
+  HP('rival-canal'), HP('med6'), HP('lago-valor'), HP('lago-veraz'), HP('med7'), HP('helio-rocavelo'), HP('saturno'), { ...HP('columna-lanza') }, { ...HP('distorsion'), id: 'helio-lanza', nombre: 'Helio en la Columna Lanza' }, HP('med8'), HP('rival-liga'), HP('am1'), HP('am2'), HP('am3'), HP('am4'), HP('campeon')];
 /** v1.33: hitos para la tabla de la ROM (3.ª gen): cada entrada admite 3 entrenadores. Un hito con más (el rival de
  *  Esmeralda: Aura y Bruno) se parte en dos entradas seguidas: la segunda lleva el tope del hito siguiente, así que ganar
  *  a cualquiera de los dos deja el tope del siguiente hito (la rutina toma el tope de la entrada siguiente a la última ganada). */
@@ -184,7 +188,7 @@ const maxNv = t => Math.max(0, ...(t?.equipo ?? []).map(m => m.nivel ?? 0));
  * cfg = { topes: {id: n}, final: n|null } (reglas.parches_cristal). Devuelve { hitos: [...], final: {auto, tope, quien} }.
  */
 export function calcularHitos(p, cfg = {}, juego = 'cristal') {
-  const LISTA = juego === 'pt' ? HITOS_PT : juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : hitosGen2(p.manifiesto?.juego_base), FIN = ['frlg', 'e', 'rs', 'pt'].includes(juego) ? [] : FINAL;
+  const LISTA = juego === 'pt' ? HITOS_PT : juego === 'dp' ? HITOS_DP : juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : hitosGen2(p.manifiesto?.juego_base), FIN = ['frlg', 'e', 'rs', 'pt', 'dp'].includes(juego) ? [] : FINAL;
   const E = new Map((p.entrenadores ?? []).map(t => [t.id, t]));
   const nombreDe = ids => [...new Set(ids.map(id => E.get(id)?.nombre).filter(Boolean))].map(n => n.replace(/ n\.º.*$/, '')).join(' / ');
   // Grupos: el n-ésimo de cada grupo es el n-ésimo combate más flojo

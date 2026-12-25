@@ -1,6 +1,6 @@
 // v1.68: IV, EV y naturaleza en la pantalla de cualidades (Platino). clang → tpl_c.py → parches4.js
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
-struct D { u8 modo, iv[6], x; u16 ev[6]; }; extern struct D datos; extern const u8 titulo, normal, aviso; // aviso, titulo: números de texto (como dirección)
+struct D { u8 modo, iv[6], x; u16 ev[6]; }; extern struct D datos; extern const u8 titulo, pagina; // número de texto y sitio del número de página, como dirección
 extern u32 valor(void*, int, void*); extern void llenar(void*, u32), copiar(void*), dibujar(void*), texto(void*, u32, u32, u32, u32), numero(void*, u32, u32, u32, u32), cadena(void*, void*, u32, u32), pie(void*, u32), boton(void*, void*), sonido(u32); extern u32 toque(void*); extern volatile u32 teclas;
 #define T ((u32)&titulo)
 u32 leer(void *mon, int id, void *p) { for (int i = 0; i < 6; i++) { datos.iv[i] = valor(mon, 70 + i, 0); datos.ev[i] = valor(mon, 13 + i, 0); } return valor(mon, id, p); }
@@ -19,7 +19,7 @@ void pinta(u8 *s) {
   pie(s, T + 3 + m); boton(s, s + 0x234);
 }
 u32 tecla(u8 *s) {
-  if (s[0x6a4] != 2) datos.modo = 0;
+  if (s[(u32)&pagina] != 2) datos.modo = 0;
   else if (teclas & 1) { u32 m = datos.modo + 1; datos.modo = m > 2 ? 0 : m; sonido(0x5dd); pinta(s); }
   return toque(s);
 }

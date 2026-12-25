@@ -5,7 +5,8 @@
 // · pl_bsdpm.narc: los 477 rivales de la Sala Batalla, uno a uno. El overlay 104 repite su especie y sus tipos en dos tablas.
 // En el juego, los Ases comparten Pokémon con rivales corrientes: al escribir se les da copia propia (n.º 951 en adelante).
 const u16 = (d, o) => d[o] | (d[o + 1] << 8), p16 = v => [v & 255, (v >> 8) & 255];
-export const RUTAS_FRENTE4 = { mons: 'battle/b_pl_tower/pl_btdpm.narc', ent: 'battle/b_pl_tower/pl_btdtr.narc', sala: 'battle/b_pl_stage/pl_bsdpm.narc' };
+// v1.69: Diamante y Perla solo tienen la Torre Batalla, con archivos de la misma forma: 950 Pokémon, 300 rivales, 5 acompañantes y Jericor
+export const RUTAS_FRENTE4 = { pt: { mons: 'battle/b_pl_tower/pl_btdpm.narc', ent: 'battle/b_pl_tower/pl_btdtr.narc', sala: 'battle/b_pl_stage/pl_bsdpm.narc' }, dp: { mons: 'battle/b_tower/btdpm.narc', ent: 'battle/b_tower/btdtr.narc' } };
 const N = 950, N_SALA = 477, OV = 104;
 export const NATURALEZAS4 = ['hardy', 'lonely', 'brave', 'adamant', 'naughty', 'bold', 'docile', 'relaxed', 'impish', 'lax', 'timid', 'hasty', 'serious', 'jolly', 'naive', 'modest', 'mild', 'quiet', 'bashful', 'rash', 'calm', 'gentle', 'sassy', 'careful', 'quirky'];
 // Ases con equipo propio: [entrenador, instalación, combate]. Argenta (Sala) y Espinal (Fábrica) usan las listas comunes.
@@ -20,12 +21,12 @@ const lista = d => { const n = u16(d, 2); return Array.from({ length: n }, (_, k
 
 /** archivos: { mons, ent, sala } (listas de registros); ids: { esp, mov, obj } → { lista, lectura } o null */
 export function leerFrente4({ mons, ent, sala }, { esp, mov, obj }) {
-  if (mons.length <= N || ent.length < 315 || sala.length <= N_SALA) return null;
+  if (mons.length <= N || ent.length < (sala ? 315 : 307) || (sala && sala.length <= N_SALA)) return null;
   const leer = (d, resto) => ({ ...resto, especie: esp(u16(d, 0)), movimientos: [0, 1, 2, 3].map(k => { const v = u16(d, 2 + 2 * k); return v ? mov(v) ?? null : null; }), objeto: u16(d, 12) ? obj(u16(d, 12)) ?? null : null, naturaleza: NATURALEZAS4[d[11]] ?? 'hardy', evs: d[10] & 63 });
   const out = [];
   for (let n = 1; n <= N; n++) out.push(leer(mons[n], { id: `bf-${n}`, tipo: 'frente' }));
-  ASES4.forEach(([quien, sitio, a, b], f) => [a, b].forEach((t, s) => lista(ent[t]).forEach((n, k, l) => { if (mons[n] && l.indexOf(n) === k) out.push(leer(mons[n], { id: `as-${f}-${s}-${k}`, tipo: 'as', lugar: `${quien} (${sitio}), ${s ? 'segundo' : 'primer'} combate` })); })));
-  for (let n = 1; n <= N_SALA; n++) out.push(leer(sala[n], { id: `sb-${n}`, tipo: 'sala' }));
+  ASES4.forEach(([quien, sitio, a, b], f) => [a, b].forEach((t, s) => ent[t] && lista(ent[t]).forEach((n, k, l) => { if (mons[n] && l.indexOf(n) === k) out.push(leer(mons[n], { id: `as-${f}-${s}-${k}`, tipo: 'as', lugar: `${quien} (${sitio}), ${s ? 'segundo' : 'primer'} combate` })); })));
+  if (sala) for (let n = 1; n <= N_SALA; n++) out.push(leer(sala[n], { id: `sb-${n}`, tipo: 'sala' }));
   // Listas distintas de los rivales y acompañantes (varios comparten la misma)
   const vistas = new Map();
   for (let t = 0; t <= 304; t++) { const l = [...new Set(lista(ent[t]))].sort((x, y) => x - y), k = l.join(); if (!vistas.has(k)) vistas.set(k, { l, n: 0 }); vistas.get(k).n++; }
@@ -57,7 +58,7 @@ export function frenteViable4(frente, equipos, tiposDe) {
       if (sinSalida(c) || new Set(c.map(x => x.especie)).size < 4) malos.push({ que: 'equipo', n, ids: c.map(x => x.id), texto: `${n} ${n === 1 ? 'rival no podría' : 'rivales no podrían'} formar equipo (Pokémon distintos con objetos distintos)` });
     }
     // Fábrica: hasta 15 Pokémon ya elegidos bloquean su especie y su objeto. En el original, el tramo 759-950 llega a 201
-    for (const [a, b] of TRAMOS) {
+    if (frente.some(x => x.tipo === 'sala')) for (const [a, b] of TRAMOS) { // Diamante y Perla no tienen Fábrica ni Sala
       const c = []; for (let k = a; k <= b; k++) if (F.has(k)) c.push(F.get(k));
       if (suma(c, x => x.especie, 15) + suma(c, x => x.objeto ?? '', 15) > (a === 759 && b === 950 ? 201 : c.length - 1)) malos.push({ que: 'fabrica', ids: c.map(x => x.id), texto: `en la Fábrica Batalla, los Pokémon n.º ${a} a ${b} repiten demasiado los mismos Pokémon u objetos` });
     }
@@ -107,7 +108,7 @@ function arreglarSorteo(d, poner) {
 
 /** ar: { mons, ent, sala } (listas que se modifican), C: código (o función que lo da), ix: { esp, mov, obj, tipo } */
 export function escribirFrente4(ar, C, base, editado, ix) {
-  const cambios = [], no = [], toca = { mons: false, ent: false, sala: false };
+  const cambios = [], no = [], toca = { mons: false, ent: false, sala: false }, F_ = ar.sala ? 'Frente Batalla' : 'Torre Batalla';
   const B = new Map((base.frente ?? []).map(x => [x.id, x])), J = JSON.stringify;
   const ed = (editado.frente ?? []).filter(x => B.has(x.id) && J(x) !== J(B.get(x.id)));
   const eB = new Map(base.especies.map(e => [e.id, e])), eN = new Map(editado.especies.map(e => [e.id, e]));
@@ -115,18 +116,19 @@ export function escribirFrente4(ar, C, base, editado, ix) {
   if (!ed.length && !tiposCambian) return { cambios, noAplicados: no, toca };
   if (ed.length) {
     const malos = frenteViable4(editado.frente, base.manifiesto.lectura?.equiposFrente, ed.some(x => x.tipo === 'sala') ? tN : null);
-    if (malos.length) return { cambios, noAplicados: [`Frente Batalla: no se escribe. ${colgaria(malos)}`], toca };
+    if (malos.length) return { cambios, noAplicados: [`${F_}: no se escribe. ${colgaria(malos)}`], toca };
   }
-  const antesSala = ar.sala.map(x => x); // para encontrar las tablas del código tal como están en la ROM
+  const antesSala = (ar.sala ?? []).slice(); // para encontrar las tablas del código tal como están en la ROM
   const bytes = (x, d0) => {
     const sp = ix.esp(x.especie), ms = x.movimientos.filter(Boolean).slice(0, 4).map(m => ix.mov(m)), it = x.objeto ? ix.obj(x.objeto) : 0, nat = NATURALEZAS4.indexOf(x.naturaleza);
-    if (sp == null || !ms.length || ms.some(m => m == null) || it == null || nat < 0 || !(x.evs & 63)) return null;
+    if (sp == null || !ms.length || ms.some(m => m == null) || it == null || nat < 0 || (ar.sala && !(x.evs & 63))) return null; // dos Pokémon de la Torre de Diamante y Perla van sin esfuerzo en el original
     while (ms.length < 4) ms.push(0);
     return Uint8Array.from([...p16(sp), ...ms.flatMap(p16), x.evs & 63, nat, ...p16(it), ...(u16(d0, 0) === sp ? [d0[14], d0[15]] : [0, 0])]);
   };
   // Ases: copia propia la primera vez que se toca algo de la lista común
   const suyo = new Map();
   if (ed.some(x => x.tipo !== 'sala')) ASES4.forEach(([, , a, b], f) => [a, b].forEach((t, s) => {
+    if (!ar.ent[t]) return;
     const l = lista(ar.ent[t]);
     if (l.some(n => n <= N)) { const d = ar.ent[t].slice(), copia = new Map(); l.forEach((n, k) => { if (!copia.has(n)) { ar.mons.push(ar.mons[n].slice()); copia.set(n, ar.mons.length - 1); } d.set(p16(copia.get(n)), 4 + 2 * k); }); ar.ent[t] = d; toca.ent = toca.mons = true; }
     lista(ar.ent[t]).forEach((n, k) => suyo.set(`as-${f}-${s}-${k}`, n));
@@ -134,7 +136,7 @@ export function escribirFrente4(ar, C, base, editado, ix) {
   const cuenta = { frente: 0, as: 0, sala: 0 };
   for (const x of ed) {
     const l = x.tipo === 'sala' ? ar.sala : ar.mons, n = x.tipo === 'as' ? suyo.get(x.id) : Number(x.id.slice(3)), b = l[n] && bytes(x, l[n]);
-    if (!b) { no.push(`Frente Batalla (${x.lugar ?? x.id}): Pokémon, movimiento u objeto desconocido.`); continue; }
+    if (!b) { no.push(`${F_} (${x.lugar ?? x.id}): Pokémon, movimiento u objeto desconocido.`); continue; }
     l[n] = b; toca[x.tipo === 'sala' ? 'sala' : 'mons'] = true; cuenta[x.tipo]++;
   }
   if (cuenta.sala || tiposCambian) {
@@ -152,8 +154,8 @@ export function escribirFrente4(ar, C, base, editado, ix) {
       }
     }
   }
-  if (cuenta.frente) cambios.push(`Frente Batalla: ${cuenta.frente} Pokémon de rivales y de alquiler`);
-  if (cuenta.as) cambios.push(`Frente Batalla: ${cuenta.as} Pokémon de los Ases`);
+  if (cuenta.frente) cambios.push(`${F_}: ${cuenta.frente} Pokémon de ${ar.sala ? 'rivales y de alquiler' : 'los rivales'}`);
+  if (cuenta.as) cambios.push(`${F_}: ${cuenta.as} Pokémon de ${ar.sala ? 'los Ases' : 'Jericor'}`);
   if (cuenta.sala) cambios.push(`Frente Batalla: ${cuenta.sala} Pokémon de la Sala Batalla`);
   return { cambios, noAplicados: no, toca };
 }

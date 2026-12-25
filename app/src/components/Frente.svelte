@@ -29,7 +29,7 @@
   const objFrente = $derived((hack.base.manifiesto.lectura?.objetosFrente ?? []).filter(id => nomObj.has(id)));
 
   const esTorre = $derived(hack.base.manifiesto.juego_base === 'rs');
-  const esPt = $derived(hack.base.manifiesto.juego_base === 'pt');
+  const esDP = $derived(hack.base.manifiesto.juego_base === 'dp'), esPt = $derived(esDP || hack.base.manifiesto.juego_base === 'pt'); // v1.69: Diamante y Perla, solo la Torre
   const conLista = x => esPt || x.tipo === 'frente' || x.tipo === 'torre'; // los que solo pueden llevar objetos de la tabla
   const conEv = x => x.evs != null;
   let grupo = $state(hack.base.manifiesto.juego_base === 'rs' ? 't50' : 'frente'), busca = $state(''), cuantos = $state(20), abierto = $state(null);
@@ -64,7 +64,7 @@
     if (f.obj.trim()) {
       objeto = idObj.get(f.obj.trim().toLowerCase());
       if (!objeto) return `El objeto «${f.obj}» no existe.`;
-      if (conLista(x) && !objFrente.includes(objeto)) return esPt ? `Un Pokémon del Frente no puede llevar ${f.obj}: ni objetos clave, ni MT, ni cartas.` : `Los rivales ${esTorre ? 'de la Torre' : 'del Frente'} no pueden llevar ${f.obj}: elige uno de la lista.`;
+      if (conLista(x) && !objFrente.includes(objeto)) return esPt ? `Un Pokémon ${esDP ? 'de la Torre' : 'del Frente'} no puede llevar ${f.obj}: ni objetos clave, ni MT, ni cartas.` : `Los rivales ${esTorre ? 'de la Torre' : 'del Frente'} no pueden llevar ${f.obj}: elige uno de la lista.`;
     }
     if (conEv(x) && !f.evs) return 'Marca al menos una estadística para el esfuerzo.';
     const nuevo = { ...$state.snapshot(x), especie: esp, movimientos, objeto, naturaleza: f.nat, ...(conEv(x) ? { evs: f.evs } : {}) };
@@ -91,12 +91,12 @@
   const resumenMovs = x => x.movimientos.filter(Boolean).map(m => nomMov.get(m) ?? m).join(' · ');
 </script>
 
-{#if esPt}<p class="nota">{#if grupo === 'sala'}La Sala Batalla tiene su propia lista de {filtradosTotal} Pokémon. Eliges el tipo del rival y sale uno de ese tipo: cuanto más rango, más abajo en la lista. Argenta también saca los suyos de aquí.{:else if grupo === 'frente'}De esta lista de {filtradosTotal} Pokémon salen los rivales de la Torre, la Ruleta y el Castillo, tus acompañantes, y en la Fábrica los de alquiler, los rivales y Espinal: un cambio aquí afecta a todos los sitios donde sale.{:else}El equipo de {ASES4[grupo]?.[0]} en sus dos combates. Va aparte: cambiarlo no afecta a ningún otro rival.{/if} El nivel lo pone cada instalación.</p>{:else if esTorre}<p class="nota">Los rivales de la Torre Batalla sacan 3 Pokémon al azar de una lista: una para el nivel 50 y otra para el nivel 100, de {todos.filter(x => x.id.startsWith('bt50-')).length} cada una. Cuanto más avanzas, más abajo en la lista (y más fuertes). Un cambio aquí afecta a todos los rivales que usan ese Pokémon.</p>{:else}<p class="nota">Los rivales de todas las instalaciones salen de una misma lista de {todos.filter(x => x.tipo === 'frente').length} Pokémon, y de ella también los de alquiler de la Fábrica Batalla: un cambio aquí afecta a todos los sitios donde sale. Los Ases tienen sus equipos aparte. El nivel no se elige: lo pone cada instalación (nivel 50 o el de tu equipo en el modo libre).</p>{/if}
+{#if esPt}<p class="nota">{#if grupo === 'sala'}La Sala Batalla tiene su propia lista de {filtradosTotal} Pokémon. Eliges el tipo del rival y sale uno de ese tipo: cuanto más rango, más abajo en la lista. Argenta también saca los suyos de aquí.{:else if grupo === 'frente' && esDP}De esta lista de {filtradosTotal} Pokémon salen los rivales y los acompañantes de la Torre Batalla. Cuanto más avanzas, más abajo en la lista (y más fuertes). Un cambio aquí afecta a todos los rivales que usan ese Pokémon.{:else if grupo === 'frente'}De esta lista de {filtradosTotal} Pokémon salen los rivales de la Torre, la Ruleta y el Castillo, tus acompañantes, y en la Fábrica los de alquiler, los rivales y Espinal: un cambio aquí afecta a todos los sitios donde sale.{:else}El equipo de {ASES4[grupo]?.[0]} en sus dos combates. Va aparte: cambiarlo no afecta a ningún otro rival.{/if} El nivel lo pone {esDP ? 'la Torre' : 'cada instalación'}.</p>{:else if esTorre}<p class="nota">Los rivales de la Torre Batalla sacan 3 Pokémon al azar de una lista: una para el nivel 50 y otra para el nivel 100, de {todos.filter(x => x.id.startsWith('bt50-')).length} cada una. Cuanto más avanzas, más abajo en la lista (y más fuertes). Un cambio aquí afecta a todos los rivales que usan ese Pokémon.</p>{:else}<p class="nota">Los rivales de todas las instalaciones salen de una misma lista de {todos.filter(x => x.tipo === 'frente').length} Pokémon, y de ella también los de alquiler de la Fábrica Batalla: un cambio aquí afecta a todos los sitios donde sale. Los Ases tienen sus equipos aparte. El nivel no se elige: lo pone cada instalación (nivel 50 o el de tu equipo en el modo libre).</p>{/if}
 <div class="filtros">
   <label>Grupo<select bind:value={grupo}>
     {#if esTorre}<option value="t50">Nivel 50</option><option value="t100">Nivel 100</option>{:else}
-    <option value="frente">Rivales y alquiler</option>
-    {#if esPt}<option value="sala">Sala Batalla</option>{#each ASES4 as [q, s], k}<option value={String(k)}>{q}, As de{s.startsWith('Castillo') ? 'l' : ' la'} {s}</option>{/each}{:else}{#each ASES as a, k}<option value={String(k)}>As de la {a}</option>{/each}{/if}{/if}
+    <option value="frente">{esDP ? 'Rivales y acompañantes' : 'Rivales y alquiler'}</option>
+    {#if esDP}<option value="0">Jericor, As de la Torre Batalla</option>{:else if esPt}<option value="sala">Sala Batalla</option>{#each ASES4 as [q, s], k}<option value={String(k)}>{q}, As de{s.startsWith('Castillo') ? 'l' : ' la'} {s}</option>{/each}{:else}{#each ASES as a, k}<option value={String(k)}>As de la {a}</option>{/each}{/if}{/if}
   </select></label>
   <label class="bus">Buscar<input type="search" bind:value={busca} placeholder="Pokémon o movimiento" /></label>
 </div>

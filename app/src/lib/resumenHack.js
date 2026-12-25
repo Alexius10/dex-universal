@@ -6,7 +6,7 @@ export function resumenHack(hack, reglas) {
   const pc = reglas.parches_cristal ?? {}, jc = reglas.jefes_cristal ?? {};
   const mejoras = MEJ.filter(([k]) => pc[k]).map(([, t]) => t);
   const pg = reglas.parches_gba ?? {}; // v1.14: Rojo Fuego / Verde Hoja
-  if (pg.tickets) mejoras.push(hack.base.manifiesto.juego_base === 'rs' ? 'Ticket Eón' : hack.base.manifiesto.juego_base === 'pt' ? 'Objetos de evento' : 'Tickets de evento');
+  if (pg.tickets) mejoras.push(hack.base.manifiesto.juego_base === 'rs' ? 'Ticket Eón' : ['pt', 'dp'].includes(hack.base.manifiesto.juego_base) ? 'Objetos de evento' : 'Tickets de evento');
   if (pg.repelente) mejoras.push('Repelente infinito');
   if (pg.botiquin) mejoras.push('Botiquín');
   if (pg.caramelo) mejoras.push('Caramelo Raro infinito');

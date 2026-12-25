@@ -13,7 +13,7 @@ import { leerFrente3 } from './frente3.js';
 import { leerFrente4, RUTAS_FRENTE4 } from './frente4.js'; // v1.62
 import { leerTorre3 } from './torre3.js';
 import { leerParches3 } from './parches3.js';
-import { leerParches4, OV_COMBATE, OV_MOCHILA, GUION_PROPIO } from './parches4.js'; // v1.59
+import { leerParches4, JUEGO4 } from './parches4.js'; // v1.59
 import { leerCategorias3 } from './categorias3.js';
 import { leerEncuentros4, RUTA_TRATOS4 } from './encuentros4.js';
 import { leerEncuentros3, leerCasino3, leerIntercambios3, etiquetar as etiquetarEnc3 } from './encuentros3.js';
@@ -857,12 +857,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   }
   // v1.62: Frente Batalla de Platino. Los Pokémon pueden llevar cualquier objeto que no sea clave, MT, MO ni carta
   let equiposFrente = null;
-  if (fam === 'pt') {
+  if (esSinnoh(fam)) {
     try {
-      const [mons, ent, sala] = await Promise.all([RUTAS_FRENTE4.mons, RUTAS_FRENTE4.ent, RUTAS_FRENTE4.sala].map(async r => narc(await rom.archivo(r))));
+      const R4 = RUTAS_FRENTE4[fam], [mons, ent, sala] = await Promise.all([R4.mons, R4.ent, R4.sala].map(async r => r && narc(await rom.archivo(r))));
       const r = leerFrente4({ mons, ent, sala }, { esp, mov, obj });
       if (r) { frente = r.lista; equiposFrente = r.equipos; objetosFrente = objetos.filter(o => o.bolsillo && o.bolsillo !== 'clave' && !/^(tm|hm)\d/.test(o.id) && !/-mail$/.test(o.id)).map(o => o.id); }
-    } catch { avisos.push('No se pudieron leer los Pokémon del Frente Batalla.'); }
+    } catch { avisos.push(`No se pudieron leer los Pokémon ${fam === 'dp' ? 'de la Torre' : 'del Frente'} Batalla.`); }
   }
   // v1.40: Torre Batalla de Rubí y Zafiro (va en la misma sección `frente`, con tipo 'torre')
   if (gba && fam === 'rs') {
@@ -901,9 +901,9 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // v1.14: mejoras del juego de un hack hecho por Fragua (Rojo Fuego / Verde Hoja)
   let parches3 = null;
   if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) { try { parches3 = leerParches3(gba.datos, gba.o.objetos); } catch { parches3 = null; } } // v1.33: Esmeralda
-  if (fam === 'pt') try { // v1.59: Platino
+  if (esSinnoh(fam)) try { // v1.59: Platino; v1.69: Diamante y Perla
     const lista = await rom.overlays(), ov = async id => { const o = lista.find(x => x.id === id); return { d: await rom.overlay(o), ram: o.ram }; };
-    parches3 = leerParches4({ a9: await rom.arm9(), ov5: await ov(5), ov6: await ov(6), ov16: await ov(OV_COMBATE), ov84: await ov(OV_MOCHILA), propios: narc(await rom.archivo('fielddata/script/scr_seq.narc'))[GUION_PROPIO] });
+    parches3 = leerParches4({ a9: await rom.arm9(), ov5: await ov(5), ov6: await ov(6), ov16: await ov(JUEGO4[fam].combate), ov84: await ov(JUEGO4[fam].mochila), propios: narc(await rom.archivo(F.guiones))[JUEGO4[fam].guion], juego: fam });
   } catch { parches3 = null; }
   if (parches3?.mochilaIdx) { parches3.mochila = parches3.mochilaIdx.map(([k, n]) => ({ objeto: idObjArr[k]?.id ?? mapa.objetos?.[k], n })).filter(x => x.objeto); delete parches3.mochilaIdx; } // v1.61
   // v1.29: coste del Recordador: el índice del objeto pasa a su id

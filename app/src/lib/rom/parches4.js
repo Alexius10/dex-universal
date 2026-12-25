@@ -22,11 +22,16 @@ import { localizarMT4 } from './tutores4.js';
 //   tope. El tope sale de una tabla: medallas o entrenadores vencidos. Para saber a qué jefes se ha ganado, al acabar cada combate se
 //   apunta el entrenador como vencido (el juego ya lo hace con los normales; con los jefes no, y nadie más mira esas marcas).
 // - mochila: objetos elegidos para empezar la partida.
-export const BOTIQUIN4 = 113, RECORDADOR4 = 114, GUION_PROPIO = 397;
-const ID_GUION = 9900, USOS = 25, MARCA = [0x46, 0x52, 0x41, 0x47, 1];
-const EVENTOS = [454, 452, 455, 467];
-export const OV_REPEL = 6, OV_CAMPO = 5, OV_COMBATE = 16, OV_MOCHILA = 84;
-const REPELENTE = 0x4f, CARAMELO = 0x32, BANCO_MOCHILA = 7, BANCO_DESC = 391, BANCO_COMUN = 213, BANCO_DATOS = 455;
+export const BOTIQUIN4 = 113, RECORDADOR4 = 114;
+const ID_GUION = 9900, MARCA = [0x46, 0x52, 0x41, 0x47, 1];
+// v1.69: dónde está cada cosa en Platino y en Diamante/Perla: partes del código (overlays), guion que no usa nadie (los dos con el número
+// 9900), bancos de textos y objetos de evento (Diamante y Perla no tienen la Ll. Secreta)
+export const JUEGO4 = {
+  pt: { usos: 25, repel: 6, campo: 5, combate: 16, mochila: 84, guion: 397, textos: { mochila: 7, desc: 391, comun: 213, datos: 455, nombres: [392, 393], varios: 394 }, eventos: [454, 452, 455, 467], objetos: 'itemtool/itemdata/pl_item_data.narc' },
+  dp: { usos: 23, repel: 6, campo: 5, combate: 11, mochila: 75, guion: 365, textos: { mochila: 7, desc: 343, comun: 199, datos: 404, nombres: [344, 346], varios: 347 }, eventos: [454, 452, 455], objetos: 'itemtool/itemdata/item_data.narc' },
+};
+const jg = C => JUEGO4[C.juego ?? 'pt'];
+const REPELENTE = 0x4f, CARAMELO = 0x32;
 const SUPER_ENCENDIDO = 0xff;
 export const NOMBRES4 = { texto: 'Texto rápido', mt: 'MT reutilizables', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', botiquin: 'Botiquín', recordador: 'Recordador de movimientos', mo: 'MO sin enseñarlas', dobles: 'Combates dobles solo con 2 Pokémon', tickets: 'Objetos de evento', vida: 'Barra de vida rápida', miel: 'Árboles de miel sin espera', feebas: 'Feebas en todo su lago', ivev: 'Naturaleza, IV y EV a la vista' };
 
@@ -49,7 +54,7 @@ const P = {
   texto: ['0021 0222 .... .... 2188 0f20 8143 ..20 0843 2080 2188 3020 8143', 14], // Options_Init: 1 media, 2 rápida
   mt: ['.... .... 0028 07.. 0848 0122 2958 0c23 4868 898c .... ....', 6], // TeachMove: bne → b
   caramelo: ['.... .... 0128 ..d1 ..48 0122 2958 0c23 4868 898c .... .... 201c 1a21', 20], // usar un objeto sobre un Pokémon
-  obediencia: ['.... .... 0828 .... 0cb0 0020 f8bd 0a98 0a26', 6], // 8 medallas: el salto a «puede desobedecer»
+  obediencia: ['.... .... 0828 .... 0cb0 0020 f8bd 0a98 0a26', 6, '.... .... 0828 .... 08b0 0020 f8bd 381c 0a25', 6], // 8 medallas: el salto a «puede desobedecer»
   usar: ['4d2d 03d0 4c2d 01d0 4f2d 05d1 201c 291c .... ....', 16], // la mochila: usar un repelente
   gastar: ['38b5 041c 0d1c .... .... .... .... 0028 09d1 ..48 0021 2152 4520 8000 2058 3e21 .... .... 38bd', 0], // TryUseRepel
   usos: ['0028 05d1 0c20 0a1c 4243 0848 8058 7047 0128 05d1 0c20 0a1c 4243 0548 8058 7047 0c20 0a1c 4243 0348 8058 7047', 44], // ItemUseFunction_Get: tres punteros a la tabla
@@ -60,13 +65,13 @@ const P = {
   doble: ['042f cddb 0098 .... .... 0143 0098 0160 0498 .... .... 12b0 f8bd', 6], // fin de Trainer_Encounter: suma el tipo de combate del entrenador
   vivos: ['f8b5 071c .... .... 0025 061c 2c1c 002e 0bdd 381c 211c .... .... .... .... 0028 00d0 6d1c 641c b442 f3db 281c f8bd', 0], // cuántos Pokémon del equipo pueden luchar
   evento: ['.... .... 0749 6118 0904 090c .... .... 051c 201c .... .... 8542 01d1 0120 38bd 0020 38bd 4340 0000', 0], // SystemVars_CheckDistributionEvent
-  nvObjeto: ['0028 0cd0 301c a121 0022 .... .... 6428 05d2 201c', 10], nvGuarderia: ['281c 211c .... .... 201c a121 0022 .... .... 6428 13d0 201c 0821 0022', 14], nvCombate: ['0028 06d0 301c a121 0022 .... .... 6428 00d1 .... 6068', 10],
+  nvObjeto: ['0028 0cd0 301c a121 0022 .... .... 6428 05d2 201c', 10, '0028 0cd0 301c a021 0022 .... .... 6428 05d2 201c', 10], nvGuarderia: ['281c 211c .... .... 201c a121 0022 .... .... 6428 13d0 201c 0821 0022', 14, '281c 211c .... .... 201c a021 0022 .... .... 6428 13d0 201c 0821 0022', 14], nvCombate: ['0028 06d0 301c a121 0022 .... .... 6428 00d1 .... 6068', 10, '0028 00d1 .... 301c a021 0022 .... .... 6428 7ed0 6068', 12],
   // v1.63: sitios que suman la experiencia de golpe (combate, recoger de la Guardería, cuentas de la señora) y experiencia de un nivel
-  expCombate: ['5148 0a50 301c 0821 13aa .... ....', 10], expGuarderia: ['02aa 0818 0290 201c 0821 .... .... 201c', 10], expCaja: ['201c 0821 0022 .... .... 0090 4019 0090 201c 0821 00aa .... ....', 22],
-  expNivel: ['38b5 051c 0521 0022 .... .... 041c 281c a121 0022 .... .... 011c 201c .... .... 38bd', 28],
+  expCombate: ['5148 0a50 301c 0821 13aa .... ....', 10, '6a48 0a50 301c 0821 12aa .... ....', 10], expGuarderia: ['02aa 0818 0290 201c 0821 .... .... 201c', 10], expCaja: ['201c 0821 0022 .... .... 0090 4019 0090 201c 0821 00aa .... ....', 22],
+  expNivel: ['38b5 051c 0521 0022 .... .... 041c 281c a121 0022 .... .... 011c 201c .... .... 38bd', 28, '38b5 051c 0521 0022 .... .... 041c 281c a021 0022 .... .... 011c 201c .... .... 38bd', 28],
   // v1.68: pantalla de datos del Pokémon: cambio de página, botones, lectura de las características, pie «A …» y texto de una ventana
   ivPagina: ['0e00 1800 2200 3600 2c00 4000 4a00 5400 201c .... .... 04b0 10bd 201c .... .... 04b0 10bd 201c .... ....', 38],
-  ivTecla: ['201c .... .... 0128 04d1 0648 0221 2154 0e20', 2], ivLeer: ['301c a721 0022 .... .... 2886 301c 0a21', 6],
+  ivTecla: ['201c .... .... 0128 04d1 0648 0221 2154 0e20', 2], ivLeer: ['301c a721 0022 .... .... 2886 301c 0a21', 6, '301c a621 0022 .... .... 2886 301c 0a21', 6],
   ivPie: ['201c 9b21 .... .... 03e0 201c 8121 .... .... 8d21 8900 201c 6118 .... ....', 4], ivTexto: ['70b5 1e1c .... 051c e858 0c1c .... 111c ea58', 0],
   usarObj: ['18b5 81b0 041c .... .... 201c c430 0068 0621 6630 0088 0a1c .... .... 011c 0904 0220 090c .... .... 011c 29d0 201c c430 0068 006f 8847 031c 22d0 0620', 0], // «Usar» en la mochila; en +0x3a, el mensaje de que no se puede (v1.68)
   // v1.64: mejoras propias de Platino
@@ -75,14 +80,14 @@ const P = {
   feebas: ['07a9 9800 0858 ..42 02d1 0120 0190 04e0 581c 0006', 6], // ¿la casilla de delante es una de las cuatro? cmp r2,r0 → cmp r2,r2
   vencido: ['10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd', 0], // Script_IsTrainerDefeated y, 28 bytes después, Script_SetTrainerDefeated
   volver: ['f8b5 82b0 0d1c 041c e868 .... .... 061c e868 .... .... 071c e868 .... .... 0090 e868', 0], // FieldBattleDTO_UpdateFieldSystem
-  partida: ['08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 262c', 0],
+  partida: ['08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 262c', 0, '08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 242c', 0],
   trofeo: ['a800 2058 8642 f3d0 8742 f1d0 0098 291c', 6], // TrophyGarden_AddNewMon: repite el sorteo si sale uno de los dos anteriores
   pasos: ['10b5 0c1c .... .... .... .... 0178 .... .... .... 0170 0078 0028 07d1 7f21 201c 0901 0022', 12], // un paso con repelente
 };
-const sitio = (d, k) => { const i = unico(d, P[k][0]); return i < 0 ? -1 : i + P[k][1]; };
+const sitio = (d, k) => { for (let j = 0; j < P[k].length; j += 2) { const i = unico(d, P[k][j]); if (i >= 0) return i + P[k][j + 1]; } return -1; }; // la segunda forma, si la hay, es la de Diamante y Perla
 
 /** ctx: { a9, ov6, ov16, ov84 }. Devuelve { texto, mt… } con lo que ya lleva la ROM; null si no lleva nada; undefined en lo no reconocido */
-export function leerParches4({ a9, ov5, ov6, ov16, ov84, propios }) {
+export function leerParches4({ a9, ov5, ov6, ov16, ov84, propios, juego = 'pt' }) { // ov16 y ov84: el combate y la mochila
   const r = {}, si = (k, f) => { try { if (f()) r[k] = true; } catch { /* no se reconoce: no está */ } };
   si('texto', () => { const o = sitio(a9, 'texto'); return o >= 0 && a9[o] === 2; });
   si('mt', () => { const o = sitio(a9, 'mt'); return o >= 0 && a9[o + 1] === 0xe0; });
@@ -101,7 +106,7 @@ export function leerParches4({ a9, ov5, ov6, ov16, ov84, propios }) {
   if (m?.que & 1) r.botiquin = true;
   if (m?.que & 2) r.recordador = m.tipo === 1 ? { tipo: 'dinero', cantidad: m.valor } : m.tipo === 2 ? { tipo: 'objeto', objetoIdx: m.valor } : { tipo: 'gratis' };
   try {
-    const l = leerMochila4({ base9: 0x2000000, arm9: () => a9 }, aOffset9).filter(([, ix]) => !(ix === CARAMELO && r.caramelo) && !(ix === REPELENTE && r.repelente) && !(ix === BOTIQUIN4 && r.botiquin) && !(ix === RECORDADOR4 && r.recordador) && !(EVENTOS.includes(ix) && r.tickets));
+    const l = leerMochila4({ base9: 0x2000000, arm9: () => a9 }, aOffset9).filter(([, ix]) => !(ix === CARAMELO && r.caramelo) && !(ix === REPELENTE && r.repelente) && !(ix === BOTIQUIN4 && r.botiquin) && !(ix === RECORDADOR4 && r.recordador) && !(JUEGO4[juego].eventos.includes(ix) && r.tickets));
     if (l.length) r.mochilaIdx = l.map(([, ix, n]) => [ix, n]);
   } catch { /* no se reconoce */ }
   return Object.keys(r).length ? r : null;
@@ -123,7 +128,7 @@ function leerNivel4({ a9, ov16 }) {
 }
 /** hitos: hitosParaRom(...). Devuelve true si ha cambiado algo */
 export function escribirNivel4(C, hitos, final) {
-  const a = C.arm9(), ov16 = C.overlay(OV_COMBATE), B = C.base9, t = [hitos[0].tope, hitos.length];
+  const a = C.arm9(), ov16 = C.overlay(jg(C).combate), B = C.base9, t = [hitos[0].tope, hitos.length];
   hitos.forEach((h, k) => { const s = hitos[k + 1]?.tope ?? final; t.push(h.tipo, s); const n = h.tipo === 1 ? [h.numero, 0, 0] : [0, 1, 2].map(j => h.indices[j] ?? 0); for (const v of n) t.push(v & 255, v >> 8); });
   const ya = tablaNivel(a, ov16);
   if (ya) {
@@ -132,7 +137,7 @@ export function escribirNivel4(C, hitos, final) {
     C.poner(null, B + ya.q, t); return true;
   }
   const busca = (d, k) => { const o = sitio(d, k); if (o < 0) throw new Error('no se reconoce esa parte del juego'); return o; };
-  const campo = C.overlay(OV_CAMPO), p = busca(a, 'partida'), v = busca(a, 'vencido'), w = busca(a, 'volver'), o1 = busca(a, 'nvObjeto'), o2 = busca(campo.d, 'nvGuarderia'), o3 = busca(ov16.d, 'nvCombate'), med = busca(ov16.d, 'obediencia') - 6;
+  const campo = C.overlay(jg(C).campo), p = busca(a, 'partida'), v = busca(a, 'vencido'), w = busca(a, 'volver'), o1 = busca(a, 'nvObjeto'), o2 = busca(campo.d, 'nvGuarderia'), o3 = busca(ov16.d, 'nvCombate'), med = busca(ov16.d, 'obediencia') - 6;
   let ent = -1; for (let i = 0; i + 12 <= a.length; i += 2) if (u16(a, i) === 0xb508 && u16(a, i + 2) === 0x2101 && u16(a, i + 8) === 0x1d00 && u16(a, i + 10) === 0xbd08) { try { if (destino(a, i + 4, B) === B + p + 0x18) { if (ent >= 0) throw 0; ent = i; } } catch (e) { if (e === 0) throw new Error('no se reconoce esa parte del juego'); } }
   let llama = -1; for (let i = 0; i + 4 <= a.length; i += 2) if (u16(a, i) >> 11 === 0x1e && u16(a, i + 2) >> 11 === 0x1f && destino(a, i, B) === B + w) { if (llama >= 0) throw new Error('no se reconoce esa parte del juego'); llama = i; }
   const valor = destino(a, o1, B);
@@ -140,37 +145,37 @@ export function escribirNivel4(C, hitos, final) {
   const tabla = C.reservar(t), f = C.reservar(montar(COD.nivel, { valor, partida: B + p, entrenador: B + ent, medallas: destino(ov16.d, med, ov16.ram), derrotado: B + v, tabla }));
   const g = C.reservar(montar(COD.volver, { original: B + w, marcar: B + v + 28 }));
   C.poner(null, B + llama, blThumb(B + llama, g));
-  C.poner(null, B + o1, blThumb(B + o1, f)); C.poner(OV_CAMPO, campo.ram + o2, blThumb(campo.ram + o2, f)); C.poner(OV_COMBATE, ov16.ram + o3, blThumb(ov16.ram + o3, f));
+  C.poner(null, B + o1, blThumb(B + o1, f)); C.poner(jg(C).campo, campo.ram + o2, blThumb(campo.ram + o2, f)); C.poner(jg(C).combate, ov16.ram + o3, blThumb(ov16.ram + o3, f));
   return true;
 }
 /** Jardín Trofeo: el juego sortea hasta que sale un Pokémon distinto de los dos anteriores; con menos de tres especies en la lista no
  *  acabaría nunca (el juego se cuelga). Quita esa repetición. true si lo ha cambiado (v1.61) */
 export function sinBucleTrofeo(C) {
-  const { d, ram } = C.overlay(OV_REPEL), o = sitio(d, 'trofeo');
+  const { d, ram } = C.overlay(jg(C).repel), o = sitio(d, 'trofeo');
   if (o < 0) { if (unico(d, 'a800 2058 8642 c046 8742 c046 0098 291c') >= 0) return false; throw new Error('no se reconoce esa parte del juego'); }
-  C.poner(OV_REPEL, ram + o, [0xc0, 0x46]); C.poner(OV_REPEL, ram + o + 4, [0xc0, 0x46]);
+  C.poner(jg(C).repel, ram + o, [0xc0, 0x46]); C.poner(jg(C).repel, ram + o + 4, [0xc0, 0x46]);
   return true;
 }
 
 /** v1.68 (fallo visto por el usuario): sin ningún Pokémon todavía, usar o dar un objeto que se elige sobre un Pokémon dejaba el juego en
  *  negro, porque la pantalla del equipo no admite un equipo vacío. En el juego original no se llega a tener ninguno tan pronto; con la
  *  mochila al empezar, sí. Ahora sale el mensaje de siempre («no es el momento»). true si lo ha cambiado */
-const CON_EQUIPO = [1, 6, 8, 20, 24, USOS + 1]; // curación (y Caramelo Raro), MT, bayas, piedras, Gracídea y Recordador
+const conEquipo = C => [1, 6, 8, 20, ...(jg(C).usos > 24 ? [24] : []), jg(C).usos + 1]; // curación (y Caramelo Raro), MT, bayas, piedras, Gracídea (solo Platino) y Recordador
 export function sinEquipo4(C) {
   const no = () => { throw new Error('no se reconoce esa parte del juego'); }, B = C.base9, a = C.arm9(), T = o => destino(a, o, B);
-  const u = sitio(a, 'usos'), p = sitio(a, 'partida'), q2 = sitio(a, 'busca'), m = C.overlay(OV_MOCHILA), us = sitio(m.d, 'usarObj');
+  const u = sitio(a, 'usos'), p = sitio(a, 'partida'), q2 = sitio(a, 'busca'), m = C.overlay(jg(C).mochila), us = sitio(m.d, 'usarObj');
   if (u < 0 || p < 0 || q2 < 0 || us < 0) no();
-  const t0 = u32(a, u), t = aOffset9(a, t0), n = propio(t0) ? USOS + 2 : USOS, acc = [];
+  const t0 = u32(a, u), t = aOffset9(a, t0), n = propio(t0) ? jg(C).usos + 2 : jg(C).usos, acc = [];
   if (t == null) no();
   if (propio(u32(a, t + 20))) return false;
-  if (u32(a, t + 20) || u32(a, t + 6 * 12 + 8) || u32(a, t + 20 * 12 + 8) || u32(a, t + 24 * 12 + 8)) no();
+  if (conEquipo(C).some(k => k !== 8 && k < jg(C).usos && u32(a, t + k * 12 + 8))) no();
   for (let i = 0; i + 48 <= m.d.length; i += 4) if ([0, 1, 2, 3, 4].every(k => u32(m.d, i + k * 4) === m.ram + us + 1)) acc.push(i);
   if (acc.length !== 1) no();
   const tab = B + p + 0x18, equipo = parte4(a, 2, tab), dar = u32(m.d, acc[0] + 32); if (equipo < 0 || !(dar & 1) || dar <= m.ram || dar >= m.ram + m.d.length) no();
   const hay = C.reservar(montar(COD.hay, { partida: B + p, equipo: B + equipo, cuantos: T(q2 - 8) })), puede = C.reservar(montar(COD.puede, { hay }));
   const f = C.reservar(montar(COD.dar, { hay, cerrar: destino(m.d, us + 6, m.ram) + 1, error: m.ram + us + 0x3a + 1, dar }));
-  for (const k of CON_EQUIPO) if (k < n) C.poner(null, B + aOffset9(C.arm9(), t0) + k * 12 + 8, le32(puede + 1));
-  C.poner(OV_MOCHILA, m.ram + acc[0] + 32, le32(f + 1));
+  for (const k of conEquipo(C)) if (k < n) C.poner(null, B + aOffset9(C.arm9(), t0) + k * 12 + 8, le32(puede + 1));
+  C.poner(jg(C).mochila, m.ram + acc[0] + 32, le32(f + 1));
   return true;
 }
 const le32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, v >>> 24];
@@ -194,8 +199,8 @@ const montar = (s, refs) => d => {
 const COD_TOPE = () => COD.nivel.replace('{valor} 041c', 'c046 c046 c046').replace('8442 00d3 6424 201c', 'c046 c046 c046 c046');
 /** v1.63: la experiencia que se suma de golpe no pasa de la del nivel tope. Con la rutina del límite ya puesta. true si cambia algo */
 export function taparExperiencia4(C) {
-  const a = C.arm9(), B = C.base9, cam = C.overlay(OV_CAMPO), com = C.overlay(OV_COMBATE);
-  const T = { com: [com, OV_COMBATE, sitio(com.d, 'expCombate')], gua: [cam, OV_CAMPO, sitio(cam.d, 'expGuarderia')], caja: [cam, OV_CAMPO, sitio(cam.d, 'expCaja')] };
+  const a = C.arm9(), B = C.base9, cam = C.overlay(jg(C).campo), com = C.overlay(jg(C).combate);
+  const T = { com: [com, jg(C).combate, sitio(com.d, 'expCombate')], gua: [cam, jg(C).campo, sitio(cam.d, 'expGuarderia')], caja: [cam, jg(C).campo, sitio(cam.d, 'expCaja')] };
   if (Object.values(T).some(([, , o]) => o < 0)) throw new Error('no se reconoce el reparto de experiencia');
   const des = Object.fromEntries(Object.entries(T).map(([k, [ov, , o]]) => [k, destino(ov.d, o, ov.ram)]));
   if (Object.values(des).every(propio)) return false;
@@ -214,7 +219,7 @@ const COD = {
   // v1.68: compilado de tools/asm4/ivev.c
   ivLeer: 'f0b5 03af 85b0 0192 0091 0290 0024 4625 1048 0830 0390 0494 029e 3000 2900 049a {valor} 0399 4919 4d39 0870 2900 3939 3000 049a {valor} 0399 0853 6d1c a41c 0c2c ead1 0298 0099 019a {valor} 05b0 f0bd c046 <datos>',
   ivPinta: 'f0b5 03af 8db0 6349 0790 425c 9120 8000 0023 052a 03d3 5b1c 521f 042a fbd8 0799 0818 0190 5042 0290 5842 0390 081d 0490 0f25 0692 0593 2800 0f38 0228 20b4 10bc 00d8 6c1c 112d 00d1 1424 9342 5248 0ad0 0398 4019 0f28 5148 05d0 0298 4019 0f28 4f48 00d0 4c48 0890 2001 0499 0818 0026 3100 {llenar} 0096 2200 5f32 0798 2100 089b {texto} 059b 069a 6d1c 142d d2d1 0896 9d20 8000 0799 0c18 4248 0078 0690 0d20 c543 2900 09a8 4018 6218 d289 c281 891c f8d1 0698 0028 089e 0596 1fd0 0021 0591 0121 0822 374b 0128 01d1 5b5c 00e0 9b5a 4e1e 01d1 0593 0ce0 0429 01d0 3000 00e0 0620 032e 02b4 40bc 00d3 0600 7000 2352 0698 921c 491c 0729 089e e3d1 0798 2430 3100 {llenar} 0698 0096 2649 0028 01d0 4218 00e0 6d22 0221 079e 3000 1e4b {texto} 3000 {dibujar} 0698 0028 20d0 0198 0068 0890 0026 3100 {llenar} 0096 7821 0323 079e 3000 059a {numero} 8120 4202 0123 3000 089e 3100 {cadena} 3000 {copiar} 6019 09a9 4919 c989 c181 ad1c f8d1 0698 0c49 4018 c11c 079c 2000 {pie} 8d20 8000 2118 2000 {boton} 0db0 f0bd c046 8302 0000 000e 0f00 000f 0500 000f 0300 <datos> <titulo>',
-  ivTecla: 'd0b5 02af 0400 0f48 205c 0228 09d1 0f48 0068 c007 11d0 0c48 0178 0129 05d8 491c 04e0 0948 0021 0170 07e0 0021 0170 0848 {sonido} 2000 {pinta} 2000 {toque} d0bd c046 a406 0000 <datos> <teclas> dd05 0000',
+  ivTecla: 'd0b5 02af 0400 0f48 205c 0228 09d1 0f48 0068 c007 11d0 0c48 0178 0129 05d8 491c 04e0 0948 0021 0170 07e0 0021 0170 0848 {sonido} 2000 {pinta} 2000 {toque} d0bd c046 <pagina> <datos> <teclas> dd05 0000',
   mo: 'f8b5 1ca1 0022 5300 cb5a 8342 04d0 0132 082a f8db ff20 f8bd 144d ad18 {partida} 061c {mochila} 1249 4018 6422 0188 a942 03d0 0430 013a f9d1 ece7 301c {equipo} 051c {cuantos} 071c 0024 bc42 e2da 281c 211c {pokemon} 4c21 0022 {valor} 0028 01d0 0134 f1e7 201c f8bd c046 a401 0000 5c03 0000',
   doble: '70b5 061c 0468 0d9d 012c 09d1 0221 0d42 06d0 7068 {vivos} 0228 01da 0221 8d43 211c 281c 70bd',
   nivel: 'f8b5 84b0 {valor} 041c {partida} 0390 {entrenador} {medallas} 061c 1a4d 6f78 002f 28d0 013f f800 0230 2818 0090 0178 0129 03d1 4188 8e42 1ad2 f1e7 4188 0029 04d0 6846 {derrotado} 0028 11d1 0098 8188 0029 04d0 6846 {derrotado} 0028 08d1 0098 c188 0029 dcd0 6846 {derrotado} 0028 d7d0 0098 4078 00e0 2878 8442 00d3 6424 201c 04b0 f8bd c046 <tabla>',
@@ -277,7 +282,7 @@ export function escribirParches4({ C, textos, datos, guion, ixDe, nombreDe }, qu
 
   hacer('texto', () => C.poner(null, B + busca(C.arm9(), 'texto'), [2]));
   hacer('mt', () => { const o = busca(C.arm9(), 'mt'); C.poner(null, B + o + 1, [0xe0]); });
-  hacer('obediencia', () => { const { d, ram } = C.overlay(OV_COMBATE), o = busca(d, 'obediencia'); C.poner(OV_COMBATE, ram + o, [0xc0, 0x46]); });
+  hacer('obediencia', () => { const { d, ram } = C.overlay(jg(C).combate), o = busca(d, 'obediencia'); C.poner(jg(C).combate, ram + o, [0xc0, 0x46]); });
   hacer('caramelo', () => {
     const o = busca(C.arm9(), 'caramelo'), quitar = destino(C.arm9(), o, B);
     // push {r3,lr}; cmp r1,#50; beq fin; bl quitar; fin: pop {r3,pc}
@@ -285,11 +290,11 @@ export function escribirParches4({ C, textos, datos, guion, ixDe, nombreDe }, qu
     C.poner(null, B + o, blThumb(B + o, dir));
   });
   hacer('repelente', () => {
-    const m = C.overlay(OV_MOCHILA), p = C.overlay(OV_REPEL), o = busca(m.d, 'usar'), g = busca(m.d, 'gastar'), s = busca(p.d, 'pasos'), r = datosObjeto(REPELENTE);
+    const m = C.overlay(jg(C).mochila), p = C.overlay(jg(C).repel), o = busca(m.d, 'usar'), g = busca(m.d, 'gastar'), s = busca(p.d, 'pasos'), r = datosObjeto(REPELENTE);
     const T = n => destino(m.d, g + n, m.ram);
     if (destino(m.d, o, m.ram) !== m.ram + g) throw new Error('no se reconoce esa parte del juego');
     const especial = T(6), sonido = T(0x46), frase = T(0x52), contador = destino(p.d, s - 4, p.ram), lit = u32(m.d, ((g + 0x12 + 4) & ~3) + m.d[g + 0x12] * 4);
-    const t = abrirTextos4(textos.banco(BANCO_MOCHILA)), n = t.l.length;
+    const t = abrirTextos4(textos.banco(jg(C).textos.mochila)), n = t.l.length;
     if (n > 250) throw new Error('no caben más textos en la mochila');
     t.l.push(texto('Repelente encendido. No se gasta:\núsalo otra vez para apagarlo.'), texto('Repelente apagado.'));
     const dir = C.reservar(d => [
@@ -297,13 +302,13 @@ export function escribirParches4({ C, textos, datos, guion, ixDe, nombreDe }, qu
       ...blThumb(d + 0x0e, especial), ...blThumb(d + 0x12, contador), 0x01, 0x78, n, 0x25, SUPER_ENCENDIDO, 0x22, SUPER_ENCENDIDO, 0x29, 0x01, 0xd1, 0x00, 0x22, 0x6d, 0x1c, 0x02, 0x70,
       0x07, 0x49, 0x00, 0x22, 0x62, 0x52, 0x06, 0x20, 0x00, 0x02, ...blThumb(d + 0x30, sonido), 0x45, 0x20, 0x80, 0x00, 0x20, 0x58, 0x29, 0x1c, ...blThumb(d + 0x3c, frase), 0x38, 0xbd,
       0xc0, 0x46, lit & 255, (lit >> 8) & 255, (lit >> 16) & 255, lit >>> 24]);
-    C.poner(OV_MOCHILA, m.ram + o, blThumb(m.ram + o, dir));
+    C.poner(jg(C).mochila, m.ram + o, blThumb(m.ram + o, dir));
     // ldrb r1,[r0]; subs r1,#1; cmp r1,#0xfe; bhs fin; strb r1,[r0]: ni sin repelente (0) ni encendido (255) cuentan pasos
-    C.poner(OV_REPEL, p.ram + s, [0x01, 0x78, 0x49, 0x1e, 0xfe, 0x29, 0x0b, 0xd2, 0x01, 0x70]);
-    textos.poner(BANCO_MOCHILA, cerrarTextos4(t));
-    const td = abrirTextos4(textos.banco(BANCO_DESC));
+    C.poner(jg(C).repel, p.ram + s, [0x01, 0x78, 0x49, 0x1e, 0xfe, 0x29, 0x0b, 0xd2, 0x01, 0x70]);
+    textos.poner(jg(C).textos.mochila, cerrarTextos4(t));
+    const td = abrirTextos4(textos.banco(jg(C).textos.desc));
     td.l[REPELENTE] = texto('Repele Pokémon salvajes débiles.\nNo se gasta: úsalo para encenderlo\ny otra vez para apagarlo.');
-    textos.poner(BANCO_DESC, cerrarTextos4(td)); tocaTextos = true;
+    textos.poner(jg(C).textos.desc, cerrarTextos4(td)); tocaTextos = true;
     w16(r, 0, 0); // objeto clave: sin precio, no se tira y va a su bolsillo
     w16(r, 8, (u16(r, 8) & 0x1f) | 0x20 | (7 << 7)); objetos = true;
   });
@@ -326,60 +331,60 @@ export function escribirParches4({ C, textos, datos, guion, ixDe, nombreDe }, qu
   });
   hacer('tickets', () => C.poner(null, B + busca(C.arm9(), 'evento'), [1, 0x20, 0x70, 0x47])); // movs r0,#1; bx lr
   // v1.64: la barra de vida da varios pasos por fotograma (más cuanta más vida); se vacía entera en medio segundo o uno
-  hacer('vida', () => { const { d, ram } = C.overlay(OV_COMBATE), o = busca(d, 'vida'), f = C.reservar(montar(COD.vida, { paso: destino(d, o, ram) })); C.poner(OV_COMBATE, ram + o, blThumb(ram + o, f)); });
-  hacer('miel', () => { const { d, ram } = C.overlay(OV_CAMPO), o = busca(d, 'miel'); if (u16(d, o) !== 1080) throw new Error('no se reconoce esa parte del juego'); C.poner(OV_CAMPO, ram + o, [1440 & 255, 1440 >> 8]); });
-  hacer('feebas', () => { const { d, ram } = C.overlay(OV_REPEL), o = busca(d, 'feebas'); if (d[o] !== 0x82) throw new Error('no se reconoce esa parte del juego'); C.poner(OV_REPEL, ram + o, [0x92]); });
+  hacer('vida', () => { const { d, ram } = C.overlay(jg(C).combate), o = busca(d, 'vida'), f = C.reservar(montar(COD.vida, { paso: destino(d, o, ram) })); C.poner(jg(C).combate, ram + o, blThumb(ram + o, f)); });
+  hacer('miel', () => { const { d, ram } = C.overlay(jg(C).campo), o = busca(d, 'miel'); if (u16(d, o) !== 1080) throw new Error('no se reconoce esa parte del juego'); C.poner(jg(C).campo, ram + o, [1440 & 255, 1440 >> 8]); });
+  hacer('feebas', () => { const { d, ram } = C.overlay(jg(C).repel), o = busca(d, 'feebas'); if (d[o] !== 0x82) throw new Error('no se reconoce esa parte del juego'); C.poner(jg(C).repel, ram + o, [0x92]); });
   // v1.68: en la página de cualidades, en rojo lo que sube la naturaleza y en azul lo que baja; A pasa a los IV y luego a los EV
   hacer('ivev', () => {
     const a = C.arm9(), pg = busca(a, 'ivPagina'), te = busca(a, 'ivTecla'), le = busca(a, 'ivLeer'), pi = busca(a, 'ivPie'), tx = busca(a, 'ivTexto'), T = o => destino(a, o, B), dib = T(pg), d = dib - B;
-    if (u16(a, d) !== 0xb538 || u16(a, d + 0x100) !== 0x2303 || u16(a, d + 0x112) !== 0x2301 || u16(a, te - 0xf4) !== 0x4a43) throw new Error('no se reconoce esa parte del juego');
-    const t = abrirTextos4(textos.banco(BANCO_DATOS)), n = t.l.length; if (n > 250) throw new Error('no caben más textos en esa pantalla');
+    if (u16(a, d) !== 0xb538 || u16(a, d + 0x100) !== 0x2303 || u16(a, d + 0x112) !== 0x2301 || u16(a, te - 0xf4) !== 0x4a43 || u16(a, te - 0x110) !== 0x4b49) throw new Error('no se reconoce esa parte del juego');
+    const t = abrirTextos4(textos.banco(jg(C).textos.datos)), n = t.l.length; if (n > 250) throw new Error('no caben más textos en esa pantalla');
     t.l.push(texto('IV (0 a 31)'), texto('EV (0 a 255)'), texto('IV'), texto('EV'), texto('Datos'));
-    const refs = { datos: C.reservar(new Array(20).fill(0)), titulo: n - 1, teclas: u32(a, ((te - 0xf4 + 4) & ~3) + 0x43 * 4) + 0x48, sonido: T(te - 0xa0), valor: T(le), toque: T(te),
+    const refs = { datos: C.reservar(new Array(20).fill(0)), titulo: n - 1, teclas: u32(a, ((te - 0xf4 + 4) & ~3) + 0x43 * 4) + 0x48, pagina: u32(a, ((te - 0x110 + 4) & ~3) + 0x49 * 4) - 3, sonido: T(te - 0xa0), valor: T(le), toque: T(te),
       dibujar: dib, copiar: T(d + 8), llenar: T(d + 0x58), numero: T(d + 0x102), cadena: T(d + 0x114), pie: T(pi), boton: T(pi + 22), texto: B + tx };
     refs.pinta = C.reservar(montar(COD.ivPinta, refs));
     const f1 = C.reservar(montar(COD.ivTecla, refs)), f2 = C.reservar(montar(COD.ivLeer, refs));
     C.poner(null, B + pg, blThumb(B + pg, refs.pinta)); C.poner(null, B + te, blThumb(B + te, f1)); C.poner(null, B + le, blThumb(B + le, f2));
-    textos.poner(BANCO_DATOS, cerrarTextos4(t)); tocaTextos = true;
+    textos.poner(jg(C).textos.datos, cerrarTextos4(t)); tocaTextos = true;
   });
   // ---- Botiquín y Recordador
   if (q.botiquin || b.botiquin || q.recordador || b.recordador) try {
     const m0 = leerMarca(guion.leer()), que = (q.botiquin || b.botiquin ? 1 : 0) | (q.recordador || b.recordador ? 2 : 0), c = q.recordador ?? b.recordador;
     const coste = c?.tipo === 'dinero' ? { tipo: 'dinero', cantidad: c.cantidad } : c?.tipo === 'objeto' ? { tipo: 'objeto', ix: ixDe(c.objeto) } : { tipo: 'gratis' };
     if (coste.tipo === 'objeto' && !coste.ix) throw new Error('no se reconoce el objeto que cuesta el Recordador');
-    const t = abrirTextos4(textos.banco(BANCO_COMUN)), poner = s => { const c2 = texto(s), k = t.l.findIndex(x => x.length === c2.length && x.every((v, j) => v === c2[j])); return k >= 0 ? k : t.l.push(c2) - 1; };
+    const t = abrirTextos4(textos.banco(jg(C).textos.comun)), poner = s => { const c2 = texto(s), k = t.l.findIndex(x => x.length === c2.length && x.every((v, j) => v === c2[j])); return k >= 0 ? k : t.l.push(c2) - 1; };
     const T = { curado: poner('Tu equipo se ha recuperado del todo.'), huevo: poner('Los Huevos no pueden recordar\nmovimientos.'), ninguno: poner('Ese Pokémon no tiene ningún movimiento\nque recordar.') };
     if (coste.tipo !== 'gratis') T.pobre = poner(coste.tipo === 'dinero' ? `Cada movimiento cuesta ${coste.cantidad} ₽.\nNo tienes suficiente dinero.` : `Para recordar hace falta un objeto:\n${nombreDe(c.objeto)}. No te queda ninguno.`);
     const g = guionPropio(que, coste, T), antes = guion.leer();
     if (!(g.length === antes.length && g.every((v, k) => v === antes[k]))) {
       if (!m0) { // la primera vez: la tabla de usos con dos entradas más
         const a = C.arm9(), u = busca(a, 'usos'), men = busca(a, 'menu'), cam = busca(a, 'campo'), t0 = u32(a, u);
-        if (u32(a, u + 4) !== t0 + 4 || u32(a, u + 8) !== t0 + 8 || !(t0 > B && t0 - B + USOS * 12 < a.length)) throw new Error('no se reconoce esa parte del juego');
-        const usos = Array.from(a.subarray(t0 - B, t0 - B + USOS * 12)), p32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, v >>> 24], f = [];
+        if (u32(a, u + 4) !== t0 + 4 || u32(a, u + 8) !== t0 + 8 || !(t0 > B && t0 - B + jg(C).usos * 12 < a.length)) throw new Error('no se reconoce esa parte del juego');
+        const usos = Array.from(a.subarray(t0 - B, t0 - B + jg(C).usos * 12)), p32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, v >>> 24], f = [];
         for (const n of [0, 1]) f.push([C.reservar(montar(COD.menu, { guion: ID_GUION + n, abrir: B + men + 1 })), C.reservar(montar(COD.campo, { guion: ID_GUION + n, campo: B + cam }))]);
         const nt = C.reservar([...usos, ...f.flatMap(([x, y]) => [...p32(x + 1), ...p32(y + 1), 0, 0, 0, 0])]);
         [0, 4, 8].forEach(k => C.poner(null, B + u + k, p32(nt + k)));
       }
       const descRec = 'Hace que un Pokémon recuerde un\nmovimiento que ha olvidado.\n' + (coste.tipo === 'dinero' ? `Cada vez cuesta ${coste.cantidad} ₽.` : coste.tipo === 'objeto' ? `Cada vez gasta: ${nombreDe(c.objeto)}.` : 'No se gasta.');
-      const describe = (ix, s) => { const z = abrirTextos4(textos.banco(BANCO_DESC)); z.l[ix] = texto(s); textos.poner(BANCO_DESC, cerrarTextos4(z)); };
-      for (const [bit, ix, icono, uso, nom, varios, desc] of [[1, BOTIQUIN4, 464, USOS, 'Botiquín', 'Botiquines', 'Cura a todo el equipo en cualquier\nsitio. No se gasta.'], [2, RECORDADOR4, 93, USOS + 1, 'Recordador', 'Recordadores', descRec]]) {
+      const describe = (ix, s) => { const z = abrirTextos4(textos.banco(jg(C).textos.desc)); z.l[ix] = texto(s); textos.poner(jg(C).textos.desc, cerrarTextos4(z)); };
+      for (const [bit, ix, icono, uso, nom, varios, desc] of [[1, BOTIQUIN4, 464, jg(C).usos, 'Botiquín', 'Botiquines', 'Cura a todo el equipo en cualquier\nsitio. No se gasta.'], [2, RECORDADOR4, 93, jg(C).usos + 1, 'Recordador', 'Recordadores', descRec]]) {
         if (!(que & bit) || (m0?.que ?? 0) & bit) continue;
         const o = tabla() + ix * 8, r = new Uint8Array(datos[1].length); r[10] = uso; // sin precio, no se tira, se puede poner en el botón Y, bolsillo de objetos clave
         w16(r, 8, 0x1f | 0x20 | 0x40 | (7 << 7)); datos.push(r); objetos = true;
         const a = C.arm9(), ic = tabla() + icono * 8, k = datos.length - 1;
         C.poner(null, B + o, [k & 255, k >> 8, ...a.subarray(ic + 2, ic + 6)]);
-        for (const [banco, s] of [[392, nom], [393, nom], [394, varios], [BANCO_DESC, desc]]) { const z = abrirTextos4(textos.banco(banco)); z.l[ix] = texto(s); textos.poner(banco, cerrarTextos4(z)); }
+        for (const [banco, s] of [...jg(C).textos.nombres.map(b => [b, nom]), [jg(C).textos.varios, varios], [jg(C).textos.desc, desc]]) { const z = abrirTextos4(textos.banco(banco)); z.l[ix] = texto(s); textos.poner(banco, cerrarTextos4(z)); }
         cambios.push(NOMBRES4[bit === 1 ? 'botiquin' : 'recordador']);
       }
       if (que & 2 && (m0?.que ?? 0) & 2) { describe(RECORDADOR4, descRec); cambios.push('Coste del Recordador'); }
-      textos.poner(BANCO_COMUN, cerrarTextos4(t)); tocaTextos = true;
+      textos.poner(jg(C).textos.comun, cerrarTextos4(t)); tocaTextos = true;
       guion.poner(g); tocaGuion = true;
     }
   } catch (e) { fallo.add('botiquin').add('recordador'); noAplicados.push(`Botiquín y Recordador: ${e.message}.`); }
   // ---- Lista completa de la mochila al empezar: lo que piden las mejoras y lo elegido a mano
   try {
     const l = [], tiene = k => b[k] || (q[k] && !fallo.has(k));
-    if (tiene('tickets')) for (const ix of EVENTOS) l.push([7, ix, 1]);
+    if (tiene('tickets')) for (const ix of jg(C).eventos) l.push([7, ix, 1]);
     if (tiene('repelente')) l.push([7, REPELENTE, 1]);
     if (tiene('botiquin')) l.push([7, BOTIQUIN4, 1]);
     if (tiene('recordador')) l.push([7, RECORDADOR4, 1]);

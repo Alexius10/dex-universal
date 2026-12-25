@@ -11,7 +11,7 @@ import { escribirRegalos3 } from './regalos3.js';
 import { escribirRegalos4 } from './regalos4.js'; // v1.53
 import { escribirTutores4, escribirMT4 } from './tutores4.js'; // v1.55
 import { escribirObjetos4 } from './objetos4.js'; // v1.54
-import { escribirParches4, escribirNivel4, taparExperiencia4, sinBucleTrofeo, sinEquipo4, GUION_PROPIO } from './parches4.js'; // v1.59
+import { escribirParches4, escribirNivel4, taparExperiencia4, sinBucleTrofeo, sinEquipo4, JUEGO4 } from './parches4.js'; // v1.59
 import { codigoNDS } from './codigo-nds.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
@@ -64,7 +64,7 @@ export function escribirGen5(buffer, base, editado) {
     A = {
       lista: ruta => { crudos[ruta] = R.leer(ruta); return narc(crudos[ruta]).map(x => x.slice()); },
       guardar: (ruta, lista) => R.escribir(ruta, construirNARC(crudos[ruta], lista)),
-      codigo: () => (codigo ??= codigoNDS(R)),
+      codigo: () => (codigo ??= Object.assign(codigoNDS(R), { juego: base.manifiesto.juego_base })),
       cerrarCodigo: () => codigo?.cerrar(),
       resultado: () => ({ rom: R.rom, paginas: R.paginas, movidos: R.movidos }),
     };
@@ -514,11 +514,11 @@ export function escribirGen5(buffer, base, editado) {
   }
 
   // ---- Frente Batalla de Platino (v1.62)
-  if (base.manifiesto.juego_base === 'pt' && (base.frente ?? []).length && (!igual(editado.frente, base.frente) || editado.especies.some(e => bEsp.has(e.id) && !igual(e.tipos, bEsp.get(e.id).tipos)))) {
+  if (sinnoh && (base.frente ?? []).length && (!igual(editado.frente, base.frente) || editado.especies.some(e => bEsp.has(e.id) && !igual(e.tipos, bEsp.get(e.id).tipos)))) {
     try {
-      const ar = Object.fromEntries(Object.entries(RUTAS_FRENTE4).map(([k, r]) => [k, A.lista(r)]));
+      const R4 = RUTAS_FRENTE4[base.manifiesto.juego_base], ar = Object.fromEntries(Object.entries(R4).map(([k, r]) => [k, A.lista(r)]));
       const r = escribirFrente4(ar, () => A.codigo(), base, editado, { esp: id => iEsp.get(id), mov: id => iMov.get(id), obj: id => iObj.get(id), tipo: id => iTipo.get(id) });
-      for (const k of Object.keys(ar)) if (r.toca[k]) A.guardar(RUTAS_FRENTE4[k], ar[k]);
+      for (const k of Object.keys(ar)) if (r.toca[k]) A.guardar(R4[k], ar[k]);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Frente Batalla: ${err.message}.`); }
   }
@@ -555,10 +555,10 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Objetos y tiendas: ${err.message}.`); }
   }
 
-  // ---- Mejoras del juego de Platino (v1.59)
-  if (base.manifiesto.juego_base === 'pt' && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
+  // ---- Mejoras del juego de Platino (v1.59) y de Diamante y Perla (v1.69)
+  if (sinnoh && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
     try {
-      const RO = 'itemtool/itemdata/pl_item_data.narc', RS = 'fielddata/script/scr_seq.narc', scr = A.lista(RS), txt = A.lista(F.rutaTextos), datos = A.lista(RO), C = A.codigo();
+      const { objetos: RO, guion: GUION_PROPIO } = JUEGO4[base.manifiesto.juego_base], RS = F.guiones, scr = A.lista(RS), txt = A.lista(F.rutaTextos), datos = A.lista(RO), C = A.codigo();
       const r = escribirParches4({ C, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; } }, datos, guion: { leer: () => scr[GUION_PROPIO], poner: g => { scr[GUION_PROPIO] = g; } }, ixDe: id => iObj.get(id), nombreDe: id => base.objetos.find(o => o.id === id)?.nombre ?? id }, editado.reglas?.parches_gba, base.reglas?.parches_gba);
       const pg = editado.reglas?.parches_gba ?? {}, pb = base.reglas?.parches_gba ?? {};
       if (pb.limite && !pg.limite) r.noAplicados.push('Límite de nivel: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
@@ -570,15 +570,15 @@ export function escribirGen5(buffer, base, editado) {
   }
 
   // v1.68: usar un objeto sobre un Pokémon sin tener ninguno colgaba el juego
-  if (base.manifiesto.juego_base === 'pt' && (editado.reglas?.parches_gba || base.reglas?.parches_gba || !igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []))) {
+  if (sinnoh && (editado.reglas?.parches_gba || base.reglas?.parches_gba || !igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []))) {
     try { if (sinEquipo4(A.codigo()) && base.reglas?.parches_gba) cambios.push('Los objetos que se usan sobre un Pokémon ya no cuelgan el juego si aún no tienes ninguno'); }
     catch (err) { noAplicados.push(`Objetos sin tener ningún Pokémon: ${err.message}.`); }
   }
 
   // el límite de nivel se escribe siempre que esté activo: sus topes dependen de los equipos (v1.61)
-  if (base.manifiesto.juego_base === 'pt' && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) {
+  if (sinnoh && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) {
     try {
-      const r = calcularHitos(editado, editado.reglas?.parches_gba ?? {}, 'pt');
+      const r = calcularHitos(editado, editado.reglas?.parches_gba ?? {}, base.manifiesto.juego_base);
       if (escribirNivel4(A.codigo(), hitosParaRom(r.hitos, r.final.tope), r.final.tope)) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);
       if (taparExperiencia4(A.codigo()) && base.reglas?.parches_gba?.limite) cambios.push('Límite de nivel: un combate o la Guardería ya no lo pasan'); // v1.63
     } catch (err) { noAplicados.push(`Límite de nivel: ${err.message}.`); }
