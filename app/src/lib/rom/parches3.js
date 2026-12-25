@@ -9,6 +9,7 @@ import { leerMO3, escribirMO3 } from './mo3.js';
 import { leerNivel3 } from './nivel3.js';
 import { leerDobles3, escribirDobles3 } from './dobles3.js';
 import { leerRecordador3, escribirRecordador3, RECORDADOR } from './recordador3.js';
+import { leerIvEv3, escribirIvEv3 } from './ivev3.js'; // v1.70
 import { leerTutoresReut3, escribirTutoresReut3 } from './tutoresReut3.js';
 
 // Misti-ticket (Roca Ombligo: Lugia y Ho-Oh) y Ori-ticket (Isla Origen: Deoxys), con las banderas que pone el
@@ -129,6 +130,7 @@ export function leerParches3(d, tablaObjetos = -1) {
   const m3 = mt3(d); if (m3.length && m3.every(o => d[o] === 0xe0)) r.mt = true;
   const ob = obediencia3(d); if (ob >= 0 && d[ob] === 0x00 && d[ob + 1] === 0x20 && d[ob + 2] === 0x70 && d[ob + 3] === 0x47) r.obediencia = true;
   if (evonac3(d)?.hecho) r.evonac = true;
+  if (leerIvEv3(d)) r.ivev = true;
   const m = leerMochila3(d);
   const jT = juegoDeTabla(d, tablaObjetos), TK = jT === 'e' ? TICKETS_E : jT === 'rs' ? TICKETS_RS : TICKETS_FR;
   const ca = caramelo3(d); if (ca >= 0 && u16(d, ca) === 0x46c0) r.caramelo = true;
@@ -213,6 +215,10 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
     const e = evonac3(d); if (!e || e.hecho) throw new Error('no se encontró dónde se corta la evolución sin la Pokédex Nacional');
     for (const o of e.sitios) poner(o, SI);
     hechos.push('Evolucionar sin la Pokédex Nacional');
+  }
+  if (cambia('ivev')) {
+    if (!regla?.ivev) throw new Error('la naturaleza, los IV y los EV a la vista no se pueden quitar de una ROM que ya los tiene');
+    escribirIvEv3(d, poner, reservar); hechos.push('Naturaleza, IV y EV a la vista');
   }
   if (!hechos.length) hechos.push('Mejoras del juego quitadas');
   return hechos;

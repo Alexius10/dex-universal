@@ -38,6 +38,8 @@ export function datosBotiquin(p, original) {
 
 // v1.17: Repelente infinito en Rojo Fuego / Verde Hoja: los Repelentes (0x56) del suelo pasan a Superrepelente (0x53) y
 // se quita de las tiendas (como objeto clave, comprarlo o recogerlo otra vez no tiene sentido).
+/** v1.70: juegos con «Naturaleza, IV y EV a la vista» */
+export const CON_IVEV = ['pt', 'dp', 'frlg', 'e', 'rs'];
 /** v1.59: mejoras de Platino */
 export const MEJORAS_PT = ['limite', 'caramelo', 'repelente', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'vida', 'miel', 'feebas', 'ivev']; // v1.61: todas menos correr en interiores, que Platino ya lo permite
 export function datosRepelente3(p) {

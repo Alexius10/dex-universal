@@ -8,7 +8,7 @@ import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspeci
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarHabilidades } from './aleatorio.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
 import { aplicarDificultad, PERFILES, hashTexto } from './dificultad.js';
-import { datosRepelente, datosBotiquin, datosRepelente3, MEJORAS_PT } from './mejoras.js';
+import { datosRepelente, datosBotiquin, datosRepelente3, MEJORAS_PT, CON_IVEV } from './mejoras.js';
 import { sinIntercambio } from './evoluciones.js';
 
 /**
@@ -103,7 +103,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
         for (const s of ['objetos_mapa', 'tiendas']) { const i = ids(s); p[s] = (p[s] ?? structuredClone(p0[s] ?? [])).map(x => (i.has(x.id) ? structuredClone(original(s, x.id)) : x)); toca.add(s); }
       }
     }
-    const CLAVES = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev'].filter(k => (['pt', 'dp'].includes(jb) ? MEJORAS_PT.includes(k) : k === 'evonac' ? jb === 'frlg' : !['vida', 'miel', 'feebas', 'ivev'].includes(k)));
+    const CLAVES = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev'].filter(k => (['pt', 'dp'].includes(jb) ? MEJORAS_PT.includes(k) : k === 'evonac' ? jb === 'frlg' : k === 'ivev' ? CON_IVEV.includes(jb) : !['vida', 'miel', 'feebas'].includes(k)));
     if (CLAVES.some(k => mj[k])) {
       const pg = {};
       for (const k of CLAVES) if (mj[k] && k !== 'repelente') pg[k] = true;
