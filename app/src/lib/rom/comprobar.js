@@ -6,7 +6,7 @@ const trozo = async (f, a, b) => new Uint8Array(await f.slice(a, b).arrayBuffer(
 const txt = (b, a, n) => String.fromCharCode(...b.slice(a, a + n));
 const MB = n => (n >= 1 << 20 ? `${(n / (1 << 20)).toLocaleString('es-ES', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const ROM = /\.(gb|gbc|gba|nds)$/i;
-const JUEGOS = 'Amarillo, Oro, Plata, Cristal, Rubí, Zafiro, Esmeralda, Rojo Fuego, Verde Hoja, Platino, HeartGold, SoulSilver, Negro, Blanco, Negro 2 y Blanco 2';
+const JUEGOS = 'Amarillo, Oro, Plata, Cristal, Rubí, Zafiro, Esmeralda, Rojo Fuego, Verde Hoja, Diamante, Perla, Platino, HeartGold, SoulSilver, Negro, Blanco, Negro 2 y Blanco 2';
 const MAXIMO = 512 * (1 << 20) + 4096; // la ROM de DS más grande
 
 /** Lista de archivos de un .zip (directorio central). No admite cifrados ni ZIP64. */
@@ -83,4 +83,4 @@ export function otroIdioma(codigo) {
 }
 
 /** Nombre de la edición por su código (la app agrupa las parejas: «Rubí / Zafiro»); null si no se reconoce. */
-export const nombreEdicion = c => ({ AAU: 'Oro', AAX: 'Plata', AXV: 'Rubí', AXP: 'Zafiro', BPE: 'Esmeralda', BPR: 'Rojo Fuego', BPG: 'Verde Hoja', CPU: 'Platino', IPK: 'HeartGold', IPG: 'SoulSilver', IRB: 'Negro', IRA: 'Blanco', IRE: 'Negro 2', IRD: 'Blanco 2' }[(c ?? '').slice(0, 3)] ?? null);
+export const nombreEdicion = c => ({ AAU: 'Oro', AAX: 'Plata', AXV: 'Rubí', AXP: 'Zafiro', BPE: 'Esmeralda', BPR: 'Rojo Fuego', BPG: 'Verde Hoja', CPU: 'Platino', ADA: 'Diamante', APA: 'Perla', IPK: 'HeartGold', IPG: 'SoulSilver', IRB: 'Negro', IRA: 'Blanco', IRE: 'Negro 2', IRD: 'Blanco 2' }[(c ?? '').slice(0, 3)] ?? null);

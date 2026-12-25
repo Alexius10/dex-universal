@@ -15,9 +15,9 @@ export const LEGENDARIOS = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249,
 const EVITAR = new Set(['self-destruct', 'explosion', 'dream-eater', 'focus-punch', 'snore', 'sleep-talk', 'last-resort', 'belch', 'synchronoise', 'false-swipe']);
 
 // v1.58: juegos que ya traen cada ataque como físico o especial: no se ajustan los ataques de los entrenadores
-export const DIVISION_DE_SERIE = new Set(['pt', 'hgss', 'bw', 'b2w2']);
+export const DIVISION_DE_SERIE = new Set(['pt', 'dp', 'hgss', 'bw', 'b2w2']);
 // v1.58: 4.ª generación. Movimientos que debilitan al que los usa, dependen de su objeto o fallan casi siempre en manos de la IA
-const G4 = new Set(['pt', 'hgss']);
+const G4 = new Set(['pt', 'dp', 'hgss']);
 const EVITAR4 = new Set(['memento', 'healing-wish', 'lunar-dance', 'natural-gift', 'fling', 'trump-card', 'me-first', 'copycat', 'captivate', 'grudge', 'imprison', 'recycle', 'teleport', 'splash', 'follow-me', 'helping-hand', 'spit-up', 'swallow', 'camouflage', 'worry-seed', 'gastro-acid', 'future-sight', 'doom-desire']);
 const evita = (id, movs) => EVITAR.has(id) || (movs.g4 && EVITAR4.has(id));
 

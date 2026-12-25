@@ -5,7 +5,7 @@
 
 import { narc } from './nds.js';
 import { construirNARC, romEditable, w16 } from './nds-escritura.js';
-import { FAMILIAS } from './gen5.js';
+import { familia, esPerla } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
 import { escribirRegalos4 } from './regalos4.js'; // v1.53
@@ -47,7 +47,7 @@ const tope = (m, min) => Math.max(min, ...Object.keys(m ?? {}).map(Number).map(k
  */
 export function escribirGen5(buffer, base, editado) {
   if (['amarillo', 'rojo-azul', 'cristal', 'oro-plata'].includes(base.manifiesto.juego_base)) return escribirGB(buffer, base, editado);
-  const F = FAMILIAS[base.manifiesto.juego_base];
+  const F = familia(base.manifiesto.juego_base, base.manifiesto.codigo_juego), sinnoh = ['pt', 'dp'].includes(base.manifiesto.juego_base); // v1.65
   if (!F) throw new Error('Este juego base todavía no se puede escribir.');
   const g4 = F.gen <= 4, g3 = F.gen === 3, rutaEnt = F.entrenadores;
   // Almacén: listas de registros por clave y forma de devolverlas a la ROM (NARC en DS, tablas en GBA)
@@ -288,7 +288,7 @@ export function escribirGen5(buffer, base, editado) {
         datosEnt ??= { lista: A.lista(rutaEnt) };
         const rec = datosEnt.lista[o.indice];
         const bandVieja = rec[0] & 3, band = (t.con_movimientos ? 1 : 0) | (t.con_objetos ? 2 : 0);
-        const bytes = escribirEquipo(miembros, band, F.gen);
+        const bytes = escribirEquipo(miembros, band, F.gen, F.capsula);
         if (g3) {
           const ptr = rec[36] | (rec[37] << 8) | (rec[38] << 16) | (rec[39] * 2 ** 24);
           const p = A.ubicar(ptr, o.n_pokemon * tamMiembro(3, bandVieja), bytes);
@@ -297,7 +297,7 @@ export function escribirGen5(buffer, base, editado) {
         } else {
           equipos ??= A.lista(F.trpoke);
           // Se conserva lo que hubiera detrás del equipo original
-          const viejo = equipos[o.indice], usado = o.n_pokemon * tamMiembro(F.gen, bandVieja);
+          const viejo = equipos[o.indice], usado = o.n_pokemon * tamMiembro(F.gen, bandVieja, F.capsula);
           equipos[o.indice] = Uint8Array.from([...bytes, ...viejo.subarray(Math.min(usado, viejo.length))]);
           rec[3] = miembros.length;
         }
@@ -307,7 +307,7 @@ export function escribirGen5(buffer, base, editado) {
       } catch (err) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): ${err.message}.`); }
     }
     const rIA = g3 ? 28 : 12, rCu = g3 ? 16 : 4; // v1.53: también Platino
-    if ((g3 || base.manifiesto.juego_base === 'pt') && o.ia != null && (t.ia !== o.ia || !igual(t.curas ?? [], o.curas ?? []))) { // v1.06
+    if ((g3 || sinnoh) && o.ia != null && (t.ia !== o.ia || !igual(t.curas ?? [], o.curas ?? []))) { // v1.06
       try {
         if ((t.curas ?? []).length > 4) throw new Error('como mucho 4 objetos de curación');
         const its = [0, 1, 2, 3].map(k => (t.curas?.[k] ? idx(iObj, t.curas[k], 'El objeto') : 0));
@@ -374,7 +374,7 @@ export function escribirGen5(buffer, base, editado) {
         continue;
       }
       if (F.gen < 4 || !F.encuentros) throw new Error('los Pokémon salvajes de este juego todavía no se escriben');
-      if (o.indice >= SUELTOS4 && base.manifiesto.juego_base === 'pt') { sueltos ??= A.lista(RUTA_SUELTOS4); escribirSueltos4(sueltos, o.indice, metodos); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.56
+      if (o.indice >= SUELTOS4 && sinnoh) { sueltos ??= A.lista(RUTA_SUELTOS4); escribirSueltos4(sueltos, o.indice, metodos, esPerla(base.manifiesto.codigo_juego)); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.56
       encs ??= A.lista(F.encuentros);
       encs[o.indice] = F.gen === 5 ? escribirZona5(encs[o.indice], metodos) : escribirZona4(encs[o.indice], metodos, base.manifiesto.juego_base);
       cambios.push(`${z.nombre}: Pokémon salvajes`);

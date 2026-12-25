@@ -62,14 +62,17 @@ const FRANJAS_PT = [['hierba_dia', 'Hierba de día (ranuras 3 y 4)', 108], ['hie
 // zonas repiten ahí lo que ya hay en la hierba: solo se enseñan las que son distintas; las iguales siguen a la hierba al escribir.
 const EXTRAS_PT = [['enjambre', 'Enjambre (ranuras 1 y 2)', 100, [0, 1], 'enjambre'], ['radar', 'Pokéradar (ranuras 5, 6, 11 y 12)', 124, [4, 5, 10, 11], 'radar'],
   ...[['rubi', 'Rubí', 164], ['zafiro', 'Zafiro', 172], ['esmeralda', 'Esmeralda', 180], ['rojo_fuego', 'Rojo Fuego', 188], ['verde_hoja', 'Verde Hoja', 196]].map(([k, n, o]) => [`gba_${k}`, `Con el cartucho de ${n} (ranuras 9 y 10)`, o, [8, 9], 'gba'])];
+/** v1.65: sin los grupos que repiten la hierba (al leer la ROM no se enseñan aparte) */
+export const sinRepetidos4 = metodos => { const h = metodos?.find(m => m.clave === 'hierba'); return !h ? metodos : metodos.filter(m => { const x = EXTRAS_PT.find(y => y[0] === m.clave); return !x || m.ranuras.some((r, j) => r.especie !== h.ranuras[x[3][j]]?.especie); }); };
 const AGUA_PT = [['surf', 'Surf', 204, SURF], ['cana_vieja', 'Caña Vieja', 292, [60, 30, 5, 4, 1]], ['cana_buena', 'Caña Buena', 336, PESCA], ['supercana', 'Supercaña', 380, PESCA]];
 // HeartGold/SoulSilver: tasas u8; niveles de hierba comunes y especies de mañana, día y noche; agua: 5 × (mín, máx, especie u16)
 const HIERBA_HG = [['hierba_manana', 'Hierba (mañana)', 20], ['hierba_dia', 'Hierba (día)', 44], ['hierba_noche', 'Hierba (noche)', 68]];
 const AGUA_HG = [['surf', 'Surf', 1, 100, SURF], ['golpe_roca', 'Golpe Roca', 2, 120, ROCA], ['cana_vieja', 'Caña Vieja', 3, 128, [60, 30, 5, 4, 1]], ['cana_buena', 'Caña Buena', 4, 148, PESCA], ['supercana', 'Supercaña', 5, 168, PESCA]];
 
+const sinnoh = fam => fam === 'pt' || fam === 'dp'; // v1.65: Diamante y Perla usan el mismo formato
 export function leerZona4(d, fam) {
   const metodos = [];
-  if (fam === 'pt') {
+  if (sinnoh(fam)) {
     const tasa = u32(d, 0);
     const ranuras = P12.map((p, j) => { const n = u32(d, 4 + j * 8); return { esp: u32(d, 8 + j * 8), forma: 0, min: n, max: n, prob: p }; });
     if (tasa && ranuras.some(r => r.esp)) metodos.push({ clave: 'hierba', nombre: 'Hierba', tasa, nivel_unico: true, ranuras });
@@ -103,7 +106,7 @@ export function leerZona4(d, fam) {
 export function escribirZona4(d, metodos, fam) {
   const out = d.slice();
   for (const m of metodos) {
-    if (fam === 'pt') {
+    if (sinnoh(fam)) {
       const fr = FRANJAS_PT.find(x => x[0] === m.clave) ?? EXTRAS_PT.find(x => x[0] === m.clave);
       if (fr) { m.ranuras.forEach((r, j) => w32(out, fr[2] + j * 4, r.esp)); continue; }
       if (m.clave === 'hierba') { m.ranuras.forEach((r, j) => { if (r.min !== r.max) throw new Error(`${m.nombre}: cada ranura de hierba tiene un solo nivel`); w32(out, 4 + j * 8, r.min); w32(out, 8 + j * 8, r.esp); });
@@ -124,7 +127,7 @@ export function escribirZona4(d, metodos, fam) {
     }
   }
   // Los niveles de hierba de HG/SS son comunes: las tres franjas deben coincidir
-  if (fam !== 'pt') {
+  if (!sinnoh(fam)) {
     const hs = metodos.filter(m => m.grupo_niveles === 'hierba');
     for (const m of hs) m.ranuras.forEach((r, j) => { if (out[8 + j] !== r.min) throw new Error('los niveles de la hierba deben ser iguales en mañana, día y noche'); });
   }
@@ -142,16 +145,18 @@ const S4 = [
   { nombre: 'Jardín Trofeo: Pokémon del día', descripcion: 'El dueño de la mansión anuncia uno cada día, al azar, con la Pokédex Nacional. Ese y el del día anterior ocupan las ranuras 7 y 8 de la hierba del jardín, con sus niveles.', m: [[8, 'trofeo', 'Uno al azar cada día', REPARTO(16), 22, 22, 'dia']] },
   { nombre: 'Gran Pantano: Pokémon del día', descripcion: 'Cada día, cada área del pantano tiene uno al azar de la lista, en las ranuras 7 y 8 de la hierba y con sus niveles.', m: [[10, 'pantano', 'Antes de la Pokédex Nacional', REPARTO(32), 27, 30, 'dia'], [9, 'pantano_nacional', 'Con la Pokédex Nacional', REPARTO(32), 27, 30, 'dia']] },
 ];
-export const leerSueltos4 = fs => S4.map((z, k) => ({ indice: SUELTOS4 + k, nombre: z.nombre, descripcion: z.descripcion, temporadas: 1,
-  metodos: z.m.filter(([f, , , p]) => fs[f]?.length >= p.length * 4).map(([f, clave, nombre, p, min, max, condicion]) => ({ clave, nombre, temporada: null, tasa: null, sin_nivel: true, nivel_fijo: true, condicion, ranuras: p.map((prob, j) => ({ esp: u32(fs[f], j * 4), forma: 0, min, max, prob })) })) })).filter(z => z.metodos.length && z.metodos.every(m => m.ranuras.every(r => r.esp > 0 && r.esp < 2048)));
-export function escribirSueltos4(fs, indice, metodos) {
-  for (const m of metodos) { const x = S4[indice - SUELTOS4].m.find(y => y[1] === m.clave); fs[x[0]] = fs[x[0]].slice(); m.ranuras.forEach((r, j) => w32(fs[x[0]], j * 4, r.esp)); }
+// v1.65: en Perla los árboles de miel usan las listas 5, 6 y 7
+const mielDe = (f, perla) => (perla && f >= 2 && f <= 4 ? f + 3 : f);
+export const leerSueltos4 = (fs0, perla = false) => { const fs = perla ? fs0.map((x, k) => fs0[mielDe(k, true)]) : fs0; return S4.map((z, k) => ({ indice: SUELTOS4 + k, nombre: z.nombre, descripcion: z.descripcion, temporadas: 1,
+  metodos: z.m.filter(([f, , , p]) => fs[f]?.length >= p.length * 4).map(([f, clave, nombre, p, min, max, condicion]) => ({ clave, nombre, temporada: null, tasa: null, sin_nivel: true, nivel_fijo: true, condicion, ranuras: p.map((prob, j) => ({ esp: u32(fs[f], j * 4), forma: 0, min, max, prob })) })) })).filter(z => z.metodos.length && z.metodos.every(m => m.ranuras.every(r => r.esp > 0 && r.esp < 2048))); };
+export function escribirSueltos4(fs, indice, metodos, perla = false) {
+  for (const m of metodos) { const x = S4[indice - SUELTOS4].m.find(y => y[1] === m.clave); const f = mielDe(x[0], perla); fs[f] = fs[f].slice(); m.ranuras.forEach((r, j) => w32(fs[f], j * 4, r.esp)); }
 }
 
 /** Tabla de cabeceras de mapa de la 4.ª generación en el arm9: registros de 24 bytes con la zona de
  *  encuentros (HG/SS: u8 en 0; Platino: u16 en 14) y el nombre de lugar (u8 en 18). */
 export function cabecerasMapa4(a9, fam, nEnc, nLug, todas = false) { // v1.54: todas = también los mapas sin salvajes, con sus eventos
-  const pt = fam === 'pt', NADA = pt ? 0xffff : 0xff;
+  const pt = sinnoh(fam), NADA = pt ? 0xffff : 0xff;
   let mejor = null;
   for (let ini = 0; ini + 24 * 300 <= a9.length; ini += 4) {
     let n = 0;

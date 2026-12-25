@@ -63,7 +63,17 @@ const PT = {
   // registros que el juego no usa (con el Pokémon de relleno que traen)
   sinUso: new Set([5, 6, 7, 8, 9, 50, 51, 52, 54, ...rangoE(59, 64), 77, 86, 100, 101, 109, 112, ...rangoE(115, 118), ...rangoE(122, 125), 131, ...rangoE(149, 152), ...rangoE(155, 158), 165, 169, ...rangoE(176, 179), 181, 182, ...rangoE(197, 200), ...rangoE(207, 223), 238, 239, 241, 242, 243, ...rangoE(251, 255), 321, 334, 336, 347, ...rangoE(349, 354), 363, 364, 365, 374, 375, 376, 384, 385, 387, 391, 402, 411, 413, 424, 429, ...rangoE(432, 440), 448, 449, ...rangoE(461, 464), ...rangoE(466, 469), 484, 485, 487, 493, 495, 501, 502, 511, ...rangoE(779, 826), 833, 834, ...rangoE(840, 842), ...rangoE(902, 905)]),
 };
-const FAM_JEFES = { pt: PT, e: { rival: E_RIVAL, equipos: E_EQUIPOS, otros: E_OTROS, t0: E_TRAMO0, t2: E_TRAMO2 }, rs: RS };
+// v1.65: Diamante y Perla. Los mismos números que en Platino, que añade 78 al final. Orden de la historia distinto: Brega es la 3.ª
+// medalla y Fantina la 5.ª. El primer combate con el rival es el de la Ruta 203.
+const DP = {
+  rival: new Set([...rangoE(247, 249), ...rangoE(470, 481), ...rangoE(837, 842)]),
+  equipos: new Set([295, 403, 404, 405, 406, 407, 408, 409, 528]), otros: new Set(),
+  aliados: new Set([607, ...rangoE(613, 626)]),
+  t0: new Set([246, 315, 317, 295, 406, ...rangoE(247, 249)]), t2: new Set(rangoE(837, 842)),
+  sinUso: new Set([...rangoE(5, 9), ...rangoE(50, 52), 54, ...rangoE(58, 64), 77, 86, 87, 97, 98, 100, 101, 109, 112, ...rangoE(115, 118), ...rangoE(122, 126), 131, ...rangoE(149, 152), ...rangoE(155, 158), 165, 169, ...rangoE(176, 179), 181, 182, ...rangoE(197, 200), ...rangoE(207, 223), 238, 239, ...rangoE(241, 243), ...rangoE(251, 255), 291, 321, 334, 336, 347, ...rangoE(349, 354), ...rangoE(363, 365), ...rangoE(374, 376), 384, 385, 387, 391, 402, 411, 413, 424, 429, ...rangoE(432, 441), 448, 449, ...rangoE(461, 464), ...rangoE(466, 469), 484, 485, 487, 493, 495, 501, 502, 511, 605, 651, 652, ...rangoE(778, 816), 826]), // con el Rattata de nivel 5 de relleno
+};
+const esSinnoh = fam => fam === 'pt' || fam === 'dp';
+const FAM_JEFES = { pt: PT, dp: DP, e: { rival: E_RIVAL, equipos: E_EQUIPOS, otros: E_OTROS, t0: E_TRAMO0, t2: E_TRAMO2 }, rs: RS };
 const G5 = {
   gen: 5, rutaTextos: 'a/0/0/2', personal: 'a/0/1/6', aprend: 'a/0/1/8', evos: 'a/0/1/9', movs: 'a/0/2/1',
   p: { min: 0x38, genero: 0x12, crecimiento: 0x15, habs: [0x18, 0x19, 0x1a], mt: 0x28 }, offCombate: 2,
@@ -94,6 +104,16 @@ export const FAMILIAS = {
     mo: [15, 19, 57, 70, 432, 249, 127, 431], combateDoble: 2,
     formas: { 386: 496, 413: 499, 487: 501, 492: 502, 479: 503 },
   },
+  dp: { // v1.65
+    ...G4, nombre: 'Diamante / Perla', oficial: 'diamante-perla', rutaTextos: 'msgdata/msg.narc',
+    personal: 'poketool/personal/personal.narc', aprend: 'poketool/personal/wotbl.narc', evos: 'poketool/personal/evo.narc', movs: 'poketool/waza/waza_tbl.narc',
+    huevoOverlay: 5, entrenadores: 'poketool/trainer/trdata.narc', trpoke: 'poketool/trainer/trpoke.narc', encuentros: 'fielddata/encountdata/d_enc_data.narc', capsula: false,
+    textos: { especies: 362, movimientos: 588, descMov: 587, habilidades: 552, descHab: 554, objetos: 344, descObj: 343, tipos: 565, clasesEnt: 560 },
+    max: { especies: 493, movimientos: 467, habilidades: 123, objetos: 464 }, especiales: [494, 495],
+    mo: [15, 19, 57, 70, 432, 249, 127, 431], combateDoble: 2,
+    formas: { 386: 496, 413: 499 },
+    perla: { personal: 'poketool/personal_pearl/personal.narc', encuentros: 'fielddata/encountdata/p_enc_data.narc' }, // los dos cartuchos llevan los salvajes de ambos: cada uno usa los suyos
+  },
   hgss: {
     ...G4, nombre: 'HeartGold / SoulSilver', oficial: 'heartgold-soulsilver', huevo: 'a/2/2/9', entrenadores: 'a/0/5/5', trpoke: 'a/0/5/6', encuentros: 'a/0/3/7',
     textos: { especies: 237, movimientos: 750, descMov: 749, habilidades: 720, descHab: 722, objetos: 222, descObj: 221, tipos: 735 },
@@ -116,10 +136,15 @@ export const FAMILIAS = {
   },
 };
 
+export const esPerla = codigo => /^APA/i.test(codigo ?? '');
+/** Rutas y datos del juego; en Diamante y Perla dependen de la versión (v1.65) */
+export const familia = (fam, codigo) => (fam === 'dp' && esPerla(codigo) ? { ...FAMILIAS.dp, ...FAMILIAS.dp.perla } : FAMILIAS[fam]);
+
 export function detectarFamilia(titulo, codigo) {
   const t = (titulo || '').toUpperCase(), c = (codigo || '').slice(0, 3);
   if (/^POKEMON (HG|SS)\b/.test(t) || c === 'IPK' || c === 'IPG') return 'hgss';
   if (/^POKEMON PL\b/.test(t) || c === 'CPU') return 'pt';
+  if (/^POKEMON [DP]$/.test(t.trim()) || c === 'ADA' || c === 'APA') return 'dp'; // v1.65
   if (/^POKEMON [BW]2/.test(t) || c === 'IRE' || c === 'IRD') return 'b2w2';
   if (/^POKEMON [BW]\b/.test(t) || c === 'IRB' || c === 'IRA') return 'bw';
   return null;
@@ -294,7 +319,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     fam = detectarFamilia(rom.titulo, rom.codigo);
   }
   if (!fam) throw noAdmitido(rom.titulo);
-  const F = FAMILIAS[fam];
+  const F = familia(fam, rom.codigo);
   if (typeof mapa === 'function') mapa = await mapa(F.gen);
   const oficial = await cargarOficial(F.oficial);
   const avisos = [];
@@ -615,14 +640,14 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         tipos: p[6] === p[7] ? [tipo(p[6])] : [tipo(p[6]), tipo(p[7])],
         stats: { ps: p[0], ataque: p[1], defensa: p[2], at_esp: p[4], def_esp: p[5], velocidad: p[3] },
         habilidades, crecimiento: CRECIMIENTO[p[F.p.crecimiento]] ?? 'medio', ratio_captura: p[8], ratio_hembra: g in GENERO ? GENERO[g] : g / 254, ciclos_huevo: p[F.p.genero + 1], // v1.28: ciclos de huevo (byte siguiente al de sexo en 3.ª a 5.ª gen)
-        evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: tut3 && (f === 0 || fam === 'pt') ? tut3.deEspecie(n, f).filter(x => movIds.has(x)).sort() : [] },
+        evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: tut3 && (f === 0 || esSinnoh(fam)) ? tut3.deEspecie(n, f).filter(x => movIds.has(x)).sort() : [] },
         indice_juego: n, indice_personal: idx,
       };
       if (!ident.oficial) ent.nuevo_hack = true;
       // v1.06: objetos que lleva en estado salvaje (3.ª gen: común 50 %, raro 5 %; bytes 12-15)
       if (F.gen === 3) { const o1 = u16(p, 12), o2 = u16(p, 14); ent.objetos_salvaje = { comun: o1 ? obj(o1) : null, raro: o2 ? obj(o2) : null }; }
       if (f > 0) Object.assign(ent, { forma_de: ident.id, tipo_forma: 'alternativa', requiere_objeto: null, indice_forma: f });
-      if (fam !== 'pt' && MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
+      if (!esSinnoh(fam) && MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
       especies.push(ent);
       paraSprites.push({ id: idF, nacional: nombres.nacional[ident.id] ?? null, indice: f === 0 ? n : idx, forma: f });
     }
@@ -642,7 +667,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   const objetos = [], objVistos = new Set();
   let attr3 = null; // v1.03: precio y bolsillo de cada objeto en 3.ª gen (para el aleatorio de objetos y el Nuzlocke)
   if (gba) try { attr3 = atributosObjetos3(gba.datos); } catch { attr3 = null; }
-  if (fam === 'pt') try { attr3 = atributosObjetos4(await rom.arm9(), narc(await rom.archivo('itemtool/itemdata/pl_item_data.narc'))); } catch { attr3 = null; } // v1.54
+  if (esSinnoh(fam)) try { attr3 = atributosObjetos4(await rom.arm9(), narc(await rom.archivo(fam === 'dp' ? 'itemtool/itemdata/item_data.narc' : 'itemtool/itemdata/pl_item_data.narc'))); } catch { attr3 = null; } // v1.54
   for (let n = 1; n < nObj.length; n++) {
     const ident = idObjArr[n];
     if (!ident || !nObj[n] || nObj[n] === '???' || objVistos.has(ident.id)) continue;
@@ -686,9 +711,9 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
       const c = d[F.offCombate];
       const ent = { id: `entrenador-${i}`, nombre: nomEnt[i] || `Entrenador ${i}`, indice: i, combate: F.gen <= 4 ? (c ? 'doble' : 'individual') : COMBATE[c] ?? 'individual', n_pokemon: np };
       const band = d[0] & 3;
-      const bytes = vista ? vista.equipo(d, np * tamMiembro(F.gen, band)) : partes?.[i];
-      if (bytes && np <= 6 && bytes.length >= np * tamMiembro(F.gen, band)) {
-        const miembros = leerEquipo(bytes, np, band, F.gen);
+      const bytes = vista ? vista.equipo(d, np * tamMiembro(F.gen, band, F.capsula)) : partes?.[i];
+      if (bytes && np <= 6 && bytes.length >= np * tamMiembro(F.gen, band, F.capsula)) {
+        const miembros = leerEquipo(bytes, np, band, F.gen, F.capsula);
         if (miembros.every(m => idEspArr[m.esp])) {
           ent.con_objetos = !!(band & 2); ent.con_movimientos = !!(band & 1);
           ent.equipo = miembros.map(m => {
@@ -702,7 +727,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
           });
         }
       }
-      if (vista || fam === 'pt') { // v1.06: IA (aiFlags) y objetos de curación (4) de cada entrenador; v1.53: Platino
+      if (vista || esSinnoh(fam)) { // v1.06: IA (aiFlags) y objetos de curación (4) de cada entrenador; v1.53: Platino
         const qI = vista ? 28 : 12, qO = vista ? 16 : 4;
         ent.ia = (d[qI] | (d[qI + 1] << 8) | (d[qI + 2] << 16) | (d[qI + 3] << 24)) >>> 0;
         ent.curas = [0, 1, 2, 3].map(k => d[qO + 2 * k] | (d[qO + 1 + 2 * k] << 8)).filter(Boolean).map(k => obj(k)).filter(Boolean);
@@ -714,7 +739,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         // Registros sin usar: sin nombre ni clase, o con el equipo de relleno que dejó Rojo Fuego (un Ekans de nivel 5; v1.51: solo ahí: en
         // Esmeralda, un entrenador al que le tocaba un Ekans de nivel 5 desaparecía de la lista al releer la ROM;
         // en Rojo Fuego son 100, casi todos entrenadores de Hoenn que vienen del código de Rubí/Zafiro)
-        const relleno = (fam === 'pt' && PT.sinUso.has(i) && (ent.equipo?.length ?? 0) <= (i >= 840 && i <= 842 ? 6 : 2)) || fam === 'frlg' && ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
+        const relleno = (fam === 'dp' && DP.sinUso.has(i) && (ent.equipo?.length ?? 0) <= 2) || (fam === 'pt' && PT.sinUso.has(i) && (ent.equipo?.length ?? 0) <= (i >= 840 && i <= 842 ? 6 : 2)) || fam === 'frlg' && ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
         if (!nomEnt[i] || relleno) { ent.sin_uso = !cl || relleno || (!nomEnt[i] && ent.equipo?.length <= 1); if (ent.sin_uso || !nomEnt[i]) ent.nombre = ent.sin_uso ? `Sin usar (n.º ${i})` : `${cl} (n.º ${i})`; }
         const k = sinAcentos(cl ?? '').toUpperCase();
         // v1.30: en Esmeralda los rivales (Bruno/Aura), Blasco, Máximo y los líderes y administradores de los equipos Aqua y
@@ -729,7 +754,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         const T0 = fam === 'frlg' ? (i >= 326 && i <= 334) || (i >= 426 && i <= 428) || (i >= 414 && i <= 416) : FJ ? FJ.t0.has(i) : null;
         const T2 = !!FJ && FJ.t2.has(i);
         if (FJ?.aliados?.has(i)) ent.aliado = true;
-        if (fam === 'pt' && FJ.rival.has(i)) ent.clase = 'Rival'; // en el juego su clase es «Entrenador»
+        if (esSinnoh(fam) && FJ.rival.has(i)) ent.clase = 'Rival'; // en el juego su clase es «Entrenador»
         ent.jefe = jefe ? { ...(FJ?.rival.has(i) ? { rival: true } : {}), tramo: T2 || /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : T0 != null ? (T0 ? 0 : 1) : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) || (!!FJ && (FJ.rival.has(i) || FJ.equipos.has(i) || FJ.otros.has(i))) } : null;
       }
       entrenadores.push(ent);
@@ -772,7 +797,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         }));
         lista.push({ indice: i, nombre: z.nombre ?? (nombreDe.get(i) || `Zona ${i}`), ...(z.descripcion ? { descripcion: z.descripcion } : {}), temporadas: z.temporadas, metodos });
       };
-      if (fam === 'pt') try { for (const z of leerSueltos4(narc(await rom.archivo(RUTA_SUELTOS4)))) poner(z, z.indice); } catch { avisos.push('No se pudieron leer los árboles de miel ni los Pokémon del día.'); } // v1.56
+      if (esSinnoh(fam)) try { for (const z of leerSueltos4(narc(await rom.archivo(RUTA_SUELTOS4)), esPerla(rom.codigo))) poner(z, z.indice); } catch { avisos.push('No se pudieron leer los árboles de miel ni los Pokémon del día.'); } // v1.56
       encs.forEach((f, i) => poner(F.gen === 5 ? leerZona5(f) : leerZona4(f, fam), i));
       const unicos = nombresUnicos(lista.map(z => z.nombre));
       lista.forEach((z, k) => zonas.push({ id: `zona-${z.indice}`, ...z, nombre: unicos[k] }));
@@ -863,7 +888,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   // ---- sprites (solo para este dispositivo)
   let sprites = null;
   if (F.gen === 5) try { sprites = extraerSprites5(narc(await rom.archivo('a/0/0/4')), fam, paraSprites); } catch { sprites = null; }
-  if (F.gen === 4) try { sprites = extraerSprites4(narc(await rom.archivo(fam === 'pt' ? 'poketool/pokegra/pl_pokegra.narc' : 'a/0/0/4')), paraSprites); } catch { sprites = null; }
+  if (F.gen === 4) try { sprites = extraerSprites4(narc(await rom.archivo(fam === 'pt' ? 'poketool/pokegra/pl_pokegra.narc' : fam === 'dp' ? 'poketool/pokegra/pokegra.narc' : 'a/0/0/4')), paraSprites); } catch { sprites = null; }
   if (F.gen === 3) try { sprites = extraerSprites3(gba.datos, paraSprites); } catch { sprites = null; }
   if (F.gen === 3 && sprites) try { sprites.objetos = extraerIconos3(gba.datos, indices_juego.objetos); } catch { /* sin iconos: se usan los de internet */ }
 

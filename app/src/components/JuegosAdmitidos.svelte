@@ -3,6 +3,7 @@
   const NIVELES = [
     { t: 'Se puede cambiar casi todo', j: ['Oro', 'Plata', 'Cristal', 'Rubí', 'Zafiro', 'Esmeralda', 'Rojo Fuego', 'Verde Hoja'], x: 'Pokémon, ataques, entrenadores, salvajes, objetos, tiendas, regalos y MT. Además: juego al azar, dificultad, Nuzlocke, límite de nivel y mejoras como el Repelente infinito.' },
     { t: 'En marcha', j: ['Platino'], x: 'Pokémon, ataques, entrenadores, salvajes, evoluciones sin intercambio, iniciales, regalos, fósiles, objetos, tiendas, MT, tutores, combates fijos, errantes, intercambios, aleatorio, dificultad, Hack rápido y mejoras del juego (límite de nivel, Botiquín, Recordador, MO sin enseñarlas, objetos de evento, mochila al empezar…) y Frente Batalla.' },
+    { t: 'Primera parte', j: ['Diamante', 'Perla'], x: 'Pokémon, ataques, entrenadores, salvajes (también árboles de miel, enjambres, Pokéradar y cartuchos de GBA), evoluciones sin intercambio, aleatorio, dificultad y resumen de jefes. Iniciales, objetos, tiendas, MT y mejoras del juego llegarán en las siguientes.' },
     { t: 'Datos y combates', j: ['HeartGold', 'SoulSilver', 'Negro', 'Blanco', 'Negro 2', 'Blanco 2'], x: 'Pokémon, ataques, entrenadores, salvajes y evoluciones sin intercambio.' },
     { t: 'Solo datos', j: ['Amarillo'], x: 'Pokémon, ataques y evoluciones sin intercambio.' },
   ];

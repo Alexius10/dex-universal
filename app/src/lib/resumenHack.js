@@ -34,7 +34,7 @@ export function resumenHack(hack, reglas) {
 // ROM base verificada: CRC32 de las ediciones españolas originales según las listas públicas de No-Intro (v1.45: todas las admitidas)
 const LIMPIAS = {
   0x964B7A10: 'Amarillo', 0x3434A92B: 'Oro', 0x1D9FAAC5: 'Plata', 0xFF0A6F8A: 'Cristal', 0xEB0729CF: 'Rubí', 0xB980FFF5: 'Rubí (rev. 1)', 0xA04F5F0B: 'Zafiro', 0xF2C88931: 'Zafiro (rev. 1)',
-  0x8C4D3108: 'Esmeralda', 0x9F08064E: 'Rojo Fuego', 0x2CA11D59: 'Verde Hoja', 0x9B4C38AE: 'Platino', 0x0E3670CD: 'HeartGold', 0x50238ECB: 'SoulSilver',
+  0x8C4D3108: 'Esmeralda', 0x9F08064E: 'Rojo Fuego', 0x2CA11D59: 'Verde Hoja', 0x9B4C38AE: 'Platino', 0xAA3E6B39: 'Diamante', 0x4B3E6450: 'Perla', 0x0E3670CD: 'HeartGold', 0x50238ECB: 'SoulSilver',
   0x2CA88FAA: 'Negro', 0x32657121: 'Blanco', 0x06CE7DD3: 'Negro 2', 0xEA70C572: 'Blanco 2',
 };
 export const esLimpia = crc => crc != null && LIMPIAS[crc >>> 0] != null;

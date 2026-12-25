@@ -1,6 +1,7 @@
 // v1.59: comprobación tras generar: la ROM nueva se vuelve a leer desde cero, como si fuera de otro, y se compara con el hack.
 // Dice cuántos cambios están y cuáles no. No dice si el juego los usa bien: eso solo se ve jugando.
 import { calcularHitos } from './nivelmax.js';
+import { sinRepetidos4 } from './rom/zonas.js';
 const SEC = [['especies', 'Pokémon'], ['movimientos', 'Movimiento'], ['entrenadores', 'Entrenador'], ['zonas', 'Salvajes'], ['regalos', 'Regalo'], ['encuentros', 'Combate fijo o intercambio'], ['objetos_mapa', 'Objeto del suelo'], ['tiendas', 'Tienda'], ['maquinas', 'MT'], ['tutores', 'Tutor'], ['frente', 'Frente Batalla']];
 const CAMPOS = { stats: 'estadísticas', tipos: 'tipos', habilidades: 'habilidades', habilidad_oculta: 'habilidad', aprendizaje: 'movimientos que aprende', evoluciones: 'evoluciones', nombre: 'nombre', ratio_captura: 'ratio de captura', equipo: 'equipo', objetos: 'objetos', combate: 'tipo de combate', metodos: 'Pokémon', ranuras: 'Pokémon', especie: 'Pokémon', nivel: 'nivel', objeto: 'objeto', movimiento: 'movimiento', potencia: 'potencia', precision: 'precisión', pp: 'PP', tipo: 'tipo', categoria: 'categoría', prioridad: 'prioridad', ia: 'inteligencia' };
 const MEJ = { limite: 'Límite de nivel', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', correr: 'Correr', mt: 'MT reutilizables', texto: 'Texto rápido', obediencia: 'Obediencia total', botiquin: 'Botiquín', mo: 'MO sin enseñarlas', recordador: 'Recordador de movimientos', tickets: 'Tickets de evento', mochila: 'Objetos en la mochila', dobles: 'Combates dobles solo con 2 Pokémon', tutores: 'Tutores reutilizables', gsball: 'GS Ball', evonac: 'Evolucionar sin la Pokédex Nacional', vida: 'Barra de vida rápida', miel: 'Árboles de miel sin espera', feebas: 'Feebas en todo su lago' };
@@ -10,6 +11,7 @@ const orden = v => (Array.isArray(v) ? v.map(orden) : v && typeof v === 'object'
 function claro(s, x) {
   const y = {};
   for (const [k, v] of Object.entries(x)) if (!FUERA.has(k) && !(s === 'tiendas' && k === 'nombre')) y[k] = v;
+  if (s === 'zonas' && y.metodos) y.metodos = sinRepetidos4(y.metodos);
   if (s === 'entrenadores' && y.equipo) y.equipo = y.equipo.map(({ crudo, iv, ...m }) => m);
   return y;
 }
