@@ -23,7 +23,7 @@
   // v1.23: límite de nivel (mismos dos modos que en Cristal: automático o personalizado)
   const esRS = $derived(hack.base.manifiesto.juego_base === 'rs'); // v1.37: Rubí/Zafiro
   const esE = $derived(hack.base.manifiesto.juego_base === 'e' || esRS); // en casi todo, Rubí/Zafiro va como Esmeralda
-  const r = $derived(calcularHitos(ix.p, cfg, esDP ? 'dp' : esPt ? 'pt' : esRS ? 'rs' : esE ? 'e' : 'frlg'));
+  const r = $derived(calcularHitos(ix.p, cfg, esHG ? 'hgss' : esDP ? 'dp' : esPt ? 'pt' : esRS ? 'rs' : esE ? 'e' : 'frlg'));
   const personal = $derived(Object.keys(cfg.topes ?? {}).length > 0 || cfg.final != null);
   const limpiar = v => Math.max(1, Math.min(100, Math.round(Number(v))));
   const todos = () => Object.fromEntries(r.hitos.map(h => [h.id, h.tope]));
@@ -91,7 +91,7 @@
 {#if error}<p class="error">{error}</p>{/if}
 {#if msg}<p class="ok">{msg}</p>{/if}
 {#if tiene('limite')}<label class="op"><input type="checkbox" checked={!!cfg.limite} disabled={!!enBase.limite} onchange={e => poner({ limite: e.currentTarget.checked, ...(e.currentTarget.checked ? {} : { topes: undefined, final: undefined }) })} />
-  <span><b>Límite de nivel</b><small>{enBase.limite ? 'La ROM base ya lo lleva: solo se pueden cambiar los topes.' : `Tus Pokémon no pueden pasar del nivel del próximo combate importante (${esPt ? 'rival, líder, Equipo Galaxia o Alto Mando' : esRS ? `rival, líder, Blasco, Equipo ${/^AXP/.test(hack.base.manifiesto.codigo_juego ?? '') ? 'Aqua' : 'Magma'} o Alto Mando` : esE ? 'rival, líder, Blasco, Team Aqua, Team Magma o Alto Mando' : 'rival, líder, Giovanni o Alto Mando'}) hasta que lo ganes. Los topes se ven y se cambian abajo.`}</small></span></label>
+  <span><b>Límite de nivel</b><small>{enBase.limite ? 'La ROM base ya lo lleva: solo se pueden cambiar los topes.' : `Tus Pokémon no pueden pasar del nivel del próximo combate importante (${esHG ? 'rival, líder, Team Rocket o Alto Mando' : esPt ? 'rival, líder, Equipo Galaxia o Alto Mando' : esRS ? `rival, líder, Blasco, Equipo ${/^AXP/.test(hack.base.manifiesto.codigo_juego ?? '') ? 'Aqua' : 'Magma'} o Alto Mando` : esE ? 'rival, líder, Blasco, Team Aqua, Team Magma o Alto Mando' : 'rival, líder, Giovanni o Alto Mando'}) hasta que lo ganes. Los topes se ven y se cambian abajo.`}</small></span></label>
 {/if}{#if tiene('tickets')}<label class="op"><input type="checkbox" checked={!!cfg.tickets} disabled={!!enBase.tickets} onchange={e => poner({ tickets: e.currentTarget.checked })} />
   <span><b>{esPt ? 'Objetos de evento' : esRS ? 'Ticket Eón' : 'Tickets de evento'}</b><small>{enBase.tickets ? 'La ROM base ya los lleva.' : esDP ? 'El Carné Socio (Darkrai), la Carta Pr Oak (Shaymin) y la Flauta Azur (Arceus), que solo se daban en eventos ya imposibles, están en la mochila desde el principio. El resto de cada historia no cambia: piden, como en el original, haber ganado la Liga y tener la Pokédex Nacional. Para Darkrai hay que despertar antes al hijo del marinero de Ciudad Canal con la Pluma Lunar.' : esPt ? 'El Carné Socio (Darkrai), la Carta Pr Oak (Shaymin), la Flauta Azur (Arceus) y la Ll. Secreta (las formas de Rotom), que solo se daban en eventos ya imposibles, están en la mochila desde el principio. El resto de cada historia no cambia: los tres primeros piden, como en el original, haber ganado la Liga y tener la Pokédex Nacional. Para Darkrai hay que despertar antes al hijo del marinero de Ciudad Canal con la Pluma Lunar.' : esRS ? 'El Ticket Eón, que solo se daba en eventos ya imposibles, está en la mochila desde el principio. Enséñaselo al marinero del puerto de Ciudad Calagua para viajar a la Isla del Sur (Latias en Rubí, Latios en Zafiro). Como en el juego original, el barco solo zarpa después de ganar la Liga.' : esE ? 'El Ticket Eón, el Misti-ticket, el Ori-ticket y el Mapa Viejo, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Calagua para viajar a Isla del Sur (Latios o Latias), Roca Ombligo (Lugia y Ho-Oh), Isla Origen (Deoxys) e Isla Suprema (Mew). Como en el juego original, el barco solo zarpa después de ganar la Liga.' : 'El Misti-ticket y el Ori-ticket, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Carmín para viajar a Roca Ombligo (Lugia y Ho-Oh) e Isla Origen (Deoxys).'}</small></span></label>
 {/if}{#if tiene('repelente')}<label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />
@@ -131,7 +131,7 @@
 {#if cfg.limite}
   <h3>Topes del límite de nivel</h3>
   <p class="nota">Tus Pokémon no pueden pasar del tope del siguiente combate importante: dejan de ganar experiencia, el Caramelo Raro no hace efecto y la Guardería no los sube.</p>
-  <details class="mas-info"><summary>Más información</summary><p>Al ganar ese combate, el tope pasa al siguiente. Si te saltas uno y ganas otro posterior, cuenta el más avanzado. Las medallas cuentan por número (la 5.ª es la quinta que consigas, sea cual sea), con los líderes en orden de nivel. Si en un combate subes varios niveles de golpe, puedes pasarte del tope en ese combate; a partir de ahí ya no ganas más.</p></details>
+  <details class="mas-info"><summary>Más información</summary><p>Al ganar ese combate, el tope pasa al siguiente. Si te saltas uno y ganas otro posterior, cuenta el más avanzado. Las medallas cuentan por número (la 5.ª es la quinta que consigas, sea cual sea), con los líderes en orden de nivel.</p></details>
   <div class="modos" role="radiogroup" aria-label="Cómo se fijan los topes">
     <button role="radio" aria-checked={!personal} class:on={!personal} onclick={() => modo(false)}><b>Automático</b><small>Cada tope es el nivel más alto del equipo de ese combate. Se actualizan solos si cambias equipos o dificultad.</small></button>
     <button role="radio" aria-checked={personal} class:on={personal} onclick={() => modo(true)}><b>Personalizado</b><small>Escribes tú cada tope. Empiezan con los automáticos y ya no cambian solos.</small></button>
@@ -150,7 +150,7 @@
     {/each}
     <li class="final">
       <span class="n">✓</span>
-      <div class="t"><b>Después de todo</b><small>{esPt ? 'Después de ganar a la Campeona' : esE ? 'Después de ganar al Campeón' : 'Tras la revancha del Campeón'}</small></div>
+      <div class="t"><b>Después de todo</b><small>{esHG ? 'Tras las 16 medallas, para el combate con Rojo' : esPt ? 'Después de ganar a la Campeona' : esE ? 'Después de ganar al Campeón' : 'Tras la revancha del Campeón'}</small></div>
       {#if personal}
         <label class="v"><input type="number" min="1" max="100" inputmode="numeric" value={r.final.tope} aria-label="Tope final" onchange={e => tFinal(e.currentTarget.value, e.currentTarget)} /></label>
       {:else}
@@ -158,7 +158,7 @@
       {/if}
     </li>
   </ol>
-  <p class="nota">Antes del primer combate, el tope es el del primero.{esPt && !esDP ? ' El rival de la Ruta 201 no cuenta: si pierdes, la historia sigue y no habría forma de subir el tope.' : ''}{esPt ? ' En una partida ya empezada, los combates ganados antes con otra ROM no constan (las medallas, sí).' : ''}</p>
+  <p class="nota">Antes del primer combate, el tope es el del primero.{esPt && !esDP ? ' El rival de la Ruta 201 no cuenta: si pierdes, la historia sigue y no habría forma de subir el tope.' : ''}{esHG ? ' El rival de Ciudad Cerezo no cuenta: si pierdes, la historia sigue. Tampoco los combates que te puedes saltar, como Eusine o las revanchas.' : ''}{esPt || esHG ? ' En una partida ya empezada, los combates ganados antes con otra ROM no constan (las medallas, sí).' : ''}</p>
 {/if}
 {#if esPt || esHG}
   <h3>Mochila al empezar</h3>
@@ -169,7 +169,7 @@
   {#if mochila.length < MAX_MOCHILA}{#key mochila.length}<ElegirObjeto {ix} valor={null} cambia={meter} etiqueta="Añadir objeto a la mochila" vacio="Añadir objeto" lista={elegibles} />{/key}{/if}
   <p class="nota">«Correr en interiores» no está porque {esHG ? 'HeartGold y SoulSilver ya lo permiten' : esDP ? 'Diamante y Perla ya lo permiten' : 'Platino ya lo permite'}.</p>
 {/if}
-{#if esHG}<p class="nota">En camino para HeartGold y SoulSilver: límite de nivel, Repelente infinito, Botiquín, Recordador, objetos de evento, y naturaleza, IV y EV a la vista.</p>{:else if !esPt}<details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto.{esE && !esRS ? '' : ' No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.'}</p></details>{/if}
+{#if esHG}<p class="nota">En camino para HeartGold y SoulSilver: Botiquín, Recordador, objetos de evento, y naturaleza, IV y EV a la vista.</p>{:else if !esPt}<details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto.{esE && !esRS ? '' : ' No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.'}</p></details>{/if}
 
 <style>
   .rec-coste { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: -4px 0 8px 34px; font-size: 0.92em; }

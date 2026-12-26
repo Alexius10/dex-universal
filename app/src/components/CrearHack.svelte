@@ -818,7 +818,7 @@
         </div>
       {:else if seccion === 'nuzlocke'}
         <Plantillas {ix} {ed} />
-        {#if hack.base.manifiesto.juego_base !== 'hgss' && herramientas.some(x => x.k === 'nivel' || x.k === 'mejoras3')}<p class="nota">¿Quieres un tope de nivel hasta cada medalla? Está en <button class="enlace" onclick={() => abrir(es2 ? 'nivel' : 'mejoras3')}>Mejoras del juego</button>.</p>{/if}
+        {#if herramientas.some(x => x.k === 'nivel' || x.k === 'mejoras3')}<p class="nota">¿Quieres un tope de nivel hasta cada medalla? Está en <button class="enlace" onclick={() => abrir(es2 ? 'nivel' : 'mejoras3')}>Mejoras del juego</button>.</p>{/if}
         <ObjetosMapa {ix} {ed} {hack} parte="nuzlocke" />
       {:else if seccion === 'evoluciones'}
         <EvolucionesFaciles {ix} {ed} solo />

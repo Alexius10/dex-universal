@@ -221,7 +221,7 @@ export function resumenJefes(p, variante = 1) {
     const lideres = jb === 'e' || jb === 'rs' || jb === 'pt' || jb === 'dp' || jb === 'hgss' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
     const topeFR = id => {
       if (!hf) return null;
-      const h = hf.hitos.find(x => x.ents?.includes(id)) ?? (lideres.includes(id) ? hf.hitos.find(x => x.id === `med${rango(lideres, id) + 1}`) : null);
+      const h = hf.hitos.find(x => x.ents?.includes(id) || (jb === 'hgss' && x.de?.includes(id))) ?? (lideres.includes(id) ? hf.hitos.find(x => x.id === `med${rango(lideres, id) + 1}`) : null);
       return h?.tope ?? null;
     };
     for (const b of jb === 'e' ? ORDEN_E : jb === 'rs' ? ORDEN_RS(esZafiro(p)) : jb === 'pt' ? ORDEN_PT : jb === 'dp' ? ORDEN_DP : jb === 'hgss' ? ORDEN_HGSS : ORDEN_FRLG) {

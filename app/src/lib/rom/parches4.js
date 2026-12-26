@@ -30,9 +30,9 @@ export const JUEGO4 = {
   pt: { usos: 25, repel: 6, campo: 5, combate: 16, mochila: 84, guion: 397, textos: { mochila: 7, desc: 391, comun: 213, datos: 455, nombres: [392, 393], varios: 394 }, eventos: [454, 452, 455, 467], objetos: 'itemtool/itemdata/pl_item_data.narc' },
   dp: { usos: 23, repel: 6, campo: 5, combate: 11, mochila: 75, guion: 365, textos: { mochila: 7, desc: 343, comun: 199, datos: 404, nombres: [344, 346], varios: 347 }, eventos: [454, 452, 455], objetos: 'itemtool/itemdata/item_data.narc' },
   // v1.77: HeartGold y SoulSilver (1.ª entrega de sus mejoras: las que están en HECHAS_HG). «repel» y «campo» son las dos partes del mapa.
-  hgss: { usos: 30, repel: 2, campo: 1, combate: 12, mochila: 15, guion: null, eventos: [], objetos: 'a/0/1/7' },
+  hgss: { usos: 30, repel: 2, campo: 1, combate: 12, mochila: 15, guion: null, textos: { mochila: 10, desc: 221 }, eventos: [], objetos: 'a/0/1/7' },
 };
-export const HECHAS_HG = ['texto', 'mt', 'obediencia', 'caramelo', 'mo', 'dobles', 'vida', 'mochila'];
+export const HECHAS_HG = ['texto', 'mt', 'obediencia', 'caramelo', 'mo', 'dobles', 'vida', 'mochila', 'limite', 'repelente'];
 const jg = C => JUEGO4[C.juego ?? 'pt'];
 const REPELENTE = 0x4f, CARAMELO = 0x32;
 const SUPER_ENCENDIDO = 0xff;
@@ -81,11 +81,11 @@ const P = {
   vida: ['0620 0090 0120 0190 2b1c e86a a96a 2a6b 3433 .... .... 061c', 18], // HealthBox_DrawGauge: la barra de vida avanza un paso por fotograma
   miel: ['0028 04dd 0349 8842 01dc 0120 7047 0020 7047 c046 .... 0000', 20], // el Pokémon llega cuando quedan 18 h o menos de las 24 (minutos)
   feebas: ['07a9 9800 0858 ..42 02d1 0120 0190 04e0 581c 0006', 6], // ¿la casilla de delante es una de las cuatro? cmp r2,r0 → cmp r2,r2
-  vencido: ['10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd', 0], // Script_IsTrainerDefeated y, 28 bytes después, Script_SetTrainerDefeated
-  volver: ['f8b5 82b0 0d1c 041c e868 .... .... 061c e868 .... .... 071c e868 .... .... 0090 e868', 0], // FieldBattleDTO_UpdateFieldSystem
+  vencido: ['10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd', 0, '10b5 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 10b5 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 10b5 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd', 0], // Script_IsTrainerDefeated y, 28 bytes después, Script_SetTrainerDefeated
+  volver: ['f8b5 82b0 0d1c 041c e868 .... .... 061c e868 .... .... 071c e868 .... .... 0090 e868', 0, 'f8b5 82b0 0c1c 051c e068 .... .... 061c e068 .... .... 071c e068 .... .... 0090 e068', 0], // FieldBattleDTO_UpdateFieldSystem
   partida: ['08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 262c', 0, '08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 242c', 0, '08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 2a2c', 0],
   trofeo: ['a800 2058 8642 f3d0 8742 f1d0 0098 291c', 6], // TrophyGarden_AddNewMon: repite el sorteo si sale uno de los dos anteriores
-  pasos: ['10b5 0c1c .... .... .... .... 0178 .... .... .... 0170 0078 0028 07d1 7f21 201c 0901 0022', 12], // un paso con repelente
+  pasos: ['10b5 0c1c .... .... .... .... 0178 .... .... .... 0170 0078 0028 07d1 7f21 201c 0901 0022', 12, '10b5 0c1c .... .... .... .... 0178 0029 0bd0 491e 0170 0078 0028 06d1', 12], // un paso con repelente
 };
 const sitio = (d, k) => { for (let j = 0; j < P[k].length; j += 2) { const i = unico(d, P[k][j]); if (i >= 0) return i + P[k][j + 1]; } return -1; }; // la segunda forma, si la hay, es la de Diamante y Perla
 
@@ -117,6 +117,11 @@ export function leerParches4({ a9, ov5, ov6, ov16, ov84, propios, juego = 'pt' }
 
 // ---- Límite de nivel: tabla { primer tope, cuántos, … { tipo, tope siguiente, 3 números } }
 const TAM_NIVEL = COD => COD.trim().split(/\s+/).reduce((n, p) => n + ('{<'.includes(p[0]) ? 4 : 2), 0);
+/** v1.77: en HeartGold y SoulSilver, la Guardería está en el arm9 y no en la parte del mapa */
+const enCampo = C => (C.juego === 'hgss' ? { d: C.arm9(), ram: C.base9, id: null } : { ...C.overlay(jg(C).campo), id: jg(C).campo });
+// v1.78: allí las marcas de entrenador vencido se piden con la partida y no con el mapa (mov r0,sp → ldr r0,[sp,#12]; mov r0,r5 → ldr r0,[r5,#12]), y
+// no se apunta a los de la Casa Entrenador (tipo 0x2000), cuyos números no son de esta lista
+const codNivel = C => (C.juego === 'hgss' ? COD.nivel.replaceAll('6846', '0398') : COD.nivel), codVolver = C => (C.juego === 'hgss' ? COD.volverHG : COD.volver);
 function tablaNivel(a9, ov16) {
   const o = sitio(ov16.d, 'nvCombate'); if (o < 0) return null;
   const f = destino(ov16.d, o, ov16.ram); if (!propio(f)) return null;
@@ -140,15 +145,15 @@ export function escribirNivel4(C, hitos, final) {
     C.poner(null, B + ya.q, t); return true;
   }
   const busca = (d, k) => { const o = sitio(d, k); if (o < 0) throw new Error('no se reconoce esa parte del juego'); return o; };
-  const campo = C.overlay(jg(C).campo), p = busca(a, 'partida'), v = busca(a, 'vencido'), w = busca(a, 'volver'), o1 = busca(a, 'nvObjeto'), o2 = busca(campo.d, 'nvGuarderia'), o3 = busca(ov16.d, 'nvCombate'), med = busca(ov16.d, 'obediencia') - 6;
+  const campo = enCampo(C), p = busca(a, 'partida'), v = busca(a, 'vencido'), w = busca(a, 'volver'), o1 = busca(a, 'nvObjeto'), o2 = busca(campo.d, 'nvGuarderia'), o3 = busca(ov16.d, 'nvCombate'), med = busca(ov16.d, 'obediencia') - 6;
   let ent = -1; for (let i = 0; i + 12 <= a.length; i += 2) if (u16(a, i) === 0xb508 && u16(a, i + 2) === 0x2101 && u16(a, i + 8) === 0x1d00 && u16(a, i + 10) === 0xbd08) { try { if (destino(a, i + 4, B) === B + p + 0x18) { if (ent >= 0) throw 0; ent = i; } } catch (e) { if (e === 0) throw new Error('no se reconoce esa parte del juego'); } }
   let llama = -1; for (let i = 0; i + 4 <= a.length; i += 2) if (u16(a, i) >> 11 === 0x1e && u16(a, i + 2) >> 11 === 0x1f && destino(a, i, B) === B + w) { if (llama >= 0) throw new Error('no se reconoce esa parte del juego'); llama = i; }
   const valor = destino(a, o1, B);
   if (ent < 0 || llama < 0 || destino(campo.d, o2, campo.ram) !== valor || destino(ov16.d, o3, ov16.ram) !== valor) throw new Error('no se reconoce esa parte del juego');
-  const tabla = C.reservar(t), f = C.reservar(montar(COD.nivel, { valor, partida: B + p, entrenador: B + ent, medallas: destino(ov16.d, med, ov16.ram), derrotado: B + v, tabla }));
-  const g = C.reservar(montar(COD.volver, { original: B + w, marcar: B + v + 28 }));
+  const tabla = C.reservar(t), f = C.reservar(montar(codNivel(C), { valor, partida: B + p, entrenador: B + ent, medallas: destino(ov16.d, med, ov16.ram), derrotado: B + v, tabla }));
+  const g = C.reservar(montar(codVolver(C), { original: B + w, marcar: B + v + (C.juego === 'hgss' ? 24 : 28) }));
   C.poner(null, B + llama, blThumb(B + llama, g));
-  C.poner(null, B + o1, blThumb(B + o1, f)); C.poner(jg(C).campo, campo.ram + o2, blThumb(campo.ram + o2, f)); C.poner(jg(C).combate, ov16.ram + o3, blThumb(ov16.ram + o3, f));
+  C.poner(null, B + o1, blThumb(B + o1, f)); C.poner(campo.id, campo.ram + o2, blThumb(campo.ram + o2, f)); C.poner(jg(C).combate, ov16.ram + o3, blThumb(ov16.ram + o3, f));
   return true;
 }
 /** Jardín Trofeo: el juego sortea hasta que sale un Pokémon distinto de los dos anteriores; con menos de tres especies en la lista no
@@ -200,11 +205,11 @@ const montar = (s, refs) => d => {
   return b;
 };
 // El tope vigente: la misma rutina del límite, sin comparar con el nivel
-const COD_TOPE = () => COD.nivel.replace('{valor} 041c', 'c046 c046 c046').replace('8442 00d3 6424 201c', 'c046 c046 c046 c046');
+const COD_TOPE = C => codNivel(C).replace('{valor} 041c', 'c046 c046 c046').replace('8442 00d3 6424 201c', 'c046 c046 c046 c046');
 /** v1.63: la experiencia que se suma de golpe no pasa de la del nivel tope. Con la rutina del límite ya puesta. true si cambia algo */
 export function taparExperiencia4(C) {
-  const a = C.arm9(), B = C.base9, cam = C.overlay(jg(C).campo), com = C.overlay(jg(C).combate);
-  const T = { com: [com, jg(C).combate, sitio(com.d, 'expCombate')], gua: [cam, jg(C).campo, sitio(cam.d, 'expGuarderia')], caja: [cam, jg(C).campo, sitio(cam.d, 'expCaja')] };
+  const a = C.arm9(), B = C.base9, cam = enCampo(C), com = C.overlay(jg(C).combate);
+  const T = { com: [com, jg(C).combate, sitio(com.d, 'expCombate')], gua: [cam, cam.id, sitio(cam.d, 'expGuarderia')], caja: [cam, cam.id, sitio(cam.d, 'expCaja')] };
   if (Object.values(T).some(([, , o]) => o < 0)) throw new Error('no se reconoce el reparto de experiencia');
   const des = Object.fromEntries(Object.entries(T).map(([k, [ov, , o]]) => [k, destino(ov.d, o, ov.ram)]));
   if (Object.values(des).every(propio)) return false;
@@ -214,7 +219,7 @@ export function taparExperiencia4(C) {
   const refs = {}; let o = p; // las direcciones que usa la rutina del límite, tal como quedaron en la ROM
   for (const t of COD.nivel.trim().split(/\s+/)) { if (t[0] === '{') refs[t.slice(1, -1)] = destino(a, o, f - p); else if (t[0] === '<') refs[t.slice(1, -1)] = u32(a, o); o += '{<'.includes(t[0]) ? 4 : 2; }
   const base = destino(a, nv, B), leeCaja = destino(cam.d, T.caja[2] - 16, cam.ram);
-  const tope = C.reservar(montar(COD_TOPE(), refs));
+  const tope = C.reservar(montar(COD_TOPE(C), refs));
   const tMon = C.reservar(montar(COD.tapa, { tope, leer: refs.valor, base, poner: des.com })), tCaja = C.reservar(montar(COD.tapa, { tope, leer: leeCaja, base, poner: des.caja }));
   for (const [k, x] of [['com', tMon], ['gua', tMon], ['caja', tCaja]]) { const [ov, id, q] = T[k]; C.poner(id, ov.ram + q, blThumb(ov.ram + q, x)); }
   return true;
@@ -229,6 +234,8 @@ const COD = {
   nivel: 'f8b5 84b0 {valor} 041c {partida} 0390 {entrenador} {medallas} 061c 1a4d 6f78 002f 28d0 013f f800 0230 2818 0090 0178 0129 03d1 4188 8e42 1ad2 f1e7 4188 0029 04d0 6846 {derrotado} 0028 11d1 0098 8188 0029 04d0 6846 {derrotado} 0028 08d1 0098 c188 0029 dcd0 6846 {derrotado} 0028 d7d0 0098 4078 00e0 2878 8442 00d3 6424 201c 04b0 f8bd c046 <tabla>',
   tapa: 'f8b5 0446 1646 {tope} 0546 642d 14d2 2046 0521 0022 {leer} 2946 {base} 0746 3068 b842 08d9 2046 0821 0022 {leer} b842 00d2 3846 3060 2046 0821 3246 {poner} f8bd',
   volver: 'f8b5 041c 0d1c {original} 2068 0121 0842 11d0 8421 0842 0ed1 6069 0128 0bd1 e169 0029 02d0 281c {marcar} 616a 0029 02d0 281c {marcar} f8bd',
+  volverHG: 'f8b5 041c 0d1c {original} 2068 0121 0842 13d0 8421 0842 10d1 810b 0ed2 6069 0128 0bd1 e169 0029 02d0 e868 {marcar} 616a 0029 02d0 e868 {marcar} f8bd',
+  repelHG: '38b5 041c 4f29 02d0 {original} 38bd 1a20 8001 0021 2152 201c {datos} {contador} 0178 084d ff22 ff29 01d1 0022 6d1c 0270 0548 {sonido} 2f20 0001 2058 291c {frase} 38bd <texto> <tono>',
   hay: '08b5 {partida} {equipo} {cuantos} 08bd',
   puede: '08b5 {hay} 0028 01d0 0020 08bd 0020 c043 08bd',
   dar: '18b5 81b0 041c {hay} 0028 06d1 201c 054b 9847 0023 db43 0448 0047 201c 044b 9847 01b0 18bd c046 <cerrar> <error> <dar>',
@@ -285,6 +292,25 @@ export function escribirParches4({ C, textos, datos, guion, ixDe, nombreDe }, qu
   const busca = (d, k) => { const o = sitio(d, k); if (o < 0) throw new Error('no se reconoce esa parte del juego'); return o; };
   const B = C.base9, bolsillo = ix => (u16(datosObjeto(ix), 8) >> 7) & 15;
 
+  // v1.78: HeartGold y SoulSilver gastan el repelente de otra manera (primero se elige la frase y luego se descuentan los usados)
+  function repelenteHG() {
+    const m = C.overlay(jg(C).mochila), p = C.overlay(jg(C).repel), o = busca(m.d, 'usar'), g = destino(m.d, o, m.ram) - m.ram, s = busca(p.d, 'pasos'), r = datosObjeto(REPELENTE), T = n => destino(m.d, g + n, m.ram);
+    if (u16(m.d, g) !== 0xb538 || u16(m.d, g + 0x12) !== 0x201a || u16(m.d, g + 0x46) !== 0x3881 || u16(m.d, g + 0x52) !== 0x213e) throw new Error('no se reconoce esa parte del juego');
+    const t = abrirTextos4(textos.banco(jg(C).textos.mochila)), n = t.l.length;
+    t.l.push(texto('Repelente encendido. No se gasta:\núsalo otra vez para apagarlo.'), texto('Repelente apagado.'));
+    const dir = C.reservar(montar(COD.repelHG, { original: m.ram + g, datos: T(6), contador: destino(p.d, s - 4, p.ram), sonido: T(0x48), frase: T(0x54), texto: n, tono: 0x1a * 64 - 0x81 }));
+    C.poner(jg(C).mochila, m.ram + o, blThumb(m.ram + o, dir));
+    C.poner(jg(C).repel, p.ram + s, [0x01, 0x78, 0x49, 0x1e, 0xfe, 0x29, 0x0a, 0xd2, 0x01, 0x70]);
+    textos.poner(jg(C).textos.mochila, cerrarTextos4(t)); claveRepelente(r);
+  }
+  function claveRepelente(r) {
+    const td = abrirTextos4(textos.banco(jg(C).textos.desc));
+    td.l[REPELENTE] = texto('Repele Pokémon salvajes débiles.\nNo se gasta: úsalo para encenderlo\ny otra vez para apagarlo.');
+    textos.poner(jg(C).textos.desc, cerrarTextos4(td)); tocaTextos = true;
+    w16(r, 0, 0); // objeto clave: sin precio, no se tira y va a su bolsillo
+    w16(r, 8, (u16(r, 8) & 0x1f) | 0x20 | (7 << 7)); objetos = true;
+  }
+
   hacer('texto', () => C.poner(null, B + busca(C.arm9(), 'texto'), [2]));
   hacer('mt', () => { const o = busca(C.arm9(), 'mt'); C.poner(null, B + o + 1, [0xe0]); });
   hacer('obediencia', () => { const { d, ram } = C.overlay(jg(C).combate), o = busca(d, 'obediencia'); C.poner(jg(C).combate, ram + o, [0xc0, 0x46]); });
@@ -295,6 +321,7 @@ export function escribirParches4({ C, textos, datos, guion, ixDe, nombreDe }, qu
     C.poner(null, B + o, blThumb(B + o, dir));
   });
   hacer('repelente', () => {
+    if (C.juego === 'hgss') { repelenteHG(); return; }
     const m = C.overlay(jg(C).mochila), p = C.overlay(jg(C).repel), o = busca(m.d, 'usar'), g = busca(m.d, 'gastar'), s = busca(p.d, 'pasos'), r = datosObjeto(REPELENTE);
     const T = n => destino(m.d, g + n, m.ram);
     if (destino(m.d, o, m.ram) !== m.ram + g) throw new Error('no se reconoce esa parte del juego');
@@ -311,11 +338,7 @@ export function escribirParches4({ C, textos, datos, guion, ixDe, nombreDe }, qu
     // ldrb r1,[r0]; subs r1,#1; cmp r1,#0xfe; bhs fin; strb r1,[r0]: ni sin repelente (0) ni encendido (255) cuentan pasos
     C.poner(jg(C).repel, p.ram + s, [0x01, 0x78, 0x49, 0x1e, 0xfe, 0x29, 0x0b, 0xd2, 0x01, 0x70]);
     textos.poner(jg(C).textos.mochila, cerrarTextos4(t));
-    const td = abrirTextos4(textos.banco(jg(C).textos.desc));
-    td.l[REPELENTE] = texto('Repele Pokémon salvajes débiles.\nNo se gasta: úsalo para encenderlo\ny otra vez para apagarlo.');
-    textos.poner(jg(C).textos.desc, cerrarTextos4(td)); tocaTextos = true;
-    w16(r, 0, 0); // objeto clave: sin precio, no se tira y va a su bolsillo
-    w16(r, 8, (u16(r, 8) & 0x1f) | 0x20 | (7 << 7)); objetos = true;
+    claveRepelente(r);
   });
   hacer('mo', () => {
     const a = C.arm9(), q1 = busca(a, 'quien'), q2 = busca(a, 'busca'), p = busca(a, 'partida'), tab = B + p + 0x18, mo = localizarMT4(a), T = o => destino(a, o, B);

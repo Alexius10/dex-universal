@@ -159,6 +159,30 @@ export const HITOS_PT = [
 const HP = id => HITOS_PT.find(h => h.id === id);
 export const HITOS_DP = [HP('rival-r203'), HP('med1'), HP('eolico'), HP('med2'), HP('edificio-vetusta'), HP('rival-r209'), { ...HP('med3'), ents: entG(317) }, { ...HP('med4'), ents: entG(316) }, HP('rival-pradera'), { ...HP('med5'), ents: entG(318) },
   HP('rival-canal'), HP('med6'), HP('lago-valor'), HP('lago-veraz'), HP('med7'), HP('helio-rocavelo'), HP('saturno'), { ...HP('columna-lanza') }, { ...HP('distorsion'), id: 'helio-lanza', nombre: 'Helio en la Columna Lanza' }, HP('med8'), HP('rival-liga'), HP('am1'), HP('am2'), HP('am3'), HP('am4'), HP('campeon')];
+// v1.78: HeartGold y SoulSilver. Las medallas de Johto y Kanto van en la misma cuenta (de 1 a 16). Fuera: el rival de Ciudad Cerezo (si se
+// pierde, la historia sigue), Eusine, el rival del Monte Moon y las revanchas, que se pueden saltar. El tope final es el equipo de Rojo.
+export const HITOS_HG = [
+  { id: 'med1', tipo: 1, numero: 1, nombre: '1.ª medalla de Johto', ents: entG(20) },
+  { id: 'pozo', tipo: 0, nombre: 'Team Rocket en el Pozo Slowpoke', ents: entG(486) },
+  { id: 'med2', tipo: 1, numero: 2, nombre: '2.ª medalla de Johto', ents: entG(21) },
+  { id: 'rival-azalea', tipo: 0, nombre: 'Rival en Pueblo Azalea', ents: entG(1, 266, 269) },
+  { id: 'med3', tipo: 1, numero: 3, nombre: '3.ª medalla de Johto', ents: entG(30) },
+  { id: 'rival-torre', tipo: 0, nombre: 'Rival en la Torre Quemada', ents: entG(263, 267, 270) },
+  { id: 'med4', tipo: 1, numero: 4, nombre: '4.ª medalla de Johto', ents: entG(31) },
+  { id: 'med5', tipo: 1, numero: 5, nombre: '5.ª medalla de Johto', grupo: 'johtoHG' },
+  { id: 'med6', tipo: 1, numero: 6, nombre: '6.ª medalla de Johto', grupo: 'johtoHG' },
+  { id: 'escondite', tipo: 0, nombre: 'Escondite Rocket de Pueblo Caoba', ents: entG(479) },
+  { id: 'med7', tipo: 1, numero: 7, nombre: '7.ª medalla de Johto', grupo: 'johtoHG' },
+  { id: 'petrel', tipo: 0, nombre: 'Petrel en la Torre Radio', ents: entG(487) },
+  { id: 'rival-subterraneo', tipo: 0, nombre: 'Rival en el subterráneo de Ciudad Trigal', ents: entG(288, 289, 271) },
+  { id: 'torre-radio', tipo: 0, nombre: 'Team Rocket en la Torre Radio', ents: entG(485) },
+  { id: 'med8', tipo: 1, numero: 8, nombre: '8.ª medalla de Johto', ents: entG(35) },
+  { id: 'rival-victoria', tipo: 0, nombre: 'Rival en la Calle Victoria', ents: entG(264, 268, 272) },
+  ...[245, 247, 418, 246].map((n, k) => ({ id: `am${k + 1}`, tipo: 0, nombre: `Alto Mando ${k + 1}`, ents: entG(n) })),
+  { id: 'campeon', tipo: 0, nombre: 'Campeón', ents: entG(244) },
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ id: `kanto${n}`, tipo: 1, numero: 8 + n, nombre: `${n}.ª medalla de Kanto`, grupo: 'kantoHG' })),
+];
+const FINAL_HG = entG(260);
 /** v1.33: hitos para la tabla de la ROM (3.ª gen): cada entrada admite 3 entrenadores. Un hito con más (el rival de
  *  Esmeralda: Aura y Bruno) se parte en dos entradas seguidas: la segunda lleva el tope del hito siguiente, así que ganar
  *  a cualquiera de los dos deja el tope del siguiente hito (la rutina toma el tope de la entrada siguiente a la última ganada). */
@@ -178,7 +202,7 @@ export function capsDeRom(caps, lista) {
   for (const h of lista) { r.push(caps[k]); k += h.tipo === 0 && (h.ents?.length ?? 0) > 3 ? 2 : 1; }
   return k === caps.length ? r : null;
 }
-const GRUPOS = { kanto3: entG(414, 415, 416, 417, 418, 420, 419, 350), johto567: [...ent(7, 1), ...ent(6, 1), ...ent(5, 1)], kanto: [17, 18, 19, 21, 26, 35, 46, 64].flatMap(c => ent(c, 1)) };
+const GRUPOS = { johtoHG: entG(34, 33, 32), kantoHG: entG(255, 258, 256, 257, 254, 253, 259, 261), kanto3: entG(414, 415, 416, 417, 418, 420, 419, 350), johto567: [...ent(7, 1), ...ent(6, 1), ...ent(5, 1)], kanto: [17, 18, 19, 21, 26, 35, 46, 64].flatMap(c => ent(c, 1)) };
 const FINAL = ent(63, 1); // Rojo, en el Monte Plateado
 
 const maxNv = t => Math.max(0, ...(t?.equipo ?? []).map(m => m.nivel ?? 0));
@@ -188,7 +212,7 @@ const maxNv = t => Math.max(0, ...(t?.equipo ?? []).map(m => m.nivel ?? 0));
  * cfg = { topes: {id: n}, final: n|null } (reglas.parches_cristal). Devuelve { hitos: [...], final: {auto, tope, quien} }.
  */
 export function calcularHitos(p, cfg = {}, juego = 'cristal') {
-  const LISTA = juego === 'pt' ? HITOS_PT : juego === 'dp' ? HITOS_DP : juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : hitosGen2(p.manifiesto?.juego_base), FIN = ['frlg', 'e', 'rs', 'pt', 'dp'].includes(juego) ? [] : FINAL;
+  const LISTA = juego === 'hgss' ? HITOS_HG : juego === 'pt' ? HITOS_PT : juego === 'dp' ? HITOS_DP : juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : hitosGen2(p.manifiesto?.juego_base), FIN = ['frlg', 'e', 'rs', 'pt', 'dp'].includes(juego) ? [] : juego === 'hgss' ? FINAL_HG : FINAL;
   const E = new Map((p.entrenadores ?? []).map(t => [t.id, t]));
   const nombreDe = ids => [...new Set(ids.map(id => E.get(id)?.nombre).filter(Boolean))].map(n => n.replace(/ n\.º.*$/, '')).join(' / ');
   // Grupos: el n-ésimo de cada grupo es el n-ésimo combate más flojo
@@ -204,7 +228,7 @@ export function calcularHitos(p, cfg = {}, juego = 'cristal') {
     const tope = Number.isInteger(manual) ? manual : auto;
     const baja = tope < previo;
     previo = Math.max(previo, tope);
-    return { ...h, baja, quien: h.grupo ? `${nombreDe(ids)}${h.grupo === 'johto567' || h.grupo === 'kanto3' ? ' (en orden de nivel)' : ''}` : nombreDe(ids), nivelEquipo: nv, auto, tope, manual: Number.isInteger(manual) };
+    return { ...h, de: ids, baja, quien: h.grupo ? `${nombreDe(ids)}${h.grupo === 'johto567' || h.grupo === 'johtoHG' || h.grupo === 'kantoHG' || h.grupo === 'kanto3' ? ' (en orden de nivel)' : ''}` : nombreDe(ids), nivelEquipo: nv, auto, tope, manual: Number.isInteger(manual) };
   });
   const nvFinal = Math.max(...FIN.map(id => maxNv(E.get(id))), 0);
   const autoF = Math.max(previo, nvFinal || 100);

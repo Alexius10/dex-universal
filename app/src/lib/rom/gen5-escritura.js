@@ -586,7 +586,7 @@ export function escribirGen5(buffer, base, editado) {
   }
 
   // el límite de nivel se escribe siempre que esté activo: sus topes dependen de los equipos (v1.61)
-  if (sinnoh && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) {
+  if (con4 && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) {
     try {
       const r = calcularHitos(editado, editado.reglas?.parches_gba ?? {}, base.manifiesto.juego_base);
       if (escribirNivel4(A.codigo(), hitosParaRom(r.hitos, r.final.tope), r.final.tope)) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);
