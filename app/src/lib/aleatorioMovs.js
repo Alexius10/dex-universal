@@ -129,7 +129,7 @@ export function azarMT(p, rnd) {
 // v1.12: qué enseña cada tutor (Rojo Fuego / Verde Hoja). Mismo criterio que las MT: ataque por ataque, estado por estado;
 // sin movimientos de MT/MO ni fulminantes; lo aprenden los que ya lo sabían y los de su tipo (si es Normal, casi todos).
 export function azarTutores(p, rnd) {
-  const tut = (p.tutores ?? []).filter(t => t.movimiento);
+  const tut = (p.tutores ?? []).filter(t => t.movimiento && !t.fijo); // fijo (v1.75): el de Golpe Cabeza de HeartGold y SoulSilver
   if (!tut.length) return { tutores: p.tutores ?? [], especies: [] };
   const viejos = new Set(tut.map(t => t.movimiento));
   const NO = new Set(['struggle', 'sketch', 'splash', 'transform']);
@@ -139,7 +139,7 @@ export function azarTutores(p, rnd) {
   const pool = [...movs.values()].filter(m => !NO.has(m.id) && !CAMPO.has(m.id) && !maq.has(m.id) && !FULMINANTES.has(m.id) && m.tipo);
   const usados = new Set();
   const nuevos = (p.tutores ?? []).map(t => {
-    if (!t.movimiento) return t;
+    if (!t.movimiento || t.fijo) return t;
     const quiere = dano(movs.get(t.movimiento));
     const c = pool.filter(x => dano(x) === quiere && !usados.has(x.id));
     if (!c.length) return t;
@@ -147,7 +147,7 @@ export function azarTutores(p, rnd) {
     usados.add(x.id);
     return { ...t, movimiento: x.id };
   });
-  const nuevosT = nuevos.map(t => t.movimiento).filter(Boolean);
+  const nuevosT = nuevos.filter(t => !t.fijo).map(t => t.movimiento).filter(Boolean);
   const especies = [];
   for (const e of p.especies ?? []) {
     const a = e.aprendizaje ?? {};

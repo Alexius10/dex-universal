@@ -181,8 +181,11 @@ export function azarRegalos(p, regalos, rnd, { modoIni = 'parecida' } = {}) {
     }
     return parecida(ctx, x.especie, rnd, { evitar: usados });
   };
+  const porGrupo = new Map(), distintos = x => p.manifiesto?.juego_base === 'hgss' && /^(kanto|hoenn|trigal|azulona)$/.test(x.nivel_comun ?? ''); // v1.75: allí el juego los distingue por la especie
   return regalos.map(x => {
-    const n = x.inicial ? nuevoInicial(x) : parecida(ctx, x.especie, rnd, { evitar: new Set() });
+    const g = distintos(x) ? porGrupo.get(x.nivel_comun) ?? porGrupo.set(x.nivel_comun, new Set()).get(x.nivel_comun) : new Set();
+    const n = x.inicial ? nuevoInicial(x) : parecida(ctx, x.especie, rnd, { evitar: g });
+    if (distintos(x)) g.add(n);
     if (x.inicial) usados.add(n);
     return { ...structuredClone(x), especie: n };
   });
@@ -293,7 +296,7 @@ export function asegurarMO(p, zonas, regalos, rnd, necesarias) {
   const puestos = [], sinArreglo = [];
   for (const [mo, nombre, nivel] of necesarias) {
     const hay = out.some(z => z.metodos.some(m => !m.condicion && m.ranuras.some(r => r.especie && (r.nivel_max ?? r.nivel_min ?? 99) <= nivel && aprende(r.especie, mo))))
-      || (regalos ?? []).some(g => (g.nivel ?? 99) <= nivel && aprende(g.especie, mo));
+      || (regalos ?? []).some(g => !(p.manifiesto?.juego_base === 'hgss' && /^(kanto|hoenn|azulona|fosiles)$/.test(g.nivel_comun ?? '')) /* esos llegan en Kanto */ && (g.nivel ?? 99) <= nivel && aprende(g.especie, mo));
     if (hay) continue;
     const huecos = [];
     for (const z of out) for (const m of z.metodos) { if (m.hueco_hora != null || m.condicion) continue; for (const r of m.ranuras) if (r.especie && (r.nivel_max ?? 99) <= nivel && (cuenta.get(r.especie) ?? 0) >= 2) huecos.push({ z, r }); }

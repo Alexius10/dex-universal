@@ -9,7 +9,8 @@ import { familia, esPerla } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
 import { escribirRegalos4 } from './regalos4.js'; // v1.53
-import { escribirTutores4, escribirMT4 } from './tutores4.js'; // v1.55
+import { escribirTutores4, escribirTutoresHG, escribirMT4, RUTA_TUTORES_HG } from './tutores4.js'; // v1.55; v1.75
+import { escribirRegalosHG } from './regalos-hg.js'; // v1.75
 import { escribirObjetos4 } from './objetos4.js'; // v1.54
 import { escribirParches4, escribirNivel4, taparExperiencia4, sinBucleTrofeo, sinEquipo4, JUEGO4 } from './parches4.js'; // v1.59
 import { codigoNDS } from './codigo-nds.js';
@@ -84,7 +85,7 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- v1.12: qué enseña cada MT en 3.ª gen (tabla de 58 u16; las MO no se tocan). La compatibilidad de las especies se
   // escribe con la lista nueva (mismas posiciones de bit)
-  const mtsCambian = (g3 || sinnoh) && !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
+  const mtsCambian = (g3 || sinnoh || hgss) && !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
   const listaMaqE = mtsCambian ? editado.maquinas.map(m => ({ ...m, bit: m.bit ?? base.maquinas.find(x => x.id === m.id)?.bit })) : base.maquinas;
   if (mtsCambian && g3) {
     for (const m of editado.maquinas) {
@@ -403,11 +404,12 @@ export function escribirGen5(buffer, base, editado) {
     }
   }
 
-  if (sinnoh && !igual(editado.regalos ?? [], base.regalos ?? [])) { // v1.53
+  if ((sinnoh || hgss) && !igual(editado.regalos ?? [], base.regalos ?? [])) { // v1.53; v1.75: HeartGold y SoulSilver
     try {
       const RS = F.guiones, scr = A.lista(RS), txt = A.lista(F.rutaTextos), letra = A.lista(F.fuente)[1], espN = new Map(editado.especies.map(e => [e.id, e]));
       let txtTocado = false;
-      const r = escribirRegalos4({ C: A.codigo(), scr, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 }, nEspecies: F.textos.especies, nCategorias: F.textos.categorias, juego: base.manifiesto.juego_base }, base.regalos, editado.regalos, {
+      const eB = new Map(base.especies.map(e => [e.id, e])), datosReg = hgss ? { evoluciones: id => { const l = []; for (let k = id; l.length < 2 && (k = espN.get(k)?.evoluciones?.[0]?.a);) l.push(k); return l; }, tipo: (id, antes) => (antes ? eB : espN).get(id)?.tipos?.[0], soul: /^IPG/i.test(base.manifiesto.codigo_juego ?? '') } : null;
+      const r = (hgss ? (c, b, e, x) => escribirRegalosHG({ ...c, soul: datosReg.soul }, b, e, { ...x, ...datosReg }) : escribirRegalos4)({ C: A.codigo(), scr, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 }, nEspecies: F.textos.especies, nCategorias: F.textos.categorias, juego: base.manifiesto.juego_base }, base.regalos, editado.regalos, {
         ixEsp: id => iEsp.get(id), ixObj: id => iObj.get(id), tipo: id => espN.get(id)?.tipos?.[0],
       });
       if (r.guiones) A.guardar(RS, scr);
@@ -528,7 +530,7 @@ export function escribirGen5(buffer, base, editado) {
   }
 
   // ---- MT y tutores de Platino (v1.55); v1.66: MT de Diamante y Perla, que no tienen tutores de los que se pagan con partes
-  if (sinnoh) {
+  if (sinnoh || hgss) {
     try {
       const txt = A.lista(F.rutaTextos), letra = A.lista(F.fuente)[1], mE = new Map(editado.movimientos.map(m => [m.id, m.tipo])); let tocado = false;
       if (mtsCambian || (editado.maquinas ?? []).some(m => mE.get(m.movimiento) !== bMov.get(m.movimiento)?.tipo)) {
@@ -538,7 +540,8 @@ export function escribirGen5(buffer, base, editado) {
       }
       const tut = e => (e.aprendizaje?.tutor ?? []).join();
       if ((base.tutores ?? []).length && (!igual(editado.tutores ?? [], base.tutores) || editado.especies.some(e => bEsp.has(e.id) && tut(e) !== tut(bEsp.get(e.id))))) {
-        const r = escribirTutores4(A.codigo(), base, editado, { ixMov: id => iMov.get(id) });
+        const r = hgss ? escribirTutoresHG(A.codigo(), A.leer(RUTA_TUTORES_HG), base, editado, { ixMov: id => iMov.get(id) }) : escribirTutores4(A.codigo(), base, editado, { ixMov: id => iMov.get(id) });
+        if (r.comp) A.escribir(RUTA_TUTORES_HG, r.comp);
         cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
       }
     } catch (err) { noAplicados.push(`MT y tutores: ${err.message}.`); }
@@ -550,7 +553,7 @@ export function escribirGen5(buffer, base, editado) {
     else { const r = escribirObjetos3(A.datos, A.poner, base, editado, { ixObj: id => iObj.get(id), reservar: A.reservar }); cambios.push(...r.cambios); noAplicados.push(...r.noAplicados); }
   }
 
-  if (sinnoh && (!igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) || !igual(editado.tiendas ?? [], base.tiendas ?? []))) { // v1.54
+  if ((sinnoh || hgss) && (!igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) || !igual(editado.tiendas ?? [], base.tiendas ?? []))) { // v1.54
     try {
       const RS = F.guiones, scr = A.lista(RS);
       const r = escribirObjetos4({ C: A.codigo(), scr, ev: A.lista(F.eventos), nEnc: A.lista(F.encuentros).length, nLug: F.lugares, juego: base.manifiesto.juego_base }, base, editado, { ixObj: id => iObj.get(id) });

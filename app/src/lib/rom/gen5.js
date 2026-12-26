@@ -6,7 +6,8 @@ import { noAdmitido } from './comprobar.js';
 import { calcularHitos, capsDeRom } from '../nivelmax.js';
 import { leerRegalos3 } from './regalos3.js';
 import { leerRegalos4, OV_ELECCION } from './regalos4.js'; // v1.53
-import { leerTutores4 } from './tutores4.js'; // v1.55
+import { leerTutores4, leerTutoresHG, RUTA_TUTORES_HG } from './tutores4.js'; // v1.55; v1.75
+import { leerRegalosHG, OV_HG } from './regalos-hg.js'; // v1.75
 import { leerObjetos4, atributosObjetos4 } from './objetos4.js'; // v1.54
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
 import { leerFrente3 } from './frente3.js';
@@ -130,6 +131,7 @@ export const FAMILIAS = {
     ...G4, nombre: 'HeartGold / SoulSilver', oficial: 'heartgold-soulsilver', huevo: 'a/2/2/9', entrenadores: 'a/0/5/5', trpoke: 'a/0/5/6', encuentros: 'a/0/3/7',
     textos: { especies: 237, movimientos: 750, descMov: 749, habilidades: 720, descHab: 722, objetos: 222, descObj: 221, tipos: 735, clasesEnt: 730 },
     soul: { encuentros: 'a/1/3/6' }, // v1.74: cada cartucho lleva los salvajes de los dos y usa los suyos
+    rutaTextos: 'a/0/2/7', guiones: 'a/0/1/2', eventos: 'a/0/3/2', fuente: 'a/0/1/6', lugares: 235, // v1.75
     max: { especies: 493, movimientos: 467, habilidades: 123, objetos: 536 }, especiales: [494, 495],
     mo: [15, 19, 57, 70, 250, 249, 127, 431], combateDoble: 2,
     // Formas: posición de sus datos al final de la tabla de especies
@@ -576,6 +578,11 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     if (!tut3) avisos.push('No se encontraron los tutores de movimientos.');
   }
 
+  if (fam === 'hgss') { // v1.75
+    try { tut3 = leerTutoresHG(await rom.overlay((await rom.overlays()).find(o => o.id === 1)), await rom.archivo(RUTA_TUTORES_HG), { mov }); } catch { tut3 = null; }
+    if (!tut3) avisos.push('No se encontraron los tutores de movimientos.');
+  }
+
   const movsHuevo = i => {
     if (huevos4) return [...new Set((huevos4.get(i) ?? []).map(mov).filter(Boolean))].filter(x => movIds.has(x)).sort();
     const h = huevos[i];
@@ -661,7 +668,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
       // v1.06: objetos que lleva en estado salvaje (3.ª gen: común 50 %, raro 5 %; bytes 12-15)
       if (F.gen === 3) { const o1 = u16(p, 12), o2 = u16(p, 14); ent.objetos_salvaje = { comun: o1 ? obj(o1) : null, raro: o2 ? obj(o2) : null }; }
       if (f > 0) Object.assign(ent, { forma_de: ident.id, tipo_forma: 'alternativa', requiere_objeto: null, indice_forma: f });
-      if (!esSinnoh(fam) && MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
+      if (!esSinnoh(fam) && !(fam === 'hgss' && tut3) && MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
       especies.push(ent);
       paraSprites.push({ id: idF, nacional: nombres.nacional[ident.id] ?? null, indice: f === 0 ? n : idx, forma: f });
     }
@@ -681,7 +688,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   const objetos = [], objVistos = new Set();
   let attr3 = null; // v1.03: precio y bolsillo de cada objeto en 3.ª gen (para el aleatorio de objetos y el Nuzlocke)
   if (gba) try { attr3 = atributosObjetos3(gba.datos); } catch { attr3 = null; }
-  if (esSinnoh(fam)) try { attr3 = atributosObjetos4(await rom.arm9(), narc(await rom.archivo(fam === 'dp' ? 'itemtool/itemdata/item_data.narc' : 'itemtool/itemdata/pl_item_data.narc'))); } catch { attr3 = null; } // v1.54
+  if (conIA4(fam)) try { attr3 = atributosObjetos4(await rom.arm9(), narc(await rom.archivo(fam === 'hgss' ? 'a/0/1/7' : fam === 'dp' ? 'itemtool/itemdata/item_data.narc' : 'itemtool/itemdata/pl_item_data.narc'))); } catch { attr3 = null; } // v1.54
   for (let n = 1; n < nObj.length; n++) {
     const ident = idObjArr[n];
     if (!ident || !nObj[n] || nObj[n] === '???' || objVistos.has(ident.id)) continue;
@@ -857,6 +864,14 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     } catch { avisos.push('No se pudieron leer los combates fijos.'); }
   }
 
+  if (fam === 'hgss') try { // v1.75
+    const l = await rom.overlays(), ov = new Map();
+    for (const k of Object.values(OV_HG)) { const o = l.find(x => x.id === k); ov.set(k, { d: await rom.overlay(o), ram: o.ram }); }
+    const r = leerRegalosHG({ a9: { d: await rom.arm9(), ram: 0x2000000 }, ov, scr: narc(await rom.archivo(F.guiones)) }, { especie: esp, objeto: obj, soul: esSoul(rom.codigo) });
+    if (r.length) regalos = r;
+    if (r.length !== 30) avisos.push('Faltan algunos iniciales o regalos: no están donde se esperaba.');
+  } catch { avisos.push('No se pudieron leer los iniciales y regalos.'); }
+
   // ---- Combates fijos de Rojo Fuego / Verde Hoja (v1.10)
   let encuentros3 = encuentros4;
   if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) { // v1.32: también Esmeralda (sin premios Pokémon en su Casino); v1.37: R/Z
@@ -890,9 +905,9 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
 
   // ---- Objetos del suelo y tiendas de Rojo Fuego y Esmeralda (v1.03)
   let objetos_mapa = null, tiendas = null;
-  if (esSinnoh(fam)) { // v1.54; v1.66: también Diamante y Perla
+  if (conIA4(fam)) { // v1.54; v1.66: también Diamante y Perla
     try {
-      let lugares = []; for (const t of txt) { try { const l = decod(t); if (l.some(x => /^(Ruta|Route|Percorso) 201$/.test(x)) && l.length < 200) { lugares = l; break; } } catch { /* otro */ } }
+      let lugares = []; for (const t of txt) { try { const l = decod(t); if (l.some(x => (fam === 'hgss' ? /^(Ruta|Route|Percorso) 29$/ : /^(Ruta|Route|Percorso) 201$/).test(x)) && l.length < (fam === 'hgss' ? 300 : 200)) { lugares = l; break; } } catch { /* otro */ } }
       const nEnc = narc(await rom.archivo(F.encuentros)).length;
       const r = leerObjetos4({ a9: await rom.arm9(), scr: narc(await rom.archivo(F.guiones)), ev: narc(await rom.archivo(F.eventos)), nEnc, nLug: lugares.length, juego: fam }, { objeto: obj, lugares });
       if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa;

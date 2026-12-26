@@ -15,14 +15,20 @@ const COMUN = hex('1048 0022 01ae 9300 c518 6b88 9942 05db 2d88 6300 f552 631c 1
 const PROPIAS = hex('0120 00e0 0020 9300 0090 054a 606f 8034 d258 2168 0023 .... .... 0120 01b0 18bd .... ....'); // el puntero a la tabla está en +0x20
 const PROPIAS_DP = hex('0528 01d8 0120 00e0 0020 9300 0090 064a 606f 8034 d258 2168 0023 .... .... 0120 01b0 18bd f8ff 0000 .... ....'); // aquí, en +0x28
 // Diamante y Perla: 19 tiendas propias (sin la de bayas del sótano), con los mismos números
-const JUEGO = { pt: { guion: 404, propias: PROPIAS, puntero: 0x20, n: 20 }, dp: { guion: 370, propias: PROPIAS_DP, puntero: 0x28, n: 19 } };
+// v1.75: HeartGold y SoulSilver. Treinta listas; la 10 y la 12 se usan en dos sitios
+const PROPIAS_HG = hex('18b5 83b0 041c .... .... 011c 201c 8030 0068 .... .... 0023 0093 0193 0293 021c 606f 8034 2168 9400 034a 1259 .... .... 0120 03b0 18bd .... .... ....');
+const TIENDAS_HG = [[0, 'Ciudad Cerezo'], [1, 'Ciudad Malva'], [2, 'Pueblo Azalea'], [3, 'C. C. Trigal, 1.ª planta (izquierda)'], [4, 'C. C. Trigal, 1.ª planta (derecha)'], [5, 'C. C. Trigal, 2.ª planta'], [6, 'C. C. Trigal, 3.ª planta, y Zona Safari'], [7, 'C. C. Trigal, 4.ª planta (MT)'], [8, 'Herboristería del Subterráneo de Trigal'], [9, 'Ciudad Iris'], [10, 'Ciudad Olivo'], [11, 'Farmacia de Ciudad Orquídea'],
+  [28, 'Tienda de Pueblo Caoba, con el Team Rocket'], [29, 'Tienda de Pueblo Caoba, sin el Team Rocket'], [12, 'Ciudad Endrino y Acceso al Frente'], [13, 'Liga Pokémon'], [15, 'Ciudad Azafrán'], [16, 'Pueblo Lavanda'], [14, 'Ciudad Carmín y Zona Safari'], [18, 'C. C. Azulona, 1.ª planta (izquierda)'], [19, 'C. C. Azulona, 1.ª planta (derecha)'], [20, 'C. C. Azulona, 2.ª planta (MT)'], [21, 'C. C. Azulona, 3.ª planta'], [22, 'C. C. Azulona, 4.ª planta (izquierda)'], [23, 'C. C. Azulona, 4.ª planta (derecha)'],
+  [24, 'Ciudad Fucsia'], [17, 'Ciudad Celeste'], [25, 'Ciudad Plateada'], [26, 'Ciudad Verde'], [27, 'Plaza Monte Moon']];
+const JUEGO = { pt: { guion: 404, propias: PROPIAS, puntero: 0x20, n: 20 }, dp: { guion: 370, propias: PROPIAS_DP, puntero: 0x28, n: 19 }, hgss: { guion: 141, setvar: 41, propias: PROPIAS_HG, puntero: 0x38, n: 30, comun: hex('03ae 9300 c518 6b88 9942 05db 2d88 6300 f552 631c 1b06 1c0e 521c 1206 120e ..2a efd3 0849 6000 03aa 1152 0023 0093 0193 0293 786f 8037 3968 .... .... 0120 23b0 f0bd .... .... .... ....'), cmp: 0x1e, ptr: 0x42 } };
+const MAX_OBJ = juego => (juego === 'hgss' ? 536 : 467);
 export const MAX_COMUN4 = 63, MAX_TRAMO4 = 12, MAX_PROPIA4 = 14;
 const TRAMOS = ['desde el principio', 'con 1 medalla', 'con 3 medallas', 'con 5 medallas', 'con 7 medallas', 'con 8 medallas'];
 // número en la tabla de punteros → nombre; el orden de esta lista es el que se enseña (el de la aventura)
 const TIENDAS = [[0, 'Ciudad Jubileo'], [1, 'Ciudad Pirita'], [2, 'Pueblo Aromaflor'], [3, 'Ciudad Vetusta'], [4, 'Herboristería de Ciudad Vetusta'], [5, 'Ciudad Corazón'], [6, 'Pueblo Sosiego'],
   [9, 'C. C. Rocavelo, 1.ª planta (izquierda)'], [8, 'C. C. Rocavelo, 1.ª planta (derecha)'], [10, 'C. C. Rocavelo, 2.ª planta (arriba)'], [11, 'C. C. Rocavelo, 2.ª planta (centro)'], [12, 'C. C. Rocavelo, 3.ª planta (arriba)'], [13, 'C. C. Rocavelo, 3.ª planta (abajo)'], [19, 'C. C. Rocavelo, sótano'],
   [7, 'Ciudad Pradera'], [14, 'Pueblo Caelestis'], [16, 'Ciudad Canal'], [15, 'Ciudad Puntaneva'], [17, 'Ciudad Marina'], [18, 'Liga Pokémon']];
-const PLANTA = /C\. C\.|Herbor/;
+const PLANTA = /C\. C\.|Herbor|Farmacia|Tienda de|Plaza Monte/;
 
 // En la lista de la tienda, el número de la MT se dibuja a la izquierda y el juego solo le hace sitio si el ÚLTIMO objeto es una MT: van al final
 const esMT = k => k >= 328 && k <= 420;
@@ -31,20 +37,20 @@ const mtAlFinal = (l, num = x => x) => [...l.filter(x => !esMT(num(x))), ...l.fi
 const una = (d, f) => { const h = buscarTodas(d, f); return h.length === 1 ? h[0] : -1; };
 
 /** Desplazamiento del objeto en cada entrada del guion 404 (null si la entrada no es un objeto) */
-function visibles(d) {
+function visibles(d, SV = 40) { // SV: número de la orden SetVar
   const r = [];
   for (let o = 0; o + 4 <= d.length && u16(d, o) !== 0xfd13; o += 4) {
     const a = o + 4 + u32(d, o);
-    r.push(a + 14 <= d.length && u16(d, a) === 40 && u16(d, a + 2) === 0x8008 && u16(d, a + 6) === 40 && u16(d, a + 8) === 0x8009 ? a + 4 : null);
+    r.push(a + 14 <= d.length && u16(d, a) === SV && u16(d, a + 2) === 0x8008 && u16(d, a + 6) === SV && u16(d, a + 8) === 0x8009 ? a + 4 : null);
   }
   return r;
 }
 /** Tabla de ocultos: filas de 8 bytes con su número (en Platino en orden; en Diamante y Perla, no). Devuelve número → posición */
-function ocultos(d) {
+function ocultos(d, max = 467) {
   let mejor = null;
   for (let i = 0; i + 80 <= d.length; i += 4) {
     const m = new Map();
-    for (let o = i; o + 8 <= d.length; o += 8) { const it = u16(d, o), n = u16(d, o + 6); if (n > 999 || u16(d, o + 4) || !it || it > 467 || !d[o + 2] || d[o + 2] > 99 || d[o + 3] > 9 || m.has(n)) break; m.set(n, o); }
+    for (let o = i; o + 8 <= d.length; o += 8) { const it = u16(d, o), n = u16(d, o + 6); if (n > 999 || u16(d, o + 4) || !it || it > max || !d[o + 2] || d[o + 2] > 99 || d[o + 3] > 9 || m.has(n)) break; m.set(n, o); }
     if (m.size > 100 && (!mejor || m.size > mejor.size)) mejor = m;
     if (m.size > 100) i += m.size * 8 - 4;
   }
@@ -54,7 +60,7 @@ function ocultos(d) {
 /** a9: arm9; scr: guiones; ev: eventos de los mapas (zone_event.narc); nEnc y nLug: cuántas zonas de salvajes y lugares hay */
 export function localizarObjetos4({ a9, scr, ev, nEnc, nLug, juego = 'pt' }) {
   const J = JUEGO[juego], GUION = J.guion;
-  const vis = scr[GUION] ? visibles(scr[GUION]) : [], oc = ocultos(a9), sueltos = [], vistos = new Set();
+  const vis = scr[GUION] ? visibles(scr[GUION], J.setvar) : [], oc = ocultos(a9, MAX_OBJ(juego)), sueltos = [], vistos = new Set();
   for (const c of cabecerasMapa4(a9, juego, nEnc, nLug, true)) {
     const e = ev[c.eventos]; if (!e || e.length < 8) continue;
     const nl = u32(e, 0); let q = 4;
@@ -68,10 +74,10 @@ export function localizarObjetos4({ a9, scr, ev, nEnc, nLug, juego = 'pt' }) {
     if (oc) for (const g of letreros) { const n = g - 8000; if (oc.has(n) && !vistos.has(g)) { vistos.add(g); sueltos.push({ n, oculto: true, off: oc.get(n), lugar: c.lugar }); } }
   }
   const r = { suelo: sueltos, comun: null, propias: null };
-  const c = una(a9, COMUN), p = una(a9, J.propias);
+  const c = una(a9, J.comun ?? COMUN), oN = J.cmp ?? 0x22, oP = J.ptr ?? 0x42, p = una(a9, J.propias);
   if (c >= 0) {
-    const n = a9[c + 0x22], o = aOffset9(a9, u32(a9, c + 0x42));
-    if (o != null && n && Array.from({ length: n }, (_, k) => u16(a9, o + k * 4 + 2)).every(t => t >= 1 && t <= 6)) r.comun = { cmp: c + 0x22, ptr: c + 0x42, o, n };
+    const n = a9[c + oN], o = aOffset9(a9, u32(a9, c + oP));
+    if (o != null && n && Array.from({ length: n }, (_, k) => u16(a9, o + k * 4 + 2)).every(t => t >= 1 && t <= 6)) r.comun = { cmp: c + oN, ptr: c + oP, o, n };
   }
   if (p >= 0) {
     const t = aOffset9(a9, u32(a9, p + J.puntero)), l = [];
@@ -88,7 +94,7 @@ export function leerObjetos4(ctx, { objeto, lugares }) {
     const l = []; for (let k = 0; k < L.comun.n; k++) if (u16(a9, L.comun.o + k * 4 + 2) === t) l.push(objeto(u16(a9, L.comun.o + k * 4)));
     tiendas.push({ id: `${juego}-tienda-comun-${t}`, nombre: `Todas las ciudades, ${TRAMOS[t - 1]}`, objetos: l.filter(Boolean), max: MAX_TRAMO4, puede_vaciarse: true });
   }
-  if (L.propias) for (const [k, n] of TIENDAS) { const p = L.propias[k]; if (!p) continue; tiendas.push({ id: `${juego}-tienda-${k}`, nombre: PLANTA.test(n) ? n : `${n} (productos propios)`, objetos: Array.from({ length: p.n }, (_, i) => objeto(u16(a9, p.o + i * 2))).filter(Boolean), max: MAX_PROPIA4 }); }
+  if (L.propias) for (const [k, n] of juego === 'hgss' ? TIENDAS_HG : TIENDAS) { const p = L.propias[k]; if (!p) continue; tiendas.push({ id: `${juego}-tienda-${k}`, nombre: PLANTA.test(n) ? n : `${n} (productos propios)`, objetos: Array.from({ length: p.n }, (_, i) => objeto(u16(a9, p.o + i * 2))).filter(Boolean), max: MAX_PROPIA4 }); }
   if (!L.comun || !L.propias) avisos.push('No se han encontrado todas las tiendas.');
   return { objetos_mapa, tiendas, avisos };
 }
@@ -97,7 +103,7 @@ export function leerObjetos4(ctx, { objeto, lugares }) {
 export function escribirObjetos4({ C, scr, ev, nEnc, nLug, juego = 'pt' }, base, editado, { ixObj }) {
   const cambios = [], noAplicados = []; let guiones = false;
   const L = localizarObjetos4({ a9: C.arm9(), scr, ev, nEnc, nLug, juego }), GUION = JUEGO[juego].guion;
-  const ix = id => { const k = ixObj(id); if (!(k >= 1 && k <= 467)) throw new Error(`el objeto «${id}» no existe en este juego`); return k; };
+  const ix = id => { const k = ixObj(id); if (!(k >= 1 && k <= MAX_OBJ(juego))) throw new Error(`el objeto «${id}» no existe en este juego`); return k; };
   const b16 = l => l.flatMap(v => [v & 255, v >> 8]), b32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24];
   const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // ---- Suelo
@@ -133,7 +139,7 @@ export function escribirObjetos4({ C, scr, ev, nEnc, nLug, juego = 'pt' }, base,
     for (const t of comunes) cambios.push(`${t.nombre}: tienda`);
   } catch (e) { noAplicados.push(`Tienda de todas las ciudades: ${e.message}.`); }
   for (const t of cambian) if (!/comun/.test(t.id)) try {
-    const p = L.propias?.[+t.id.replace(/^..-tienda-/, '')]; if (!p) throw new Error('no se encuentra en la ROM');
+    const p = L.propias?.[+t.id.replace(/^[a-z]+-tienda-/, '')]; if (!p) throw new Error('no se encuentra en la ROM');
     if (!t.objetos.length || t.objetos.length > MAX_PROPIA4) throw new Error(`una tienda tiene de 1 a ${MAX_PROPIA4} objetos`);
     const bytes = b16([...mtAlFinal(t.objetos.map(ix)), 0xffff]);
     if (t.objetos.length <= p.n) { const o = aOffset9(C.arm9(), u32(C.arm9(), p.ptr)); C.poner(null, C.base9 + o, bytes); }
@@ -148,7 +154,7 @@ const BOLS4 = ['objetos', 'objetos', 'balls', 'mt', 'bayas', 'cartas', 'objetos'
 export function atributosObjetos4(a9, datos) {
   const i = tablaObjetos4(a9); if (i < 0) return null;
   const m = new Map();
-  for (let k = 1; k < 468; k++) { const d = datos[u16(a9, i + k * 8)]; if (d && u16(a9, i + k * 8)) m.set(k, { precio: u16(d, 0), bolsillo: BOLS4[(u16(d, 8) >> 7) & 15] ?? null }); }
+  for (let k = 1; k < (datos.length > 500 ? 537 : 468); k++) { const d = datos[u16(a9, i + k * 8)]; if (d && u16(a9, i + k * 8)) m.set(k, { precio: u16(d, 0), bolsillo: BOLS4[(u16(d, 8) >> 7) & 15] ?? null }); }
   return m;
 }
 /** Tabla del arm9 objeto → registro de datos (8 bytes por objeto) o -1 */

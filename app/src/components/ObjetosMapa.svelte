@@ -17,7 +17,7 @@
   const idDe = $derived(new Map(objs.map(o => [o.nombre.toLowerCase(), o.id])));
   const baseSuelo = $derived(new Map((hack.base.objetos_mapa ?? []).map(x => [x.id, x])));
   const baseTiendas = $derived(new Map((hack.base.tiendas ?? []).map(x => [x.id, x])));
-  const esPt = $derived(['pt', 'dp'].includes(ix.p.manifiesto?.juego_base)); // v1.54; v1.66: Diamante y Perla son iguales
+  const esHG = $derived(ix.p.manifiesto?.juego_base === 'hgss'), esPt = $derived(['pt', 'dp', 'hgss'].includes(ix.p.manifiesto?.juego_base)); // v1.54; v1.66: Diamante y Perla son iguales
   const esCristal = $derived(esGen2(ix.p.manifiesto?.juego_base));
 
   let busca = $state(''), soloCambios = $state(false), sinRev = $state(true), error = $state(''), msg = $state(''), ocupado = $state(false);
@@ -126,7 +126,7 @@
       </li>
     {/each}
   </ul>
-  <p class="nota">Como mucho {MAX_TIENDA} objetos por tienda.{esPt ? ' El primer dependiente vende lo mismo en todas las ciudades y su lista crece con tus medallas (caben 12 objetos por tramo y 63 en total); el segundo tiene productos propios de cada ciudad. Las MT salen siempre al final de la lista. Un objeto sin precio se vende gratis. No se cambian los sellos, los adornos del Subsuelo, las máquinas de bebidas ni los premios del Frente Batalla.' : esCristal ? ' Algunas tiendas cambian durante la historia (Ciudad Cerezo con y sin Pokédex, Pueblo Caoba con y sin el Team Rocket) y la 5.ª planta de Trigal según el día.' : ' Si una ciudad tiene varias tiendas (por ejemplo, las plantas del centro comercial), se numeran en el orden en que están en el juego.'}</p>
+  <p class="nota">Como mucho {MAX_TIENDA} objetos por tienda.{esPt ? ' El primer dependiente vende lo mismo en todas las ciudades y su lista crece con tus medallas (caben 12 objetos por tramo y 63 en total); el segundo tiene productos propios de cada ciudad. Las MT salen siempre al final de la lista. Un objeto sin precio se vende gratis. No se cambian ' + (esHG ? 'los sellos, las máquinas de bebidas, el Pokéathlon, los premios de los Casinos ni los del Frente Batalla.' : 'los sellos, los adornos del Subsuelo, las máquinas de bebidas ni los premios del Frente Batalla.') : esCristal ? ' Algunas tiendas cambian durante la historia (Ciudad Cerezo con y sin Pokédex, Pueblo Caoba con y sin el Team Rocket) y la 5.ª planta de Trigal según el día.' : ' Si una ciudad tiene varias tiendas (por ejemplo, las plantas del centro comercial), se numeran en el orden en que están en el juego.'}</p>
 </div>
 {/if}
 {/if}

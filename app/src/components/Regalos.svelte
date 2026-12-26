@@ -45,6 +45,8 @@
     if (esp === 'unown' && esGen2(ix.p.manifiesto?.juego_base) && esp !== x.especie) return `${x.nombre}: Unown no puede ser inicial ni regalo en este juego; el juego se cuelga al enseñarlo.`;
     const nivel = x.sin_nivel ? x.nivel : Number(f.nivel);
     if (!Number.isInteger(nivel) || nivel < 1 || nivel > 100) return `${x.nombre}: el nivel debe estar entre 1 y 100.`;
+    // v1.75: en HeartGold y SoulSilver el juego distingue por la especie los Pokémon de Oak y los premios de cada Casino
+    if (/^(kanto|trigal|azulona)$/.test(x.nivel_comun ?? '') && esp !== x.especie) { const y = regalos.find(z => z.id !== x.id && z.nivel_comun === x.nivel_comun && z.especie === esp); if (y) return `${x.nombre}: ya lo da «${y.nombre}» y ahí no puede haber dos iguales.`; }
     let objeto = null;
     if (!x.huevo && !x.sin_objeto && f.obj.trim()) { objeto = idObj.get(f.obj.trim().toLowerCase()); if (!objeto) return `${x.nombre}: el objeto «${f.obj}» no existe.`; }
     if (esp === x.especie && nivel === x.nivel && (x.huevo || x.sin_objeto || objeto === (x.objeto ?? null))) return false;
@@ -120,6 +122,8 @@
 <p class="nota">Los tres iniciales comparten nivel en el juego, igual que Hitmonlee y Hitmonchan: al cambiar uno cambian todos.</p><details class="mas-info"><summary>Más información</summary><p>Los textos de la elección del inicial y del Dojo Karate se reescriben con el nombre nuevo. El resto (el vendedor de Magikarp, los empleados de Silph, el Prof. Oak más adelante…) sigue nombrando al Pokémon original. Los Pokémon del Casino de Azulona y los combates fijos (Snorlax, legendarios…) aún no se cambian aquí.</p></details>
 {:else if ['e', 'rs'].includes(ix.p.manifiesto?.juego_base)}
 <p class="nota">Los tres iniciales comparten nivel en el juego y no pueden llevar objeto: al cambiar el nivel de uno cambian todos. Algunos textos del juego pueden seguir nombrando al Pokémon original.</p>
+{:else if ix.p.manifiesto?.juego_base === 'hgss'}
+<p class="nota">Comparten nivel los tres iniciales, los tres de Oak, los tres de Máximo, los premios de cada Casino y los siete fósiles: al cambiar uno cambian todos.</p><details class="mas-info"><summary>Más información</summary><p>Los textos de la entrega nombran al Pokémon nuevo; las conversaciones de otros personajes pueden seguir nombrando al original. El Pokémon del Huevo de Togepi nace con Paranormal y el Prof. Elm lo reconoce y te da la Piedraeterna. El de la Guarida Dragón lleva Velocidad Extrema si aciertas las preguntas. En los Casinos no cambia el precio. El Shuckle y el Spearow prestados y los Pokémon de las Ruinas Sinjoh aún no se cambian aquí.</p></details>
 {:else if ['pt', 'dp'].includes(ix.p.manifiesto?.juego_base)}
 <p class="nota">Los tres iniciales comparten nivel, igual que los siete fósiles. La pantalla de elección y {ix.p.manifiesto.juego_base === 'pt' ? 'las casas de Eevee y Porygon nombran' : 'la casa de Eevee nombran'} al Pokémon nuevo.</p>
 {:else}
