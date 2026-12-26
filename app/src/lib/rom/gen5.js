@@ -8,6 +8,7 @@ import { leerRegalos3 } from './regalos3.js';
 import { leerRegalos4, OV_ELECCION } from './regalos4.js'; // v1.53
 import { leerTutores4, leerTutoresHG, RUTA_TUTORES_HG } from './tutores4.js'; // v1.55; v1.75
 import { leerRegalosHG, OV_HG } from './regalos-hg.js'; // v1.75
+import { leerEncuentrosHG, RUTA_TRATOS_HG, N_ENCUENTROS_HG } from './encuentros-hg.js'; // v1.76
 import { leerObjetos4, atributosObjetos4 } from './objetos4.js'; // v1.54
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
 import { leerFrente3 } from './frente3.js';
@@ -871,6 +872,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     if (r.length) regalos = r;
     if (r.length !== 30) avisos.push('Faltan algunos iniciales o regalos: no están donde se esperaba.');
   } catch { avisos.push('No se pudieron leer los iniciales y regalos.'); }
+
+  if (fam === 'hgss') try { // v1.76
+    const r = leerEncuentrosHG({ a9: { d: await rom.arm9(), ram: 0x2000000 }, scr: narc(await rom.archivo(F.guiones)), tratos: narc(await rom.archivo(RUTA_TRATOS_HG)), soul: esSoul(rom.codigo) }, esp);
+    if (r.length) encuentros4 = r;
+    if (r.length !== N_ENCUENTROS_HG) avisos.push('Faltan algunos combates fijos o intercambios: no están donde se esperaba.');
+  } catch { avisos.push('No se pudieron leer los combates fijos.'); }
 
   // ---- Combates fijos de Rojo Fuego / Verde Hoja (v1.10)
   let encuentros3 = encuentros4;

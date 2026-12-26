@@ -53,8 +53,8 @@ const SOLTAR_NUEVO = hex('0528 1ed8 8000 02a1 0918 0c88 4d88 1ce0');
 // SystemVars_SetRoamingSpeciesState(vars, especie, estado)
 const ESTADO_ORIG = hex('08b5 134b 9942 0adc 0dda 9229 1edc 9029 1cdb 18d0 9129 12d0 9229 0cd0 08bd db1d 9942 04d0 08bd 111c .... .... 08bd 111c .... .... 08bd 111c .... .... 08bd 111c .... .... 08bd 111c .... .... 08bd c046 e101 0000');
 // GetBattledRoamer (overlay 6): por especie → por ejemplar
-const CUAL = hex('f8b5 051c 0e1c 0024 281c 211c .... .... 0028 0bd0 281c 211c .... .... 0421 071c .... .... 8642 01d1 381c f8bd 601c 0006 040e 062c e8d3 0020 f8bd 0000');
-const CUAL_NUEVO = hex('f8b5 051c 381c 0021 0022 .... .... 061c 0524 281c 211c .... .... 0028 09d0 281c 211c .... .... 0321 071c .... .... 8642 02d0 013c edd5 0027 381c f8bd');
+export const CUAL = hex('f8b5 051c 0e1c 0024 281c 211c .... .... 0028 0bd0 281c 211c .... .... 0421 071c .... .... 8642 01d1 381c f8bd 601c 0006 040e 062c e8d3 0020 f8bd 0000');
+export const CUAL_NUEVO = hex('f8b5 051c 381c 0021 0022 .... .... 061c 0524 281c 211c .... .... 0028 09d0 281c 211c .... .... 0321 071c .... .... 8642 02d0 013c edd5 0027 381c f8bd');
 // CutInEffects_ForBattle (overlay 5): elige la entrada al combate según el terreno. En los especiales (Mundo Distorsión, Alto Mando…) no
 // pone ningún valor, porque Giratina y los entrenadores de allí tienen entrada propia: con otro Pokémon, el juego se queda colgado.
 const ENTRADA = hex('1829 23d8 4918 7944 c988 0904 0914 8f44 3000 3000 3000 3000 3000 3800 3000 3400 3000 3000 3000 3000 .... .... .... .... .... .... .... .... .... .... .... .... 3000 0024 02e0 0224 00e0 0424');
@@ -63,7 +63,7 @@ const ENTRADA = hex('1829 23d8 4918 7944 c988 0904 0914 8f44 3000 3000 3000 3000
 const SOLTAR_DP = hex('002d 04d0 012d 05d0 022d 07d0 09e0 324f .... 0ae0 7a27 bf00 .... 06e0 304f .... 03e0');
 const SOLTAR_DP_NUEVO = hex('022d 0ed8 a800 02a1 0918 0f88 4e88 0ce0 c046');
 
-const destinoBL = (d, o, dir) => { let v = ((u16(d, o) & 0x7ff) << 12) | ((u16(d, o + 2) & 0x7ff) << 1); if (v & 0x400000) v -= 0x800000; return dir + 4 + v; };
+export const destinoBL = (d, o, dir) => { let v = ((u16(d, o) & 0x7ff) << 12) | ((u16(d, o + 2) & 0x7ff) << 1); if (v & 0x400000) v -= 0x800000; return dir + 4 + v; };
 
 /** Columna Lanza de Diamante y Perla: el combate usa una variable que se rellena según la versión con uno de estos dos valores, y antes
  *  suena su grito. Devuelve { nivel, l: [posiciones de la especie] } */

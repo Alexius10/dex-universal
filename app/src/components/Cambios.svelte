@@ -75,7 +75,7 @@
       out.push(`${nEsp(b.especie)} nv. ${b.nivel} → ${nEsp(c.especie)} nv. ${c.nivel}${b.objeto !== c.objeto ? ` (objeto: ${flecha(obj(b.objeto), obj(c.objeto))})` : ''}`);
     } else if (s === 'encuentros') {
       ['especie', 'nivel', 'pide'].forEach(usar);
-      out.push(c.tipo === 'intercambio' ? `Piden ${nEsp(b.pide)} y dan ${nEsp(b.especie)} → piden ${nEsp(c.pide)} y dan ${nEsp(c.especie)}` : `${nEsp(b.especie)} nv. ${b.nivel} → ${nEsp(c.especie)} nv. ${c.nivel}`);
+      out.push(c.tipo === 'intercambio' && !c.pide ? `Dan ${nEsp(b.especie)} → dan ${nEsp(c.especie)}` : c.tipo === 'intercambio' ? `Piden ${nEsp(b.pide)} y dan ${nEsp(b.especie)} → piden ${nEsp(c.pide)} y dan ${nEsp(c.especie)}` : `${nEsp(b.especie)} nv. ${b.nivel} → ${nEsp(c.especie)} nv. ${c.nivel}`);
     } else if (s === 'frente') {
       ['especie', 'movimientos', 'objeto', 'naturaleza', 'evs'].forEach(usar);
       const mv = x => x.movimientos.filter(Boolean).map(nMov).join(', ');

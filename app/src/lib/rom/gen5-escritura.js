@@ -26,6 +26,7 @@ import { escribirCategorias3, leerCategorias3 } from './categorias3.js';
 import { calcularHitos, hitosParaRom } from '../nivelmax.js';
 import { escribirNombres4 } from './nombres4.js';
 import { escribirEncuentros4, especiesErrantes4, distinguirErrantes4, RUTA_TRATOS4 } from './encuentros4.js';
+import { escribirEncuentrosHG, especiesErrantesHG, distinguirErrantesHG, RUTA_TRATOS_HG } from './encuentros-hg.js'; // v1.76
 import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
 import { escribirGB } from './gb.js';
@@ -50,6 +51,7 @@ export function escribirGen5(buffer, base, editado) {
   if (['amarillo', 'rojo-azul', 'cristal', 'oro-plata'].includes(base.manifiesto.juego_base)) return escribirGB(buffer, base, editado);
   const F = familia(base.manifiesto.juego_base, base.manifiesto.codigo_juego), sinnoh = ['pt', 'dp'].includes(base.manifiesto.juego_base); // v1.65
   const hgss = base.manifiesto.juego_base === 'hgss'; // v1.74
+  const SOUL = hgss && /^IPG/i.test(base.manifiesto.codigo_juego ?? '');
   if (!F) throw new Error('Este juego base todavía no se puede escribir.');
   const g4 = F.gen <= 4, g3 = F.gen === 3, rutaEnt = F.entrenadores;
   // Almacén: listas de registros por clave y forma de devolverlas a la ROM (NARC en DS, tablas en GBA)
@@ -210,7 +212,7 @@ export function escribirGen5(buffer, base, editado) {
     if (hechos.length) { tocado.add('personal'); cambios.push(`${e.nombre}: ${hechos.join(', ')}`); }
     if (e.nombre !== o.nombre) {
       if (g3 && G3.o.nombresEsp >= 0) { try { nombre3(G3.o.nombresEsp, 11, idx(iEsp, e.id, 'El Pokémon'), e.nombre); cambios.push(`${o.nombre} → ${e.nombre}: nombre`); } catch (err) { noAplicados.push(`${e.nombre}: ${err.message}.`); } }
-      else if (sinnoh) nombresEsp4.push({ n: idx(iEsp, e.id, 'El Pokémon'), antes: o.nombre, nombre: e.nombre }); // v1.58
+      else if (sinnoh || hgss) nombresEsp4.push({ n: idx(iEsp, e.id, 'El Pokémon'), antes: o.nombre, nombre: e.nombre }); // v1.58
       else noAplicados.push(`${e.nombre}: el cambio de nombre todavía no se escribe en la ROM.`);
     }
   }
@@ -253,7 +255,7 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
     if (!igual(m.efecto ?? null, o.efecto ?? null) && !(g3 && hechos.includes('probabilidad del efecto') && igual({ ...m.efecto, probabilidad: 0 }, { ...o.efecto, probabilidad: 0 }))) noAplicados.push(`${m.nombre}: el efecto secundario todavía no se escribe en la ROM.`);
     if (g3 && m.nombre !== o.nombre && G3.o.nombresMov >= 0) { try { nombre3(G3.o.nombresMov, 13, idx(iMov, m.id, 'El movimiento'), m.nombre); cambios.push(`${o.nombre} → ${m.nombre}: nombre`); } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); } }
-    const nom4 = sinnoh; // v1.58
+    const nom4 = sinnoh || hgss; // v1.58; v1.76
     if (nom4 && m.nombre !== o.nombre) nombresMov4.push({ n: idx(iMov, m.id, 'El movimiento'), antes: o.nombre, nombre: m.nombre });
     if ((!g3 && !nom4 && m.nombre !== o.nombre) || m.descripcion !== o.descripcion) noAplicados.push(`${m.nombre}: ${g3 || nom4 ? 'la descripción todavía no se escribe' : 'el nombre y la descripción todavía no se escriben'} en la ROM.`);
     if (hechos.length) { tocado.add('mov'); cambios.push(`${m.nombre}: ${hechos.join(', ')}`); }
@@ -418,24 +420,24 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Iniciales y regalos: ${err.message}.`); }
   }
 
-  if (sinnoh && !igual(editado.encuentros ?? [], base.encuentros ?? [])) { // v1.56
+  if ((sinnoh || hgss) && !igual(editado.encuentros ?? [], base.encuentros ?? [])) { // v1.56; v1.76: HeartGold y SoulSilver
     try {
-      const RS = F.guiones, scr = A.lista(RS), tratos = A.lista(RUTA_TRATOS4), txt = A.lista(F.rutaTextos), letra = A.lista(F.fuente)[1], espN = new Map(editado.especies.map(e => [e.id, e]));
+      const RS = F.guiones, RT = hgss ? RUTA_TRATOS_HG : RUTA_TRATOS4, scr = A.lista(RS), tratos = A.lista(RT), txt = A.lista(F.rutaTextos), letra = A.lista(F.fuente)[1], espN = new Map(editado.especies.map(e => [e.id, e]));
       let txtTocado = false;
-      const r = escribirEncuentros4({ C: A.codigo(), scr, tratos, nEspecies: F.textos.especies, juego: base.manifiesto.juego_base, perla: esPerla(base.manifiesto.codigo_juego), textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 } }, base.encuentros, editado.encuentros, {
+      const r = (hgss ? escribirEncuentrosHG : escribirEncuentros4)({ C: A.codigo(), soul: SOUL, scr, tratos, nEspecies: F.textos.especies, juego: base.manifiesto.juego_base, perla: esPerla(base.manifiesto.codigo_juego), textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 } }, base.encuentros, editado.encuentros, {
         ixEsp: id => iEsp.get(id), hembra: id => (espN.get(id)?.ratio_hembra === 1),
       });
       if (r.tocado.guiones) A.guardar(RS, scr);
-      if (r.tocado.tratos) A.guardar(RUTA_TRATOS4, tratos);
+      if (r.tocado.tratos) A.guardar(RT, tratos);
       if (txtTocado) A.guardar(F.rutaTextos, txt);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Combates fijos, errantes e intercambios: ${err.message}.`); }
   }
-  if (sinnoh && !(igual(editado.encuentros ?? [], base.encuentros ?? []) && igual(editado.zonas ?? [], base.zonas ?? []))) { // v1.56: un errante que también sale salvaje o en un combate fijo
+  if ((sinnoh || hgss) && !(igual(editado.encuentros ?? [], base.encuentros ?? []) && igual(editado.zonas ?? [], base.zonas ?? []))) { // v1.56: un errante que también sale salvaje o en un combate fijo
     try {
-      const C = A.codigo(), err = new Set(especiesErrantes4({ d: C.arm9(), ram: C.base9 }, base.manifiesto.juego_base));
+      const C = A.codigo(), a9 = { d: C.arm9(), ram: C.base9 }, err = new Set(hgss ? especiesErrantesHG(a9, SOUL) : especiesErrantes4(a9, base.manifiesto.juego_base));
       const otros = [...(editado.zonas ?? []).flatMap(z => z.metodos.flatMap(m => m.ranuras.map(r => r.especie))), ...(editado.encuentros ?? []).filter(x => x.tipo === 'fijo' || x.tipo === 'evento').map(x => x.especie)];
-      if (otros.some(id => id && err.has(iEsp.get(id)))) distinguirErrantes4(C, base.manifiesto.juego_base);
+      if (otros.some(id => id && err.has(iEsp.get(id)))) hgss ? distinguirErrantesHG(C) : distinguirErrantes4(C, base.manifiesto.juego_base);
     } catch (err) { noAplicados.push(`Errantes: ${err.message}.`); }
   }
 

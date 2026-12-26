@@ -227,6 +227,7 @@ export function azarEncuentros(p, encuentros, rnd, { conseguible = null } = {}) 
     }
     if (x.tipo === 'intercambio') {
       x.especie = parecida(ctx, x.especie, rnd, { evitar: usados });
+      if (!x.pide) { usados.add(x.especie); return x; } // v1.76: Yasmina acepta cualquiera
       const ctxP = conseguible ? { ...ctx, pool: ctx.pool.filter(e => conseguible(e.id)) } : ctx;
       x.pide = parecida(ctxP, x.pide, rnd, { evitar: new Set([x.especie]) });
       if (x.pide === x.especie) x.pide = x0.pide;

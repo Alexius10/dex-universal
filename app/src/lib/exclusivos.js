@@ -3,6 +3,7 @@
 // Sacadas comparando las tablas de salvajes de Rojo Fuego y Verde Hoja españolas (comprobado con las dos ROMs: 17 y 17).
 import { claveJuego } from './codigoRapido.js';
 import { HUECOS_DP } from './exclusivosDP.js';
+import { HUECOS_HG } from './exclusivosHG.js'; // v1.76
 
 const PAREJAS = {
   // [Rojo Fuego, Verde Hoja]
@@ -53,6 +54,11 @@ export function otraVersion(manifiesto) {
     return { esta: ['Diamante', 'Perla'][lado], otra: ['Diamante', 'Perla'][1 - lado], ejemplo: 'en la Ruta 218, Mr. Mime y Glameow', conOtra: true, lado, huecos: HUECOS_DP,
       mapa: new Map(['murkrow misdreavus', 'stunky glameow', 'scyther pinsir', 'seel spheal'].map(x => x.split(' ')).map(x => [x[lado], x[1 - lado]])), soloOtra: SOLO_DP[1 - lado], solo: SOLO_DP[lado] };
   }
+  if (manifiesto?.juego_base === 'hgss') { // v1.76
+    const lado = /^IPG/i.test(manifiesto.codigo_juego ?? '') ? 1 : 0;
+    return { esta: ['HeartGold', 'SoulSilver'][lado], otra: ['HeartGold', 'SoulSilver'][1 - lado], ejemplo: 'en la Ruta 48, Growlithe y Vulpix', conOtra: true, lado, huecos: HUECOS_HG,
+      mapa: new Map(['growlithe vulpix', 'mankey meowth', 'gligar skarmory', 'phanpy teddiursa'].map(x => x.split(' ')).map(x => [x[lado], x[1 - lado]])), soloOtra: SOLO_HG[1 - lado], solo: SOLO_HG[lado] };
+  }
   const base = manifiesto?.juego_base, par = PAREJAS[base];
   if (!par) return null;
   const lado = ['vh', 'zafiro', 'plata'].includes(claveJuego(manifiesto)) ? 1 : 0; // v1.39: Zafiro
@@ -71,7 +77,10 @@ export function otraVersion(manifiesto) {
 // Los que solo salen salvajes en Diamante y los que solo salen en Perla (con el Pokéradar, el árbol de miel y sin nada)
 const SOLO_DP = [['silcoon', 'murkrow', 'aron', 'stunky', 'larvitar', 'kecleon', 'mightyena', 'mr-mime', 'skuntank', 'scyther', 'seel', 'dewgong'],
   ['cascoon', 'dustox', 'misdreavus', 'slowpoke', 'stantler', 'bagon', 'sudowoodo', 'houndoom', 'glameow', 'purugly', 'pinsir', 'spheal', 'sealeo']];
-/** Diamante y Perla: solo se tocan los huecos que siguen llevando el Pokémon de su versión */
+// v1.76: HeartGold y SoulSilver (con la radio, los enjambres y los árboles de Golpe Cabeza)
+const SOLO_HG = [['spinarak', 'growlithe', 'mantine', 'mankey', 'gligar', 'phanpy', 'donphan', 'ariados', 'baltoy', 'primeape', 'sableye'],
+  ['ledyba', 'vulpix', 'meowth', 'delibird', 'teddiursa', 'skarmory', 'ursaring', 'ledian', 'gulpin', 'persian', 'mawile']];
+/** Diamante, Perla, HeartGold y SoulSilver: solo se tocan los huecos que siguen llevando el Pokémon de su versión */
 function ponerPorHueco(zonas, ov, modo) {
   const out = new Map(), deZona = new Map(zonas.map(z => [z.id, z])), cambiables = [], turno = new Map();
   const ver = (h, i) => (out.get(h.zona) ?? deZona.get(h.zona))?.metodos.find(m => m.clave === h.metodo)?.ranuras?.[i];

@@ -14,9 +14,10 @@
   const nomEsp = $derived(new Map(ix.p.especies.map(e => [e.id, e.nombre])));
   const lista = $derived(especiesJuego(ix).filter(e => !e.forma_de));
   const idEsp = $derived(new Map(lista.map(e => [e.nombre.toLowerCase(), e.id])));
-  const GRUPOS = [['fijo', 'Combates fijos'], ['evento', 'Eventos'], ['errante', 'Errantes'], ['casino', 'Premios del Casino'], ['intercambio', 'Intercambios con personajes']];
+  const GRUPOS = [['fijo', 'Combates fijos'], ['evento', 'Eventos'], ['errante', 'Errantes'], ['casino', 'Premios del Casino'], ['prestado', 'Pokémon prestados'], ['intercambio', 'Intercambios con personajes']];
   const titulo = x => (x.lugar ? x.lugar[0].toUpperCase() + x.lugar.slice(1) : x.id);
-  const esPt = $derived(['pt', 'dp'].includes(hack.base.manifiesto.juego_base)); // v1.56; v1.67: Diamante y Perla
+  const esHG = $derived(hack.base.manifiesto.juego_base === 'hgss'); // v1.76
+  const esPt = $derived(['pt', 'dp', 'hgss'].includes(hack.base.manifiesto.juego_base)); // v1.56; v1.67: Diamante y Perla
   const nvMin = $derived(esPt ? 1 : 2); // el Regigigas de Platino es de nivel 1
   let errores = $state({});
 
@@ -30,10 +31,10 @@
     if (!esp) return `${titulo(x)}: «${f.esp}» no existe en este juego.`;
     if (esp === 'unown' && esGen2(ix.p.manifiesto?.juego_base)) return `${titulo(x)}: Unown no puede ir aquí en este juego; el juego se cuelga al enseñarlo.`;
     const nuevo = { ...$state.snapshot(x), especie: esp };
-    if (x.tipo === 'intercambio') {
+    if (x.tipo === 'intercambio' && !x.pide) { /* v1.76: Yasmina acepta cualquiera */ } else if (x.tipo === 'intercambio') {
       const pide = idEsp.get(f.pide.trim().toLowerCase());
       if (!pide) return `${titulo(x)}: «${f.pide}» no existe en este juego.`;
-      if (pide === esp) return `${titulo(x)}: el Pokémon que piden y el que dan no pueden ser el mismo.`;
+      if (pide === esp && x.id !== 'hgss-trato-pikachu') return `${titulo(x)}: el Pokémon que piden y el que dan no pueden ser el mismo.`;
       nuevo.pide = pide;
     } else {
       const nivel = Number(f.nivel);
@@ -68,8 +69,9 @@
   });
 </script>
 
-<p class="nota">Cambia el Pokémon o su nivel y se guarda solo. El dibujo del mapa no cambia.</p>
-{#if hack.base.manifiesto.juego_base === 'frlg'}<details class="mas-info"><summary>Más información</summary><p>Se cambia el Pokémon y su nivel; el dibujo del mapa sigue siendo el original (verás un Snorlax dormido aunque luches contra otro). Lugia, Ho-Oh y Deoxys están en islas a las que solo se llega con los tickets de evento. Casino: el menú muestra el nombre nuevo; el precio en fichas no cambia. Intercambios: el Pokémon que te dan lleva su nombre como mote (el mote original era del Pokémon de antes).</p></details>{:else if hack.base.manifiesto.juego_base === 'e'}<details class="mas-info"><summary>Más información</summary><p>Se cambia el Pokémon y su nivel; el dibujo del mapa sigue siendo el original (verás una Poké Ball o un Kecleon aunque luches contra otro). Latios y Latias son dos opciones del mismo combate de la Isla del Sur: sale el que no vaga por Hoenn (el que no elegiste en la televisión). Isla del Sur, Isla Suprema, Isla Origen y Roca Ombligo solo se alcanzan con los tickets de evento. El Casino de Malvalona no da Pokémon (solo objetos), así que no sale aquí. Intercambios: el Pokémon que te dan lleva su nombre como mote.</p></details>{:else if hack.base.manifiesto.juego_base === 'rs'}<details class="mas-info"><summary>Más información</summary><p>Se cambia el Pokémon y su nivel; el dibujo del mapa sigue siendo el original (verás una Poké Ball o un Kecleon aunque luches contra otro). La Isla del Sur solo se alcanza con el Ticket Eón, que no se consigue jugando. El Casino de Malvalona no da Pokémon (solo objetos), así que no sale aquí. Intercambios: el Pokémon que te dan lleva su nombre como mote.</p></details>{:else if esPt}<details class="mas-info"><summary>Más información</summary><p>Se cambia el Pokémon, su nivel y el grito que suena antes del combate. El dibujo del mapa y las frases con su nombre siguen siendo los originales. «Eventos»: para llegar a ellos hace falta algo que solo se repartía fuera del juego.{hack.base.manifiesto.juego_base === 'pt' ? ' El de Mundo Distorsión y el de la Cueva Retorno son el mismo Giratina: si capturas el primero, el segundo no aparece.' : ''} Errantes: cada uno tiene su nivel y no pueden repetirse entre ellos. Intercambios: el Pokémon que te dan lleva su nombre como mote y las frases de la casa dicen los nombres nuevos.</p></details>{/if}
+<p class="nota">Cambia el Pokémon o su nivel y se guarda solo. {esHG ? 'También cambian el dibujo del mapa, el grito y las frases del lugar.' : 'El dibujo del mapa no cambia.'}</p>
+{#if esHG}<details class="mas-info"><summary>Más información</summary><p>En la Torre Campana y en las Islas Remolino se sigue viendo llegar a Ho-Oh y a Lugia, aunque luches contra otro: es una escena propia del juego. El mapa del Pokégear también conserva los iconos de los errantes. El Pokémon recibido lleva como mote el nombre de su especie. En la casa de Ciudad Endrino piden una hembra; si cambias lo que piden, vale cualquiera. Los errantes no pueden repetirse entre ellos.</p></details>
+{:else if hack.base.manifiesto.juego_base === 'frlg'}<details class="mas-info"><summary>Más información</summary><p>Se cambia el Pokémon y su nivel; el dibujo del mapa sigue siendo el original (verás un Snorlax dormido aunque luches contra otro). Lugia, Ho-Oh y Deoxys están en islas a las que solo se llega con los tickets de evento. Casino: el menú muestra el nombre nuevo; el precio en fichas no cambia. Intercambios: el Pokémon que te dan lleva su nombre como mote (el mote original era del Pokémon de antes).</p></details>{:else if hack.base.manifiesto.juego_base === 'e'}<details class="mas-info"><summary>Más información</summary><p>Se cambia el Pokémon y su nivel; el dibujo del mapa sigue siendo el original (verás una Poké Ball o un Kecleon aunque luches contra otro). Latios y Latias son dos opciones del mismo combate de la Isla del Sur: sale el que no vaga por Hoenn (el que no elegiste en la televisión). Isla del Sur, Isla Suprema, Isla Origen y Roca Ombligo solo se alcanzan con los tickets de evento. El Casino de Malvalona no da Pokémon (solo objetos), así que no sale aquí. Intercambios: el Pokémon que te dan lleva su nombre como mote.</p></details>{:else if hack.base.manifiesto.juego_base === 'rs'}<details class="mas-info"><summary>Más información</summary><p>Se cambia el Pokémon y su nivel; el dibujo del mapa sigue siendo el original (verás una Poké Ball o un Kecleon aunque luches contra otro). La Isla del Sur solo se alcanza con el Ticket Eón, que no se consigue jugando. El Casino de Malvalona no da Pokémon (solo objetos), así que no sale aquí. Intercambios: el Pokémon que te dan lleva su nombre como mote.</p></details>{:else if esPt}<details class="mas-info"><summary>Más información</summary><p>Se cambia el Pokémon, su nivel y el grito que suena antes del combate. El dibujo del mapa y las frases con su nombre siguen siendo los originales. «Eventos»: para llegar a ellos hace falta algo que solo se repartía fuera del juego.{hack.base.manifiesto.juego_base === 'pt' ? ' El de Mundo Distorsión y el de la Cueva Retorno son el mismo Giratina: si capturas el primero, el segundo no aparece.' : ''} Errantes: cada uno tiene su nivel y no pueden repetirse entre ellos. Intercambios: el Pokémon que te dan lleva su nombre como mote y las frases de la casa dicen los nombres nuevos.</p></details>{/if}
 {#each GRUPOS as [tipo, nombre] (tipo)}
   {@const grupo = todos.filter(x => x.tipo === tipo)}
   {#if grupo.length}
@@ -81,10 +83,10 @@
         {@const f = campos[x.id]}
         {#if f}
           <li>
-            <b>{titulo(x)}</b>{#if b && (b.especie !== x.especie || b.nivel !== x.nivel || b.pide !== x.pide)} <small class="cambiado">antes {x.tipo === 'intercambio' ? `${nomEsp.get(b.pide)} por ${nomEsp.get(b.especie)}` : `${nomEsp.get(b.especie)} nv. ${b.nivel}`}</small>{/if}
+            <b>{titulo(x)}</b>{#if b && (b.especie !== x.especie || b.nivel !== x.nivel || b.pide !== x.pide)} <small class="cambiado">antes {x.tipo === 'intercambio' ? (b.pide ? `${nomEsp.get(b.pide)} por ${nomEsp.get(b.especie)}` : nomEsp.get(b.especie)) : `${nomEsp.get(b.especie)} nv. ${b.nivel}`}</small>{/if}
             <div class="fila">
               {#if x.tipo === 'intercambio'}
-                <div class="esp"><span class="et">Piden</span><ElegirPokemon {ix} bind:texto={f.pide} etiqueta="Pokémon que piden en {titulo(x)}" {lista} /></div>
+                {#if x.pide}<div class="esp"><span class="et">Piden</span><ElegirPokemon {ix} bind:texto={f.pide} etiqueta="Pokémon que piden en {titulo(x)}" {lista} /></div>{/if}
                 <div class="esp"><span class="et">Dan</span><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon que dan en {titulo(x)}" {lista} /></div>
               {:else}
                 <div class="esp"><ElegirPokemon {ix} bind:texto={f.esp} etiqueta="Pokémon de {titulo(x)}" {lista} /></div>

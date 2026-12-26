@@ -3,7 +3,7 @@
   const NIVELES = [
     { t: 'Se puede cambiar casi todo', j: ['Oro', 'Plata', 'Cristal', 'Rubí', 'Zafiro', 'Esmeralda', 'Rojo Fuego', 'Verde Hoja'], x: 'Pokémon, ataques, entrenadores, salvajes, objetos, tiendas, regalos y MT. Además: juego al azar, dificultad, Nuzlocke, límite de nivel y mejoras como el Repelente infinito.' },
     { t: 'Se puede cambiar casi todo: 4.ª generación', j: ['Platino', 'Diamante', 'Perla'], x: 'Pokémon, ataques, entrenadores, salvajes, evoluciones sin intercambio, iniciales, regalos, fósiles, objetos, tiendas, MT, combates fijos, errantes, intercambios y nombres. Además: juego al azar, dificultad, Hack rápido, Nuzlocke, límite de nivel y mejoras del juego (Botiquín, Recordador, MO sin enseñarlas, objetos de evento, mochila al empezar, IV y EV a la vista…). Solo en Platino: tutores y Frente Batalla. En Diamante y Perla: la Torre Batalla y los salvajes exclusivos de la otra versión.' },
-    { t: 'Casi completos', j: ['HeartGold', 'SoulSilver'], x: 'Iniciales, regalos, premios de los Casinos, objetos, tiendas, MT y tutores, todos los salvajes, Aleatorio, dificultad y Resumen de jefes. En marcha: combates fijos, intercambios, nombres y mejoras del juego.' },
+    { t: 'Casi completos', j: ['HeartGold', 'SoulSilver'], x: 'Iniciales, regalos, premios de los Casinos, objetos, tiendas, MT y tutores, todos los salvajes, combates fijos, errantes, intercambios, nombres, Aleatorio, dificultad y Resumen de jefes. En marcha: mejoras del juego y Frente Batalla.' },
     { t: 'Datos y combates', j: ['Negro', 'Blanco', 'Negro 2', 'Blanco 2'], x: 'Pokémon, ataques, entrenadores, salvajes y evoluciones sin intercambio.' },
     { t: 'Solo datos', j: ['Amarillo'], x: 'Pokémon, ataques y evoluciones sin intercambio.' },
   ];
