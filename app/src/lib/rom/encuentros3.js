@@ -50,7 +50,7 @@ export function localizarEncuentros3(d, maxEsp = 412) {
       const sp = u16(d, i + 1), lv = d[i + 3], it = u16(d, i + 4);
       if (sp < 1 || sp >= maxEsp || lv < 2 || lv > 100 || it > 400) continue;
       if (!d[i - 1] && !d[i - 2] && !d[i - 3]) continue; // relleno, no un script
-      if (d[i + 8] === 0xb6 || d[i - 8] === 0xb6) continue; // v1.32: tabla de punteros (0x08B6xxxx cada 8 bytes), no un script
+      if (d[i + 1] === 0x08 && ((d[i + 8] === 0xb6 && d[i + 9] === 0x08) || (d[i - 8] === 0xb6 && d[i - 7] === 0x08))) continue; // v1.32: tabla de punteros (0x08B6xxxx cada 8 bytes), no un script. v1.75: con el 08, porque el grito de Bellossom (0xB6) cae en ese mismo byte y su combate se perdía
       if (pareceMovimiento(d, i - 12) && pareceMovimiento(d, i) && pareceMovimiento(d, i + 12)) continue; // v1.40: la tabla de movimientos (Fuerza Bruta tiene el efecto 0xB6; con Físico/Especial su byte libre deja de ser 0)
       // detrás, a poca distancia: dowildbattle (0xB7) o un special (0x25 xx 0x01: combate de legendario, Marowak fantasma)
       let j = -1;
@@ -67,7 +67,7 @@ export function localizarEncuentros3(d, maxEsp = 412) {
       const sp = u16(d, i + 3), lv = u16(d, i + 8);
       if (sp < 1 || sp >= maxEsp || lv < 2 || lv > 100) continue;
       const extra = [];
-      for (let k = i + 18; k < i + 0x100; k++) if (d[k] === 0x16 && d[k + 1] === 0x04 && d[k + 2] === 0x80 && u16(d, k + 3) === sp) extra.push(k + 3);
+      for (let k = i + 18; k < i + 0x100; k++) if (d[k] === 0x16 && d[k + 1] === 0x04 && d[k + 2] === 0x80 && u16(d, k + 3) === sp && d[k + 5] === 0x05 && d[k + 9] === 0x08 && d[k + 10] === 0x02) extra.push(k + 3); // v1.75: solo los que saltan al aviso común («goto … end»): con Caterpie (10), o con Latios y Latias iguales, se tomaban por suyos datos de otro guion
       out.push({ off: i, forma: 'var', especie: sp, nivel: lv, extra });
     }
   }

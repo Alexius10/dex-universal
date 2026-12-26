@@ -64,7 +64,7 @@ function grupoHoenn(d) {
 /** n premios; el último no se compara nunca (es «lo demás») */
 function grupoCasino(d, n) {
   if (!d) return null;
-  const pon = poniendo(d, 43, TEMP2), cmp = comparar(d, TEMP2).filter(o => u16(d, o + 4) > 9), niv = dar(d, TEMP2);
+  const pon = poniendo(d, 43, TEMP2), cmp = comparar(d, TEMP2).filter(o => o > pon[0]) /* las de antes son del menú; v1.75: por el sitio, no por el número, o Bulbasaur…Blastoise no valían */, niv = dar(d, TEMP2);
   if (pon.length !== n || cmp.length !== 2 * (n - 1) || niv < 0) return null;
   const orden = n === 4 ? [0, 1, 3, 2] : [0, 1, 2]; // en Trigal: Abra, Ekans, Dratini (sin comparar) y Sandshrew
   const r = pon.map(o => [o + 4]);

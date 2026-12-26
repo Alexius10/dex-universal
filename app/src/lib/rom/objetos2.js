@@ -88,6 +88,12 @@ export function localizarTiendas2(d) {
       if (n < 0) break;
       listas.push({ o, n });
     }
+    // v1.75: detrás de la tabla puede haber dos bytes (cuántos objetos vende la primera tienda y cuál es el primero) que
+    // parezcan otro puntero válido: salía una tienda de más y se perdían los nombres. La tabla acaba donde empieza la
+    // primera lista y, si las 34 del juego van seguidas (así las deja también la app), en la 34.
+    const tope = Math.min(...listas.map(l => l.o).filter(o => o > t)), nT = NOMBRES_TIENDA.length;
+    while (listas.length && t + 2 * listas.length > tope) listas.pop();
+    if (listas.length > nT && listas.slice(1, nT).every((l, i) => l.o === listas[i].o + listas[i].n + 2)) listas.length = nT;
     if (listas.length < 20) continue;
     const seguidas = listas.every((l, i) => (i ? l.o === listas[i - 1].o + listas[i - 1].n + 2 : l.o === t + 2 * listas.length));
     const ult = listas[listas.length - 1];
