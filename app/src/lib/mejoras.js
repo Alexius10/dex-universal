@@ -42,6 +42,8 @@ export function datosBotiquin(p, original) {
 export const CON_IVEV = ['pt', 'dp', 'frlg', 'e', 'rs'];
 /** v1.59: mejoras de Platino */
 export const MEJORAS_PT = ['limite', 'caramelo', 'repelente', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'vida', 'miel', 'feebas', 'ivev']; // v1.61: todas menos correr en interiores, que Platino ya lo permite
+/** v1.77: HeartGold y SoulSilver, 1.ª entrega (correr en interiores ya lo permiten) */
+export const MEJORAS_HG = ['caramelo', 'mt', 'texto', 'obediencia', 'mo', 'dobles', 'vida'];
 export function datosRepelente3(p) {
   const OBJ = p.indices_juego?.objetos ?? {};
   const pt = ['pt', 'dp'].includes(p.manifiesto?.juego_base), rep = OBJ[pt ? 79 : 0x56], sup = OBJ[pt ? 76 : 0x53]; // v1.59: Platino

@@ -440,7 +440,7 @@
     ...((sinCombate && espacioEnt) || ['frlg', 'e', 'rs', 'pt', 'dp', 'hgss'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto y sin intercambios' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Cómo evoluciona cada uno; quita las de intercambio' },
-    ...(['frlg', 'e', 'rs', 'pt', 'dp'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = nMejoras3(ix.reglas.parches_gba); return n ? `${n} activada${n === 1 ? '' : 's'}` : ['pt', 'dp'].includes(hack.base.manifiesto.juego_base) ? 'Texto rápido, MT reutilizables, Repelente infinito…' : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: nMejoras3(ix.reglas.parches_gba) }] : []), // v1.33: Esmeralda; topes/final no cuentan
+    ...(['frlg', 'e', 'rs', 'pt', 'dp', 'hgss'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = nMejoras3(ix.reglas.parches_gba); return n ? `${n} activada${n === 1 ? '' : 's'}` : hack.base.manifiesto.juego_base === 'hgss' ? 'Texto rápido, MT reutilizables, MO sin enseñarlas…' : ['pt', 'dp'].includes(hack.base.manifiesto.juego_base) ? 'Texto rápido, MT reutilizables, Repelente infinito…' : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: nMejoras3(ix.reglas.parches_gba) }] : []), // v1.33: Esmeralda; topes/final no cuentan
     ...(es2 && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo, pc.gsball, pc.recordador].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
     ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt', 'dp', 'hgss'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'sustituir', t: 'Sustituir', d: 'Cambia un Pokémon o un movimiento por otro en todo el juego' }] : []),
   ] : []);
@@ -818,7 +818,7 @@
         </div>
       {:else if seccion === 'nuzlocke'}
         <Plantillas {ix} {ed} />
-        {#if herramientas.some(x => x.k === 'nivel' || x.k === 'mejoras3')}<p class="nota">¿Quieres un tope de nivel hasta cada medalla? Está en <button class="enlace" onclick={() => abrir(es2 ? 'nivel' : 'mejoras3')}>Mejoras del juego</button>.</p>{/if}
+        {#if hack.base.manifiesto.juego_base !== 'hgss' && herramientas.some(x => x.k === 'nivel' || x.k === 'mejoras3')}<p class="nota">¿Quieres un tope de nivel hasta cada medalla? Está en <button class="enlace" onclick={() => abrir(es2 ? 'nivel' : 'mejoras3')}>Mejoras del juego</button>.</p>{/if}
         <ObjetosMapa {ix} {ed} {hack} parte="nuzlocke" />
       {:else if seccion === 'evoluciones'}
         <EvolucionesFaciles {ix} {ed} solo />

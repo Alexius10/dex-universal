@@ -565,7 +565,8 @@ export function escribirGen5(buffer, base, editado) {
   }
 
   // ---- Mejoras del juego de Platino (v1.59) y de Diamante y Perla (v1.69)
-  if (sinnoh && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
+  const con4 = sinnoh || base.manifiesto.juego_base === 'hgss'; // v1.77
+  if (con4 && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
     try {
       const { objetos: RO, guion: GUION_PROPIO } = JUEGO4[base.manifiesto.juego_base], RS = F.guiones, scr = A.lista(RS), txt = A.lista(F.rutaTextos), datos = A.lista(RO), C = A.codigo();
       const r = escribirParches4({ C, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; } }, datos, guion: { leer: () => scr[GUION_PROPIO], poner: g => { scr[GUION_PROPIO] = g; } }, ixDe: id => iObj.get(id), nombreDe: id => base.objetos.find(o => o.id === id)?.nombre ?? id }, editado.reglas?.parches_gba, base.reglas?.parches_gba);
@@ -579,7 +580,7 @@ export function escribirGen5(buffer, base, editado) {
   }
 
   // v1.68: usar un objeto sobre un Pokémon sin tener ninguno colgaba el juego
-  if (sinnoh && (editado.reglas?.parches_gba || base.reglas?.parches_gba || !igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []))) {
+  if (con4 && (editado.reglas?.parches_gba || base.reglas?.parches_gba || !igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []))) {
     try { if (sinEquipo4(A.codigo()) && base.reglas?.parches_gba) cambios.push('Los objetos que se usan sobre un Pokémon ya no cuelgan el juego si aún no tienes ninguno'); }
     catch (err) { noAplicados.push(`Objetos sin tener ningún Pokémon: ${err.message}.`); }
   }

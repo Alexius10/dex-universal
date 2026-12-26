@@ -29,7 +29,10 @@ const ID_GUION = 9900, MARCA = [0x46, 0x52, 0x41, 0x47, 1];
 export const JUEGO4 = {
   pt: { usos: 25, repel: 6, campo: 5, combate: 16, mochila: 84, guion: 397, textos: { mochila: 7, desc: 391, comun: 213, datos: 455, nombres: [392, 393], varios: 394 }, eventos: [454, 452, 455, 467], objetos: 'itemtool/itemdata/pl_item_data.narc' },
   dp: { usos: 23, repel: 6, campo: 5, combate: 11, mochila: 75, guion: 365, textos: { mochila: 7, desc: 343, comun: 199, datos: 404, nombres: [344, 346], varios: 347 }, eventos: [454, 452, 455], objetos: 'itemtool/itemdata/item_data.narc' },
+  // v1.77: HeartGold y SoulSilver (1.ª entrega de sus mejoras: las que están en HECHAS_HG). «repel» y «campo» son las dos partes del mapa.
+  hgss: { usos: 30, repel: 2, campo: 1, combate: 12, mochila: 15, guion: null, eventos: [], objetos: 'a/0/1/7' },
 };
+export const HECHAS_HG = ['texto', 'mt', 'obediencia', 'caramelo', 'mo', 'dobles', 'vida', 'mochila'];
 const jg = C => JUEGO4[C.juego ?? 'pt'];
 const REPELENTE = 0x4f, CARAMELO = 0x32;
 const SUPER_ENCENDIDO = 0xff;
@@ -52,8 +55,8 @@ const propio = dir => dir >= 0x1ff8000 && dir < 0x2000000; // código añadido p
 
 const P = {
   texto: ['0021 0222 .... .... 2188 0f20 8143 ..20 0843 2080 2188 3020 8143', 14], // Options_Init: 1 media, 2 rápida
-  mt: ['.... .... 0028 07.. 0848 0122 2958 0c23 4868 898c .... ....', 6], // TeachMove: bne → b
-  caramelo: ['.... .... 0128 ..d1 ..48 0122 2958 0c23 4868 898c .... .... 201c 1a21', 20], // usar un objeto sobre un Pokémon
+  mt: ['.... .... 0028 07.. 0848 0122 2958 0c23 4868 898c .... ....', 6, '.... .... 0028 07.. 0a48 0122 2958 0c23 4868 098d .... ....', 6], // TeachMove: bne → b
+  caramelo: ['.... .... 0128 ..d1 ..48 0122 2958 0c23 4868 898c .... .... 201c 1a21', 20, '.... .... 0128 ..d1 ..48 0122 2958 0c23 4868 098d .... .... 201c 1a21', 20], // usar un objeto sobre un Pokémon
   obediencia: ['.... .... 0828 .... 0cb0 0020 f8bd 0a98 0a26', 6, '.... .... 0828 .... 08b0 0020 f8bd 381c 0a25', 6], // 8 medallas: el salto a «puede desobedecer»
   usar: ['4d2d 03d0 4c2d 01d0 4f2d 05d1 201c 291c .... ....', 16], // la mochila: usar un repelente
   gastar: ['38b5 041c 0d1c .... .... .... .... 0028 09d1 ..48 0021 2152 4520 8000 2058 3e21 .... .... 38bd', 0], // TryUseRepel
@@ -73,14 +76,14 @@ const P = {
   ivPagina: ['0e00 1800 2200 3600 2c00 4000 4a00 5400 201c .... .... 04b0 10bd 201c .... .... 04b0 10bd 201c .... ....', 38],
   ivTecla: ['201c .... .... 0128 04d1 0648 0221 2154 0e20', 2], ivLeer: ['301c a721 0022 .... .... 2886 301c 0a21', 6, '301c a621 0022 .... .... 2886 301c 0a21', 6],
   ivPie: ['201c 9b21 .... .... 03e0 201c 8121 .... .... 8d21 8900 201c 6118 .... ....', 4], ivTexto: ['70b5 1e1c .... 051c e858 0c1c .... 111c ea58', 0],
-  usarObj: ['18b5 81b0 041c .... .... 201c c430 0068 0621 6630 0088 0a1c .... .... 011c 0904 0220 090c .... .... 011c 29d0 201c c430 0068 006f 8847 031c 22d0 0620', 0], // «Usar» en la mochila; en +0x3a, el mensaje de que no se puede (v1.68)
+  usarObj: ['18b5 81b0 041c .... .... 201c c430 0068 0621 6630 0088 0a1c .... .... 011c 0904 0220 090c .... .... 011c 29d0 201c c430 0068 006f 8847 031c 22d0 0620', 0, '18b5 81b0 041c 0021 .... .... 201c .... .... 8d20 8000 2058 0621 6630 0088 0a1c .... .... 011c 0904 0220 090c .... .... 011c 1cd0 8d20 8000 2058 006f 8847 031c 15d0', 0], // «Usar» en la mochila; en +0x3a, el mensaje de que no se puede (v1.68)
   // v1.64: mejoras propias de Platino
   vida: ['0620 0090 0120 0190 2b1c e86a a96a 2a6b 3433 .... .... 061c', 18], // HealthBox_DrawGauge: la barra de vida avanza un paso por fotograma
   miel: ['0028 04dd 0349 8842 01dc 0120 7047 0020 7047 c046 .... 0000', 20], // el Pokémon llega cuando quedan 18 h o menos de las 24 (minutos)
   feebas: ['07a9 9800 0858 ..42 02d1 0120 0190 04e0 581c 0006', 6], // ¿la casilla de delante es una de las cuatro? cmp r2,r0 → cmp r2,r2
   vencido: ['10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd 0000 10b5 c068 0c1c .... .... 5521 0901 6118 0904 090c .... .... 10bd', 0], // Script_IsTrainerDefeated y, 28 bytes después, Script_SetTrainerDefeated
   volver: ['f8b5 82b0 0d1c 041c e868 .... .... 061c e868 .... .... 071c e868 .... .... 0090 e868', 0], // FieldBattleDTO_UpdateFieldSystem
-  partida: ['08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 262c', 0, '08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 242c', 0],
+  partida: ['08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 262c', 0, '08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 242c', 0, '08b5 0448 0068 0028 01d1 .... .... 0148 0068 08bd .... .... 38b5 0c1c 051c 2a2c', 0],
   trofeo: ['a800 2058 8642 f3d0 8742 f1d0 0098 291c', 6], // TrophyGarden_AddNewMon: repite el sorteo si sale uno de los dos anteriores
   pasos: ['10b5 0c1c .... .... .... .... 0178 .... .... .... 0170 0078 0028 07d1 7f21 201c 0901 0022', 12], // un paso con repelente
 };
@@ -106,7 +109,7 @@ export function leerParches4({ a9, ov5, ov6, ov16, ov84, propios, juego = 'pt' }
   if (m?.que & 1) r.botiquin = true;
   if (m?.que & 2) r.recordador = m.tipo === 1 ? { tipo: 'dinero', cantidad: m.valor } : m.tipo === 2 ? { tipo: 'objeto', objetoIdx: m.valor } : { tipo: 'gratis' };
   try {
-    const l = leerMochila4({ base9: 0x2000000, arm9: () => a9 }, aOffset9).filter(([, ix]) => !(ix === CARAMELO && r.caramelo) && !(ix === REPELENTE && r.repelente) && !(ix === BOTIQUIN4 && r.botiquin) && !(ix === RECORDADOR4 && r.recordador) && !(JUEGO4[juego].eventos.includes(ix) && r.tickets));
+    const l = leerMochila4({ base9: 0x2000000, arm9: () => a9, juego }, aOffset9).filter(([, ix]) => !(ix === CARAMELO && r.caramelo) && !(ix === REPELENTE && r.repelente) && !(ix === BOTIQUIN4 && r.botiquin) && !(ix === RECORDADOR4 && r.recordador) && !(JUEGO4[juego].eventos.includes(ix) && r.tickets));
     if (l.length) r.mochilaIdx = l.map(([, ix, n]) => [ix, n]);
   } catch { /* no se reconoce */ }
   return Object.keys(r).length ? r : null;
@@ -160,7 +163,7 @@ export function sinBucleTrofeo(C) {
 /** v1.68 (fallo visto por el usuario): sin ningún Pokémon todavía, usar o dar un objeto que se elige sobre un Pokémon dejaba el juego en
  *  negro, porque la pantalla del equipo no admite un equipo vacío. En el juego original no se llega a tener ninguno tan pronto; con la
  *  mochila al empezar, sí. Ahora sale el mensaje de siempre («no es el momento»). true si lo ha cambiado */
-const conEquipo = C => [1, 6, 8, 20, ...(jg(C).usos > 24 ? [24] : []), jg(C).usos + 1]; // curación (y Caramelo Raro), MT, bayas, piedras, Gracídea (solo Platino) y Recordador
+const conEquipo = C => [1, 6, 8, 20, ...(jg(C).usos > 24 ? [jg(C).usos > 28 ? 28 : 24] : []), jg(C).usos + 1]; // curación (y Caramelo Raro), MT, bayas, piedras, Gracídea (solo Platino) y Recordador
 export function sinEquipo4(C) {
   const no = () => { throw new Error('no se reconoce esa parte del juego'); }, B = C.base9, a = C.arm9(), T = o => destino(a, o, B);
   const u = sitio(a, 'usos'), p = sitio(a, 'partida'), q2 = sitio(a, 'busca'), m = C.overlay(jg(C).mochila), us = sitio(m.d, 'usarObj');
@@ -173,7 +176,8 @@ export function sinEquipo4(C) {
   if (acc.length !== 1) no();
   const tab = B + p + 0x18, equipo = parte4(a, 2, tab), dar = u32(m.d, acc[0] + 32); if (equipo < 0 || !(dar & 1) || dar <= m.ram || dar >= m.ram + m.d.length) no();
   const hay = C.reservar(montar(COD.hay, { partida: B + p, equipo: B + equipo, cuantos: T(q2 - 8) })), puede = C.reservar(montar(COD.puede, { hay }));
-  const f = C.reservar(montar(COD.dar, { hay, cerrar: destino(m.d, us + 6, m.ram) + 1, error: m.ram + us + 0x3a + 1, dar }));
+  const f = C.reservar(C.juego === 'hgss' ? montar(COD.darHG, { hay, boton: destino(m.d, us + 8, m.ram), cursor: destino(m.d, us + 14, m.ram), error: m.ram + us + 0x42 + 1, dar })
+    : montar(COD.dar, { hay, cerrar: destino(m.d, us + 6, m.ram) + 1, error: m.ram + us + 0x3a + 1, dar }));
   for (const k of conEquipo(C)) if (k < n) C.poner(null, B + aOffset9(C.arm9(), t0) + k * 12 + 8, le32(puede + 1));
   C.poner(jg(C).mochila, m.ram + acc[0] + 32, le32(f + 1));
   return true;
@@ -228,6 +232,7 @@ const COD = {
   hay: '08b5 {partida} {equipo} {cuantos} 08bd',
   puede: '08b5 {hay} 0028 01d0 0020 08bd 0020 c043 08bd',
   dar: '18b5 81b0 041c {hay} 0028 06d1 201c 054b 9847 0023 db43 0448 0047 201c 044b 9847 01b0 18bd c046 <cerrar> <error> <dar>',
+  darHG: '18b5 81b0 041c {hay} 0028 0ad1 201c 0021 {boton} 201c {cursor} 0023 db43 0348 0047 201c 034b 9847 01b0 18bd c046 <error> <dar>', // v1.77
   vida: 'f0b5 85b0 0290 0391 0492 1c1c 0a98 0090 0b98 0190 0298 4509 0235 0026 f643 0298 0399 049a 231c {paso} 411c 02d0 061c 013d f4d1 301c 05b0 f0bd',
   equipo: '08b5 281c {mo} 08bd',
   orden: '10b5 281c {mo} 011c ff29 00d1 0621 0298 002f 10bd',

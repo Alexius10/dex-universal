@@ -1,6 +1,6 @@
 <script>
   // v1.14: mejoras del juego de Rojo Fuego / Verde Hoja (regla parches_gba); v1.33: también Esmeralda.
-  import { datosRepelente3, MEJORAS_PT, CON_IVEV } from '../lib/mejoras.js';
+  import { datosRepelente3, MEJORAS_PT, MEJORAS_HG, CON_IVEV } from '../lib/mejoras.js';
   import { confirmar } from '../lib/dialogo.svelte.js';
   import ElegirObjeto from './ElegirObjeto.svelte';
   import Objeto from './Objeto.svelte';
@@ -18,7 +18,8 @@
     try { await ed.reglaYDatos('parches_gba', Object.keys(nuevo).length ? nuevo : null, datos, restaurar); msg = 'Guardado.'; return true; } catch (e) { error = e.message; return false; }
   }
   const esDP = $derived(hack.base.manifiesto.juego_base === 'dp'), esPt = $derived(hack.base.manifiesto.juego_base === 'pt' || hack.base.manifiesto.juego_base === 'dp'); // v1.59: Platino; v1.69: Diamante y Perla llevan las mismas
-  const tiene = k => (esPt ? MEJORAS_PT.includes(k) : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : !['vida', 'miel', 'feebas'].includes(k));
+  const esHG = $derived(hack.base.manifiesto.juego_base === 'hgss'); // v1.77
+  const tiene = k => (esHG ? MEJORAS_HG.includes(k) : esPt ? MEJORAS_PT.includes(k) : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : !['vida', 'miel', 'feebas'].includes(k));
   // v1.23: límite de nivel (mismos dos modos que en Cristal: automático o personalizado)
   const esRS = $derived(hack.base.manifiesto.juego_base === 'rs'); // v1.37: Rubí/Zafiro
   const esE = $derived(hack.base.manifiesto.juego_base === 'e' || esRS); // en casi todo, Rubí/Zafiro va como Esmeralda
@@ -89,24 +90,25 @@
 <p class="nota">Cambios en el propio juego. Las que ponen algo en la mochila y el Texto rápido necesitan una partida nueva; las demás valen también para una partida empezada.</p>
 {#if error}<p class="error">{error}</p>{/if}
 {#if msg}<p class="ok">{msg}</p>{/if}
-<label class="op"><input type="checkbox" checked={!!cfg.limite} disabled={!!enBase.limite} onchange={e => poner({ limite: e.currentTarget.checked, ...(e.currentTarget.checked ? {} : { topes: undefined, final: undefined }) })} />
+{#if tiene('limite')}<label class="op"><input type="checkbox" checked={!!cfg.limite} disabled={!!enBase.limite} onchange={e => poner({ limite: e.currentTarget.checked, ...(e.currentTarget.checked ? {} : { topes: undefined, final: undefined }) })} />
   <span><b>Límite de nivel</b><small>{enBase.limite ? 'La ROM base ya lo lleva: solo se pueden cambiar los topes.' : `Tus Pokémon no pueden pasar del nivel del próximo combate importante (${esPt ? 'rival, líder, Equipo Galaxia o Alto Mando' : esRS ? `rival, líder, Blasco, Equipo ${/^AXP/.test(hack.base.manifiesto.codigo_juego ?? '') ? 'Aqua' : 'Magma'} o Alto Mando` : esE ? 'rival, líder, Blasco, Team Aqua, Team Magma o Alto Mando' : 'rival, líder, Giovanni o Alto Mando'}) hasta que lo ganes. Los topes se ven y se cambian abajo.`}</small></span></label>
-<label class="op"><input type="checkbox" checked={!!cfg.tickets} disabled={!!enBase.tickets} onchange={e => poner({ tickets: e.currentTarget.checked })} />
+{/if}{#if tiene('tickets')}<label class="op"><input type="checkbox" checked={!!cfg.tickets} disabled={!!enBase.tickets} onchange={e => poner({ tickets: e.currentTarget.checked })} />
   <span><b>{esPt ? 'Objetos de evento' : esRS ? 'Ticket Eón' : 'Tickets de evento'}</b><small>{enBase.tickets ? 'La ROM base ya los lleva.' : esDP ? 'El Carné Socio (Darkrai), la Carta Pr Oak (Shaymin) y la Flauta Azur (Arceus), que solo se daban en eventos ya imposibles, están en la mochila desde el principio. El resto de cada historia no cambia: piden, como en el original, haber ganado la Liga y tener la Pokédex Nacional. Para Darkrai hay que despertar antes al hijo del marinero de Ciudad Canal con la Pluma Lunar.' : esPt ? 'El Carné Socio (Darkrai), la Carta Pr Oak (Shaymin), la Flauta Azur (Arceus) y la Ll. Secreta (las formas de Rotom), que solo se daban en eventos ya imposibles, están en la mochila desde el principio. El resto de cada historia no cambia: los tres primeros piden, como en el original, haber ganado la Liga y tener la Pokédex Nacional. Para Darkrai hay que despertar antes al hijo del marinero de Ciudad Canal con la Pluma Lunar.' : esRS ? 'El Ticket Eón, que solo se daba en eventos ya imposibles, está en la mochila desde el principio. Enséñaselo al marinero del puerto de Ciudad Calagua para viajar a la Isla del Sur (Latias en Rubí, Latios en Zafiro). Como en el juego original, el barco solo zarpa después de ganar la Liga.' : esE ? 'El Ticket Eón, el Misti-ticket, el Ori-ticket y el Mapa Viejo, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Calagua para viajar a Isla del Sur (Latios o Latias), Roca Ombligo (Lugia y Ho-Oh), Isla Origen (Deoxys) e Isla Suprema (Mew). Como en el juego original, el barco solo zarpa después de ganar la Liga.' : 'El Misti-ticket y el Ori-ticket, que solo se daban en eventos ya imposibles, están en la mochila desde el principio. Enséñaselos al marinero del puerto de Ciudad Carmín para viajar a Roca Ombligo (Lugia y Ho-Oh) e Isla Origen (Deoxys).'}</small></span></label>
-<label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />
+{/if}{#if tiene('repelente')}<label class="op"><input type="checkbox" checked={!!cfg.repelente} disabled={!!enBase.repelente} onchange={e => repelente(e.currentTarget.checked)} />
   <span><b>Repelente infinito</b><small>{enBase.repelente ? 'La ROM base ya lo lleva.' : 'Un Repelente que no se gasta, en objetos clave desde el principio: úsalo para encenderlo y otra vez para apagarlo. Los Repelentes del suelo pasan a Superrepelente y deja de venderse.'}</small></span></label>
+{/if}
 {#each [
   ['botiquin', 'Botiquín', 'Un objeto clave nuevo, en la mochila desde el principio, que cura a todo el equipo cuando quieras, como un Centro Pokémon portátil.'],
   ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: sin el límite de nivel puedes subir el equipo hasta el 100.'],
   ['recordador', 'Recordador de movimientos', 'Objeto clave nuevo que viene en la mochila: al usarlo eliges un Pokémon y le haces recordar un movimiento que haya olvidado, como con el tutor de movimientos del juego, en cualquier sitio y con el coste que elijas (gratis, dinero o un objeto).'],
   ['dobles', 'Combates dobles solo con 2 Pokémon', 'Si un entrenador de combate doble te reta cuando solo tienes un Pokémon que pueda luchar, el combate pasa a ser individual. Sin esto, el juego saca un segundo Pokémon tuyo que no existe. Útil si usas «Hacer dobles».'],
-  ['mo', 'MO sin enseñarlas', (esPt ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Treparrocas' : esE ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Buceo' : 'Corte, Surf, Fuerza, Golpe Roca y Cascada') + ' se pueden usar con solo tener la MO en la mochila (y la medalla que pide el juego); las hace el primer Pokémon del equipo. ' + (esPt ? 'Vuelo y Despejar' : 'Vuelo y Destello') + ' se usan desde el menú del equipo, así que siguen necesitando un Pokémon que los sepa.'],
+  ['mo', 'MO sin enseñarlas', (esHG ? 'Corte, Surf, Fuerza, Torbellino, Golpe Roca, Cascada y Treparrocas' : esPt ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Treparrocas' : esE ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Buceo' : 'Corte, Surf, Fuerza, Golpe Roca y Cascada') + ' se pueden usar con solo tener la MO en la mochila (y la medalla que pide el juego); las hace el primer Pokémon del equipo. ' + (esPt ? 'Vuelo y Despejar' : 'Vuelo y Destello') + ' se usan desde el menú del equipo, así que siguen necesitando un Pokémon que los sepa.' + (esHG ? ' Golpe Cabeza no es una MO: también hay que enseñarlo.' : '')],
   ['correr', 'Correr en interiores', 'Con las Deportivas puedes correr también dentro de edificios, cuevas y Centros Pokémon.'],
   ['texto', 'Texto rápido', 'La velocidad del texto empieza en «Rápida» en vez de «Media». Se puede cambiar en Opciones.'],
   ['mt', 'MT reutilizables', 'Las MT no se gastan al enseñarlas, como en los juegos recientes. Ej.: con una MT Terremoto puedes enseñárselo a todo el equipo.'],
   ['obediencia', 'Obediencia total', 'Los Pokémon intercambiados te obedecen aunque no tengas las medallas. Útil si cambias los regalos o los intercambios por Pokémon de nivel alto.'],
   // v1.64: mejoras propias de cada juego
-  ...(!esPt && !esE ? [['evonac', 'Evolucionar sin la Pokédex Nacional', 'En el juego original, un Pokémon no puede evolucionar a otro posterior a Mew (de Johto o Hoenn) hasta que tienes la Pokédex Nacional, después de la Liga: empieza a evolucionar y se corta con «... ...?». Con esto evoluciona cuando le toca. Imprescindible si pones iniciales o salvajes de Johto o Hoenn. Vale también para una partida empezada.']] : []),
+  ...(!esPt && !esE && !esHG ? [['evonac', 'Evolucionar sin la Pokédex Nacional', 'En el juego original, un Pokémon no puede evolucionar a otro posterior a Mew (de Johto o Hoenn) hasta que tienes la Pokédex Nacional, después de la Liga: empieza a evolucionar y se corta con «... ...?». Con esto evoluciona cuando le toca. Imprescindible si pones iniciales o salvajes de Johto o Hoenn. Vale también para una partida empezada.']] : []),
   ['vida', 'Barra de vida rápida', 'En combate, la barra de vida baja y sube en un segundo como mucho, aunque el Pokémon tenga mucha vida. En el original va de punto en punto. Vale también para una partida empezada.'],
   ['miel', 'Árboles de miel sin espera', 'El Pokémon llega nada más poner la miel, en vez de a las seis horas. Sigue habiendo una posibilidad entre diez de que no venga ninguno. Vale también para una partida empezada.'],
   ['ivev', 'Naturaleza, IV y EV a la vista', 'En los datos del Pokémon, en la página de las características: en rojo, la que sube por su naturaleza, y en azul, la que baja. Si no hay colores, la naturaleza es neutra. Con el botón A se ven sus IV (0 a 31), otra vez A y sus EV (0 a 255), y otra vez para volver. Funciona con los del equipo y los de las cajas, y en una partida empezada.'],
@@ -158,16 +160,16 @@
   </ol>
   <p class="nota">Antes del primer combate, el tope es el del primero.{esPt && !esDP ? ' El rival de la Ruta 201 no cuenta: si pierdes, la historia sigue y no habría forma de subir el tope.' : ''}{esPt ? ' En una partida ya empezada, los combates ganados antes con otra ROM no constan (las medallas, sí).' : ''}</p>
 {/if}
-{#if esPt}
+{#if esPt || esHG}
   <h3>Mochila al empezar</h3>
   <p class="nota">Objetos que quieres tener ya en la mochila en una partida nueva, además de los de las mejoras. Se ven cuando el juego te da la mochila. Sin objetos clave ni MO: tenerlos antes de tiempo puede romper la historia.</p>
   {#if mochila.length}<ul class="moch">
     {#each mochila as x (x.objeto)}<li><Objeto {ix} id={x.objeto} /><span>{nomObj.get(x.objeto) ?? x.objeto}</span><input type="number" min="1" max={topeN(x.objeto)} inputmode="numeric" value={x.n} aria-label="Cantidad de {nomObj.get(x.objeto) ?? x.objeto}" onchange={e => cantidad(x.objeto, e.currentTarget.value)} /><button aria-label="Quitar {nomObj.get(x.objeto) ?? x.objeto}" onclick={() => guardarMochila($state.snapshot(mochila).filter(y => y.objeto !== x.objeto))}>×</button></li>{/each}
   </ul>{/if}
   {#if mochila.length < MAX_MOCHILA}{#key mochila.length}<ElegirObjeto {ix} valor={null} cambia={meter} etiqueta="Añadir objeto a la mochila" vacio="Añadir objeto" lista={elegibles} />{/key}{/if}
-  <p class="nota">«Correr en interiores» no está porque {esDP ? 'Diamante y Perla ya lo permiten' : 'Platino ya lo permite'}.</p>
+  <p class="nota">«Correr en interiores» no está porque {esHG ? 'HeartGold y SoulSilver ya lo permiten' : esDP ? 'Diamante y Perla ya lo permiten' : 'Platino ya lo permite'}.</p>
 {/if}
-{#if !esPt}<details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto.{esE && !esRS ? '' : ' No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.'}</p></details>{/if}
+{#if esHG}<p class="nota">En camino para HeartGold y SoulSilver: límite de nivel, Repelente infinito, Botiquín, Recordador, objetos de evento, y naturaleza, IV y EV a la vista.</p>{:else if !esPt}<details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto.{esE && !esRS ? '' : ' No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.'}</p></details>{/if}
 
 <style>
   .rec-coste { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: -4px 0 8px 34px; font-size: 0.92em; }
