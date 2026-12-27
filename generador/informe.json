@@ -170,24 +170,24 @@
  {
   "paquete": "sol-luna",
   "modo": "completo",
-  "especies": 936,
+  "especies": 930,
   "movimientos": 731,
   "habilidades": 232,
   "objetos": 1041,
   "maquinas": 100,
-  "kb": 1524,
+  "kb": 1518,
   "errores": [],
   "n_errores": 0
  },
  {
   "paquete": "ultrasol-ultraluna",
   "modo": "extiende sol-luna",
-  "especies": 947,
+  "especies": 941,
   "movimientos": 731,
   "habilidades": 233,
   "objetos": 1041,
   "maquinas": 100,
-  "kb": 225,
+  "kb": 224,
   "errores": [],
   "n_errores": 0
  },
@@ -230,12 +230,12 @@
  {
   "paquete": "escarlata-purpura",
   "modo": "completo",
-  "especies": 870,
+  "especies": 856,
   "movimientos": 680,
   "habilidades": 269,
   "objetos": 2125,
   "maquinas": 229,
-  "kb": 1796,
+  "kb": 1777,
   "errores": [],
   "n_errores": 0
  }

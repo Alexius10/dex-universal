@@ -17,9 +17,11 @@
   const url = $derived(visible && hay ? urlSprite(id, variocolor, idBase, fot) : null);
   const quieto = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const web = $derived(!hay && sprites.web && numero ? urlsWeb(sprites.web, numero, { id, variocolor, animado: animado && !quieto, grande: tam >= 96 }) : []);
-  let intento = $state(0);
-  $effect(() => { web; intento = 0; });
-  const urlWeb = $derived(visible && web.length && intento < web.length ? web[intento] : null);
+  // v1.82: se apuntan las direcciones que fallan de este dibujo. Con un contador que volvía a cero, la ficha se quedaba en la primera, ya fallida
+  const clave = $derived(`${id}|${variocolor}`);
+  let fallos = $state.raw({ clave: '', urls: [] });
+  const urlWeb = $derived(visible ? web.find(u => fallos.clave !== clave || !fallos.urls.includes(u)) ?? null : null);
+  const falla = u => { fallos = { clave, urls: fallos.clave === clave ? [...fallos.urls, u] : [u] }; };
   // Las imágenes fijas se recortan (sin margen); las animadas (GIF) se muestran tal cual
   let recortada = $state(null);
   $effect(() => {
@@ -30,7 +32,7 @@
     recortar(u).then(r => { if (vivo) recortada = r; });
     return () => { vivo = false; };
   });
-  const pixel = $derived(!!sprites.web?.pixel && !!web[intento] && !/other\/home|pokemon\/(shiny\/)?\d+\.png$/.test(web[intento]));
+  const pixel = $derived(!!sprites.web?.pixel && !!urlWeb && !/other\/home|pokemon\/(shiny\/)?\d+\.png$/.test(urlWeb));
 
   // Animación de la ROM (solo en la ficha): recorre la secuencia del juego; se para con «reducir movimiento»
   $effect(() => {
@@ -50,7 +52,7 @@
 
 {#if hay || web.length}<span class="caja" bind:this={caja} style:width="{tam}px" style:height="{tam}px">
   {#if url}<img class="sprite" src={url} {alt} width={tam} height={tam} />
-  {:else if urlWeb}<img class="sprite" class:suave={!pixel} src={recortada ?? urlWeb} {alt} width={tam} height={tam} crossorigin="anonymous" loading="lazy" decoding="async" onerror={() => intento++} />{/if}
+  {:else if urlWeb}<img class="sprite" class:suave={!pixel} src={recortada ?? urlWeb} {alt} width={tam} height={tam} crossorigin="anonymous" loading="lazy" decoding="async" onerror={() => falla(urlWeb)} />{/if}
 </span>{/if}
 
 <style>

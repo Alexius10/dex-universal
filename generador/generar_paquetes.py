@@ -378,7 +378,10 @@ FORMAS_ES = {'Gigantamax Form': 'Gigamax', 'White-Striped Form': 'Forma Raya Bla
     'Family of Three': 'Familia de Tres', 'Blue Plumage': 'Plumaje Azul', 'Yellow Plumage': 'Plumaje Amarillo', 'White Plumage': 'Plumaje Blanco', 'Hero Form': 'Forma Heroica',
     'Droopy Form': 'Forma Lánguida', 'Stretchy Form': 'Forma Recta', 'Three-Segment Form': 'Forma Trinodular', 'Roaming Form': 'Forma Andante', 'own-tempo': 'Ritmo Propio',
     'battle-bond': 'Fuerte Afecto', 'starter': 'Inicial', 'Forma teracristal': 'Forma Teracristal', 'Forma astral': 'Forma Astral'}
-FORMAS_ID = {'tauros-paldea-combat-breed': 'Paldea Combatiente', 'tauros-paldea-blaze-breed': 'Paldea Ardiente', 'tauros-paldea-aqua-breed': 'Paldea Acuática', 'darmanitan-galar-zen': 'Galar, Modo Daruma',
+# v1.82 (petición del usuario): copias exactas de otra, con el mismo nombre y sin dibujo propio. Los modos de Koraidon y Miraidon son para montar o moverse por
+# el mapa, no para combatir; Minior con la coraza puesta es igual sea cual sea su núcleo (los núcleos sí se quedan)
+REPETIDAS = re.compile(r'^(koraidon|miraidon)-.+|^minior-(orange|yellow|green|blue|indigo|violet)-meteor$')
+FORMAS_ID = {'zygarde-10-power-construct': 'Forma 10%, Agrupamiento', 'zygarde-50-power-construct': 'Forma 50%, Agrupamiento', 'tauros-paldea-combat-breed': 'Paldea Combatiente', 'tauros-paldea-blaze-breed': 'Paldea Ardiente', 'tauros-paldea-aqua-breed': 'Paldea Acuática', 'darmanitan-galar-zen': 'Galar, Modo Daruma',
     'urshifu-rapid-strike-gmax': 'Estilo Fluido Gigamax', 'toxtricity-low-key-gmax': 'Forma Grave Gigamax'}
 UBICACIONES_ES = {'chargestone-cave': 'Cueva Electrorroca', 'dusty-bowl': 'Cuenca Polvorienta', 'eterna-forest': 'Bosque Vetusto', 'mt-coronet': 'Monte Corona', 'pinwheel-forest': 'Bosque Azulejo',
     'sinnoh-route-217': 'Ruta 217', 'twist-mountain': 'Monte Tuerca'}
@@ -406,11 +409,11 @@ def nombre_pokemon(pid):
 # ---------------------------------------------------------------- paquete completo de un VG
 def pokemon_en_vg(vg, r):
     # Las formas totem son exclusivas de NPC: fuera
-    presentes = {pid for pid in aprendizaje[vg] if '-totem' not in pokemon[pid]['identifier']}
+    presentes = {pid for pid in aprendizaje[vg] if '-totem' not in pokemon[pid]['identifier'] and not REPETIDAS.match(pokemon[pid]['identifier'])}
     gen = VG_GEN[vg]
     for f in forms:
         pid = f['pokemon_id']
-        if f['is_battle_only'] != '1' or pid in presentes or '-totem' in pokemon[pid]['identifier']:
+        if f['is_battle_only'] != '1' or pid in presentes or '-totem' in pokemon[pid]['identifier'] or REPETIDAS.match(pokemon[pid]['identifier']):
             continue
         if VG_ORDEN[int(f['introduced_in_version_group_id'])] > VG_ORDEN[vg]:
             continue
