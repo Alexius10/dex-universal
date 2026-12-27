@@ -723,7 +723,7 @@
     {/if}
 
       {:else if seccion === 'objetos'}
-        <ObjetosMapa {ix} {ed} {hack} parte="objetos" />
+        <ObjetosMapa {ix} {ed} {hack} parte="objetos" irAzar={() => abrir('aleatorio')} />
       {:else if seccion === 'regalos'}
         <Regalos {ix} {ed} {hack} titulo={false} />
       {:else if seccion === 'encuentros'}
@@ -819,7 +819,7 @@
       {:else if seccion === 'nuzlocke'}
         <Plantillas {ix} {ed} />
         {#if herramientas.some(x => x.k === 'nivel' || x.k === 'mejoras3')}<p class="nota">¿Quieres un tope de nivel hasta cada medalla? Está en <button class="enlace" onclick={() => abrir(es2 ? 'nivel' : 'mejoras3')}>Mejoras del juego</button>.</p>{/if}
-        <ObjetosMapa {ix} {ed} {hack} parte="nuzlocke" />
+        <ObjetosMapa {ix} {ed} {hack} parte="nuzlocke" irAzar={() => abrir('aleatorio')} />
       {:else if seccion === 'evoluciones'}
         <EvolucionesFaciles {ix} {ed} solo />
       {:else if seccion === 'generar'}

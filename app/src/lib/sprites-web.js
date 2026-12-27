@@ -2,6 +2,8 @@
 // No se incluyen en la app: el navegador las descarga al verlas y el service worker las guarda para
 // usarlas sin conexión. Si el juego activo tiene sprites leídos de una ROM, mandan los de la ROM.
 
+import { FORMAS_WEB } from './formas-web.js'; // v1.80
+
 const RAIZ = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
 
 // Carpeta por juego oficial: estático, variocolor, animado (con su extensión) y si es pixel art
@@ -32,10 +34,16 @@ export function juegoSprites(idOficial) {
 
 /** URLs a probar en orden (la primera que cargue): específica del juego y, si falla, HOME */
 // grande: en la ficha (HOME a 512 px solo ahí; en listas pesaría demasiado)
-export function urlsWeb(conf, numero, { variocolor = false, animado = false, grande = false } = {}) {
+export function urlsWeb(conf, numero, { id = null, variocolor = false, animado = false, grande = false } = {}) {
   if (!numero || numero < 1) return [];
+  // v1.80: una forma (Alola, Hisui…) tiene su propio dibujo, con otro número; si no lo hubiera, el de la forma normal
+  const forma = FORMAS_WEB[id];
+  if (forma) return [...rutas(conf, numero, forma, { variocolor, animado, grande }), ...rutas(conf, numero, numero, { variocolor, animado: false, grande })];
+  return rutas(conf, numero, numero, { variocolor, animado, grande });
+}
+function rutas(conf, especie, numero, { variocolor, animado, grande }) {
   const l = [];
-  const propio = conf !== HOME && (!conf.max || numero <= conf.max);
+  const propio = conf !== HOME && (!conf.max || especie <= conf.max);
   if (propio && animado && conf.a) l.push(RAIZ + (variocolor ? conf.as : conf.a) + numero + '.' + conf.ext);
   if (propio && (!variocolor || conf.s)) l.push(RAIZ + (variocolor ? conf.s : conf.f) + numero + '.png');
   if (grande) l.push(RAIZ + (variocolor ? HOME.s : HOME.f) + numero + '.png');

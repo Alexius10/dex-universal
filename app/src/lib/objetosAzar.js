@@ -53,3 +53,29 @@ export function quitarRevivir(p, suelo, tiendas, { rnd = Math.random } = {}) {
 export function ballsPrimeraTienda(tiendas, max = 14) {
   return tiendas.map((t, i) => (i === 0 && !t.objetos.includes('poke-ball') && t.objetos.length < max ? { ...t, objetos: ['poke-ball', ...t.objetos] } : { ...t, objetos: [...t.objetos] }));
 }
+
+/** v1.80: objetos del suelo como parte del aleatorio (receta). libre: cualquier objeto; si no, de valor parecido. Las MT se reparten entre los
+ *  sitios donde había una MT (no se pierde ninguna) y las bayas, por otra baya. No cambian las MO, los objetos clave, los que no tienen
+ *  precio (Piedra Lunar en algunos juegos, Master Ball) ni la Piedra Espíritu, que hace falta para Spiritomb. El Repelente nunca se reparte:
+ *  con el Repelente infinito es un objeto clave. */
+export function azarSueloReceta(p, suelo, rnd, { libre = false, sinRevivir = false } = {}) {
+  const O = new Map((p.objetos ?? []).map(o => [o.id, o])), uno = l => l[Math.floor(rnd() * l.length)], FIJOS = new Set(['odd-keystone']);
+  const normal = o => !!o && (o.bolsillo === 'objetos' || o.bolsillo === 'balls') && o.precio > 0 && !FIJOS.has(o.id) && !NO_ELEGIR(o.id) && !/^objeto-/.test(o.id);
+  const pool = (p.objetos ?? []).filter(o => normal(o) && o.id !== 'repel' && !(sinRevivir && REVIVIR.has(o.id)));
+  const bayas = (p.objetos ?? []).filter(o => o.bolsillo === 'bayas' && o.id !== 'enigma-berry' && !/^objeto-/.test(o.id)).map(o => o.id), esMT = id => /^tm\d+$/.test(id);
+  const mts = suelo.filter(x => !x.fijo && esMT(x.objeto)).map(x => x.objeto);
+  for (let i = mts.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [mts[i], mts[j]] = [mts[j], mts[i]]; }
+  let k = 0;
+  return suelo.map(x => {
+    if (x.fijo) return x;
+    const o = O.get(x.objeto); let n = x.objeto;
+    if (esMT(x.objeto)) n = mts[k++];
+    else if (o?.bolsillo === 'bayas' && bayas.length) n = uno(bayas);
+    else if (normal(o) && pool.length) n = libre ? uno(pool).id : parecido(p, x.objeto, pool, rnd);
+    return n === x.objeto ? x : { ...x, objeto: n };
+  });
+}
+/** Los Repelentes del suelo del juego original como Superrepelente: para activar el Repelente infinito con el suelo al azar */
+export function repelentesDelSuelo(original, sup) {
+  return (original ?? []).filter(x => x.objeto === 'repel').map(x => ({ ...structuredClone(x), objeto: sup }));
+}

@@ -16,8 +16,8 @@ const EXTRA2 = ['hab', 'habFijas'];
 const MEJORAS3 = ['tickets', 'dobles'];
 // v1.64: mejoras propias de un juego (Rojo Fuego/Verde Hoja: evonac; Platino: las demás)
 const MEJORAS4 = ['evonac', 'vida', 'miel', 'feebas', 'ivev'], B4 = CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + EXTRA2.length + MEJORAS3.length;
-// v1.73: detrás de todo lo anterior
-const EXTRA3 = ['variedad'], B5 = B4 + MEJORAS4.length;
+// v1.73: detrás de todo lo anterior. v1.80: habCada, suelo y sueloLibre; con ellos se llega a 31 bits: el siguiente ya no cabe aquí
+const EXTRA3 = ['variedad', 'habCada', 'suelo', 'sueloLibre'], B5 = B4 + MEJORAS4.length;
 const JUEGOS = { cristal: 'C', oro: 'O', plata: 'P', frlg: 'R', vh: 'V', e: 'E', rubi: 'U', zafiro: 'Z', pt: 'T', diamante: 'D', perla: 'L' }; // v1.37: Rubí y Zafiro aparte (salvajes distintos) // v1.30: Esmeralda // v1.04: Rojo Fuego; v1.08: Verde Hoja aparte (salvajes distintos)
 /** Clave del juego para el código: Verde Hoja (código de juego BPG) se distingue de Rojo Fuego */
 // v1.49: Oro y Plata aparte (salvajes distintos)

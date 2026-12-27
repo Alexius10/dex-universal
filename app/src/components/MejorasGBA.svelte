@@ -1,5 +1,6 @@
 <script>
   // v1.14: mejoras del juego de Rojo Fuego / Verde Hoja (regla parches_gba); v1.33: también Esmeralda.
+  import { repelentesDelSuelo } from '../lib/objetosAzar.js';
   import { datosRepelente3, MEJORAS_PT, MEJORAS_HG, CON_IVEV } from '../lib/mejoras.js';
   import { confirmar } from '../lib/dialogo.svelte.js';
   import ElegirObjeto from './ElegirObjeto.svelte';
@@ -72,6 +73,7 @@
     const dr = datosRepelente3($state.snapshot(ix.p));
     if (!dr) { error = 'No se reconocen los objetos de este juego.'; return; }
     if (activar) {
+      if (ed.receta().aleatorio?.suelo) dr.objetos_mapa = repelentesDelSuelo(hack.base.objetos_mapa, dr.sup); // v1.80
       if (await poner({ repelente: true }, { objetos_mapa: dr.objetos_mapa, tiendas: dr.tiendas })) {
         const partes = ['estará en el bolsillo de objetos clave al empezar partida nueva'];
         if (dr.objetos_mapa.length) partes.push(dr.objetos_mapa.length === 1 ? 'el Repelente del suelo pasa a Superrepelente' : `${dr.objetos_mapa.length} Repelentes del suelo pasan a Superrepelente`);

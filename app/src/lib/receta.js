@@ -14,6 +14,7 @@
 import { esGen2 } from './rom/familia2.js';
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS, azarHabilidades, azarObjetosSalvaje, azarFrente } from './aleatorio.js';
+import { azarSueloReceta } from './objetosAzar.js'; // v1.80
 import { obtenibles, viaPrincipal } from './obtenibles.js';
 import { azarAprendizaje, azarMT, azarTutores } from './aleatorioMovs.js';
 import { aplicarDificultad, ajustarAFisicoEspecial, DIVISION_DE_SERIE } from './dificultad.js';
@@ -68,7 +69,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     // v0.91: con v = 2 cada parte tiene su propia semilla (a.semillas[parte] o la general mezclada), para poder volver a
     // sortear solo una parte. Sin v (hacks anteriores y Hack rápido), lo de siempre: una sola secuencia para regalos,
     // salvajes y entrenadores. Combates fijos y aprendizaje ya iban aparte y salen igual en los dos modos.
-    const MEZCLA = { reg: 0x1e6a, salv: 0x5a17, ent: 0xe7e5, enc: 0xe4c0, movs: 0x5eed, mts: 0x3a7c, hab: 0x4ab1, objs: 0x0b1e, tut: 0x7e70, fre: 0xf4e7 };
+    const MEZCLA = { reg: 0x1e6a, salv: 0x5a17, ent: 0xe7e5, enc: 0xe4c0, movs: 0x5eed, mts: 0x3a7c, hab: 0x4ab1, objs: 0x0b1e, tut: 0x7e70, fre: 0xf4e7, suelo: 0x5e10 };
     const sem = k => (a.semillas?.[k] ?? ((a.semilla ?? 0) ^ MEZCLA[k])) >>> 0;
     const gen = k => (a.v === 2 ? generador(sem(k)) : rnd);
     let v = V();
@@ -98,8 +99,9 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
       const c = cubrirTodos(v, R.zonas, faltan, generador(sem('salv') ^ 0x7070));
       R.zonas = c.zonas; hecho.cubiertos = c.puestas.length; if (c.sinSitio.length) hecho.sinSitio = c.sinSitio;
     }
-    if (a.hab) { const x = azarHabilidades(V(), generador(sem('hab')), { fijas: !!a.habFijas }), xm = new Map(x.especies.map(z => [z.id, z])); R.especies = R.especies.map(e => { const y = xm.get(e.id); return y && y.habilidades !== e.habilidades ? { ...e, habilidades: y.habilidades } : e; }); hecho.habilidades = x.n; } // v1.06
+    if (a.hab) { const x = azarHabilidades(V(), generador(sem('hab')), { fijas: !!a.habFijas, cada: !!a.habCada }), xm = new Map(x.especies.map(z => [z.id, z])); R.especies = R.especies.map(e => { const y = xm.get(e.id); return y && y.habilidades !== e.habilidades ? { ...e, habilidades: y.habilidades } : e; }); hecho.habilidades = x.n; } // v1.06
     if (a.objs) { const x = azarObjetosSalvaje(V(), generador(sem('objs'))), xm = new Map(x.especies.map(z => [z.id, z])); R.especies = R.especies.map(e => { const y = xm.get(e.id); return y && y.objetos_salvaje !== e.objetos_salvaje ? { ...e, objetos_salvaje: y.objetos_salvaje } : e; }); hecho.objetos_salvaje = x.n; } // v1.06
+    if (a.suelo && (R.objetos_mapa ?? []).length) { const antes = R.objetos_mapa; R.objetos_mapa = azarSueloReceta(V(), antes, generador(sem('suelo')), { libre: a.suelo === 'libre', sinRevivir: !!a.sinRevivir }); hecho.suelo = R.objetos_mapa.filter((x, i) => x !== antes[i]).length; } // v1.80
     // v0.96: qué enseña cada MT (antes del aprendizaje aleatorio, que usa la lista de MT)
     if (a.mts && (R.maquinas ?? []).length) {
       const x = azarMT(V(), generador(sem('mts')));
@@ -161,7 +163,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
   return { R, resumen };
 }
 
-const NOMBRE_SEC = { especies: 'Pokémon', movimientos: 'Movimientos', entrenadores: 'Entrenadores', zonas: 'Pokémon salvajes', regalos: 'Iniciales y regalos', encuentros: 'Combates fijos y premios', frente: 'Frente Batalla' };
+const NOMBRE_SEC = { especies: 'Pokémon', movimientos: 'Movimientos', entrenadores: 'Entrenadores', zonas: 'Pokémon salvajes', regalos: 'Iniciales y regalos', encuentros: 'Combates fijos y premios', frente: 'Frente Batalla', objetos_mapa: 'Objetos del suelo' };
 /** Cambios a mano (hijo[s]) en campos que cambian al pasar de la capa «antes» a «despues». */
 export function choquesConReceta(hijo, antes, despues) {
   const out = { n: 0, lista: [], campos: {}, sobran: {} };
@@ -174,6 +176,7 @@ export function choquesConReceta(hijo, antes, despues) {
     for (const e of man) {
       const a = A.get(e.id), d = D.get(e.id);
       if (!a || !d || a === d) continue;
+      if (s === 'objetos_mapa' && e.objeto === 'super-repel' && a.objeto === 'repel') continue; // lo puso el Repelente infinito, no el usuario (v1.80)
       const f = Object.keys(e).filter(k => k !== 'id' && JSON.stringify(a[k]) !== JSON.stringify(d[k]));
       // Lo que a mano ya queda igual que con la nueva receta sobra: se quita sin preguntar
       const igual = f.filter(k => JSON.stringify(mezclar(d[k], e[k])) === JSON.stringify(d[k]));

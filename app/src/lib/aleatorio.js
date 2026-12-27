@@ -320,7 +320,9 @@ export function asegurarMO(p, zonas, regalos, rnd, necesarias) {
 // v1.06b (decisión del usuario): todo al azar por defecto, también Superguarda y Pereza (para bien y para mal). Con
 // `fijas`, los que tienen Superguarda (Shedinja) o Pereza (Slaking) la conservan y esas dos no se reparten a otros.
 const FIJAS = new Set(['wonder-guard', 'truant']);
-export function azarHabilidades(p, rnd, { fijas = false } = {}) {
+// v1.80 (petición del usuario): con cada = true, cada Pokémon tiene las suyas y cambian al evolucionar, como en los juegos al azar de los
+// streamers; ninguna es igual a las de su preevolución o su evolución
+export function azarHabilidades(p, rnd, { fijas = false, cada = false } = {}) {
   const habs = (p.habilidades ?? []).map(h => h.id).filter(id => id && id !== 'none' && !(fijas && FIJAS.has(id)));
   if (!habs.length) return { especies: p.especies, n: 0 };
   // Raíz de cada familia: el que no es evolución de nadie
@@ -332,8 +334,8 @@ export function azarHabilidades(p, rnd, { fijas = false } = {}) {
   let n = 0;
   const especies = p.especies.map(e => {
     if (!e.habilidades?.length || e.forma_de) return e;
-    const r = raiz(e.id);
-    if (!porFamilia.has(r)) { const a = elegir(); let b = elegir(); for (let k = 0; k < 5 && b === a; k++) b = elegir(); porFamilia.set(r, [a, b]); }
+    const r = cada ? e.id : raiz(e.id);
+    if (!porFamilia.has(r)) { const cerca = cada ? new Set([padre.get(e.id), ...(e.evoluciones ?? []).map(v => v.a)].flatMap(x => porFamilia.get(x) ?? [])) : null, toma = () => { let x = elegir(); for (let k = 0; k < 20 && cerca?.has(x); k++) x = elegir(); return x; }; const a = toma(); let b = toma(); for (let k = 0; k < 5 && b === a; k++) b = toma(); porFamilia.set(r, [a, b]); }
     const [a, b] = porFamilia.get(r);
     const normales = e.habilidades.filter(h => !h.oculta);
     if (fijas && normales.some(h => FIJAS.has(h.id))) return e;

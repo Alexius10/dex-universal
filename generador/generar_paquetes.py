@@ -320,7 +320,7 @@ def condiciones_evo(r, vg):
     if r['minimum_beauty']: c['belleza_minima'] = int(r['minimum_beauty'])
     if r['known_move_id']: c['movimiento'] = moves[r['known_move_id']]['identifier']
     if r['known_move_type_id']: c['tipo_movimiento'] = TIPO_ID.get(r['known_move_type_id'])
-    if r['location_id']: c['ubicacion'] = nombre(loc_es, loc_en, r['location_id'], 'ubicaciones', loc_ident[r['location_id']])
+    if r['location_id']: c['ubicacion'] = UBICACIONES_ES.get(loc_ident[r['location_id']]) or nombre(loc_es, loc_en, r['location_id'], 'ubicaciones', loc_ident[r['location_id']])
     if r['gender_id']: c['genero'] = {'1': 'hembra', '2': 'macho'}.get(r['gender_id'])
     if r['relative_physical_stats']: c['ataque_vs_defensa'] = {'1': 'mayor', '0': 'igual', '-1': 'menor'}[r['relative_physical_stats']]
     if r['party_species_id']: c['especie_en_equipo'] = species[r['party_species_id']]['identifier']
@@ -372,6 +372,17 @@ def tipo_forma(ident, f):
     if re.search(r'-(alola|galar|hisui|paldea)(-|$)', ident) and not ident.endswith('-cap'): return 'regional'
     return 'alternativa'
 
+# v1.80 (petición del usuario): las formas regionales, solo con la región, y en español los nombres que PokeAPI no trae (WikiDex)
+REGION = {'alola': 'Alola', 'galar': 'Galar', 'hisui': 'Hisui', 'paldea': 'Paldea'}
+FORMAS_ES = {'Gigantamax Form': 'Gigamax', 'White-Striped Form': 'Forma Raya Blanca', 'Female': 'Hembra', 'Origin Forme': 'Forma Origen', 'Therian Forme': 'Forma Tótem',
+    'Family of Three': 'Familia de Tres', 'Blue Plumage': 'Plumaje Azul', 'Yellow Plumage': 'Plumaje Amarillo', 'White Plumage': 'Plumaje Blanco', 'Hero Form': 'Forma Heroica',
+    'Droopy Form': 'Forma Lánguida', 'Stretchy Form': 'Forma Recta', 'Three-Segment Form': 'Forma Trinodular', 'Roaming Form': 'Forma Andante', 'own-tempo': 'Ritmo Propio',
+    'battle-bond': 'Fuerte Afecto', 'starter': 'Inicial', 'Forma teracristal': 'Forma Teracristal', 'Forma astral': 'Forma Astral'}
+FORMAS_ID = {'tauros-paldea-combat-breed': 'Paldea Combatiente', 'tauros-paldea-blaze-breed': 'Paldea Ardiente', 'tauros-paldea-aqua-breed': 'Paldea Acuática', 'darmanitan-galar-zen': 'Galar, Modo Daruma',
+    'urshifu-rapid-strike-gmax': 'Estilo Fluido Gigamax', 'toxtricity-low-key-gmax': 'Forma Grave Gigamax'}
+UBICACIONES_ES = {'chargestone-cave': 'Cueva Electrorroca', 'dusty-bowl': 'Cuenca Polvorienta', 'eterna-forest': 'Bosque Vetusto', 'mt-coronet': 'Monte Corona', 'pinwheel-forest': 'Bosque Azulejo',
+    'sinnoh-route-217': 'Ruta 217', 'twist-mountain': 'Monte Tuerca'}
+
 def nombre_pokemon(pid):
     p = pokemon[pid]
     base = nombre(esp_es, esp_en, p['species_id'], 'especies', p['identifier'])
@@ -382,7 +393,11 @@ def nombre_pokemon(pid):
         fn = forma_es.get(f['id'])
         if not fn:
             fn = forma_en.get(f['id']) or f['form_identifier']
-            huecos['nombre_es_formas'].add(p['identifier'])
+            if fn not in FORMAS_ES: huecos['nombre_es_formas'].add(p['identifier'])
+        m = re.search(r'-(alola|galar|hisui|paldea)(-|$)', p['identifier'])
+        if p['identifier'] in FORMAS_ID: fn = FORMAS_ID[p['identifier']]
+        elif m and not p['identifier'].endswith('-cap'): fn = REGION[m[1]]
+        else: fn = FORMAS_ES.get(fn, fn)
         if fn:
             # 'Mega-Venusaur', 'Rotom Lavado' ya incluyen el nombre de la especie
             return fn if base in fn else f'{base} ({fn})'

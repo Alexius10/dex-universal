@@ -57,9 +57,10 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   if (o.salv && (base.zonas ?? []).length) { p.zonas = azarSalvajes(p, base.zonas, rnd, { variedad: !!o.variedad }); toca.add('zonas'); resumen.push('Aleatorio: Pokémon salvajes'); }
   if (o.ent && entrenadores.length) { entrenadores = azarEntrenadores(p, base.entrenadores, rnd, { iniciales: o._iniciales ?? null, libre: !!o.libre }); resumen.push(o.libre ? 'Aleatorio: entrenadores (todo al azar)' : 'Aleatorio: entrenadores'); }
   if (o.hab && (base.habilidades ?? []).length) { // v1.06
-    const r = azarHabilidades(p, generador((o.semilla ^ 0x4ab1) >>> 0), { fijas: !!o.habFijas });
-    p.especies = r.especies; toca.add('especies'); resumen.push('Aleatorio: habilidades');
+    const r = azarHabilidades(p, generador((o.semilla ^ 0x4ab1) >>> 0), { fijas: !!o.habFijas, cada: !!o.habCada });
+    p.especies = r.especies; toca.add('especies'); resumen.push(o.habCada ? 'Aleatorio: habilidades (cambian al evolucionar)' : 'Aleatorio: habilidades');
   }
+  if (o.suelo && (base.objetos_mapa ?? []).length) resumen.push(`Aleatorio: objetos del suelo${o.sueloLibre ? ' (cualquiera)' : ''}`); // v1.80: los pone la receta
   if (o.movs) {
     const r = azarAprendizaje(p, { modo: 'estadisticas' }, generador(o.semilla ^ 0x5eed));
     const m = new Map(r.map(e => [e.id, e]));
@@ -194,7 +195,7 @@ export function recetaDeRapido(o) {
   const pf = pr ? { nombre: pr.nombre, porcentaje: pr.cfg.porcentaje, evolucionar: pr.cfg.evolucionar, modo: pr.cfg.modo, jefes: pr.cfg.modo === 'tramos' ? pr.cfg.jefes : null } : PERFILES[o.perfil];
   const r = {
     regulacion: o.regMov || o.regEsp ? { movs: o.regMov ? { campos: null } : null, esp: o.regEsp ? { campos: null } : null } : null,
-    aleatorio: o.salv || o.ent || o.reg || o.movs || o.hab ? { salv: !!o.salv, ...(o.salv && o.variedad ? { variedad: true } : {}), ent: !!o.ent, ...(o.ent && o.libre ? { libre: true } : {}), reg: !!o.reg, movs: !!o.movs, ...(o.hab ? { hab: true, ...(o.habFijas ? { habFijas: true } : {}) } : {}), mo: { modo: 'estadisticas' }, semilla: o.semilla } : null,
+    aleatorio: o.salv || o.ent || o.reg || o.movs || o.hab || o.suelo ? { salv: !!o.salv, ...(o.salv && o.variedad ? { variedad: true } : {}), ent: !!o.ent, ...(o.ent && o.libre ? { libre: true } : {}), reg: !!o.reg, movs: !!o.movs, ...(o.hab ? { hab: true, ...(o.habFijas ? { habFijas: true } : {}), ...(o.habCada ? { habCada: true } : {}) } : {}), ...(o.suelo ? { suelo: o.sueloLibre ? 'libre' : 'parecido' } : {}), mo: { modo: 'estadisticas' }, semilla: o.semilla } : null,
     evo: o.evo ? true : null,
     dificultad: null,
   };

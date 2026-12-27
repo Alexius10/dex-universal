@@ -1,4 +1,5 @@
 <script>
+  import { repelentesDelSuelo } from '../lib/objetosAzar.js'; // v1.80
   import { confirmar } from '../lib/dialogo.svelte.js';
   import { datosRepelente, esRuta29, datosBotiquin } from '../lib/mejoras.js';
   // Herramienta Mejoras del juego (Cristal): límite de nivel y Caramelo Raro infinito (v0.51), Repelente infinito (v0.52).
@@ -40,7 +41,7 @@
     const suelo = ix.p.objetos_mapa ?? [], tiendas = ix.p.tiendas ?? [];
     if (activar) {
       const dr = datosRepelente($state.snapshot(ix.p), (s, id) => ed.original(s, id));
-      const obj = dr.objetos_mapa, tie = dr.tiendas;
+      const obj = ed.receta().aleatorio?.suelo ? repelentesDelSuelo(hack.base.objetos_mapa, sup) : dr.objetos_mapa, tie = dr.tiendas;
       if (await poner({ repelente: true }, { objetos_mapa: obj, tiendas: tie })) {
         const partes = ['estará en el bolsillo de objetos clave al empezar partida nueva'];
         const n = obj.filter(o => o.objeto === sup).length;

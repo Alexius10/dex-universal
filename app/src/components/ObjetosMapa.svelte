@@ -1,10 +1,8 @@
 <script>
   import { esGen2 } from '../lib/rom/familia2.js';
-  import { confirmar } from '../lib/dialogo.svelte.js';
   // Objetos del suelo (visibles y ocultos) y tiendas de un hack de Cristal, Rojo Fuego o Esmeralda, con las ayudas de Nuzlocke y el aleatorio
-  import { azarSuelo } from '../lib/objetosAzar.js';
   import { MAX_TIENDA } from '../lib/rom/objetos2.js';
-  let { ix, ed, hack, parte = 'todo' } = $props();
+  let { ix, ed, hack, parte = 'todo', irAzar = null } = $props(); // v1.80: el azar del suelo pasa a Aleatorio
   import Icono from './Icono.svelte';
   import Objeto from './Objeto.svelte'; // v1.48
   import ElegirObjeto from './ElegirObjeto.svelte'; // v1.48
@@ -20,29 +18,10 @@
   const esHG = $derived(ix.p.manifiesto?.juego_base === 'hgss'), esPt = $derived(['pt', 'dp', 'hgss'].includes(ix.p.manifiesto?.juego_base)); // v1.54; v1.66: Diamante y Perla son iguales
   const esCristal = $derived(esGen2(ix.p.manifiesto?.juego_base));
 
-  let busca = $state(''), soloCambios = $state(false), sinRev = $state(true), error = $state(''), msg = $state(''), ocupado = $state(false);
+  let busca = $state(''), soloCambios = $state(false), error = $state('');
   const lista = $derived.by(() => {
     const q = busca.trim().toLowerCase();
     return suelo.filter(x => (!soloCambios || baseSuelo.get(x.id)?.objeto !== x.objeto) && (!q || x.lugar.toLowerCase().includes(q) || (nom.get(x.objeto) ?? '').toLowerCase().includes(q)));
-  });
-
-  // Guarda solo las entradas que cambian respecto a lo que hay ahora
-  async function guardar(seccion, nuevas, actuales) {
-    const ahora = new Map(actuales.map(x => [x.id, JSON.stringify($state.snapshot(x))]));
-    const cambiadas = nuevas.filter(x => ahora.get(x.id) !== JSON.stringify(x));
-    if (cambiadas.length) await ed.guardarVarios(seccion, cambiadas);
-    return cambiadas.length;
-  }
-  async function hacer(f) {
-    error = ''; msg = ''; ocupado = true;
-    try { msg = await f(); } catch (e) { error = e.message; }
-    ocupado = false;
-  }
-  const azar = () => hacer(async () => {
-    const tocados = suelo.filter(x => baseSuelo.get(x.id)?.objeto !== x.objeto).length;
-    if (tocados && !await confirmar({ titulo: '¿Sustituir los objetos del suelo cambiados?', texto: `Has cambiado ${tocados} objetos del suelo. El aleatorio parte de los originales y los sustituye.`, si: 'Sustituir' })) return '';
-    const n = await guardar('objetos_mapa', azarSuelo(ix.p, [...baseSuelo.values()], { sinRevivir: sinRev, actual: $state.snapshot(suelo) }), suelo);
-    return `Cambiados ${n} objetos del suelo. Las MT, MO y objetos clave no se tocan.`;
   });
 
   async function cambiarSuelo(x, texto) {
@@ -75,16 +54,7 @@
 
 {#if parte !== 'nuzlocke'}<p class="sub">{suelo.length} objetos en los mapas ({suelo.filter(x => x.oculto).length} ocultos) · {tiendas.length} tiendas</p>{/if}
 
-{#if parte !== 'objetos'}
-<div class="caja-azar">
-  <div class="ayuda">
-    <p><b>Objetos del suelo al azar</b> <small>Cada uno por otro de precio parecido (entre la mitad y el doble). Se hace sobre los originales; las MT, MO y objetos clave no cambian.</small></p>
-    <label class="chk"><input type="checkbox" bind:checked={sinRev} /> Sin Revivir</label>
-    <button disabled={ocupado} onclick={azar}>Hacer aleatorios</button>
-  </div>
-  {#if msg}<p class="ok">{msg}</p>{/if}
-</div>
-{/if}
+{#if irAzar}<p class="nota">¿Objetos del suelo al azar? Están en <button class="enlace" onclick={irAzar}>Aleatorio</button>, junto a lo demás.</p>{/if}
 {#if error}<p class="error">{error}</p>{/if}
 {#if parte !== 'nuzlocke'}
 
@@ -132,9 +102,6 @@
 {/if}
 
 <style>
-  .ayuda { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .ayuda p { margin: 0; flex: 1 1 220px; font-size: 14.5px; }
-  .ayuda small { display: block; color: var(--sub); }
   button { padding: 8px 12px; min-height: 40px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
   button:disabled { opacity: .55; cursor: default; }
   .chk { display: flex; gap: 6px; align-items: center; font-size: 14px; }

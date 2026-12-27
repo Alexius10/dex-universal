@@ -16,7 +16,7 @@
   const anim = $derived(animado && hay ? animSprite(id, idBase) : null);
   const url = $derived(visible && hay ? urlSprite(id, variocolor, idBase, fot) : null);
   const quieto = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const web = $derived(!hay && sprites.web && numero ? urlsWeb(sprites.web, numero, { variocolor, animado: animado && !quieto, grande: tam >= 96 }) : []);
+  const web = $derived(!hay && sprites.web && numero ? urlsWeb(sprites.web, numero, { id, variocolor, animado: animado && !quieto, grande: tam >= 96 }) : []);
   let intento = $state(0);
   $effect(() => { web; intento = 0; });
   const urlWeb = $derived(visible && web.length && intento < web.length ? web[intento] : null);

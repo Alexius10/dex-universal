@@ -12,7 +12,7 @@
   let { ix, ed, hack, importados, irA } = $props();
 
   const es2 = esGen2(hack.base.manifiesto.juego_base), esFRLG = ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base), esE = ['e', 'rs'].includes(hack.base.manifiesto.juego_base), esRS = hack.base.manifiesto.juego_base === 'rs', esDP = hack.base.manifiesto.juego_base === 'dp', esPt = esDP || hack.base.manifiesto.juego_base === 'pt'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
-  let o = $state({ regMov: true, regEsp: true, salv: false, variedad: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev'].map(k => [k, esPt ? MEJORAS_PT.includes(k) : k === 'evonac' ? esFRLG && !esE : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : ['vida', 'miel', 'feebas'].includes(k) ? false : ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
+  let o = $state({ regMov: true, regEsp: true, salv: false, variedad: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, habCada: true, suelo: false, sueloLibre: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev'].map(k => [k, esPt ? MEJORAS_PT.includes(k) : k === 'evonac' ? esFRLG && !esE : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : ['vida', 'miel', 'feebas'].includes(k) ? false : ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
   let propioCodigo = $state(null), textoCodigo = $state(''), errCodigo = $state(''), codigo = $state(hack.hijo.fragua?.codigoRapido ?? ''), copiado = $state(false);
@@ -23,7 +23,7 @@
       const r = leerCodigo(textoCodigo);
       if (r.juego !== claveJuego(hack.base.manifiesto)) throw new Error(r.juego === 'vh' || claveJuego(hack.base.manifiesto) === 'vh' ? 'Este código es de otro juego (Rojo Fuego y Verde Hoja tienen códigos distintos porque sus Pokémon salvajes no son los mismos).' : 'Este código es de otro juego.');
       const mejoras = es2 || esFRLG || esPt ? { ...o.mejoras, ...r.o.mejoras } : { ...o.mejoras };
-      Object.assign(o, r.o, { mejoras });
+      Object.assign(o, r.o, { mejoras }); if (!r.o.hab) o.habCada = true;
       if (r.propio) { propioCodigo = r.propio; o.perfil = 'propio:codigo'; }
       textoCodigo = '';
       avisar('Opciones del código cargadas. Revísalas y pulsa «Aplicar todo»');
@@ -51,6 +51,7 @@
       // v0.83: el Hack rápido rellena la receta entera; las mejoras del juego (reglas y sus objetos) van aparte
       const receta = recetaDeRapido({ ...$state.snapshot(o), semilla: sem, perfilCfg: pr ? $state.snapshot(pr) : null });
       const datos = Object.fromEntries(['objetos_mapa', 'tiendas', 'objetos'].filter(s => r.porSeccion[s]).map(s => [s, r.porSeccion[s]]));
+      if (o.suelo && datos.objetos_mapa) { const b = new Map(hack.base.objetos_mapa.map(x => [x.id, x.objeto])); datos.objetos_mapa = datos.objetos_mapa.filter(x => b.get(x.id) === 'repel' && x.objeto === 'super-repel'); } // v1.80: lo demás lo pone la receta
       await ed.copia('Antes del hack rápido');
       await ed.fijarReceta(receta, { reglas: { ...r.reglas, jefes_cristal: null }, datos, fragua: { dificultad: null, difCfg: null, codigoRapido: cod || null } });
       codigo = cod;
@@ -90,7 +91,16 @@
     </div>{/if}
   {/if}
   {#if hay('regalos')}<label class="chk ex"><input type="checkbox" bind:checked={o.reg} /><span>Iniciales y regalos<small class="exp">Los iniciales y los Pokémon que te regalan cambian por otros de fuerza parecida.</small></span></label>{/if}
-  {#if (hack.base.habilidades ?? []).length}<label class="chk ex"><input type="checkbox" bind:checked={o.hab} /><span>Habilidades<small class="exp">Cada familia recibe habilidades nuevas al azar y las conserva al evolucionar. Ej.: Charmander y Charizard con Levitación.</small></span></label>{#if o.hab}<label class="chk ex sub-chk"><input type="checkbox" bind:checked={o.habFijas} /><span>Respetar Superguarda y Pereza<small class="exp">Shedinja y Slaking conservan la suya y no se reparten a otros. Sin marcar, todo es al azar: un Slaking sin Pereza es muy fuerte y un Shedinja sin Superguarda cae de un golpe.</small></span></label>{/if}{/if}
+  {#if hay('objetos_mapa')}<label class="chk ex"><input type="checkbox" bind:checked={o.suelo} /><span>Objetos del suelo<small class="exp">Los objetos que recoges por los mapas, también los ocultos, cambian por otros. Las MT se reparten entre los sitios donde había una MT, así que no se pierde ninguna. No cambian las MO ni los objetos clave.</small></span></label>
+      {#if o.suelo}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambian los objetos del suelo">
+        <label class="chk ex"><input type="radio" name="hr-modo-suelo" checked={!o.sueloLibre} onchange={() => (o.sueloLibre = false)} /><span>De valor parecido<small class="exp">Cada objeto por otro que cuesta entre la mitad y el doble. Ej.: una Superpoción por un Superrepel.</small></span></label>
+        <label class="chk ex"><input type="radio" name="hr-modo-suelo" checked={o.sueloLibre} onchange={() => (o.sueloLibre = true)} /><span>Cualquiera<small class="exp">Para bien y para mal. Ej.: en la primera ruta puede haber un Caramelo Raro y en la última cueva, una Poción.</small></span></label>
+      </div>{/if}
+    {/if}
+  {#if (hack.base.habilidades ?? []).length}<label class="chk ex"><input type="checkbox" bind:checked={o.hab} /><span>Habilidades<small class="exp">Cada Pokémon recibe habilidades nuevas al azar. Al evolucionar:</small></span></label>{#if o.hab}<div class="modo-ent" role="radiogroup" aria-label="Qué pasa con la habilidad al evolucionar">
+        <label class="chk ex"><input type="radio" name="hr-modo-hab" checked={o.habCada} onchange={() => (o.habCada = true)} /><span>Cambia al evolucionar<small class="exp">Cada Pokémon tiene las suyas. Ej.: Charmander con Levitación, Charmeleon con Intimidación y Charizard con otra.</small></span></label>
+        <label class="chk ex"><input type="radio" name="hr-modo-hab" checked={!o.habCada} onchange={() => (o.habCada = false)} /><span>Se conserva al evolucionar<small class="exp">Toda la familia tiene las mismas. Ej.: Charmander, Charmeleon y Charizard con Levitación.</small></span></label>
+      </div><label class="chk ex sub-chk"><input type="checkbox" bind:checked={o.habFijas} /><span>Respetar Superguarda y Pereza<small class="exp">Shedinja y Slaking conservan la suya y no se reparten a otros. Sin marcar, todo es al azar: un Slaking sin Pereza es muy fuerte y un Shedinja sin Superguarda cae de un golpe.</small></span></label>{/if}{/if}
   <label class="chk ex"><input type="checkbox" bind:checked={o.movs} /><span>Movimientos que aprenden<small class="exp">Al subir de nivel aprenden otros movimientos: físicos si atacan más con Ataque, especiales si atacan más con Ataque Especial.</small></span></label>
 </fieldset>
 
