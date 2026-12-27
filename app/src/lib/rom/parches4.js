@@ -30,9 +30,9 @@ export const JUEGO4 = {
   pt: { usos: 25, repel: 6, campo: 5, combate: 16, mochila: 84, guion: 397, textos: { mochila: 7, desc: 391, comun: 213, datos: 455, nombres: [392, 393], varios: 394 }, eventos: [454, 452, 455, 467], objetos: 'itemtool/itemdata/pl_item_data.narc' },
   dp: { usos: 23, repel: 6, campo: 5, combate: 11, mochila: 75, guion: 365, textos: { mochila: 7, desc: 343, comun: 199, datos: 404, nombres: [344, 346], varios: 347 }, eventos: [454, 452, 455], objetos: 'itemtool/itemdata/item_data.narc' },
   // v1.77: HeartGold y SoulSilver (1.ª entrega de sus mejoras: las que están en HECHAS_HG). «repel» y «campo» son las dos partes del mapa.
-  hgss: { usos: 30, repel: 2, campo: 1, combate: 12, mochila: 15, guion: 136, textos: { mochila: 10, desc: 221, comun: 40, nombres: [222, 223], varios: 224, datos: 302 }, eventos: [], objetos: 'a/0/1/7' },
+  hgss: { usos: 30, repel: 2, campo: 1, combate: 12, mochila: 15, guion: 136, textos: { mochila: 10, desc: 221, comun: 40, nombres: [222, 223], varios: 224, datos: 302 }, eventos: [536], objetos: 'a/0/1/7' },
 };
-export const HECHAS_HG = ['texto', 'mt', 'obediencia', 'caramelo', 'mo', 'dobles', 'vida', 'mochila', 'limite', 'repelente', 'botiquin', 'recordador', 'ivev'];
+export const HECHAS_HG = ['texto', 'mt', 'obediencia', 'caramelo', 'mo', 'dobles', 'vida', 'mochila', 'limite', 'repelente', 'botiquin', 'recordador', 'ivev', 'tickets'];
 const jg = C => JUEGO4[C.juego ?? 'pt'];
 const REPELENTE = 0x4f, CARAMELO = 0x32;
 const SUPER_ENCENDIDO = 0xff;
@@ -68,6 +68,11 @@ const P = {
   doble: ['042f cddb 0098 .... .... 0143 0098 0160 0498 .... .... 12b0 f8bd', 6], // fin de Trainer_Encounter: suma el tipo de combate del entrenador
   vivos: ['f8b5 071c .... .... 0025 061c 2c1c 002e 0bdd 381c 211c .... .... .... .... 0028 00d0 6d1c 641c b442 f3db 281c f8bd', 0], // cuántos Pokémon del equipo pueden luchar
   evento: ['.... .... 0749 6118 0904 090c .... .... 051c 201c .... .... 8542 01d1 0120 38bd 0020 38bd 4340 0000', 0], // SystemVars_CheckDistributionEvent
+  // v1.81: HeartGold y SoulSilver. Escenas de Celebi, Arceus y Pichu Picoreja: «¿es el que se repartió?» (bne → b); Shaymin y la Gracídea: igual
+  // (bne → nop). Rayquaza: «¿lleva el Kyogre de HeartGold y el Groudon de SoulSilver?» (los dos → cualquiera) y número de Kyogre
+  escena: ['0028 ..d1 0020 f8bd 381c 0521 0022 .... .... 032c 20d8', 2, '0028 01e0 0020 f8bd 381c 0521 0022 .... .... 032c 20d8', 2],
+  shaymin: ['6e21 0022 .... .... 0128 .... 0198 0580 04e0 681c', 10],
+  torre: ['0120 2843 0006 050e 05e0 082e 03d1 0220 2843 0006 050e 0398 411c 0298 0391 8142 bedb ..2d 02.. 0121 0098 01e0 0098 0021 0180 0020 04b0 f8bd c046 .... 0000', 34],
   nvObjeto: ['0028 0cd0 301c a121 0022 .... .... 6428 05d2 201c', 10, '0028 0cd0 301c a021 0022 .... .... 6428 05d2 201c', 10], nvGuarderia: ['281c 211c .... .... 201c a121 0022 .... .... 6428 13d0 201c 0821 0022', 14, '281c 211c .... .... 201c a021 0022 .... .... 6428 13d0 201c 0821 0022', 14], nvCombate: ['0028 06d0 301c a121 0022 .... .... 6428 00d1 .... 6068', 10, '0028 00d1 .... 301c a021 0022 .... .... 6428 7ed0 6068', 12],
   // v1.63: sitios que suman la experiencia de golpe (combate, recoger de la Guardería, cuentas de la señora) y experiencia de un nivel
   expCombate: ['5148 0a50 301c 0821 13aa .... ....', 10, '6a48 0a50 301c 0821 12aa .... ....', 10], expGuarderia: ['02aa 0818 0290 201c 0821 .... .... 201c', 10], expCaja: ['201c 0821 0022 .... .... 0090 4019 0090 201c 0821 00aa .... ....', 22],
@@ -157,6 +162,15 @@ export function escribirNivel4(C, hitos, final) {
   const g = C.reservar(montar(codVolver(C), { original: B + w, marcar: B + v + (C.juego === 'hgss' ? 24 : 28) }));
   C.poner(null, B + llama, blThumb(B + llama, g));
   C.poner(null, B + o1, blThumb(B + o1, f)); C.poner(campo.id, campo.ram + o2, blThumb(campo.ram + o2, f)); C.poner(jg(C).combate, ov16.ram + o3, blThumb(ov16.ram + o3, f));
+  return true;
+}
+/** v1.81: HeartGold y SoulSilver con los objetos de evento: el Pokémon que abre el paso a Rayquaza es el que haya en la Torre Oculta (s: su
+ *  número), también si se ha cambiado. El juego compara con el número guardado (el de HeartGold) y con el siguiente (SoulSilver) */
+export function torreHG(C, s, soul) {
+  const { d, ram } = C.overlay(jg(C).campo), r = sitio(d, 'torre'), v = soul ? s - 1 : s;
+  if (r < 0 || u16(d, r) !== 0x2d00) throw new Error('no se reconoce esa parte del juego');
+  if (u32(d, r + 24) === v) return false;
+  C.poner(jg(C).campo, ram + r + 24, [v & 255, v >> 8, 0, 0]);
   return true;
 }
 /** Jardín Trofeo: el juego sortea hasta que sale un Pokémon distinto de los dos anteriores; con menos de tres especies en la lista no
@@ -384,7 +398,16 @@ export function escribirParches4({ C, textos, datos, guion, ixDe, nombreDe }, qu
     const o = busca(C.arm9(), 'doble'), vivos = B + busca(C.arm9(), 'vivos'), f = C.reservar(montar(COD.doble, { vivos }));
     C.poner(null, B + o, blThumb(B + o, f));
   });
-  hacer('tickets', () => C.poner(null, B + busca(C.arm9(), 'evento'), [1, 0x20, 0x70, 0x47])); // movs r0,#1; bx lr
+  hacer('tickets', () => {
+    const o = busca(C.arm9(), 'evento'); // movs r0,#1; bx lr
+    if (C.juego === 'hgss') { // v1.81
+      const e = busca(C.arm9(), 'escena'), s = busca(C.arm9(), 'shaymin'), t = C.overlay(jg(C).campo), r = busca(t.d, 'torre');
+      if (u16(C.arm9(), e) !== 0xd101 || u16(C.arm9(), s) !== 0xd102 || u16(t.d, r) !== 0x2d03) throw new Error('no se reconoce esa parte del juego');
+      C.poner(null, B + e, [0x01, 0xe0]); C.poner(null, B + s, [0xc0, 0x46]);
+      C.poner(jg(C).campo, t.ram + r, [0x00, 0x2d, 0x02, 0xd0]); // cmp r5,#0; beq
+    }
+    C.poner(null, B + o, [1, 0x20, 0x70, 0x47]);
+  });
   // v1.64: la barra de vida da varios pasos por fotograma (más cuanta más vida); se vacía entera en medio segundo o uno
   hacer('vida', () => { const { d, ram } = C.overlay(jg(C).combate), o = busca(d, 'vida'), f = C.reservar(montar(COD.vida, { paso: destino(d, o, ram) })); C.poner(jg(C).combate, ram + o, blThumb(ram + o, f)); });
   hacer('miel', () => { const { d, ram } = C.overlay(jg(C).campo), o = busca(d, 'miel'); if (u16(d, o) !== 1080) throw new Error('no se reconoce esa parte del juego'); C.poner(jg(C).campo, ram + o, [1440 & 255, 1440 >> 8]); });

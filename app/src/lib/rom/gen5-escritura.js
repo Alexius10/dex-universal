@@ -12,7 +12,7 @@ import { escribirRegalos4 } from './regalos4.js'; // v1.53
 import { escribirTutores4, escribirTutoresHG, escribirMT4, RUTA_TUTORES_HG } from './tutores4.js'; // v1.55; v1.75
 import { escribirRegalosHG } from './regalos-hg.js'; // v1.75
 import { escribirObjetos4 } from './objetos4.js'; // v1.54
-import { escribirParches4, escribirNivel4, taparExperiencia4, sinBucleTrofeo, sinEquipo4, JUEGO4 } from './parches4.js'; // v1.59
+import { escribirParches4, escribirNivel4, taparExperiencia4, sinBucleTrofeo, sinEquipo4, torreHG, JUEGO4 } from './parches4.js'; // v1.59
 import { codigoNDS } from './codigo-nds.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
@@ -577,6 +577,14 @@ export function escribirGen5(buffer, base, editado) {
       if (r.tocaGuion) A.guardar(RS, scr);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
+  }
+
+  // v1.81: con los objetos de evento, a Rayquaza se llega con el Pokémon de la Torre Oculta, sea el que sea
+  if (hgss && (editado.reglas?.parches_gba?.tickets || base.reglas?.parches_gba?.tickets)) {
+    try {
+      const x = editado.encuentros?.find(e => e.id === `hgss-fijo-${SOUL ? 'groudon' : 'kyogre'}`), s = x && iEsp.get(x.especie);
+      if (s && torreHG(A.codigo(), s, SOUL) && s !== (SOUL ? 383 : 382)) cambios.push(`Rayquaza: se llega a él llevando a ${editado.especies.find(e => e.id === x.especie)?.nombre ?? x.especie}, el de la Torre Oculta`);
+    } catch (err) { noAplicados.push(`Rayquaza (Torre Oculta): ${err.message}.`); }
   }
 
   // v1.68: usar un objeto sobre un Pokémon sin tener ninguno colgaba el juego

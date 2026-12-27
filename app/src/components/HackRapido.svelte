@@ -6,13 +6,13 @@
   import { cargarFuentes } from '../lib/actualizar.js';
   import { calcularHackRapido, recetaDeRapido } from '../lib/hackRapido.js';
   import { PERFILES } from '../lib/dificultad.js';
-  import { MEJORAS_PT, CON_IVEV } from '../lib/mejoras.js'; // v1.59
+  import { MEJORAS_PT, MEJORAS_HG, CON_IVEV } from '../lib/mejoras.js'; // v1.59
   import { propios, propioDe, describir, guardarPropio } from '../lib/perfilesPropios.svelte.js';
   import { crearCodigo, leerCodigo, claveJuego } from '../lib/codigoRapido.js';
   let { ix, ed, hack, importados, irA } = $props();
 
-  const es2 = esGen2(hack.base.manifiesto.juego_base), esFRLG = ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base), esE = ['e', 'rs'].includes(hack.base.manifiesto.juego_base), esRS = hack.base.manifiesto.juego_base === 'rs', esDP = hack.base.manifiesto.juego_base === 'dp', esPt = esDP || hack.base.manifiesto.juego_base === 'pt'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
-  let o = $state({ regMov: true, regEsp: true, salv: false, variedad: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, habCada: true, suelo: false, sueloLibre: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev'].map(k => [k, esPt ? MEJORAS_PT.includes(k) : k === 'evonac' ? esFRLG && !esE : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : ['vida', 'miel', 'feebas'].includes(k) ? false : ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
+  const es2 = esGen2(hack.base.manifiesto.juego_base), esFRLG = ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base), esE = ['e', 'rs'].includes(hack.base.manifiesto.juego_base), esRS = hack.base.manifiesto.juego_base === 'rs', esDP = hack.base.manifiesto.juego_base === 'dp', esHG = hack.base.manifiesto.juego_base === 'hgss', esPt = esDP || esHG || hack.base.manifiesto.juego_base === 'pt'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
+  let o = $state({ regMov: true, regEsp: true, salv: false, variedad: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, habCada: true, suelo: false, sueloLibre: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev'].map(k => [k, esHG ? MEJORAS_HG.includes(k) : esPt ? MEJORAS_PT.includes(k) : k === 'evonac' ? esFRLG && !esE : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : ['vida', 'miel', 'feebas'].includes(k) ? false : ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
   let propioCodigo = $state(null), textoCodigo = $state(''), errCodigo = $state(''), codigo = $state(hack.hijo.fragua?.codigoRapido ?? ''), copiado = $state(false);
@@ -168,16 +168,20 @@
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.repelente} /><span>Repelente infinito<small class="exp">Objeto clave que se activa y se quita a voluntad.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.botiquin} /><span>Botiquín<small class="exp">Un objeto que cura a todo el equipo fuera de combate, sin gastarse.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.recordador} /><span>Recordador de movimientos<small class="exp">Un objeto para recordar movimientos olvidados, gratis y en cualquier sitio.</small></span></label>
-    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.tickets} /><span>Objetos de evento<small class="exp">{esDP ? 'Carné Socio, Carta Pr Oak y Flauta Azur en la mochila (Darkrai, Shaymin y Arceus).' : 'Carné Socio, Carta Pr Oak, Flauta Azur y Ll. Secreta en la mochila (Darkrai, Shaymin, Arceus y las formas de Rotom).'}</small></span></label>
-    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mo} /><span>MO sin enseñarlas<small class="exp">Corte, Surf, Fuerza, Golpe Roca, Cascada y Treparrocas con solo tener la MO. Vuelo y Despejar, no.</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.tickets} /><span>Objetos de evento<small class="exp">{esHG ? 'Misticristal en la mochila (Latios en HeartGold, Latias en SoulSilver), y Rayquaza y las escenas de Celebi, Arceus, Pichu y Shaymin sin intercambios ni repartos.' : esDP ? 'Carné Socio, Carta Pr Oak y Flauta Azur en la mochila (Darkrai, Shaymin y Arceus).' : 'Carné Socio, Carta Pr Oak, Flauta Azur y Ll. Secreta en la mochila (Darkrai, Shaymin, Arceus y las formas de Rotom).'}</small></span></label>
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mo} /><span>MO sin enseñarlas<small class="exp">{esHG ? 'Corte, Surf, Fuerza, Golpe Roca, Torbellino, Cascada y Treparrocas con solo tener la MO. Vuelo, no.' : 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Treparrocas con solo tener la MO. Vuelo y Despejar, no.'}</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mt} /><span>MT reutilizables<small class="exp">Enseñar una MT no la gasta.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.texto} /><span>Texto rápido por defecto<small class="exp">Las partidas nuevas empiezan con el texto en Rápido.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.obediencia} /><span>Obediencia total<small class="exp">Los Pokémon intercambiados te obedecen aunque te falten medallas.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.dobles} /><span>Combates dobles solo con 2 Pokémon<small class="exp">Con un solo Pokémon que pueda luchar, el combate doble pasa a individual.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.vida} /><span>Barra de vida rápida<small class="exp">Baja y sube en un segundo como mucho.</small></span></label>
+    {#if !esHG}
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.miel} /><span>Árboles de miel sin espera<small class="exp">El Pokémon llega nada más poner la miel, no a las seis horas.</small></span></label>
-    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.ivev} /><span>Naturaleza, IV y EV a la vista<small class="exp">En los datos del Pokémon: en rojo lo que sube su naturaleza, en azul lo que baja, y con A sus IV y sus EV.</small></span></label>
+    {/if}
+    <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.ivev} /><span>Naturaleza, IV y EV a la vista<small class="exp">En los datos del Pokémon: en rojo lo que sube su naturaleza, en azul lo que baja, y con {esHG ? 'X' : 'A'} sus IV y sus EV.</small></span></label>
+    {#if !esHG}
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.feebas} /><span>Feebas en todo su lago<small class="exp">Pica en cualquier casilla de su lago del Monte Corona, no solo en cuatro.</small></span></label>
+    {/if}
   </fieldset>
 {/if}
 

@@ -40,10 +40,12 @@ export function datosBotiquin(p, original) {
 // se quita de las tiendas (como objeto clave, comprarlo o recogerlo otra vez no tiene sentido).
 /** v1.70: juegos con «Naturaleza, IV y EV a la vista» */
 export const CON_IVEV = ['pt', 'dp', 'frlg', 'e', 'rs'];
+/** v1.81: juegos donde los tickets se llaman «objetos de evento» */
+export const OBJ_EVENTO = ['pt', 'dp', 'hgss'];
 /** v1.59: mejoras de Platino */
 export const MEJORAS_PT = ['limite', 'caramelo', 'repelente', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'vida', 'miel', 'feebas', 'ivev']; // v1.61: todas menos correr en interiores, que Platino ya lo permite
-/** v1.77: HeartGold y SoulSilver (correr en interiores ya lo permiten); faltan los objetos de evento */
-export const MEJORAS_HG = ['limite', 'repelente', 'botiquin', 'recordador', 'caramelo', 'mt', 'texto', 'obediencia', 'mo', 'dobles', 'vida', 'ivev'];
+/** v1.77: HeartGold y SoulSilver (correr en interiores ya lo permiten) */
+export const MEJORAS_HG = ['limite', 'repelente', 'botiquin', 'recordador', 'caramelo', 'mt', 'texto', 'obediencia', 'mo', 'tickets', 'dobles', 'vida', 'ivev'];
 export function datosRepelente3(p) {
   const OBJ = p.indices_juego?.objetos ?? {};
   const pt = ['pt', 'dp', 'hgss'].includes(p.manifiesto?.juego_base), rep = OBJ[pt ? 79 : 0x56], sup = OBJ[pt ? 76 : 0x53]; // v1.59: Platino

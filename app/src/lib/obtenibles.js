@@ -15,13 +15,14 @@ export function obtenibles(p) {
   }
   for (const r of p.regalos ?? []) { const x = res.get(r.especie); if (x) x.regalo.push(r.nombre); }
   const TIPO = { fijo: 'Combate fijo', errante: 'Errante', casino: 'Premio', concurso: 'Concurso', intercambio: 'Intercambio', prestado: 'Prestado' };
-  const tratos = [];
+  const tratos = [], nomDe = id => p.especies.find(e => e.id === id)?.nombre;
   for (const r of p.encuentros ?? []) {
     const x = res.get(r.especie);
     if (!x) continue;
     if (r.tipo === 'evento' && r.id === 'cr-evento-celebi' && p.reglas?.parches_cristal?.gsball) x.otro.push(`Combate fijo: Santuario del Encinar con la GS Ball de la mochila (antes, dásela a César) (nivel ${r.nivel})`);
     else if (r.tipo === 'evento' && /^g3-fijo-/.test(r.id) && p.reglas?.parches_gba?.tickets) x.otro.push(`Combate fijo: ${r.lugar.replace(/; necesita.*\)/, ', con el ticket de la mochila)')} (nivel ${r.nivel})`); // v1.14
     else if (r.tipo === 'evento' && ['pt', 'dp'].includes(p.manifiesto?.juego_base) && p.reglas?.parches_gba?.tickets && /Carné Socio|Carta Pr Oak|Flauta Azur/.test(r.lugar)) x.otro.push(`Combate fijo: ${r.lugar.replace(/ \(con (el|la) (Carné Socio|Carta Pr Oak|Flauta Azur).*\)/, ' (con $1 $2 de la mochila, después de la Liga)')} (nivel ${r.nivel})`); // v1.61
+    else if (r.tipo === 'evento' && p.manifiesto?.juego_base === 'hgss' && p.reglas?.parches_gba?.tickets) x.otro.push(`Combate fijo: ${r.id === 'hgss-fijo-rayquaza' ? `Torre Oculta, llevando a ${nomDe(p.encuentros.find(e => /^hgss-fijo-(kyogre|groudon)$/.test(e.id))?.especie) ?? 'el Pokémon de la misma torre'}` : 'Ciudad Plateada, con el Misticristal de la mochila'} (nivel ${r.nivel})`); // v1.81
     else if (r.tipo === 'evento') x.evento.push(r.lugar);
     else if (r.tipo === 'intercambio' && !r.pide) x.otro.push(`Intercambio: ${r.lugar}`); // v1.76
     else if (r.tipo === 'intercambio') tratos.push(r);

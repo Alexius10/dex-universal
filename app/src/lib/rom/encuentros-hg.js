@@ -36,8 +36,8 @@ const FIJOS = [
   { id: 'kyogre', lugar: 'Torre Oculta', g: { 134: 1 }, t: [149], voz: [[149, 0]], dib: [1043], leg: true, solo: 'hg' },
   { id: 'groudon', lugar: 'Torre Oculta', g: { 133: 1 }, t: [148], voz: [[148, 0]], dib: [1044], leg: true, solo: 'ss' },
   { id: 'rayquaza', lugar: 'Torre Oculta, con el Kyogre de HeartGold y el Groudon de SoulSilver en el equipo', g: { 135: 1 }, t: [150], voz: [[150, 0], [150, 2]], dib: [1045], leg: true, evento: true },
-  { id: 'latios', lugar: 'Ciudad Plateada, con el Rocío Bondad de evento', g: { 750: 'l' }, t: [460, 464], voz: [[460, 10]], dib: [1042], leg: true, evento: true, solo: 'hg' },
-  { id: 'latias', lugar: 'Ciudad Plateada, con el Rocío Bondad de evento', g: { 750: 'l' }, t: [460, 464], voz: [[460, 11]], dib: [1041], leg: true, evento: true, solo: 'ss' },
+  { id: 'latios', lugar: 'Ciudad Plateada, con el Misticristal de evento', g: { 750: 'l' }, t: [460, 464], voz: [[460, 10]], dib: [1042], leg: true, evento: true, solo: 'hg' },
+  { id: 'latias', lugar: 'Ciudad Plateada, con el Misticristal de evento', g: { 750: 'l' }, t: [460, 464], voz: [[460, 11]], dib: [1041], leg: true, evento: true, solo: 'ss' },
 ];
 const ERRANTES = [
   { k: 0, id: 'raikou', lugar: 'recorre Johto tras verlo en la Torre Quemada (1)', gritos: [24], t: [60], dib: 1037 },

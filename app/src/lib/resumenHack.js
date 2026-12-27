@@ -1,4 +1,5 @@
 // Resumen corto del hack para el inicio y la pantalla Generar (v0.72)
+import { OBJ_EVENTO } from './mejoras.js';
 const MEJ = [['limite', 'Límite de nivel'], ['caramelo', 'Caramelo Raro infinito'], ['repelente', 'Repelente infinito'], ['correr', 'Correr con B'], ['mt', 'MT reutilizables'], ['texto', 'Texto rápido'], ['obediencia', 'Obediencia total'], ['botiquin', 'Botiquín'], ['mo', 'MO sin enseñarlas'], ['gsball', 'Celebi (GS Ball)'], ['recordador', 'Recordador de movimientos']];
 const PERF = { normal: 'Normal', dificil: 'Difícil', muy_dificil: 'Muy difícil', personal: 'Personalizada' };
 
@@ -6,7 +7,7 @@ export function resumenHack(hack, reglas) {
   const pc = reglas.parches_cristal ?? {}, jc = reglas.jefes_cristal ?? {};
   const mejoras = MEJ.filter(([k]) => pc[k]).map(([, t]) => t);
   const pg = reglas.parches_gba ?? {}; // v1.14: Rojo Fuego / Verde Hoja
-  if (pg.tickets) mejoras.push(hack.base.manifiesto.juego_base === 'rs' ? 'Ticket Eón' : ['pt', 'dp'].includes(hack.base.manifiesto.juego_base) ? 'Objetos de evento' : 'Tickets de evento');
+  if (pg.tickets) mejoras.push(hack.base.manifiesto.juego_base === 'rs' ? 'Ticket Eón' : OBJ_EVENTO.includes(hack.base.manifiesto.juego_base) ? 'Objetos de evento' : 'Tickets de evento');
   if (pg.repelente) mejoras.push('Repelente infinito');
   if (pg.botiquin) mejoras.push('Botiquín');
   if (pg.caramelo) mejoras.push('Caramelo Raro infinito');
