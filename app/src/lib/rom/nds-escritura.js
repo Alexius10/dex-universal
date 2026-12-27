@@ -88,6 +88,29 @@ export function romEditable(buffer) {
     for (const [a, b] of oc) { const q = alinear(p); if (a - q >= Math.max(len, 0x1000) && a - q - len < sobra) { mejor = q; sobra = a - q - len; } p = Math.max(p, b); }
     return mejor;
   }
+  // v1.79: si ya no cabe nada al final, junta lo que hay en los últimos 32 MB (ahí es donde caen los archivos que han cambiado de sitio) y deja
+  // al final todo el espacio que había en medio. id y len: el archivo que se va a escribir entero; su sitio actual también queda libre, pero
+  // solo si con eso cabe. Devuelve si cabe
+  function compactar(id, len) {
+    if (esDSi) return false;
+    const l = [[0x20, 0x2c], [0x30, 0x3c], [0x40, 0x44], [0x48, 0x4c], [0x58, 0x5c]].map(([x, y]) => [u32(rom, x), u32(rom, x) + u32(rom, y), -1]); // esto no se mueve
+    if (u32(rom, 0x68)) l.push([u32(rom, 0x68), u32(rom, 0x68) + 0x2400, -1]);
+    if (u32(rom, 0x54)) l.push([u32(rom, 0x50), u32(rom, 0x50) + u32(rom, 0x54), -2]); // la tabla de las partes del código, sí
+    for (let i = 0; i < nArch; i++) if (i !== id) { const [a, b] = rango(i); if (b > a) l.push([a, b, i]); }
+    l.sort((x, y) => x[0] - y[0]);
+    let p = 0; const desde = rom.length - 0x2000000, mover = [];
+    for (const [a, b, i] of l) {
+      const q = alinear(p);
+      if (i === -1 || a < desde || q >= a) p = Math.max(p, b); else { mover.push([a, b, i, q]); p = q + b - a; }
+    }
+    if (alinear(p) + len > rom.length) return false;
+    for (const [a, b, i, q] of mover) {
+      marcar(q, b - a); rom.copyWithin(q, a, b);
+      for (let k = movidos.length; k--;) if (movidos[k].en < q + b - a && q < movidos[k].en + movidos[k].lon) movidos.splice(k, 1);
+      if (i === -2) { marcar(0, 0x220); w32(rom, 0x50, q); } else { marcar(fatOff + i * 8, 8); w32(fat, i * 8, q); w32(fat, i * 8 + 4, q + b - a); anotar(i, q, b - a); }
+    }
+    libre = alinear(p); return true;
+  }
   function escribirId(id, datos) {
     const [a, b] = rango(id);
     let ini = a;
@@ -95,6 +118,7 @@ export function romEditable(buffer) {
       ini = hueco(id, datos.length);
       if (ini < 0) {
         ini = libre;
+        if (ini + datos.length > rom.length && compactar(id, datos.length)) ini = libre; // v1.79
         if (ini + datos.length > rom.length) throw new Error('No queda espacio libre en la ROM para los datos modificados.');
         libre = alinear(ini + datos.length);
       }
@@ -116,7 +140,7 @@ export function romEditable(buffer) {
   function escribirArm9(d) {
     marcar(0, 0x220);
     const o = u32(rom, 0x20), viejo = u32(rom, 0x2c), pie = rom.slice(o + viejo, o + viejo + 12), conPie = u32(pie, 0) === 0xdec00621, finNuevo = o + d.length + (conPie ? 12 : 0);
-    const al = (ini, len) => { const q = libre; if (q + len > rom.length) throw new Error('No queda espacio libre en la ROM para los datos modificados.'); libre = alinear(q + len); marcar(q, len); rom.copyWithin(q, ini, ini + len); return q; };
+    const al = (ini, len) => { if (libre + len > rom.length) compactar(-1, len); const q = libre; if (q + len > rom.length) throw new Error('No queda espacio libre en la ROM para los datos modificados.'); libre = alinear(q + len); marcar(q, len); rom.copyWithin(q, ini, ini + len); return q; };
     if (d.length > viejo) {
       if ([0x30, 0x40, 0x48, 0x68].some(k => u32(rom, k) >= o && u32(rom, k) < finNuevo)) throw new Error('No hay sitio para ampliar el código del juego.');
       const t = u32(rom, 0x50), tl = u32(rom, 0x54);

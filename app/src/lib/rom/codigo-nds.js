@@ -78,7 +78,7 @@ export function codigoNDS(R) {
   }
   function cerrar() {
     for (const [id, o] of ovs) if (o.tocado) {
-      const e = entrada(id); R.escribirId(u32(rom, e + 0x18), o.d);
+      R.escribirId(u32(rom, entrada(id) + 0x18), o.d); const e = entrada(id); // después: al escribir, la tabla puede cambiar de sitio (v1.79)
       if (o.comp) { R.marcar(e + 0x1c, 4); w32(rom, e + 0x1c, u32(rom, e + 0x1c) & ~0x1000000); }
     }
     if (a9Tocado) R.escribirArm9(a9);
