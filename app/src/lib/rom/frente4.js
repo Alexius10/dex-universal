@@ -2,12 +2,14 @@
 // · pl_btdpm.narc: Pokémon de 16 bytes (especie, 4 movimientos, reparto de esfuerzo en bits PS/At/Def/Vel/AtE/DefE, naturaleza,
 //   objeto, forma). Los n.º 1-950 los usan los rivales de la Torre, la Ruleta y el Castillo y los de alquiler de la Fábrica.
 // · pl_btdtr.narc: entrenadores (clase, cuántos, lista de n.º de Pokémon). 0-299 rivales, 300-304 acompañantes, 305-314 Ases.
-// · pl_bsdpm.narc: los 477 rivales de la Sala Batalla, uno a uno. El overlay 104 repite su especie y sus tipos en dos tablas.
+// · pl_bsdpm.narc: los 477 rivales de la Sala Batalla, uno a uno. El overlay 104 (80 en HeartGold y SoulSilver) repite su especie y sus tipos en dos tablas.
 // En el juego, los Ases comparten Pokémon con rivales corrientes: al escribir se les da copia propia (n.º 951 en adelante).
 const u16 = (d, o) => d[o] | (d[o + 1] << 8), p16 = v => [v & 255, (v >> 8) & 255];
 // v1.69: Diamante y Perla solo tienen la Torre Batalla, con archivos de la misma forma: 950 Pokémon, 300 rivales, 5 acompañantes y Jericor
-export const RUTAS_FRENTE4 = { pt: { mons: 'battle/b_pl_tower/pl_btdpm.narc', ent: 'battle/b_pl_tower/pl_btdtr.narc', sala: 'battle/b_pl_stage/pl_bsdpm.narc' }, dp: { mons: 'battle/b_tower/btdpm.narc', ent: 'battle/b_tower/btdtr.narc' } };
-const N = 950, N_SALA = 477, OV = 104;
+export const RUTAS_FRENTE4 = { pt: { mons: 'battle/b_pl_tower/pl_btdpm.narc', ent: 'battle/b_pl_tower/pl_btdtr.narc', sala: 'battle/b_pl_stage/pl_bsdpm.narc' }, dp: { mons: 'battle/b_tower/btdpm.narc', ent: 'battle/b_tower/btdtr.narc' },
+  // v1.83: HeartGold y SoulSilver llevan los tres archivos de Platino, byte a byte, y el mismo código en otro overlay
+  hgss: { mons: 'a/2/0/3', ent: 'a/2/0/2', sala: 'a/2/0/4' } };
+const N = 950, N_SALA = 477, OVS = { pt: 104, hgss: 80 };
 export const NATURALEZAS4 = ['hardy', 'lonely', 'brave', 'adamant', 'naughty', 'bold', 'docile', 'relaxed', 'impish', 'lax', 'timid', 'hasty', 'serious', 'jolly', 'naive', 'modest', 'mild', 'quiet', 'bashful', 'rash', 'calm', 'gentle', 'sassy', 'careful', 'quirky'];
 // Ases con equipo propio: [entrenador, instalación, combate]. Argenta (Sala) y Espinal (Fábrica) usan las listas comunes.
 export const ASES4 = [['Jericor', 'Torre Batalla', 305, 306], ['Delila', 'Ruleta Batalla', 311, 312], ['Kokuran', 'Castillo Batalla', 313, 314]];
@@ -77,9 +79,10 @@ export function salaViable4(frente, tiposDe) {
   if (!S.length || !tiposDe) return malos;
   const T = [...new Set(TIPOS4)];
   for (const [a, b, r] of RANGOS) {
-    const n = new Map(T.map(t => [t, 0]));
-    for (const x of S) { const k = Number(x.id.slice(3)); if (k >= a && k < b) for (const t of new Set(tiposDe(x) ?? [])) if (n.has(t)) n.set(t, n.get(t) + 1); }
-    for (const [t, c] of n) if (c < MIN_SALA) malos.push({ que: 'sala', tipo: t, tramo: [a, b], ids: S.filter(x => { const k = Number(x.id.slice(3)); return k >= a && k < b; }).map(x => x.id), texto: `en la Sala Batalla quedarían ${c} Pokémon de tipo ${NOM_T[t] ?? t} en los ${r}, y hacen falta ${MIN_SALA}` });
+    const n = new Map(T.map(t => [t, new Map()]));
+    for (const x of S) { const k = Number(x.id.slice(3)); if (k >= a && k < b) for (const t of new Set(tiposDe(x) ?? [])) if (n.has(t)) n.get(t).set(x.especie, (n.get(t).get(x.especie) ?? 0) + 1); }
+    // v1.83: el juego no saca ninguno igual que el tuyo; quitando el que más se repite, tienen que quedar otros dos
+    for (const [t, l] of n) { const c = [...l.values()].reduce((x, y) => x + y, 0), mx = Math.max(0, ...l.values()); if (c - mx < MIN_SALA - 1) malos.push({ que: 'sala', tipo: t, tramo: [a, b], ids: S.filter(x => { const k = Number(x.id.slice(3)); return k >= a && k < b; }).map(x => x.id), texto: c < MIN_SALA ? `en la Sala Batalla quedarían ${c} Pokémon de tipo ${NOM_T[t] ?? t} en los ${r}, y hacen falta ${MIN_SALA}` : `en la Sala Batalla quedarían ${c} Pokémon de tipo ${NOM_T[t] ?? t} en los ${r}, y ${mx} son el mismo: hacen falta al menos dos más` }); }
   }
   return malos;
 }
@@ -87,7 +90,7 @@ export const TIPOS4 = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock
 const NOM_T = { normal: 'Normal', fighting: 'Lucha', flying: 'Volador', poison: 'Veneno', ground: 'Tierra', rock: 'Roca', bug: 'Bicho', ghost: 'Fantasma', steel: 'Acero', fire: 'Fuego', water: 'Agua', grass: 'Planta', electric: 'Eléctrico', psychic: 'Psíquico', ice: 'Hielo', dragon: 'Dragón', dark: 'Siniestro' };
 export const colgaria = malos => `${malos[0].texto[0].toUpperCase()}${malos[0].texto.slice(1)}${malos.length > 1 ? ` (y ${malos.length - 1} aviso${malos.length === 2 ? '' : 's'} más)` : ''}. El juego se quedaría colgado buscando.`;
 
-/** Tablas del overlay 104 con la especie y los tipos de cada Pokémon de la Sala; sitio de la cuenta que falla */
+/** Tablas del overlay con la especie y los tipos de cada Pokémon de la Sala; sitio de la cuenta que falla */
 function tablasSala(d, sala) {
   const esp = []; for (let n = 1; n <= N_SALA; n++) esp.push(u16(sala[n], 0));
   let o = -1;
@@ -115,7 +118,9 @@ export function escribirFrente4(ar, C, base, editado, ix) {
   const tN = x => eN.get(x.especie)?.tipos ?? [], tiposCambian = (base.frente ?? []).some(x => x.tipo === 'sala') && editado.especies.some(e => eB.has(e.id) && J(e.tipos) !== J(eB.get(e.id).tipos));
   if (!ed.length && !tiposCambian) return { cambios, noAplicados: no, toca };
   if (ed.length) {
-    const malos = frenteViable4(editado.frente, base.manifiesto.lectura?.equiposFrente, ed.some(x => x.tipo === 'sala') ? tN : null);
+    const mira = (f, t) => frenteViable4(f, base.manifiesto.lectura?.equiposFrente, ed.some(x => x.tipo === 'sala') ? t : null);
+    const ya = new Set(mira(base.frente, x => eB.get(x.especie)?.tipos ?? []).map(m => m.texto)); // v1.83: lo que ya traía la ROM no impide arreglarla
+    const malos = mira(editado.frente, tN).filter(m => !ya.has(m.texto));
     if (malos.length) return { cambios, noAplicados: [`${F_}: no se escribe. ${colgaria(malos)}`], toca };
   }
   const antesSala = (ar.sala ?? []).slice(); // para encontrar las tablas del código tal como están en la ROM
@@ -140,7 +145,7 @@ export function escribirFrente4(ar, C, base, editado, ix) {
     l[n] = b; toca[x.tipo === 'sala' ? 'sala' : 'mons'] = true; cuenta[x.tipo]++;
   }
   if (cuenta.sala || tiposCambian) {
-    const salaN = (editado.frente ?? []).filter(x => x.tipo === 'sala'), c = C(), ov = c.overlay(OV), t = tablasSala(ov.d, antesSala);
+    const salaN = (editado.frente ?? []).filter(x => x.tipo === 'sala'), c = C(), OV = OVS[base.manifiesto.juego_base], ov = c.overlay(OV), t = tablasSala(ov.d, antesSala);
     const pon = (o, v) => c.poner(OV, ov.ram + o, v);
     if (!t || !arreglarSorteo(ov.d, pon)) {
       if (cuenta.sala) { antesSala.forEach((d, k) => { ar.sala[k] = d; }); toca.sala = false; cuenta.sala = 0; no.push('Sala Batalla: no se reconoce esa parte del juego; se queda como estaba.'); }

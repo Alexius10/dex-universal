@@ -429,7 +429,7 @@ export function azarFrente(p, frente, rnd, { libre = false, torreEquipos = null,
       const de = x => ctx.esp.get(x.especie)?.tipos ?? [], n = new Map(); for (const x of l) for (const t of de(x)) n.set(t, (n.get(t) ?? 0) + 1);
       const c = l.filter(x => de(x).every(t => n.get(t) > 8)); // de los tipos que sobran
       const x = c.length ? c[Math.floor(rnd() * c.length)] : l[Math.floor(rnd() * l.length)];
-      const q = ctx.pool.filter(e => e.tipos.includes(m.tipo)), fuera = new Set(ctx.pool.filter(e => !e.tipos.includes(m.tipo)).map(e => e.id));
+      const q = ctx.pool.filter(e => e.tipos.includes(m.tipo)), ya = new Set(l.map(y => y.especie)), nuevos = q.some(e => !ya.has(e.id)), fuera = new Set(ctx.pool.filter(e => !e.tipos.includes(m.tipo) || (nuevos && ya.has(e.id))).map(e => e.id)); // v1.83: que no repita uno que ya está
       if (!q.length) break; // ningún Pokémon tiene ya ese tipo
       nuevoMon(x, fuera);
     } else {

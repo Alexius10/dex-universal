@@ -521,8 +521,8 @@ export function escribirGen5(buffer, base, editado) {
     }
   }
 
-  // ---- Frente Batalla de Platino (v1.62)
-  if (sinnoh && (base.frente ?? []).length && (!igual(editado.frente, base.frente) || editado.especies.some(e => bEsp.has(e.id) && !igual(e.tipos, bEsp.get(e.id).tipos)))) {
+  // ---- Frente Batalla de Platino (v1.62), HeartGold y SoulSilver (v1.83)
+  if ((sinnoh || hgss) && (base.frente ?? []).length && (!igual(editado.frente, base.frente) || editado.especies.some(e => bEsp.has(e.id) && !igual(e.tipos, bEsp.get(e.id).tipos)))) {
     try {
       const R4 = RUTAS_FRENTE4[base.manifiesto.juego_base], ar = Object.fromEntries(Object.entries(R4).map(([k, r]) => [k, A.lista(r)]));
       const r = escribirFrente4(ar, () => A.codigo(), base, editado, { esp: id => iEsp.get(id), mov: id => iMov.get(id), obj: id => iObj.get(id), tipo: id => iTipo.get(id) });

@@ -29,7 +29,7 @@
   const objFrente = $derived((hack.base.manifiesto.lectura?.objetosFrente ?? []).filter(id => nomObj.has(id)));
 
   const esTorre = $derived(hack.base.manifiesto.juego_base === 'rs');
-  const esDP = $derived(hack.base.manifiesto.juego_base === 'dp'), esPt = $derived(esDP || hack.base.manifiesto.juego_base === 'pt'); // v1.69: Diamante y Perla, solo la Torre
+  const esDP = $derived(hack.base.manifiesto.juego_base === 'dp'), esPt = $derived(esDP || ['pt', 'hgss'].includes(hack.base.manifiesto.juego_base)); // v1.69: Diamante y Perla, solo la Torre
   const conLista = x => esPt || x.tipo === 'frente' || x.tipo === 'torre'; // los que solo pueden llevar objetos de la tabla
   const conEv = x => x.evs != null;
   let grupo = $state(hack.base.manifiesto.juego_base === 'rs' ? 't50' : 'frente'), busca = $state(''), cuantos = $state(20), abierto = $state(null);
