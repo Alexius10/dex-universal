@@ -32,3 +32,44 @@ u32 quien(void *juego, u32 mov) { // 6 = nadie
   }
   return 6;
 }
+
+// ---- Límite de nivel. tabla: primer tope, cuántos combates, 0, 0 y, por cada uno, { tipo, tope siguiente, tres números }: tipo 1, n.º de medallas; 0, basta uno de tres entrenadores; 2, todos: el primero y cuántos seguidos
+struct H { u8 tipo, tope; u16 n[3]; }; struct T { u8 primero, cuantos, x, y; struct H h[]; }; extern const struct T tabla; struct U { u32 t; }; extern struct U ultimo;
+extern u8 *guardado(void), *bloque(u8*, u32); extern u32 expNivel(u32, u32, u32), nivelMon(u8*, u32), perdio(u32, u32), cual(u32), sumar(u32, u32), tope(void);
+static inline u8 *marcaDe(u8 *g, u32 t) { return bloque(g, 0x2d) + 0x27c + ((0x58c + t) >> 3); }
+extern u32 vencido(u8*, u32); u32 vencidoC(u8 *g, u32 t) { return t && (*marcaDe(g, t) >> ((0x58c + t) & 7) & 1); }
+u32 topeActual(void) {
+  u8 *g = guardado(), *b = bloque(g, 0x34); u32 c = tabla.primero, med = 0; for (u32 m = b[4]; m; m &= m - 1) med++;
+  for (u32 k = 0; k < tabla.cuantos; k++) {
+    const struct H *h = &tabla.h[k]; u32 ya = 0, n0 = h->n[0];
+    if (h->tipo == 1) ya = med >= n0; else if (h->tipo) { ya = 1; for (u32 i = 0; i < h->n[1]; i++) ya &= vencido(g, n0 + i); } else for (u32 i = 0; i < 3; i++) ya |= vencido(g, h->n[i]);
+    if (ya) c = h->tope;
+  }
+  return c;
+}
+u32 empieza(u32 t) { ultimo.t = t; return cual(t); } // qué entrenador se combate
+u32 acaba(u32 res, u32 modo) { // al ganar a uno de la lista, queda apuntado como vencido (el juego no lo hace con los jefes)
+  u32 p = perdio(res, modo), t = ultimo.t;
+  if (!p && t) for (u32 k = 0; k < tabla.cuantos; k++) { const struct H *h = &tabla.h[k]; if (h->tipo == 2 ? t - h->n[0] < h->n[1] : !h->tipo && (h->n[0] == t || h->n[1] == t || h->n[2] == t)) *marcaDe(guardado(), t) |= 1 << ((0x58c + t) & 7); }
+  return p;
+}
+u32 datoTope(u8 *p, u32 que, u32 x) { u32 n = dato(p, que, x); return n >= tope() ? 100 : n; } // Caramelo Raro
+// combate: r0 = Pokémon; [sp+0x1c] del reparto, su parte de la experiencia
+u32 reparteC(u8 *p, u32 que, u32 *parte) {
+  u32 n = nivelMon(p, que), c = tope(); if (n >= c) return 100;
+  if (c < 100) { u32 max = expNivel(*(u16*)(p + 0xc), p[0x141], c) - *(u32*)(p + 8); if (*parte > max) *parte = max; }
+  return n;
+}
+__attribute__((naked)) u32 reparte(void) { __asm__("ldr r2, [sp, #0x1c]\n push {r3, lr}\n bl reparteC\n pop {r3, pc}"); }
+// Guardería: experiencia más pasos, sin pasar de la del tope (ni bajar la que ya tuviera)
+u32 guardeC(u32 exp, u32 pasos, u8 *p) {
+  u32 s = sumar(exp, pasos), c = tope(); if (c >= 100) return s;
+  u32 max = expNivel(dato(p, 5, 0), dato(p, 0x6f, 0), c); if (max < exp) max = exp; return s < max ? s : max;
+}
+__attribute__((naked)) u32 guarde4(void) { __asm__("adds r2, r4, #0\n push {r3, lr}\n bl guardeC\n pop {r3, pc}"); }
+__attribute__((naked)) u32 guarde6(void) { __asm__("adds r2, r6, #0\n push {r3, lr}\n bl guardeC\n pop {r3, pc}"); }
+
+// ---- Combates dobles, triples y rotatorios con menos Pokémon de los que hacen falta: individuales. En un rotatorio con un solo Pokémon, «rotar» para el
+// juego con un mensaje de error, y en un triple, «MOVER» lo deja sin responder
+extern u32 tipoDe(u32, u32), vivos(u8*);
+u32 tipoCombate(u32 t, u32 que) { u32 v = tipoDe(t, que); return v && vivos(bloque(guardado(), 0x1a)) < (v == 1 ? 2 : 3) ? 0 : v; }

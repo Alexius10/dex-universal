@@ -25,6 +25,13 @@ const P = {
   pasos: ['011c 3131 0978 0029 0cd0 011c 3131 0978 4a1e 011c 3131 0a70 3130 0078 0028 01d1 0120 7047 0020 7047', 0], // un paso con repelente
   quien: ['f8b5 0d1c 041c 281c .... .... .... .... 061c 201c 291c .... .... 0090 201c 291c .... .... 071c 301c .... .... 051c 0098 0621 0024 0180 002d 0edd', 0], // orden «¿quién sabe este movimiento?»
   busca: ['f8b5 82b0 0d1c .... .... 0090 .... .... 0026 0190 0028 2edd 371c 0098 311c .... .... 4c21', 0], // lo mismo, para el agua y las cascadas
+  // v1.89: límite de nivel
+  guardado: ['08b5 0648 0068 0028 04d1 0548 0021 021c .... .... 0148 0068', 0], marcas: ['014b 2d21 1847 c046', 0], medallas: ['014b 3421 1847 c046', 0], expNivel: ['10b5 141c 1722 .... .... 211c .... .... 10bd', 0],
+  nvCombate: ['090e .... .... 0f21 041c .... .... 6428 ..da 0798', 10], // reparto de experiencia, uno a uno: su nivel
+  acaba: ['0121 0125 .... .... 0128 02d1 0020 2080 00e0 2580', 4], empieza: ['051c 301c 391c .... .... 061c 201c .... .... 0390', 14], // orden «¿ha ganado?» y orden de combate
+  nvPuede: ['301c 9e21 0022 .... .... 6428 05d2', 6], nvUsa: ['281c 9e21 0022 .... .... 1690 201c 1c21', 6], // Caramelo Raro: ¿se puede? y usarlo
+  guarVer: ['011c 0198 .... .... 0099 021c 3804 0904', 4], guarSacar: ['391c .... .... 021c 9542 00d2 2a1c', 2], // Guardería: lo que dice la señora y lo que gana
+  tipo: ['08b5 0221 .... .... 0128 01d1 0120 08bd 0020 08bd 08b5 0221 .... .... 0006 000e 08bd', 4], vivos: ['f8b5 051c 0026 .... .... 071c 0024 002f 0fdd 281c 211c .... .... 281c 211c .... .... .... .... 0028 00d0 761c 641c', 0], // ¿qué clase de combate pide? y cuántos pueden luchar
   bolsa: ['1921 0901 4058 7047 6521 8900 4058 7047', 0], // «dame la mochila» y «dame el equipo»
 };
 const PASOS = '3130 0178 491e fe29 04d2 0170 0029 01d1 0120 7047 0020 7047'; // ni sin repelente (0) ni encendido (255) cuentan pasos
@@ -64,6 +71,17 @@ const montar = (s, refs) => dir => {
 const COD = {
   caramelo: '80b5 00af 3229 01d0 {quitar} 80bd', // C
   repelente: 'f0b5 03af 81b0 0400 1c48 205a 4f28 0cd1 194e 2068 {parte} {errantes} 3121 425c 0025 ff2a 05d1 2b00 04e0 2000 {usarRepel} 1fe0 eb43 a619 4354 1149 ff2a 00d1 491c b268 3068 {cargar} a268 7068 2900 {jugador} 7068 b268 f168 {montar} 0121 2000 {ventana} 0748 {sonido} 0749 2000 {estado} 01b0 f0bd c046 1c05 0000 4c08 0000 <encendido> cd07 0000 <sigue>', // C
+  vencidoC: 'd0b5 02af 0029 12d0 0c00 2d21 {bloque} 0849 6118 c908 4018 9f21 8900 415c 0720 2040 0422 4240 d140 0120 0840 d0bd 0020 d0bd c046 8c05 0000', // C
+  topeActual: 'f0b5 03af 87b0 {guardado} 0400 3421 {bloque} 0079 274a 0023 0028 03d0 411e 0840 5b1c f9e7 1078 0190 5078 0290 0028 3ed0 0093 0594 901d 0690 0021 c800 1318 1879 de88 0128 0393 0fd0 0028 13d1 0491 0025 2c00 059e 0698 415b 3000 {vencido} 0443 ad1c 062d f6d1 14e0 0098 b042 0491 0fd2 0024 0ee0 1d89 002d 0fd0 0491 0124 0598 3100 {vencido} 0440 761c 6d1e f7d1 00e0 0124 002c 074a 0499 02d0 0398 4079 0190 0698 0830 0690 491c 0298 8142 c5d1 0198 07b0 f0bd <tabla>', // C
+  empieza: '80b5 00af 0249 0860 {cual} 80bd c046 <ultimo>', // C
+  acaba: 'f0b5 03af 85b0 {perdio} 0090 0028 42d1 2248 0268 002a 3ed0 214c 6578 002d 3ad0 0720 1040 0421 4140 0120 8840 0490 1d48 1018 c008 0390 0a34 2d20 0290 9f20 8000 0190 a01f 0078 0028 09d0 0228 20d1 201f 0088 101a a11e 0988 8842 0bd3 18e0 201f 0088 8242 06d0 a01e 0088 8242 02d0 2088 8242 0dd1 1600 {guardado} 0299 {bloque} 3200 0399 4018 019e 815d 049b 1943 8155 0834 6d1e d5d1 0098 05b0 f0bd <ultimo> <tabla> 8c05 0000', // C
+  datoTope: 'd0b5 02af {dato} 0400 {tope} 8442 00d3 6424 2000 d0bd', // C
+  reparteC: 'f0b5 03af 81b0 1500 0600 {nivelMon} 0400 {tope} 8442 0fd2 0200 6328 0dd8 ff20 4230 315c b089 {expNivel} b168 401a 2968 8142 02d9 2860 00e0 6424 2000 01b0 f0bd', // C
+  reparte: '079a 08b5 {reparteC} 08bd', // C
+  guardeC: 'f0b5 03af 85b0 0492 0500 {sumar} 0600 {tope} 6328 1cd8 0400 0396 0521 0026 0295 049d 2800 3200 {dato} 0190 6f21 2800 029d 3200 {dato} 0100 0198 2200 {expNivel} a842 00d8 2800 039e 8642 00d3 0600 3000 05b0 f0bd', // C
+  guarde4: '221c 08b5 {guardeC} 08bd', // C
+  guarde6: '321c 08b5 {guardeC} 08bd', // C
+  tipoCombate: 'b0b5 02af {tipoDe} 0400 0028 0ed0 012c 01d0 0325 00e0 0225 {guardado} 1a21 {bloque} {vivos} a842 00d2 0024 2000 b0bd', // C
   quien: 'f0b5 03af 87b0 0691 0190 {equipo} 0590 {cuantos} 0621 0390 0028 0091 02b4 10bc 26d0 0624 0025 4c20 0490 0598 2900 {pokemon} 0600 0022 0499 {dato} 0028 13d1 0294 3624 0022 3000 2100 {dato} 0699 8842 32d0 641c 3a2c f4d1 0299 0629 20b4 01bc 00d0 0800 0400 6d1c 0398 8542 dcd1 0294 0024 124d 6920 8000 0590 6d20 0490 6000 285a 0699 8842 11d1 0598 2618 0198 {bolsa} 0b49 4018 0499 0288 9642 02d1 4288 002a 08d1 491e 001d 0029 f5d1 641c 062c e5d1 009d 00e0 029d 2800 07b0 f0bd <mos> 2406 0000', // C
 };
 const MOS = [15, 19, 57, 70, 127, 291]; // Corte, Vuelo, Surf, Fuerza, Cascada y Buceo: MO01 a MO06 (objetos 420 a 425)
@@ -107,6 +125,34 @@ function darAlEmpezar5(C, nuevos) {
   C.poner(null, C.base9 + p, le32(dir + 1)); return true;
 }
 
+// ---- Límite de nivel (v1.89). Delante de la tabla va una marca, para encontrarla al releer
+const MARCA_NV = [0x46, 0x52, 0x4e, 0x56];
+function tablaNivel5(a) {
+  let r = -1; for (let i = 0; i + 8 <= a.length; i += 4) if (MARCA_NV.every((b, k) => a[i + k] === b)) { if (r >= 0) return null; r = i + 4; }
+  return r < 0 ? null : { q: r, n: a[r + 1] };
+}
+/** hitos: hitosParaRom(...). true si ha cambiado algo */
+export function escribirNivel5(C, hitos, final) {
+  const a = C.arm9(), B = C.base9, t = [hitos[0].tope, hitos.length, 0, 0], ya = tablaNivel5(a);
+  hitos.forEach((h, k) => { t.push(h.tipo, hitos[k + 1]?.tope ?? final); for (const v of h.tipo === 1 ? [h.numero, 0, 0] : [0, 1, 2].map(j => h.indices[j] ?? 0)) t.push(v & 255, v >> 8); });
+  if (ya) {
+    if (ya.n !== hitos.length) throw new Error('la ROM lleva otra lista de combates');
+    if (t.every((v, k) => a[ya.q + k] === v)) return false;
+    a.set(t, ya.q); C.poner(null, B, [a[0]]); return true; // poner: deja apuntado que el código ha cambiado
+  }
+  const O = k => ({ ...C.overlay(OV5[k]), id: OV5[k] }), com = O('combate'), mapa = O('mapa'), campo = O('campo'), obj = O('objetos'), S = {};
+  for (const [k, v] of [['nvCombate', com], ['acaba', mapa], ['empieza', campo], ['nvPuede', obj], ['nvUsa', obj], ['guarVer', campo], ['guarSacar', campo]]) { const o = busca(v.d, k); S[k] = { v, dir: v.ram + o, a: destino(v.d, o, v.ram) }; }
+  const g = B + busca(a, 'guardado'), ew = busca(a, 'marcas'), md = busca(a, 'medallas'), bloque = u32(a, ew + 8) - 1, exp = B + busca(a, 'expNivel');
+  if (u32(a, md + 8) - 1 !== bloque || S.nvPuede.a !== S.nvUsa.a || S.guarVer.a !== S.guarSacar.a || Object.values(S).some(x => propio(x.a))) throw new Error('no se reconoce esa parte del juego');
+  const tabla = C.reservar([...MARCA_NV, ...t]) + 4, ultimo = C.reservar([0, 0, 0, 0]);
+  const refs = { tabla, ultimo, guardado: g, bloque, expNivel: exp, nivelMon: S.nvCombate.a, perdio: S.acaba.a, cual: S.empieza.a, sumar: S.guarVer.a, dato: S.nvPuede.a };
+  refs.vencido = C.reservar(montar(COD.vencidoC, refs)); refs.tope = C.reservar(montar(COD.topeActual, refs)); refs.reparteC = C.reservar(montar(COD.reparteC, refs)); refs.guardeC = C.reservar(montar(COD.guardeC, refs));
+  for (const [k, c] of [['nvCombate', 'reparte'], ['acaba', 'acaba'], ['empieza', 'empieza'], ['nvPuede', 'datoTope'], ['guarVer', 'guarde4'], ['guarSacar', 'guarde6']]) S[k].f = C.reservar(montar(COD[c], refs));
+  S.nvUsa.f = S.nvPuede.f;
+  for (const x of Object.values(S)) C.poner(x.v.id, x.dir, blThumb(x.dir, x.f));
+  return true;
+}
+
 // ---- Lectura
 /** ctx: { a9, ram9, ov: { mapa, mochila, objetos, combate } } con { d, ram }. Lo que ya lleva la ROM; null si nada */
 export function leerParches5({ a9, ram9, ov }) {
@@ -116,6 +162,7 @@ export function leerParches5({ a9, ram9, ov }) {
   si('caramelo', () => { const o = sitio5(ov.objetos.d, 'caramelo'); return o >= 0 && !llamadas(ov.objetos.d, o).length; });
   si('repelente', () => sitio5(a9, 'pasos') < 0 && unico(a9, PASOS) >= 0);
   si('mo', () => { const c = ov.mapa.d, o = unico(c, QUIEN_NUEVA); return o >= 0 && propio(destino(c, o + 42, ov.mapa.ram)); });
+  { const t = tablaNivel5(a9); if (t) { const x = [a9[t.q], ...Array.from({ length: t.n }, (_, k) => a9[t.q + 5 + k * 8])]; r.limite = true; r.leidos = { caps: x.slice(0, -1), final: x.at(-1) }; } } // v1.89
   try {
     const l = mochilaActual(a9, ram9).lista.filter(([, ix]) => !(ix === CARAMELO && r.caramelo) && !(ix === REPELENTE && r.repelente));
     if (l.length) r.mochilaIdx = l.map(([, ix, n]) => [ix, n]);
@@ -182,15 +229,15 @@ export function escribirParches5({ C, textos, datos, ixDe, nombreDe }, quiere, b
   return { cambios, noAplicados, tocaTextos, objetos };
 }
 
-/** El guion de los entrenadores compara cuántos Pokémon tuyos pueden luchar con 2 (doble) o 3 (triple y rotatorio); con 0 no se niega nunca. true si cambia */
-export function sinNegarse5(scr) {
-  const pone = '0900 2580 0800', cuenta = '1100 0100 0900 2680 0800', fin = '1100 0000 1100 0700';
-  for (const [n, g] of scr.entries()) {
-    const l = []; for (let i = 0; i + 34 <= g.length; i++) if (g[i] === 9 && g[i + 2] === 0x25) { const b = [...g.subarray(i, i + 30)], es = (o, h) => bytes(h).every((v, k) => b[o + k] === v); if (es(0, pone) && es(8, cuenta) && es(20, fin)) l.push([i + 18, g[i + 18]]); }
-    if (l.length !== 3) continue;
-    if (l.every(([, v]) => !v)) return false;
-    if (l.map(x => x[1]).join() !== '2,3,3') break;
-    const c = g.slice(); for (const [o] of l) c[o] = 0; scr[n] = c; return true;
-  }
-  throw new Error('no se reconoce el guion de los entrenadores');
+/** Los que ya son dobles, triples o rotatorios en el juego original (los mismos en las dos versiones) */
+export const COMBATE_BW = new Set([18, 32, 157, 172, 173, 174, 175, 176, 204, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 448, 449, 506, 513, 514, 527, 528, 529, 530, 603, 604, 605, 606, 607, 608, 609, 615]);
+/** v1.89: un doble, triple o rotatorio con menos Pokémon de los que hacen falta pasa a individual (con 2 para un doble y 3 para los otros). El guion de los
+ *  entrenadores pregunta por el mismo sitio, así que tampoco se niega a luchar. true si lo ha puesto */
+export function pocosPokemon5(C) {
+  const a = C.arm9(), B = C.base9, m = C.overlay(OV5.mapa), o = busca(m.d, 'tipo'), x = destino(m.d, o, m.ram);
+  if (propio(x)) return false;
+  if (destino(m.d, o + 20, m.ram) !== x) throw new Error('no se reconoce esa parte del juego');
+  const bloque = u32(a, busca(a, 'marcas') + 8) - 1, f = C.reservar(montar(COD.tipoCombate, { tipoDe: x, vivos: B + busca(a, 'vivos'), bloque, guardado: B + busca(a, 'guardado') }));
+  for (const q of [o, o + 20]) C.poner(OV5.mapa, m.ram + q, blThumb(m.ram + q, f));
+  return true;
 }

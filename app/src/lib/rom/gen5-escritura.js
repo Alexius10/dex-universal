@@ -25,7 +25,7 @@ import { escribirFrente3 } from './frente3.js';
 import { escribirFrente4, RUTAS_FRENTE4 } from './frente4.js'; // v1.62
 import { escribirTorre3 } from './torre3.js';
 import { escribirParches3 } from './parches3.js';
-import { escribirParches5, RUTA_OBJETOS5, sinNegarse5 } from './parches5.js'; // v1.88
+import { escribirParches5, escribirNivel5, RUTA_OBJETOS5, pocosPokemon5, COMBATE_BW } from './parches5.js'; // v1.88
 import { localizarMochila3, escribirMochila3 } from './mochila3.js';
 import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3, escribirGuarderia3 } from './nivel3.js';
@@ -352,10 +352,10 @@ export function escribirGen5(buffer, base, editado) {
     cambios.push(`${t.nombre} (n.º ${o.indice}): combate ${o.combate} → ${t.combate}`);
   }
   if (datosEnt) A.guardar(rutaEnt, datosEnt.lista);
-  // v1.88: en Negro y Blanco, quien pide un doble no lucha si solo tienes un Pokémon: suelta una frase que los entrenadores individuales no tienen
-  // (salía un globo vacío). El combate con menos Pokémon de los que caben funciona bien, así que lucha igual
-  if (bw && (editado.entrenadores ?? []).some(t => t.combate !== 'individual' && bEnt.get(t.id)?.combate === 'individual')) {
-    try { const scr = A.lista(F.guiones); if (sinNegarse5(scr)) A.guardar(F.guiones, scr); } catch (err) { noAplicados.push(`Combates dobles con un solo Pokémon: ${err.message}.`); }
+  // v1.89: en Negro y Blanco, un doble, triple o rotatorio con pocos Pokémon es individual (el juego no lo hace con los jefes, y con los demás se niega a
+  // luchar con una frase que los entrenadores cambiados no tienen). También en un hack que ya los traiga
+  if (bw && (editado.entrenadores ?? []).some(t => t.combate !== 'individual' && (bEnt.get(t.id)?.combate === 'individual' || !COMBATE_BW.has(bEnt.get(t.id)?.indice)))) {
+    try { if (pocosPokemon5(A.codigo())) cambios.push('Combates dobles, triples y rotatorios: con pocos Pokémon, individuales'); } catch (err) { noAplicados.push(`Combates dobles con pocos Pokémon: ${err.message}.`); }
   }
   if (equipos) A.guardar(F.trpoke, equipos);
 
@@ -679,6 +679,14 @@ export function escribirGen5(buffer, base, editado) {
       if (r.objetos) A.guardar(RUTA_OBJETOS5, datos);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
+  }
+
+  if (bw && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) { // v1.89; siempre que esté activo: sus topes dependen de los equipos
+    if (base.reglas?.parches_gba?.limite && !editado.reglas?.parches_gba?.limite) noAplicados.push('Límite de nivel: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
+    else try {
+      const r = calcularHitos(editado, editado.reglas?.parches_gba ?? {}, 'bw');
+      if (escribirNivel5(A.codigo(), hitosParaRom(r.hitos, r.final.tope), r.final.tope)) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);
+    } catch (err) { noAplicados.push(`Límite de nivel: ${err.message}.`); }
   }
 
   // v1.81: con los objetos de evento, a Rayquaza se llega con el Pokémon de la Torre Oculta, sea el que sea

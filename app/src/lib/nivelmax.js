@@ -183,6 +183,14 @@ export const HITOS_HG = [
   ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ id: `kanto${n}`, tipo: 1, numero: 8 + n, nombre: `${n}.ª medalla de Kanto`, grupo: 'kantoHG' })),
 ];
 const FINAL_HG = entG(260);
+// v1.89: Negro y Blanco. Fuera: los combates de tu habitación (si pierdes, la historia sigue) y todo lo de después de la historia. Cheren y Bel, sus tres variantes
+const RB = (id, nombre, n) => ({ id, tipo: 0, nombre, ents: entG(n, n + 1, n + 2) }), MB = (k, ...n) => ({ id: `med${k}`, tipo: 1, numero: k, nombre: `${k}.ª medalla`, ents: entG(...n) }), NB = (id, nombre, ...n) => ({ id, tipo: 0, nombre, ents: entG(...n) });
+export const HITOS_BW = blanco => [
+  NB('n-terracota', 'N en Pueblo Terracota', 64), RB('bel-r2', 'Bel en la Ruta 2', 498), RB('cheren-gres', 'Cheren en Ciudad Gres', 287), MB(1, 11, 12, 13), RB('cheren-r3', 'Cheren en la Ruta 3', 56), NB('n-esmalte', 'N en Ciudad Esmalte', 65),
+  MB(2, 21), MB(3, 22), RB('bel-r4', 'Bel en el acceso a la Ruta 4', 507), RB('cheren-r4', 'Cheren en la Ruta 4', 403), NB('n-mayolica', 'N en Ciudad Mayólica', 89), MB(4, 23), RB('cheren-r5', 'Cheren en la Ruta 5', 90), RB('bel-fayenza', 'Bel en Ciudad Fayenza', 491),
+  MB(5, 24), NB('n-electrorroca', 'N en la Cueva Electrorroca', 218), MB(6, 25), RB('cheren-tuerca', 'Cheren en el Monte Tuerca', 539), MB(7, 131), RB('bel-r8', 'Bel en la Ruta 8', 494), MB(8, blanco ? 132 : 133), RB('cheren-r10', 'Cheren en la Ruta 10', 588),
+  { id: 'am', tipo: 2, nombre: 'Alto Mando (los cuatro, en el orden que quieras)', ents: entG(228, 229, 230, 231) }, NB('n-palacio', 'N en su palacio', blanco ? 586 : 587), NB('ghechis', 'Ghechis', 232),
+];
 /** v1.33: hitos para la tabla de la ROM (3.ª gen): cada entrada admite 3 entrenadores. Un hito con más (el rival de
  *  Esmeralda: Aura y Bruno) se parte en dos entradas seguidas: la segunda lleva el tope del hito siguiente, así que ganar
  *  a cualquiera de los dos deja el tope del siguiente hito (la rutina toma el tope de la entrada siguiente a la última ganada). */
@@ -190,6 +198,7 @@ export function hitosParaRom(hitos, final) {
   const out = [];
   hitos.forEach((h, k) => {
     const idx = h.tipo === 0 ? h.ents.map(id => Number(id.replace('entrenador-', ''))) : [];
+    if (h.tipo === 2) { const l = h.ents.map(id => Number(id.replace('entrenador-', ''))); out.push({ tipo: 2, tope: h.tope, indices: [l[0], l.length] }); return; } // v1.89: hay que ganar a todos (números seguidos)
     if (idx.length <= 3) { out.push({ tipo: h.tipo, numero: h.numero, tope: h.tope, indices: idx }); return; }
     const sig = hitos[k + 1]?.tope ?? final;
     out.push({ tipo: 0, tope: h.tope, indices: idx.slice(0, 3) }, { tipo: 0, tope: sig, indices: idx.slice(3, 6) });
@@ -212,7 +221,7 @@ const maxNv = t => Math.max(0, ...(t?.equipo ?? []).map(m => m.nivel ?? 0));
  * cfg = { topes: {id: n}, final: n|null } (reglas.parches_cristal). Devuelve { hitos: [...], final: {auto, tope, quien} }.
  */
 export function calcularHitos(p, cfg = {}, juego = 'cristal') {
-  const LISTA = juego === 'hgss' ? HITOS_HG : juego === 'pt' ? HITOS_PT : juego === 'dp' ? HITOS_DP : juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : hitosGen2(p.manifiesto?.juego_base), FIN = ['frlg', 'e', 'rs', 'pt', 'dp'].includes(juego) ? [] : juego === 'hgss' ? FINAL_HG : FINAL;
+  const LISTA = juego === 'hgss' ? HITOS_HG : juego === 'pt' ? HITOS_PT : juego === 'dp' ? HITOS_DP : juego === 'bw' ? HITOS_BW(/^IRA/.test(p.manifiesto?.codigo_juego ?? '')) : juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : hitosGen2(p.manifiesto?.juego_base), FIN = ['frlg', 'e', 'rs', 'pt', 'dp', 'bw'].includes(juego) ? [] : juego === 'hgss' ? FINAL_HG : FINAL;
   const E = new Map((p.entrenadores ?? []).map(t => [t.id, t]));
   const nombreDe = ids => [...new Set(ids.map(id => E.get(id)?.nombre).filter(Boolean))].map(n => n.replace(/ n\.º.*$/, '')).join(' / ');
   // Grupos: el n-ésimo de cada grupo es el n-ésimo combate más flojo

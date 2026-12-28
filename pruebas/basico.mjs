@@ -1,0 +1,5 @@
+// Cualquier juego: escribir sin cambios deja la ROM igual, y con mejoras del juego y límite de nivel se aplica, se relee y el hack sin cambios sale idéntico. uso: node basico.mjs ruta-dentro-de-ROMS…
+import { leer, escribir, rom, cuenta } from './base.mjs'; const { ok, fin } = cuenta(), ig = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
+for (const n of process.argv.slice(2)) { const r = rom(n), p = await leer(r); ok(ig(new Uint8Array(escribir(r, p, structuredClone(p)).rom), r), n + ': sin cambios, igual');
+  const e = structuredClone(p); e.reglas = { ...e.reglas, parches_gba: { limite: true, topes: {}, texto: true, caramelo: true, mo: true } }; const w = escribir(r, p, e), h = new Uint8Array(w.rom), q = await leer(h); ok(!w.noAplicados.length && q.reglas.parches_gba?.limite && q.reglas.parches_gba?.mo, n + ': mejoras ' + w.cambios.join(' | ') + ' ' + w.noAplicados); ok(ig(new Uint8Array(escribir(h, q, structuredClone(q)).rom), h), n + ': hack sin cambios, igual'); }
+fin();
