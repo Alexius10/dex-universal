@@ -4,6 +4,11 @@
 // el resto de bytes queda igual que en la ROM original.
 
 import { escribirMasiva } from './masiva5.js';
+import { escribirRegalos5 } from './regalos5.js'; // v1.86
+import { abrirTextos5, anchos5 } from './textos5.js'; // v1.86
+import { dibujarEleccion5, RUTA_ELECCION5, RUTA_SPRITES5 } from './eleccion5.js'; // v1.86
+import { escribirObjetos5 } from './objetos5.js'; // v1.86
+import { escribirMT5 } from './mt5.js'; // v1.86
 import { narc } from './nds.js';
 import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { familia, esPerla } from './gen5.js';
@@ -51,7 +56,7 @@ const tope = (m, min) => Math.max(min, ...Object.keys(m ?? {}).map(Number).map(k
 export function escribirGen5(buffer, base, editado) {
   if (['amarillo', 'rojo-azul', 'cristal', 'oro-plata'].includes(base.manifiesto.juego_base)) return escribirGB(buffer, base, editado);
   const F = familia(base.manifiesto.juego_base, base.manifiesto.codigo_juego), sinnoh = ['pt', 'dp'].includes(base.manifiesto.juego_base); // v1.65
-  const hgss = base.manifiesto.juego_base === 'hgss'; // v1.74
+  const hgss = base.manifiesto.juego_base === 'hgss', bw = base.manifiesto.juego_base === 'bw'; // v1.74; v1.86
   const SOUL = hgss && /^IPG/i.test(base.manifiesto.codigo_juego ?? '');
   if (!F) throw new Error('Este juego base todavía no se puede escribir.');
   const g4 = F.gen <= 4, g3 = F.gen === 3, rutaEnt = F.entrenadores;
@@ -88,7 +93,7 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- v1.12: qué enseña cada MT en 3.ª gen (tabla de 58 u16; las MO no se tocan). La compatibilidad de las especies se
   // escribe con la lista nueva (mismas posiciones de bit)
-  const mtsCambian = (g3 || sinnoh || hgss) && !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
+  const mtsCambian = (g3 || sinnoh || hgss || bw) && !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
   const listaMaqE = mtsCambian ? editado.maquinas.map(m => ({ ...m, bit: m.bit ?? base.maquinas.find(x => x.id === m.id)?.bit })) : base.maquinas;
   if (mtsCambian && g3) {
     for (const m of editado.maquinas) {
@@ -429,6 +434,30 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Iniciales y regalos: ${err.message}.`); }
   }
 
+  if (bw && !igual(editado.regalos ?? [], base.regalos ?? [])) { // v1.86: Negro y Blanco
+    try {
+      const scr = A.lista(F.guiones), txt = A.lista(F.historia), sis = narc(A.leer(F.sistema)), espN = new Map(editado.especies.map(e => [e.id, e])), porT = Object.fromEntries([...iTipo].map(([id, k]) => [k, id]));
+      let txtTocado = false;
+      const linea = id => { const l = [id]; for (let k = 0; k < l.length; k++) for (const v of espN.get(l[k])?.evoluciones ?? []) if (!l.includes(v.a)) l.push(v.a); return l; };
+      let arte = null, sprites = null; const dibujar = (k, e) => { arte ??= A.lista(RUTA_ELECCION5); sprites ??= narc(A.leer(RUTA_SPRITES5)); dibujarEleccion5(arte, sprites, k, e); };
+      const r = escribirRegalos5({ C: A.codigo(), scr, dibujar, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, sistema: n => abrirTextos5(sis[n]), ancho: anchos5(narc(A.leer(F.letra))[0]) } }, base.regalos, editado.regalos, {
+        ixEsp: id => iEsp.get(id), tipo: id => iTipo.get(espN.get(id)?.tipos?.[0]),
+        eficacia: (t, id) => (espN.get(id)?.tipos ?? []).reduce((x, d) => x * (editado.tabla_tipos?.[porT[t]]?.[d] ?? 1), 1), contra: (t, d) => editado.tabla_tipos?.[porT[t]]?.[porT[d]] ?? 1,
+        // el que lleva Cheren en la Ruta 4: el de su equipo o, si no está, la evolución que toca a ese nivel
+        evolucionada: id => {
+          const l = linea(id), eq = [403, 404, 405].flatMap(k => editado.entrenadores?.find(t => t.indice === k)?.equipo ?? []), suyo = eq.find(m => l.includes(m.especie)); if (suyo) return suyo.especie;
+          const nv = Math.max(1, ...eq.map(m => m.nivel)); let e = id;
+          for (let k = 0; k < 2; k++) { const v = (espN.get(e)?.evoluciones ?? []).find(x => x.metodo === 'subir_nivel' && x.condiciones?.nivel_minimo <= nv && Object.keys(x.condiciones).length === 1); if (!v) break; e = v.a; }
+          return e;
+        },
+      });
+      if (r.guiones) A.guardar(F.guiones, scr);
+      if (arte) A.guardar(RUTA_ELECCION5, arte);
+      if (txtTocado) A.guardar(F.historia, txt);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Iniciales y regalos: ${err.message}.`); }
+  }
+
   if ((sinnoh || hgss) && !igual(editado.encuentros ?? [], base.encuentros ?? [])) { // v1.56; v1.76: HeartGold y SoulSilver
     try {
       const RS = F.guiones, RT = hgss ? RUTA_TRATOS_HG : RUTA_TRATOS4, scr = A.lista(RS), tratos = A.lista(RT), txt = A.lista(F.rutaTextos), letra = A.lista(F.fuente)[1], espN = new Map(editado.especies.map(e => [e.id, e]));
@@ -538,6 +567,25 @@ export function escribirGen5(buffer, base, editado) {
       for (const k of Object.keys(ar)) if (r.toca[k]) A.guardar(R4[k], ar[k]);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Frente Batalla: ${err.message}.`); }
+  }
+
+  // ---- Objetos del suelo, tiendas y MT de Negro y Blanco (v1.86)
+  if (bw && !(igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) && igual(editado.tiendas ?? [], base.tiendas ?? []))) {
+    try {
+      const scr = A.lista(F.guiones), r = escribirObjetos5({ C: A.codigo(), scr, ev: narc(A.leer(F.eventos)), cab: narc(A.leer(F.mapas))[0] }, base, editado, { ixObj: id => iObj.get(id) });
+      if (r.guiones) A.guardar(F.guiones, scr);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Objetos y tiendas: ${err.message}.`); }
+  }
+  if (bw) {
+    try {
+      const mE = new Map(editado.movimientos.map(m => [m.id, m.tipo])); let tocado = false;
+      if (mtsCambian || (editado.maquinas ?? []).some(m => mE.get(m.movimiento) !== bMov.get(m.movimiento)?.tipo)) {
+        const sis = A.lista(F.sistema), r = escribirMT5(A.codigo(), { banco: n => sis[n], poner: (n, b) => { sis[n] = b; tocado = true; } }, base, editado, { ixMov: id => iMov.get(id), tipoDe: id => mE.get(id), tipoBase: id => bMov.get(id)?.tipo });
+        if (tocado) A.guardar(F.sistema, sis);
+        cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+      }
+    } catch (err) { noAplicados.push(`MT: ${err.message}.`); }
   }
 
   // ---- MT y tutores de Platino (v1.55); v1.66: MT de Diamante y Perla, que no tienen tutores de los que se pagan con partes

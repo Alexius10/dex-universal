@@ -20,10 +20,22 @@ function parametros(a) {
 /** Dónde está en el arm9 lo que en el juego queda en la dirección dir (código normal o ITCM/DTCM); null si no está */
 export function aOffset9(a, dir, base = 0x2000000) {
   let p; try { p = parametros(a); } catch { return null; }
-  const ini = u32(a, p) - base, fin = u32(a, p + 4) - base, datos = u32(a, p + 8) - base;
+  const datos = u32(a, p + 8) - base;
   if (dir >= base && dir < base + datos) return dir - base;
-  for (let o = ini, q = datos; o < fin; o += 12) { const d = u32(a, o), t = u32(a, o + 4); if (dir >= d && dir < d + t) return q + dir - d; q += t; }
+  for (const x of trozos(a, p, base).l) if (dir >= x.dest && dir < x.dest + x.tam) return x.en + dir - x.dest;
   return null;
+}
+/** Lista de trozos que el arranque copia a su memoria. Cada ficha tiene 12 bytes (destino, tamaño, ceros) en 4.ª generación y 16 (destino,
+ *  tamaño, iniciadores, ceros) en Negro y Blanco (v1.86): se distingue porque los tamaños tienen que cuadrar justo con el principio de la lista */
+function trozos(a, m, base) {
+  const ini = u32(a, m) - base, fin = u32(a, m + 4) - base, datos = u32(a, m + 8) - base;
+  for (const paso of [12, 16]) {
+    if ((fin - ini) % paso || fin > a.length) continue;
+    const l = []; let q = datos;
+    for (let o = ini; o < fin; o += paso) { l.push({ dest: u32(a, o), tam: u32(a, o + 4), bss: u32(a, o + paso - 4), en: q }); q += u32(a, o + 4); }
+    if (q === ini && l.length) return { m, datos, ini, l, paso };
+  }
+  return { m, datos, ini, l: [], paso: 0 };
 }
 
 /** R: romEditable(buffer). Los cambios se quedan en memoria hasta cerrar(). */
@@ -40,11 +52,9 @@ export function codigoNDS(R) {
     return ovs.get(id);
   }
   const autoload = () => {
-    const a = arm9(), m = parametros(a), ini = u32(a, m) - base9, fin = u32(a, m + 4) - base9, l = [];
-    let q = u32(a, m + 8) - base9;
-    for (let o = ini; o < fin; o += 12) { l.push({ dest: u32(a, o), tam: u32(a, o + 4), bss: u32(a, o + 8), en: q }); q += u32(a, o + 4); }
-    if (q !== ini || !l.length) throw new Error('no se reconoce la lista de memoria del juego');
-    return { m, datos: u32(a, m + 8) - base9, ini, l };
+    const a = arm9(), r = trozos(a, parametros(a), base9);
+    if (!r.l.length) throw new Error('no se reconoce la lista de memoria del juego');
+    return r;
   };
   /** Primera dirección libre de la ITCM (tras el trozo del arm9 y los overlays que se cargan en ella) y bytes que quedan */
   function itcmLibre() {
@@ -59,12 +69,12 @@ export function codigoNDS(R) {
   function reservar(hacer) {
     const { dir, quedan } = itcmLibre(), b = Uint8Array.from(typeof hacer === 'function' ? hacer(dir) : hacer);
     if (b.length > quedan) throw new Error('no queda memoria para más código');
-    const a = arm9(), { m, datos, ini, l } = autoload(), k = l.findIndex(x => x.dest >= 0x1ff8000 && x.dest < FIN_ITCM);
+    const a = arm9(), { m, datos, ini, l, paso } = autoload(), k = l.findIndex(x => x.dest >= 0x1ff8000 && x.dest < FIN_ITCM);
     const tam = (dir - l[k].dest + b.length + 31) & ~31, mas = tam - l[k].tam;
     const n = new Uint8Array(a.length + mas), corte = l[k].en + l[k].tam;
     n.set(a.subarray(0, corte)); n.set(b, l[k].en + dir - l[k].dest); n.set(a.subarray(corte), corte + mas);
-    w32(n, ini + mas + k * 12 + 4, tam); w32(n, ini + mas + k * 12 + 8, 0);
-    w32(n, m, base9 + ini + mas); w32(n, m + 4, base9 + ini + mas + l.length * 12);
+    w32(n, ini + mas + k * paso + 4, tam); w32(n, ini + mas + (k + 1) * paso - 4, 0);
+    w32(n, m, base9 + ini + mas); w32(n, m + 4, base9 + ini + mas + l.length * paso);
     if (datos > l[k].en) throw new Error('no se reconoce la lista de memoria del juego');
     a9 = n; a9Tocado = true;
     return dir;

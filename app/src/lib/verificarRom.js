@@ -11,6 +11,7 @@ const orden = v => (Array.isArray(v) ? v.map(orden) : v && typeof v === 'object'
 function claro(s, x) {
   const y = {};
   for (const [k, v] of Object.entries(x)) if (!FUERA.has(k) && !(s === 'tiendas' && k === 'nombre')) y[k] = v;
+  if (s === 'tiendas' && y.objetos) y.objetos = [...y.objetos.filter(o => !/^tm\d/.test(o)), ...y.objetos.filter(o => /^tm\d/.test(o))]; // v1.86: al escribir, las MT pasan al final de la lista
   if (s === 'zonas' && y.metodos) y.metodos = sinRepetidos4(y.metodos);
   if (s === 'entrenadores' && y.equipo) y.equipo = y.equipo.map(({ crudo, iv, ...m }) => m);
   return y;

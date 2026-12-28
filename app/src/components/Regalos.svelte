@@ -71,7 +71,7 @@
         if (cambiados.length) await ed.guardarVarios('entrenadores', cambiados);
         n = cambiados.length;
       }
-      notas[x.id] = `${grupo.length ? `El nivel es común: también ${grupo.map(y => y.nombre.replace(/^Inicial: /, '')).join(' y ')}.` : ''}${n ? ` También se han cambiado ${n} equipos ${['pt', 'dp'].includes(ix.p.manifiesto?.juego_base) ? 'del rival, León y Maya' : 'del rival'}.` : ''}`.trim();
+      notas[x.id] = `${grupo.length ? `El nivel es común: también ${grupo.map(y => y.nombre.replace(/^Inicial: /, '')).join(' y ')}.` : ''}${n ? ` También se han cambiado ${n} equipos ${['pt', 'dp'].includes(ix.p.manifiesto?.juego_base) ? 'del rival, León y Maya' : ix.p.manifiesto?.juego_base === 'bw' ? 'de Bel y Cheren' : 'del rival'}.` : ''}`.trim();
     }
   }
   // Campos editables de cada fila
@@ -100,7 +100,7 @@
 
 {#if titulo}<h2>Iniciales y regalos</h2>{/if}
 <datalist id="espr-{uid}">{#each especiesJuego(ix).filter(e => !e.forma_de) as e}<option value={e.nombre}></option>{/each}</datalist>
-<label class="chk"><input type="checkbox" bind:checked={rival} /> Al cambiar un inicial, cambiar también al rival{['pt', 'dp'].includes(ix.p.manifiesto?.juego_base) ? ' y a León y Maya' : ''}</label>
+<label class="chk"><input type="checkbox" bind:checked={rival} /> Al cambiar un inicial, cambiar también al rival{['pt', 'dp'].includes(ix.p.manifiesto?.juego_base) ? ' y a León y Maya' : ix.p.manifiesto?.juego_base === 'bw' ? ' (Bel y Cheren)' : ''}</label>
 <ul class="reg" use:auto.nodo>
   {#each regalos as x (x.id)}
     {@const b = base.get(x.id)}
@@ -124,6 +124,8 @@
 <p class="nota">Los tres iniciales comparten nivel en el juego y no pueden llevar objeto: al cambiar el nivel de uno cambian todos. Algunos textos del juego pueden seguir nombrando al Pokémon original.</p>
 {:else if ix.p.manifiesto?.juego_base === 'hgss'}
 <p class="nota">Comparten nivel los tres iniciales, los tres de Oak, los tres de Máximo, los premios de cada Casino y los siete fósiles: al cambiar uno cambian todos.</p><details class="mas-info"><summary>Más información</summary><p>Los textos de la entrega nombran al Pokémon nuevo; las conversaciones de otros personajes pueden seguir nombrando al original. El Pokémon del Huevo de Togepi nace con Paranormal y el Prof. Elm lo reconoce y te da la Piedraeterna. El de la Guarida Dragón lleva Velocidad Extrema si aciertas las preguntas. En los Casinos no cambia el precio. El Shuckle y el Spearow prestados y los Pokémon de las Ruinas Sinjoh aún no se cambian aquí.</p></details>
+{:else if ix.p.manifiesto?.juego_base === 'bw'}
+<p class="nota">Los tres iniciales comparten nivel, igual que los nueve fósiles. La pantalla de elección enseña y nombra al Pokémon nuevo, con su tipo.</p><details class="mas-info"><summary>Más información</summary><p>El dibujo grande de la elección se hace con el sprite del Pokémon nuevo, tomado de tu ROM, así que es más sencillo que los tres originales. El líder de Ciudad Gres habla del tipo que se le da mal a tu inicial, y la chica de la Solar de los Sueños, del que ganará tu nuevo Pokémon: las dos frases cambian. La niña de Ciudad Porcelana seguirá contando el cuento de Zorua, aunque te dé otro Pokémon.</p></details>
 {:else if ['pt', 'dp'].includes(ix.p.manifiesto?.juego_base)}
 <p class="nota">Los tres iniciales comparten nivel, igual que los siete fósiles. La pantalla de elección y {ix.p.manifiesto.juego_base === 'pt' ? 'las casas de Eevee y Porygon nombran' : 'la casa de Eevee nombran'} al Pokémon nuevo.</p>
 {:else}

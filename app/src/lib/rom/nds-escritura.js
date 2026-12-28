@@ -132,8 +132,14 @@ export function romEditable(buffer) {
     ajustarTamano();
   }
   // Tamaño total usado (lo usan los programas que recortan ROMs): que no se corten los datos añadidos
+  // v1.86: los cartuchos con parte de DSi (Negro, Blanco y sus segundas partes) dicen en la cabecera (0x90 y 0x92, en trozos de 512 KB) dónde
+  // empieza esa parte, y el juego se niega a leer nada desde ahí: solo quedaban unos 130 KB para lo que cambia de sitio. Si se pasa, se sube al
+  // final del cartucho; la parte de DSi no se usa al jugar en modo DS
   function ajustarTamano() {
     marcar(0, 0x220);
+    const tope = esDSi ? u16(rom, 0x90) * 0x80000 : 0; let mas = u32(rom, 0x50) + u32(rom, 0x54) > tope;
+    for (let i = 0; tope && !mas && i < nArch; i++) mas = u32(fat, i * 8 + 4) > tope;
+    if (tope && mas) { for (const h of [0x90, 0x92]) w16(rom, h, Math.ceil(rom.length / 0x80000)); w16(rom, 0x15e, crc16(rom.subarray(0, 0x15e))); }
     if (libre > fin) { if (esDSi) w32(rom, 0x210, Math.max(u32(rom, 0x210), libre)); else { w32(rom, 0x80, Math.max(u32(rom, 0x80), libre)); w16(rom, 0x15e, crc16(rom.subarray(0, 0x15e))); } }
   }
   /** v1.53: arm9 nuevo. Crece en su sitio; lo que pise (tabla de overlays y archivos pequeños) pasa al final de la ROM */

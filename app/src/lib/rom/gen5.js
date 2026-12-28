@@ -8,6 +8,8 @@ import { leerRegalos3 } from './regalos3.js';
 import { leerRegalos4, OV_ELECCION } from './regalos4.js'; // v1.53
 import { leerTutores4, leerTutoresHG, RUTA_TUTORES_HG } from './tutores4.js'; // v1.55; v1.75
 import { leerRegalosHG, OV_HG } from './regalos-hg.js'; // v1.75
+import { leerRegalos5, OV_ELECCION5 } from './regalos5.js'; // v1.86
+import { leerObjetos5, atributosObjetos5, OV_TIENDAS5, LUGARES5 } from './objetos5.js'; // v1.86
 import { leerEncuentrosHG, RUTA_TRATOS_HG, N_ENCUENTROS_HG } from './encuentros-hg.js'; // v1.76
 import { leerObjetos4, atributosObjetos4 } from './objetos4.js'; // v1.54
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
@@ -151,6 +153,7 @@ export const FAMILIAS = {
   bw: {
     ...G5,
     nombre: 'Negro / Blanco', oficial: 'negro-blanco', mapas: 'a/0/1/2', huevo: 'a/1/2/3',
+    guiones: 'a/0/5/7', eventos: 'a/1/2/5', sistema: 'a/0/0/2', historia: 'a/0/0/3', letra: 'a/0/2/3', // v1.86
     entrenadores: 'a/0/9/2', trpoke: 'a/0/9/3', encuentros: 'a/1/2/6', textos: { especies: 70, movimientos: 203, descMov: 202, habilidades: 182, descHab: 183, objetos: 54, descObj: 53, tipos: 199, clasesEnt: 191 },
     max: { especies: 649, movimientos: 559, habilidades: 164, objetos: 632 }, especiales: [650, 649],
   },
@@ -700,6 +703,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   let attr3 = null; // v1.03: precio y bolsillo de cada objeto en 3.ª gen (para el aleatorio de objetos y el Nuzlocke)
   if (gba) try { attr3 = atributosObjetos3(gba.datos); } catch { attr3 = null; }
   if (conIA4(fam)) try { attr3 = atributosObjetos4(await rom.arm9(), narc(await rom.archivo(fam === 'hgss' ? 'a/0/1/7' : fam === 'dp' ? 'itemtool/itemdata/item_data.narc' : 'itemtool/itemdata/pl_item_data.narc'))); } catch { attr3 = null; } // v1.54
+  if (fam === 'bw') try { attr3 = atributosObjetos5(narc(await rom.archivo('a/0/2/4'))); } catch { attr3 = null; } // v1.86
   for (let n = 1; n < nObj.length; n++) {
     const ident = idObjArr[n];
     if (!ident || !nObj[n] || nObj[n] === '???' || objVistos.has(ident.id)) continue;
@@ -890,6 +894,13 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     if (r.length !== 30) avisos.push('Faltan algunos iniciales o regalos: no están donde se esperaba.');
   } catch { avisos.push('No se pudieron leer los iniciales y regalos.'); }
 
+  if (fam === 'bw') try { // v1.86
+    const o = (await rom.overlays()).find(x => x.id === OV_ELECCION5);
+    const r = leerRegalos5({ ov: { d: await rom.overlay(o), ram: o.ram }, scr: narc(await rom.archivo(F.guiones)) }, { especie: esp });
+    if (r.length) regalos = r;
+    if (r.length !== 18) avisos.push('Faltan algunos iniciales o regalos: no están donde se esperaba.');
+  } catch { avisos.push('No se pudieron leer los iniciales y regalos.'); }
+
   if (fam === 'hgss') try { // v1.76
     const r = leerEncuentrosHG({ a9: { d: await rom.arm9(), ram: 0x2000000 }, scr: narc(await rom.archivo(F.guiones)), tratos: narc(await rom.archivo(RUTA_TRATOS_HG)), soul: esSoul(rom.codigo) }, esp);
     if (r.length) encuentros4 = r;
@@ -939,6 +950,11 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
       avisos.push(...r.avisos);
     } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
   }
+  if (fam === 'bw') try { // v1.86
+    const o = (await rom.overlays()).find(x => x.id === OV_TIENDAS5);
+    const r = leerObjetos5({ scr: narc(await rom.archivo(F.guiones)), ev: narc(await rom.archivo(F.eventos)), cab: narc(await rom.archivo(F.mapas))[0], ov: { d: await rom.overlay(o), ram: o.ram }, a9: await rom.arm9(), base9: 0x2004000 }, { objeto: obj, lugares: textosGen5(txt[LUGARES5]) });
+    if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa; if (r.tiendas.length) tiendas = r.tiendas; avisos.push(...r.avisos);
+  } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
   if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) {
     try { const r = leerObjetos3(gba.datos, { objeto: obj, prefijo: fam === 'e' ? 'em' : fam === 'rs' ? 'rs' : 'fr' }); if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa; if (r.tiendas.length) tiendas = r.tiendas; avisos.push(...r.avisos); } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
   }
