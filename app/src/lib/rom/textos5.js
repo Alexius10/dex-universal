@@ -56,11 +56,11 @@ export function anchos5(f) {
     else if (t === 1) for (let c = a; c <= b; c++) { const g = u16(f, o + 12 + 2 * (c - a)); if (g !== 0xffff) m.set(c, g); }
     else for (let k = 0; k < u16(f, o + 12); k++) m.set(u16(f, o + 14 + 4 * k), u16(f, o + 16 + 4 * k));
   }
-  return c => (m.has(c) ? f[cg + 8 + m.get(c) * tam + 2] : 12);
+  return Object.assign(c => (m.has(c) ? f[cg + 8 + m.get(c) * tam + 2] : 12), { tiene: c => m.has(c) }); // tiene: si el juego sabe dibujar esa letra
 }
 const PAGINA = 0xbe01, SUBE = 0xbe00; // órdenes del texto: página nueva y subir una línea
-/** Si alguna línea se sale del cuadro (224 puntos), reparte de nuevo las palabras de esa página; las demás no se tocan */
-export function ajustar5(c, ancho, max = 224) {
+/** sube: false para los cuadros que enseñan todas las líneas a la vez (la Pokédex). Si alguna línea se sale del cuadro (224 puntos), reparte de nuevo las palabras de esa página; las demás no se tocan */
+export function ajustar5(c, ancho, max = 224, sube = true) {
   const fichas = [];
   for (let i = 0; i < c.length && c[i] !== FIN;) { const n = c[i] === 0xf000 ? 3 + (c[i + 2] ?? 0) : 1; fichas.push(c.slice(i, i + n)); i += n; }
   const w = f => (f[0] === NL ? 0 : f[0] === 0xf000 ? (f[1] >> 8 === 1 ? 60 : 0) : ancho(f[0])), W = l => l.reduce((t, f) => t + w(f), 0); // una orden 1xx es un nombre
@@ -72,7 +72,7 @@ export function ajustar5(c, ancho, max = 224) {
     if (partir(q, f => f[0] === NL).every(l => W(l) <= max)) return q;
     const ini = q[0]?.[0] === NL ? [q[0]] : [], fin = orden(q.at(-1), PAGINA) ? [q.at(-1)] : [], medio = q.slice(ini.length, q.length - fin.length).filter(f => !orden(f, SUBE)), lineas = [];
     for (const pal of partir(medio, f => f[0] === NL || f[0] === 0x20)) { const u = lineas.at(-1); if (u && W(u) + ancho(0x20) + W(pal) <= max) u.push([0x20], ...pal); else lineas.push(pal); }
-    return [...ini, ...lineas.flatMap((l, i) => [...(i > 1 ? [[0xf000, SUBE, 0]] : []), ...(i ? [[NL]] : []), ...l]), ...fin];
+    return [...ini, ...lineas.flatMap((l, i) => [...(i > 1 && sube ? [[0xf000, SUBE, 0]] : []), ...(i ? [[NL]] : []), ...l]), ...fin];
   });
   const r = [...res.flat(), FIN]; r.marca = c.marca; return r;
 }

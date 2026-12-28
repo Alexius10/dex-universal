@@ -11,7 +11,7 @@ import { escribirObjetos5 } from './objetos5.js'; // v1.86
 import { escribirMT5 } from './mt5.js'; // v1.86
 import { narc } from './nds.js';
 import { construirNARC, romEditable, w16 } from './nds-escritura.js';
-import { familia, esPerla } from './gen5.js';
+import { familia, esPerla, esBlanco } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
 import { escribirRegalos4 } from './regalos4.js'; // v1.53
@@ -30,8 +30,10 @@ import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3, escribirGuarderia3 } from './nivel3.js';
 import { escribirCategorias3, leerCategorias3 } from './categorias3.js';
 import { calcularHitos, hitosParaRom } from '../nivelmax.js';
+import { escribirNombres5 } from './nombres5.js'; // v1.87
 import { escribirNombres4 } from './nombres4.js';
 import { escribirEncuentros4, especiesErrantes4, distinguirErrantes4, RUTA_TRATOS4 } from './encuentros4.js';
+import { escribirEncuentros5, especiesErrantes5, distinguirErrantes5, RUTA_TRATOS5, RUTA_DIBUJOS5, RUTA_MODELOS5, RUTA_ICONOS5, OV_CAMPO5 } from './encuentros5.js'; // v1.87
 import { escribirEncuentrosHG, especiesErrantesHG, distinguirErrantesHG, RUTA_TRATOS_HG } from './encuentros-hg.js'; // v1.76
 import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
@@ -218,7 +220,7 @@ export function escribirGen5(buffer, base, editado) {
     if (hechos.length) { tocado.add('personal'); cambios.push(`${e.nombre}: ${hechos.join(', ')}`); }
     if (e.nombre !== o.nombre) {
       if (g3 && G3.o.nombresEsp >= 0) { try { nombre3(G3.o.nombresEsp, 11, idx(iEsp, e.id, 'El Pokémon'), e.nombre); cambios.push(`${o.nombre} → ${e.nombre}: nombre`); } catch (err) { noAplicados.push(`${e.nombre}: ${err.message}.`); } }
-      else if (sinnoh || hgss) nombresEsp4.push({ n: idx(iEsp, e.id, 'El Pokémon'), antes: o.nombre, nombre: e.nombre }); // v1.58
+      else if (sinnoh || hgss || bw) nombresEsp4.push({ n: idx(iEsp, e.id, 'El Pokémon'), antes: o.nombre, nombre: e.nombre }); // v1.58
       else noAplicados.push(`${e.nombre}: el cambio de nombre todavía no se escribe en la ROM.`);
     }
   }
@@ -261,7 +263,7 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
     if (!igual(m.efecto ?? null, o.efecto ?? null) && !(g3 && hechos.includes('probabilidad del efecto') && igual({ ...m.efecto, probabilidad: 0 }, { ...o.efecto, probabilidad: 0 }))) noAplicados.push(`${m.nombre}: el efecto secundario todavía no se escribe en la ROM.`);
     if (g3 && m.nombre !== o.nombre && G3.o.nombresMov >= 0) { try { nombre3(G3.o.nombresMov, 13, idx(iMov, m.id, 'El movimiento'), m.nombre); cambios.push(`${o.nombre} → ${m.nombre}: nombre`); } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); } }
-    const nom4 = sinnoh || hgss; // v1.58; v1.76
+    const nom4 = sinnoh || hgss || bw; // v1.58; v1.76
     if (nom4 && m.nombre !== o.nombre) nombresMov4.push({ n: idx(iMov, m.id, 'El movimiento'), antes: o.nombre, nombre: m.nombre });
     if ((!g3 && !nom4 && m.nombre !== o.nombre) || m.descripcion !== o.descripcion) noAplicados.push(`${m.nombre}: ${g3 || nom4 ? 'la descripción todavía no se escribe' : 'el nombre y la descripción todavía no se escriben'} en la ROM.`);
     if (hechos.length) { tocado.add('mov'); cambios.push(`${m.nombre}: ${hechos.join(', ')}`); }
@@ -479,6 +481,32 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Errantes: ${err.message}.`); }
   }
 
+  if (bw && !igual(editado.encuentros ?? [], base.encuentros ?? [])) { // v1.87: Negro y Blanco
+    try {
+      const scr = A.lista(F.guiones), txt = A.lista(F.historia), tratos = A.lista(RUTA_TRATOS5), ev = A.lista(F.eventos), tabla = A.lista(RUTA_DIBUJOS5), sis = A.lista(F.sistema), espN = new Map(editado.especies.map(e => [e.id, e]));
+      let txtTocado = false, sisTocado = false, modelos = null, iconos = null;
+      const r = escribirEncuentros5({ C: A.codigo(), blanco: esBlanco(base.manifiesto.codigo_juego), scr, tratos, eventos: { cab: narc(A.leer(F.mapas))[0], lista: ev },
+        dibujos: { tabla: tabla[0], modelo: n => (modelos ??= A.lista(RUTA_MODELOS5))[n], ponerModelo: (n, b) => { modelos[n] = b; }, icono: n => (iconos ??= narc(A.leer(RUTA_ICONOS5)))[7 + 2 * n], get paletas() { return (iconos ??= narc(A.leer(RUTA_ICONOS5)))[0]; } },
+        textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, sistema: n => abrirTextos5(sis[n]), ponerSistema: (n, b) => { sis[n] = b; sisTocado = true; }, ancho: anchos5(narc(A.leer(F.letra))[0]) } }, base.encuentros, editado.encuentros, {
+        ixEsp: id => iEsp.get(id), sexo: id => { const g = espN.get(id)?.ratio_hembra; return g == null ? 2 : g === 0 ? 0 : g === 1 ? 1 : null; }, dosHab: id => !!espN.get(id)?.habilidades?.[1],
+      });
+      if (r.tocado.guiones) A.guardar(F.guiones, scr);
+      if (r.tocado.tratos) A.guardar(RUTA_TRATOS5, tratos);
+      if (r.tocado.eventos) A.guardar(F.eventos, ev);
+      if (r.tocado.dibujos) A.guardar(RUTA_MODELOS5, modelos);
+      if (sisTocado) A.guardar(F.sistema, sis);
+      if (txtTocado) A.guardar(F.historia, txt);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Combates fijos, errante e intercambios: ${err.message}.`); }
+  }
+  if (bw && !(igual(editado.encuentros ?? [], base.encuentros ?? []) && igual(editado.zonas ?? [], base.zonas ?? []))) { // un errante que también sale salvaje o en un combate fijo
+    try {
+      const C = A.codigo(), err = new Set(especiesErrantes5(C.overlay(OV_CAMPO5), esBlanco(base.manifiesto.codigo_juego)));
+      const otros = [...(editado.zonas ?? []).flatMap(z => z.metodos.flatMap(m => m.ranuras.map(r => r.especie))), ...(editado.encuentros ?? []).filter(x => x.tipo === 'fijo' || x.tipo === 'evento').map(x => x.especie)];
+      if (otros.some(id => id && err.has(iEsp.get(id)))) distinguirErrantes5(C);
+    } catch (err) { noAplicados.push(`Errante: ${err.message}.`); }
+  }
+
   // ---- División física/especial de Rojo Fuego / Verde Hoja (v1.24): el código de combate (los bytes 10 ya van arriba)
   if (divisionG3) {
     try {
@@ -659,7 +687,15 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Límite de nivel: ${err.message}.`); }
   }
 
-  if (nombresEsp4.length || nombresMov4.length) { // v1.58: al final, para que los demás cambios encuentren los nombres de la ROM
+  if (bw && (nombresEsp4.length || nombresMov4.length)) { // v1.87: Negro y Blanco
+    try {
+      const sis = A.lista(F.sistema), his = A.lista(F.historia), ancho = anchos5(narc(A.leer(F.letra))[0]); let hayHis = false;
+      const r = escribirNombres5({ ancho, vale: ancho.tiene, sis: { banco: n => sis[n], poner: (n, b) => { sis[n] = b; } }, his: { n: his.length, banco: n => his[n], poner: (n, b) => { his[n] = b; hayHis = true; } } }, nombresEsp4, nombresMov4);
+      if (r.cambios.length) A.guardar(F.sistema, sis);
+      if (hayHis) A.guardar(F.historia, his);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Nombres: ${err.message}.`); }
+  } else if (nombresEsp4.length || nombresMov4.length) { // v1.58: al final, para que los demás cambios encuentren los nombres de la ROM
     try {
       const txt = A.lista(F.rutaTextos), letra = A.lista(F.fuente)[1];
       const r = escribirNombres4({ banco: n => txt[n], poner: (n, b) => { txt[n] = b; }, ancho: c => letra[letra[4] + letra[5] * 256 + letra[6] * 65536 + c - 1] ?? 0 }, nombresEsp4, nombresMov4, base.manifiesto.juego_base);

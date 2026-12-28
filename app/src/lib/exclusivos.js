@@ -4,6 +4,7 @@
 import { claveJuego } from './codigoRapido.js';
 import { HUECOS_DP } from './exclusivosDP.js';
 import { HUECOS_HG } from './exclusivosHG.js'; // v1.76
+import { HUECOS_BW } from './exclusivosBW.js'; // v1.87
 
 const PAREJAS = {
   // [Rojo Fuego, Verde Hoja]
@@ -59,6 +60,11 @@ export function otraVersion(manifiesto) {
     return { esta: ['HeartGold', 'SoulSilver'][lado], otra: ['HeartGold', 'SoulSilver'][1 - lado], ejemplo: 'en la Ruta 48, Growlithe y Vulpix', conOtra: true, lado, huecos: HUECOS_HG,
       mapa: new Map(['growlithe vulpix', 'mankey meowth', 'gligar skarmory', 'phanpy teddiursa'].map(x => x.split(' ')).map(x => [x[lado], x[1 - lado]])), soloOtra: SOLO_HG[1 - lado], solo: SOLO_HG[lado] };
   }
+  if (manifiesto?.juego_base === 'bw') { // v1.87
+    const lado = /^IRA/i.test(manifiesto.codigo_juego ?? '') ? 1 : 0;
+    return { esta: ['Negro', 'Blanco'][lado], otra: ['Negro', 'Blanco'][1 - lado], ejemplo: 'en la Ruta 5, Gothita y Solosis', conOtra: true, lado, huecos: HUECOS_BW,
+      mapa: new Map(['cottonee petilil', 'vullaby rufflet', 'gothita solosis', 'murkrow misdreavus'].map(x => x.split(' ')).map(x => [x[lado], x[1 - lado]])), soloOtra: SOLO_BW[1 - lado], solo: SOLO_BW[lado] };
+  }
   const base = manifiesto?.juego_base, par = PAREJAS[base];
   if (!par) return null;
   const lado = ['vh', 'zafiro', 'plata'].includes(claveJuego(manifiesto)) ? 1 : 0; // v1.39: Zafiro
@@ -80,10 +86,13 @@ const SOLO_DP = [['silcoon', 'murkrow', 'aron', 'stunky', 'larvitar', 'kecleon',
 // v1.76: HeartGold y SoulSilver (con la radio, los enjambres y los árboles de Golpe Cabeza)
 const SOLO_HG = [['spinarak', 'growlithe', 'mantine', 'mankey', 'gligar', 'phanpy', 'donphan', 'ariados', 'baltoy', 'primeape', 'sableye'],
   ['ledyba', 'vulpix', 'meowth', 'delibird', 'teddiursa', 'skarmory', 'ursaring', 'ledian', 'gulpin', 'persian', 'mawile']];
-/** Diamante, Perla, HeartGold y SoulSilver: solo se tocan los huecos que siguen llevando el Pokémon de su versión */
+// v1.87: Negro y Blanco. Basculin (sus dos formas), Throh y Sawk salen en los dos: solo cambia cuál es el corriente
+const SOLO_BW = [['cottonee', 'whimsicott', 'vullaby', 'mandibuzz', 'volbeat', 'huntail', 'gothita', 'plusle', 'gothorita', 'gothitelle', 'houndour', 'shroomish', 'kakuna', 'beedrill', 'murkrow', 'honchkrow'],
+  ['petilil', 'lilligant', 'rufflet', 'braviary', 'illumise', 'gorebyss', 'solosis', 'minun', 'duosion', 'reuniclus', 'poochyena', 'paras', 'metapod', 'butterfree', 'misdreavus', 'mismagius']];
+/** Diamante, Perla, HeartGold, SoulSilver, Negro y Blanco: solo se tocan los huecos que siguen llevando el Pokémon de su versión */
 function ponerPorHueco(zonas, ov, modo) {
   const out = new Map(), deZona = new Map(zonas.map(z => [z.id, z])), cambiables = [], turno = new Map();
-  const ver = (h, i) => (out.get(h.zona) ?? deZona.get(h.zona))?.metodos.find(m => m.clave === h.metodo)?.ranuras?.[i];
+  const ver = (h, i) => (out.get(h.zona) ?? deZona.get(h.zona))?.metodos.find(m => m.clave === h.metodo && (h.temporada == null || m.temporada === h.temporada))?.ranuras?.[i];
   const poner = c => { if (!out.has(c.h.zona)) out.set(c.h.zona, structuredClone(deZona.get(c.h.zona))); ver(c.h, c.i).especie = c.a; c.hecho = true; };
   const cuenta = id => { let n = 0; for (const z of deZona.values()) for (const m of (out.get(z.id) ?? z).metodos) for (const r of m.ranuras ?? []) if (r.especie === id) n++; return n; };
   const yaHay = new Set(ov.soloOtra.filter(id => cuenta(id)));
@@ -103,8 +112,12 @@ function ponerPorHueco(zonas, ov, modo) {
     for (const id of ov.soloOtra) if (!cuenta(id)) { const c = cambiables.find(x => !x.hecho && x.a === id && cuenta(x.de) > 1); if (c) { poner(c); continue; }
       // su único hueco lo ocupa el que solo sale aquí: se usa otro del mismo sitio, de un Pokémon que también salga en otra parte
       const p = cambiables.find(x => !x.hecho && x.a === id); if (!p) continue;
-      const rs = (out.get(p.h.zona) ?? deZona.get(p.h.zona)).metodos.find(m => m.clave === p.h.metodo).ranuras, i = rs.findLastIndex((r, k) => k !== p.i && cuenta(r.especie) > 1 && !solo.has(r.especie) && !ov.soloOtra.includes(r.especie));
+      const rs = (out.get(p.h.zona) ?? deZona.get(p.h.zona)).metodos.find(m => m.clave === p.h.metodo && (p.h.temporada == null || m.temporada === p.h.temporada)).ranuras, i = rs.findLastIndex((r, k) => k !== p.i && cuenta(r.especie) > 1 && !solo.has(r.especie) && !ov.soloOtra.includes(r.especie));
       if (i >= 0) poner({ ...p, i });
+      else if (p.h.metodo === 'masiva') for (const m of (out.get(p.h.zona) ?? deZona.get(p.h.zona)).metodos.filter(q => q.clave === 'hierba')) { // v1.87: solo sale en las apariciones masivas, que son de uno: el otro va a la hierba de esa ruta (un 5 o un 10 %)
+        const j = [7, 6, 5, 4, 3, 2].find(q => { const e = m.ranuras[q]?.especie; return e && cuenta(e) > 1 && !solo.has(e) && !ov.soloOtra.includes(e); });
+        if (j != null) poner({ ...p, i: j, h: { ...p.h, metodo: 'hierba', temporada: m.temporada } });
+      }
     }
   }
   return { zonas: [...out.values()], cambiadas: out.size, sinSitio: ov.soloOtra.filter(id => !cuenta(id)) };

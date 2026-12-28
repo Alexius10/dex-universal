@@ -13,6 +13,7 @@
 // Las mejoras del juego siguen siendo reglas del hack (hijo.reglas.parches_cristal) con sus datos en la capa a mano.
 import { esGen2 } from './rom/familia2.js';
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
+import { amigosTrato5 } from './tratos5.js'; // v1.87
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS, azarHabilidades, azarObjetosSalvaje, azarFrente } from './aleatorio.js';
 import { azarSueloReceta } from './objetosAzar.js'; // v1.80
 import { obtenibles, viaPrincipal } from './obtenibles.js';
@@ -87,6 +88,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
       v = V(); const ob = obtenibles(v), ok = id => { const v = ob.get(id); return !!v && !['intercambio', 'evento', 'sin_datos'].includes(viaPrincipal(v)); };
       R.encuentros = azarEncuentros(v, R.encuentros, generador(sem('enc')), { conseguible: ok });
       hecho.encuentros = R.encuentros.filter(x => x.tipo !== 'concurso').length;
+      { const m = new Map(amigosTrato5(V(), R.encuentros, R.entrenadores).map(t => [t.id, t])); if (m.size) R.entrenadores = R.entrenadores.map(t => m.get(t.id) ?? t); } // v1.87
     }
     // v1.35: Frente Batalla de Esmeralda
     if (a.fre && (R.frente ?? []).length) { R.frente = azarFrente(V(), R.frente, generador(sem('fre')), { libre: a.fre === 'libre', torreEquipos: base.manifiesto?.lectura?.torreEquipos ?? null, equiposFrente: base.manifiesto?.lectura?.equiposFrente ?? null }); hecho.frente = R.frente.length; }

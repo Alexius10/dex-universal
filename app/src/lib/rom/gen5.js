@@ -10,6 +10,7 @@ import { leerTutores4, leerTutoresHG, RUTA_TUTORES_HG } from './tutores4.js'; //
 import { leerRegalosHG, OV_HG } from './regalos-hg.js'; // v1.75
 import { leerRegalos5, OV_ELECCION5 } from './regalos5.js'; // v1.86
 import { leerObjetos5, atributosObjetos5, OV_TIENDAS5, LUGARES5 } from './objetos5.js'; // v1.86
+import { leerEncuentros5, RUTA_TRATOS5, OV_CAMPO5, N_ENCUENTROS5 } from './encuentros5.js'; // v1.87
 import { leerEncuentrosHG, RUTA_TRATOS_HG, N_ENCUENTROS_HG } from './encuentros-hg.js'; // v1.76
 import { leerObjetos4, atributosObjetos4 } from './objetos4.js'; // v1.54
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
@@ -166,6 +167,7 @@ export const FAMILIAS = {
 };
 
 export const esSoul = codigo => /^IPG/i.test(codigo ?? '');
+export const esBlanco = codigo => /^IRA/i.test(codigo ?? ''); // v1.87
 export const esPerla = codigo => /^APA/i.test(codigo ?? '');
 /** Rutas y datos del juego; en Diamante y Perla dependen de la versión (v1.65) */
 export const familia = (fam, codigo) => (fam === 'dp' && esPerla(codigo) ? { ...FAMILIAS.dp, ...FAMILIAS.dp.perla } : fam === 'hgss' && esSoul(codigo) ? { ...FAMILIAS.hgss, ...FAMILIAS.hgss.soul } : FAMILIAS[fam]);
@@ -900,6 +902,13 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     if (r.length) regalos = r;
     if (r.length !== 18) avisos.push('Faltan algunos iniciales o regalos: no están donde se esperaba.');
   } catch { avisos.push('No se pudieron leer los iniciales y regalos.'); }
+
+  if (fam === 'bw') try { // v1.87
+    const o = (await rom.overlays()).find(x => x.id === OV_CAMPO5);
+    const r = leerEncuentros5({ ov: { d: await rom.overlay(o), ram: o.ram }, scr: narc(await rom.archivo(F.guiones)), tratos: narc(await rom.archivo(RUTA_TRATOS5)), blanco: esBlanco(rom.codigo) }, esp);
+    if (r.length) encuentros4 = r;
+    if (r.length !== N_ENCUENTROS5) avisos.push('Faltan algunos combates fijos o intercambios: no están donde se esperaba.');
+  } catch { avisos.push('No se pudieron leer los combates fijos.'); }
 
   if (fam === 'hgss') try { // v1.76
     const r = leerEncuentrosHG({ a9: { d: await rom.arm9(), ram: 0x2000000 }, scr: narc(await rom.archivo(F.guiones)), tratos: narc(await rom.archivo(RUTA_TRATOS_HG)), soul: esSoul(rom.codigo) }, esp);
