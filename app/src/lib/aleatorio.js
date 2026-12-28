@@ -286,6 +286,7 @@ export const MO_NECESARIAS = {
   pt: [['rock-smash', 'Golpe Roca', 8], ['cut', 'Corte', 16], ['surf', 'Surf', 30], ['rock-climb', 'Treparrocas', 35], ['strength', 'Fuerza', 40], ['waterfall', 'Cascada', 41]],
   // v1.74: las de Cristal; niveles aproximados
   hgss: [['cut', 'Corte', 12], ['surf', 'Surf', 19], ['strength', 'Fuerza', 23], ['whirlpool', 'Torbellino', 26], ['waterfall', 'Cascada', 32]],
+  bw: [['cut', 'Corte', 10]], // v1.85: el Solar de los Sueños, tras la 1.ª medalla; las demás no hacen falta para llegar a la Liga
   dp: [['rock-smash', 'Golpe Roca', 8], ['cut', 'Corte', 16], ['surf', 'Surf', 30], ['rock-climb', 'Treparrocas', 35], ['strength', 'Fuerza', 40], ['waterfall', 'Cascada', 41]], // v1.65: las mismas; niveles aproximados
 }; // nivel máximo de los salvajes de las zonas a las que se llega antes de necesitarla (aproximado)
 export function asegurarMO(p, zonas, regalos, rnd, necesarias) {

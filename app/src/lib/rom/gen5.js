@@ -28,6 +28,7 @@ import { extraerSprites1 } from './sprites1.js';
 import { extraerSprites4 } from './sprites4.js';
 import { abrirGB, esGB, familiaGB, leerGB } from './gb.js';
 import { abrirGBA, buscarTMCompat, detectarGBA, esGBA, vistaGBA, localizarSalvajes3, leerSalvajes3, nombresMapas3, texto3 } from './gba.js';
+import { leerMasivas, OV_MAPA5 } from './masiva5.js';
 import { leerEquipo, tamMiembro } from './equipos.js';
 import { leerZona5, leerZona4, leerSueltos4, RUTA_SUELTOS4, leerSueltosHG, RUTAS_HG, mapasHGSS, enjambresHGSS, cabecerasMapa4, nombresUnicos, TEMPORADAS } from './zonas.js';
 import { abrirNDS, narc, textosGen4, textosGen5, u16 } from './nds.js';
@@ -85,9 +86,18 @@ const HG = {
   // registros que el juego no usa (restos de Oro y Plata, revanchas sueltas y los Ases del Frente, que llevan su equipo en otro sitio)
   sinUso: new Set([3, 11, 19, 40, 63, 87, 88, 105, 106, 107, 138, 141, 165, 166, 167, 168, 169, 170, 171, 174, 175, 176, 177, 180, 194, 207, 208, 210, 221, 225, 226, 229, 243, 262, 265, 273, 292, 295, 304, 305, 306, 307, 338, 340, 341, 342, 343, 344, 345, 347, 372, 375, 376, 377, 385, 387, 394, 416, 426, 442, 443, 473, 474, 475, 476, 477, 504, 506, 508, 511, 514, 516, 519, 521, 524, 526, 529, 531, 532, 533, 534, 535, 536, 540, 541, 542, 543, 544, 667, 668, 669, 670, 671, 707, 708, 709, 710, 711]),
 };
+// v1.85: Negro y Blanco. Mismos entrenadores y mismos números en los dos. «Rival»: Cheren y Bel. Fero y Caril (Metro Batalla) llevan su equipo en
+// otro sitio. Sin usar: los que tienen el Patrat de nivel 10 de relleno y no tienen nombre.
+const BW = {
+  rival: new Set([...rangoE(53, 61), ...rangoE(90, 92), ...rangoE(287, 289), ...rangoE(403, 405), ...rangoE(491, 496), ...rangoE(498, 500), ...rangoE(507, 509), ...rangoE(539, 541), ...rangoE(588, 596)]),
+  equipos: new Set([64, 65, 89, 218, 232, 586, 587]), otros: new Set([542, 567]), // N y Ghechis; Morimoto y Cintia
+  t0: new Set([11, 12, 13, 21, 22, 64, 65, ...rangoE(53, 61), ...rangoE(287, 289), ...rangoE(498, 500), ...rangoE(507, 509)]),
+  t2: new Set([232, 542, 567, 586, 587, ...rangoE(591, 596)]),
+  sinUso: new Set([79, 80, 126, 197, 204, 219, 220, 268, 273, 277, 280, 282, 283, 286, 406, 497, 510, 511, 512, 521, 522, 527, 534, 558, 559, 560, 561, 562, 614]),
+};
 const esSinnoh = fam => fam === 'pt' || fam === 'dp';
 const conIA4 = fam => esSinnoh(fam) || fam === 'hgss'; // v1.74
-const FAM_JEFES = { pt: PT, dp: DP, hgss: HG, e: { rival: E_RIVAL, equipos: E_EQUIPOS, otros: E_OTROS, t0: E_TRAMO0, t2: E_TRAMO2 }, rs: RS };
+const FAM_JEFES = { pt: PT, dp: DP, hgss: HG, bw: BW, e: { rival: E_RIVAL, equipos: E_EQUIPOS, otros: E_OTROS, t0: E_TRAMO0, t2: E_TRAMO2 }, rs: RS };
 const G5 = {
   gen: 5, rutaTextos: 'a/0/0/2', personal: 'a/0/1/6', aprend: 'a/0/1/8', evos: 'a/0/1/9', movs: 'a/0/2/1',
   p: { min: 0x38, genero: 0x12, crecimiento: 0x15, habs: [0x18, 0x19, 0x1a], mt: 0x28 }, offCombate: 2,
@@ -140,8 +150,8 @@ export const FAMILIAS = {
   },
   bw: {
     ...G5,
-    nombre: 'Negro / Blanco', oficial: 'negro-blanco', huevo: 'a/1/2/3',
-    entrenadores: 'a/0/9/2', trpoke: 'a/0/9/3', encuentros: 'a/1/2/6', textos: { especies: 70, movimientos: 203, descMov: 202, habilidades: 182, descHab: 183, objetos: 54, descObj: 53, tipos: 199 },
+    nombre: 'Negro / Blanco', oficial: 'negro-blanco', mapas: 'a/0/1/2', huevo: 'a/1/2/3',
+    entrenadores: 'a/0/9/2', trpoke: 'a/0/9/3', encuentros: 'a/1/2/6', textos: { especies: 70, movimientos: 203, descMov: 202, habilidades: 182, descHab: 183, objetos: 54, descObj: 53, tipos: 199, clasesEnt: 191 },
     max: { especies: 649, movimientos: 559, habilidades: 164, objetos: 632 }, especiales: [650, 649],
   },
   b2w2: {
@@ -716,7 +726,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     const td = await cargar(F.entrenadores);
     // Nombres: el archivo de texto con tantas entradas como entrenadores (en GBA van dentro de cada registro)
     let nomEnt = vista ? vista.textos('entrenadores').map(propio) : [];
-    const clasesEnt = vista ? vista.textos('clasesEnt').map(propio) : F.textos.clasesEnt != null ? decod(txt[F.textos.clasesEnt]).map(x => x.trim()) : []; // v1.53: Platino
+    const clasesEnt = vista ? vista.textos('clasesEnt').map(propio) : F.textos.clasesEnt != null ? decod(txt[F.textos.clasesEnt]).map(x => x.replace('⒆⒇', 'Pokémon').trim()) : []; // v1.53: Platino
     const sinAcentos = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     for (let i = 0; i < txt.length && !nomEnt.length; i++) {
       if (u16(txt[i], F.gen === 4 ? 0 : 2) !== td.length) continue;
@@ -749,7 +759,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
           });
         }
       }
-      if (vista || conIA4(fam)) { // v1.06: IA (aiFlags) y objetos de curación (4) de cada entrenador; v1.53: Platino
+      if (vista || conIA4(fam) || fam === 'bw') { // v1.06: IA (aiFlags) y objetos de curación (4) de cada entrenador; v1.53: Platino
         const qI = vista ? 28 : 12, qO = vista ? 16 : 4;
         ent.ia = (d[qI] | (d[qI + 1] << 8) | (d[qI + 2] << 16) | (d[qI + 3] << 24)) >>> 0;
         ent.curas = [0, 1, 2, 3].map(k => d[qO + 2 * k] | (d[qO + 1 + 2 * k] << 8)).filter(Boolean).map(k => obj(k)).filter(Boolean);
@@ -761,7 +771,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         // Registros sin usar: sin nombre ni clase, o con el equipo de relleno que dejó Rojo Fuego (un Ekans de nivel 5; v1.51: solo ahí: en
         // Esmeralda, un entrenador al que le tocaba un Ekans de nivel 5 desaparecía de la lista al releer la ROM;
         // en Rojo Fuego son 100, casi todos entrenadores de Hoenn que vienen del código de Rubí/Zafiro)
-        const relleno = (fam === 'hgss' && HG.sinUso.has(i) && d.length > 0) || (fam === 'dp' && DP.sinUso.has(i) && (ent.equipo?.length ?? 0) <= 2) || (fam === 'pt' && PT.sinUso.has(i) && (ent.equipo?.length ?? 0) <= (i >= 840 && i <= 842 ? 6 : 2)) || fam === 'frlg' && ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
+        const relleno = (fam === 'bw' && BW.sinUso.has(i) && (ent.equipo?.length ?? 0) <= 2) || (fam === 'hgss' && HG.sinUso.has(i) && d.length > 0) || (fam === 'dp' && DP.sinUso.has(i) && (ent.equipo?.length ?? 0) <= 2) || (fam === 'pt' && PT.sinUso.has(i) && (ent.equipo?.length ?? 0) <= (i >= 840 && i <= 842 ? 6 : 2)) || fam === 'frlg' && ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
         if (!nomEnt[i] || relleno) { ent.sin_uso = !cl || relleno || (!nomEnt[i] && ent.equipo?.length <= 1); if (ent.sin_uso || !nomEnt[i]) ent.nombre = ent.sin_uso ? `Sin usar (n.º ${i})` : `${cl} (n.º ${i})`; }
         const k = sinAcentos(cl ?? '').toUpperCase();
         // v1.30: en Esmeralda los rivales (Bruno/Aura), Blasco, Máximo y los líderes y administradores de los equipos Aqua y
@@ -776,7 +786,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         const T0 = fam === 'frlg' ? (i >= 326 && i <= 334) || (i >= 426 && i <= 428) || (i >= 414 && i <= 416) : FJ ? FJ.t0.has(i) : null;
         const T2 = !!FJ && FJ.t2.has(i);
         if (FJ?.aliados?.has(i)) ent.aliado = true;
-        if (conIA4(fam) && FJ.rival.has(i)) ent.clase = 'Rival'; // en el juego su clase es «Entrenador»
+        if ((conIA4(fam) || fam === 'bw') && FJ.rival.has(i)) ent.clase = 'Rival'; // en el juego su clase es «Entrenador»
         ent.jefe = jefe && !(fam === 'hgss' && (HG.aliados.has(i) || i === 2)) ? { // v1.74: los que luchan a tu lado no son jefes; el 2 es la demostración de captura
           ...(FJ?.rival.has(i) ? { rival: true } : {}), tramo: T2 || /^(ALTO MANDO|CAMPEON|CAMPEONA|ELITE FOUR|CHAMPION)$/.test(k) ? 2 : T0 != null ? (T0 ? 0 : 1) : maxN <= 24 ? 0 : 1, variado: /^(RIVAL|CAMPEON|CAMPEONA|CHAMPION)$/.test(k) || (!!FJ && (FJ.rival.has(i) || FJ.equipos.has(i) || FJ.otros.has(i))) } : null;
       }
@@ -823,7 +833,14 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         lista.push({ indice: i, nombre: z.nombre ?? (nombreDe.get(i) || `Zona ${i}`), ...(z.descripcion ? { descripcion: z.descripcion } : {}), temporadas: z.temporadas, metodos });
       };
       if (esSinnoh(fam)) try { for (const z of leerSueltos4(narc(await rom.archivo(RUTA_SUELTOS4)), esPerla(rom.codigo))) poner(z, z.indice); } catch { avisos.push('No se pudieron leer los árboles de miel ni los Pokémon del día.'); } // v1.56
-      encs.forEach((f, i) => poner(F.gen === 5 ? leerZona5(f) : leerZona4(f, fam, enjambresHG?.get(i)), i));
+      let masivas = null;
+      if (fam === 'bw') try { // v1.85
+        const o = (await rom.overlays()).find(x => x.id === OV_MAPA5);
+        masivas = leerMasivas({ d: await rom.overlay(o), ram: o.ram }, narc(await rom.archivo(F.mapas))[0]);
+        if (!masivas) avisos.push('No se pudieron leer las apariciones masivas.');
+      } catch { avisos.push('No se pudieron leer las apariciones masivas.'); }
+      const zona5 = (f, i) => { const z = leerZona5(f), y = masivas?.find(x => x.zona === i); if (y) z.metodos.push({ clave: 'masiva', nombre: 'Aparición masiva', temporada: null, tasa: null, condicion: 'masiva', ranuras: [{ ...y, prob: 40 }] }); return z; };
+      encs.forEach((f, i) => poner(F.gen === 5 ? zona5(f, i) : leerZona4(f, fam, enjambresHG?.get(i)), i));
       if (fam === 'hgss') try { // v1.74
         for (const z of leerSueltosHG({ safari: narc(await rom.archivo(RUTAS_HG.safari)), arboles: narc(await rom.archivo(RUTAS_HG.arboles)), concurso: await rom.archivo(RUTAS_HG.concurso) }, mapasHG)) poner(z, z.indice);
       } catch { avisos.push('No se pudieron leer la Zona Safari, los árboles ni el Concurso de Captura de Bichos.'); }

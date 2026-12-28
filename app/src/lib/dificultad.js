@@ -17,9 +17,10 @@ const EVITAR = new Set(['self-destruct', 'explosion', 'dream-eater', 'focus-punc
 // v1.58: juegos que ya traen cada ataque como físico o especial: no se ajustan los ataques de los entrenadores
 export const DIVISION_DE_SERIE = new Set(['pt', 'dp', 'hgss', 'bw', 'b2w2']);
 // v1.58: 4.ª generación. Movimientos que debilitan al que los usa, dependen de su objeto o fallan casi siempre en manos de la IA
-const G4 = new Set(['pt', 'dp', 'hgss']);
+const G4 = new Set(['pt', 'dp', 'hgss', 'bw']); // v1.85: Negro y Blanco usan las mismas listas y las suyas
+const EVITAR5 = new Set(['final-gambit', 'after-you', 'ally-switch', 'quash', 'quick-guard', 'wide-guard', 'bestow', 'heal-pulse', 'soak', 'reflect-type', 'telekinesis', 'magic-room', 'wonder-room', 'entrainment', 'simple-beam', 'guard-split', 'power-split', 'sky-drop']);
 const EVITAR4 = new Set(['memento', 'healing-wish', 'lunar-dance', 'natural-gift', 'fling', 'trump-card', 'me-first', 'copycat', 'captivate', 'grudge', 'imprison', 'recycle', 'teleport', 'splash', 'follow-me', 'helping-hand', 'spit-up', 'swallow', 'camouflage', 'worry-seed', 'gastro-acid', 'future-sight', 'doom-desire']);
-const evita = (id, movs) => EVITAR.has(id) || (movs.g4 && EVITAR4.has(id));
+const evita = (id, movs) => EVITAR.has(id) || (movs.g4 && EVITAR4.has(id)) || (movs.g5 && EVITAR5.has(id));
 
 export const CLASES_JEFE = /^(Líder|Alto Mando|Campeón|Campeona|Rival|Entrenador|Entrenadora)\b/;
 // v0.80: en 3.ª gen el lector marca cada entrenador con `jefe` ({ tramo, variado } o null)
@@ -63,7 +64,7 @@ export function movsDe(p) {
   const pm = (p.reglas?.categoria_dano ?? 'por_tipo') !== 'por_tipo';
   const ct = new Map((p.tipos ?? []).map(t => [t.id, t.categoria]));
   const r = new Map((p.movimientos ?? []).map(m => [m.id, { ...m, cat: categoriaEfectiva(m, pm, ct) }]));
-  r.g4 = G4.has(p.manifiesto?.juego_base);
+  r.g4 = G4.has(p.manifiesto?.juego_base); r.g5 = p.manifiesto?.juego_base === 'bw';
   return r;
 }
 // v0.91 (petición del usuario): un Pokémon físico (Ataque > At. Esp. + 15 %) solo lleva ataques físicos, uno especial solo
@@ -174,7 +175,7 @@ export function mejoresMovimientos(e, nivel, movs, propios = [], { rnd = null, e
 // v1.05 (decisión del usuario): el primer combate del rival (laboratorio) no recibe Pokémon extra ni refuerzo de jefe, solo
 // la subida de nivel: con 4 Pokémon contra un inicial de nivel 5 era casi imposible. Cristal y Rojo Fuego/Verde Hoja.
 // v1.30: por juego (los números de entrenador se repiten entre Rojo Fuego y Esmeralda). Esmeralda: Bruno y Aura en la Ruta 103
-const PRIMER_RIVAL_JUEGO = { hgss: new Set(['entrenador-495', 'entrenador-496', 'entrenador-497']), pt: new Set(['entrenador-850', 'entrenador-851', 'entrenador-852']), 'oro-plata': new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), cristal: new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), frlg: new Set(['entrenador-326', 'entrenador-327', 'entrenador-328']), e: new Set([520, 523, 526, 529, 532, 535, 853, 854].map(n => `entrenador-${n}`)), rs: new Set([520, 523, 526, 529, 532, 535].map(n => `entrenador-${n}`)) };
+const PRIMER_RIVAL_JUEGO = { bw: new Set([53, 54, 55, 59, 60, 61].map(n => `entrenador-${n}`)), hgss: new Set(['entrenador-495', 'entrenador-496', 'entrenador-497']), pt: new Set(['entrenador-850', 'entrenador-851', 'entrenador-852']), 'oro-plata': new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), cristal: new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), frlg: new Set(['entrenador-326', 'entrenador-327', 'entrenador-328']), e: new Set([520, 523, 526, 529, 532, 535, 853, 854].map(n => `entrenador-${n}`)), rs: new Set([520, 523, 526, 529, 532, 535].map(n => `entrenador-${n}`)) };
 export const esPrimerRival = (id, juego) => !!PRIMER_RIVAL_JUEGO[juego]?.has(id);
 export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true, semilla = 1, libre = false }) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
@@ -293,6 +294,7 @@ const VARIADOS = new Set([9, 42, 51, 55, 63]); // rival, ejecutivos y Rojo: Pok�
 export const OBJ_TIPO = { normal: 'silk-scarf', fire: 'charcoal', water: 'mystic-water', electric: 'magnet', grass: 'miracle-seed', ice: 'never-melt-ice', fighting: 'black-belt', poison: 'poison-barb', ground: 'soft-sand', flying: 'sharp-beak', psychic: 'twisted-spoon', bug: 'silver-powder', rock: 'hard-stone', ghost: 'spell-tag', dragon: 'dragon-fang', dark: 'black-glasses', steel: 'metal-coat' };
 const BAYAS = ['sitrus-berry', 'lum-berry'];
 const APOYO4 = ['life-orb', 'focus-sash', 'expert-belt', 'wide-lens', 'muscle-band', 'wise-glasses', 'sitrus-berry', 'lum-berry']; // v1.58
+const APOYO5 = ['life-orb', 'focus-sash', 'rocky-helmet', 'expert-belt', 'air-balloon', 'wide-lens', 'sitrus-berry', 'lum-berry']; // v1.85
 const APOYO = ['scope-lens', 'bright-powder', 'focus-band', 'kings-rock', 'sitrus-berry', 'lum-berry'];
 // Movimientos de estado útiles, por preferencia: dormir y paralizar primero; luego mejoras según sea físico o especial
 const DORMIR = ['spore', 'sleep-powder', 'hypnosis', 'lovely-kiss', 'sing'];
@@ -304,6 +306,9 @@ const ESTADO_FIS4 = ['dark-void', ...ESTADO_FIS, 'yawn', 'dragon-dance', 'bulk-u
 // Ataques con turno de carga o de recarga, o que dependen de repetirse: valen menos al elegir
 const PESO = { 'hyper-beam': 0.6, 'solar-beam': 0.55, 'sky-attack': 0.5, 'skull-bash': 0.5, 'razor-wind': 0.5, dig: 0.85, fly: 0.85, thrash: 0.9, outrage: 0.9, 'petal-dance': 0.9, rollout: 0.4, 'fury-cutter': 0.4, 'ice-ball': 0.4, 'hyper-fang': 1, present: 0, magnitude: 0.7 };
 const PESO4 = { ...PESO, 'giga-impact': 0.6, 'rock-wrecker': 0.6, 'roar-of-time': 0.6, 'shadow-force': 0.6, 'draco-meteor': 0.75, 'leaf-storm': 0.75, overheat: 0.75, superpower: 0.85, 'head-smash': 0.7, 'sucker-punch': 0.8, dive: 0.7, bounce: 0.7 }; // v1.58
+
+const PESO5 = { ...PESO4, 'freeze-shock': 0.5, 'ice-burn': 0.5, 'dragon-tail': 0.7, 'circle-throw': 0.7, 'echoed-voice': 0.6, 'v-create': 0.75 };
+const ESTADO_FIS5 = ['shell-smash', 'shift-gear', 'coil', ...ESTADO_FIS4, 'hone-claws'].filter(x => x !== 'double-team'), ESTADO_ESP5 = ['quiver-dance', 'shell-smash', ...ESTADO_ESP4].filter(x => x !== 'double-team'); // sin Doble Equipo: en estos juegos la IA lo repite turno tras turno
 
 export const PERFILES = {
   normal: { nombre: 'Normal', porcentaje: 0, evolucionar: false, jefes: null }, // v0.87: como el original, pero sin repetidos
@@ -334,11 +339,11 @@ export function movimientosJefe(e, nivel, movs, { modo = 'logicos', mt = true, p
   if (!dano.length) dano = danoTodos;
   const estado = pool.filter(id => pot(id) <= 1 && movs.get(id).categoria !== 'fisico' && movs.get(id).categoria !== 'especial');
   const stab = id => e.tipos.includes(movs.get(id).tipo);
-  const valor = id => pot(id) * ((movs.get(id).precision ?? 100) / 100) * (stab(id) ? 1.5 : 1) * ((movs.g4 ? PESO4 : PESO)[id] ?? 1);
+  const valor = id => pot(id) * ((movs.get(id).precision ?? 100) / 100) * (stab(id) ? 1.5 : 1) * ((movs.g5 ? PESO5 : movs.g4 ? PESO4 : PESO)[id] ?? 1);
   const fisico = (e?.stats?.ataque ?? 0) >= (e?.stats?.at_esp ?? 0); // para elegir el de estado útil
   // Maldición solo para los que no son de tipo Fantasma (en ellos resta PS)
   // (y solo para los lentos: baja la Velocidad)
-  const ESTADO_BUENO = (movs.g4 ? (fisico ? ESTADO_FIS4 : ESTADO_ESP4) : fisico ? ESTADO_FIS : ESTADO_ESP).filter(id => id !== 'curse' || (!e.tipos.includes('ghost') && (e?.stats?.velocidad ?? 100) < 70));
+  const ESTADO_BUENO = (movs.g5 ? (fisico ? ESTADO_FIS5 : ESTADO_ESP5) : movs.g4 ? (fisico ? ESTADO_FIS4 : ESTADO_ESP4) : fisico ? ESTADO_FIS : ESTADO_ESP).filter(id => id !== 'curse' || (!e.tipos.includes('ghost') && (e?.stats?.velocidad ?? 100) < 70));
   const elegidos = [], tipos = new Set();
   if (modo === 'aleatorios') {
     const d = barajar(dano, rnd), s = barajar(estado, rnd);
@@ -386,7 +391,8 @@ export function objetosJefe(equipo, esp, movs, modo, ids) {
       const st = (m.movimientos ?? []).map(id => movs.get(id)).filter(x => x && (x.potencia ?? 0) > 1 && e?.tipos.includes(x.tipo)).sort((a, b) => b.potencia - a.potencia)[0];
       const t = st && OBJ_TIPO[st.tipo];
       if (t && hay(t) && !usados.has(t)) o = t;
-      else o = (movs.g4 ? APOYO4 : APOYO).find(x => hay(x) && !usados.has(x)) ?? BAYAS.find(hay) ?? null;
+      else if (movs.g5 && e?.evoluciones?.length && hay('eviolite') && !usados.has('eviolite')) o = 'eviolite'; // v1.85: Mineral Evolutivo, a quien aún puede evolucionar
+      else o = (movs.g5 ? APOYO5 : movs.g4 ? APOYO4 : APOYO).find(x => hay(x) && !usados.has(x)) ?? BAYAS.find(hay) ?? null;
     }
     if (o) usados.add(o);
     return o;

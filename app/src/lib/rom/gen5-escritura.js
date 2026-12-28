@@ -3,6 +3,7 @@
 // Compara el paquete editado con el paquete leído de esa misma ROM y solo toca lo que cambia:
 // el resto de bytes queda igual que en la ROM original.
 
+import { escribirMasiva } from './masiva5.js';
 import { narc } from './nds.js';
 import { construirNARC, romEditable, w16 } from './nds-escritura.js';
 import { familia, esPerla } from './gen5.js';
@@ -261,6 +262,12 @@ export function escribirGen5(buffer, base, editado) {
     if (hechos.length) { tocado.add('mov'); cambios.push(`${m.nombre}: ${hechos.join(', ')}`); }
   }
 
+  // v1.85: 5.ª gen. Al cambiar de Pokémon, la habilidad (bits 4-5: 1.ª, 2.ª u oculta) y el sexo (bits 0-1) que pide el entrenador solo se
+  // conservan si el nuevo los tiene; si no, su 1.ª habilidad y el sexo que toque
+  const extra5 = (x, e) => {
+    const h = x >> 4 & 3, l = e.habilidades ?? [], hay = h < 2 || (h === 2 ? l.filter(y => !y.oculta).length > 1 : l.some(y => y.oculta));
+    return (hay ? h : 1) << 4 | (x & 0xcc);
+  };
   // ---- Entrenadores: tipo de combate
   const COMBATE = ['individual', 'doble', 'triple', 'rotatorio'], MIN = { individual: 1, doble: 2, triple: 3, rotatorio: 3 };
   const bEnt = new Map((base.entrenadores ?? []).map(t => [t.id, t]));
@@ -284,7 +291,7 @@ export function escribirGen5(buffer, base, editado) {
           const forma = e.forma_de ? e.indice_forma ?? 0 : (o.equipo[j]?.especie === m.especie ? o.equipo[j].crudo?.forma ?? 0 : 0);
           return {
             esp: idx(iEsp, baseId, 'El Pokémon'), forma, nivel: m.nivel, iv: m.iv ?? o.equipo[0]?.iv ?? 0,
-            extra: crudo.extra ?? 0, relleno: crudo.relleno ?? 0, capsula: crudo.capsula ?? 0,
+            extra: F.gen === 5 && o.equipo[j]?.especie !== m.especie ? extra5(crudo.extra ?? 0, e) : crudo.extra ?? 0, relleno: crudo.relleno ?? 0, capsula: crudo.capsula ?? 0,
             obj: t.con_objetos && m.objeto ? idx(iObj, m.objeto, 'El objeto') : 0,
             movs: t.con_movimientos ? [0, 1, 2, 3].map(q => (m.movimientos?.[q] ? idx(iMov, m.movimientos[q], 'El movimiento') : 0)) : null,
           };
@@ -312,7 +319,7 @@ export function escribirGen5(buffer, base, editado) {
       } catch (err) { noAplicados.push(`${t.nombre} (n.º ${o.indice}): ${err.message}.`); }
     }
     const rIA = g3 ? 28 : 12, rCu = g3 ? 16 : 4; // v1.53: también Platino
-    if ((g3 || sinnoh || hgss) && o.ia != null && (t.ia !== o.ia || !igual(t.curas ?? [], o.curas ?? []))) { // v1.06
+    if ((g3 || sinnoh || hgss || F.gen === 5) && o.ia != null && (t.ia !== o.ia || !igual(t.curas ?? [], o.curas ?? []))) { // v1.06
       try {
         if ((t.curas ?? []).length > 4) throw new Error('como mucho 4 objetos de curación');
         const its = [0, 1, 2, 3].map(k => (t.curas?.[k] ? idx(iObj, t.curas[k], 'El objeto') : 0));
@@ -381,6 +388,8 @@ export function escribirGen5(buffer, base, editado) {
       if (F.gen < 4 || !F.encuentros) throw new Error('los Pokémon salvajes de este juego todavía no se escriben');
       if (o.indice >= SUELTOS4 && sinnoh) { sueltos ??= A.lista(RUTA_SUELTOS4); escribirSueltos4(sueltos, o.indice, metodos, esPerla(base.manifiesto.codigo_juego)); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.56
       if (o.indice >= SUELTOS4 && hgss) { sueltosHG ??= { safari: A.lista(RUTAS_HG.safari), arboles: A.lista(RUTAS_HG.arboles), concurso: A.leer(RUTAS_HG.concurso), tocado: new Set() }; escribirSueltosHG(sueltosHG, o.indice, metodos); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.74
+      const ms = metodos.findIndex(m => m.clave === 'masiva'); // v1.85
+      if (ms >= 0 && !igual(z.metodos[ms], o.metodos[ms])) { const r = metodos[ms].ranuras[0]; if (!r.esp) throw new Error('la aparición masiva necesita un Pokémon'); escribirMasiva(A.codigo(), A.lista(F.mapas)[0], { ...r, zona: o.indice }); }
       encs ??= A.lista(F.encuentros);
       encs[o.indice] = F.gen === 5 ? escribirZona5(encs[o.indice], metodos) : escribirZona4(encs[o.indice], metodos, base.manifiesto.juego_base);
       cambios.push(`${z.nombre}: Pokémon salvajes`);

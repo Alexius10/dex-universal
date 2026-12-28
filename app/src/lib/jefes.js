@@ -198,8 +198,42 @@ export const ORDEN_HGSS = [
   { lugar: 'Monte Plateado (Rojo)', ids: () => [f(260)] },
   { lugar: 'Cataratas Tohjo (Giovanni, evento)', ids: () => [f(700)] },
 ];
+// v1.85: Negro y Blanco. Variantes de Cheren y Bel según tu inicial: Snivy, Tepig u Oshawott
+const rivalB = (...ns) => v => ns.map(n => f(n + v - 1));
+export const ORDEN_BW = blanco => [
+  { lugar: 'Pueblo Arcilla (Bel y Cheren)', ids: rivalB(59, 53) },
+  { lugar: 'Pueblo Terracota (N)', ids: () => [f(64)] },
+  { lugar: 'Ruta 2 (Bel)', ids: rivalB(498) },
+  { lugar: 'Ciudad Gres (Cheren)', ids: rivalB(287) },
+  { lugar: 'Gimnasio de Ciudad Gres', ids: v => [f([11, 13, 12][v - 1])] },
+  { lugar: 'Ruta 3 (Cheren)', ids: rivalB(56) },
+  { lugar: 'Ciudad Esmalte (N)', ids: () => [f(65)] },
+  { lugar: 'Gimnasio de Ciudad Esmalte', ids: () => [f(21)] },
+  { lugar: 'Gimnasio de Ciudad Porcelana', ids: () => [f(22)] },
+  { lugar: 'Acceso de Ciudad Porcelana (Bel)', ids: rivalB(507) },
+  { lugar: 'Ruta 4 (Cheren)', ids: rivalB(403) },
+  { lugar: 'Ciudad Mayólica (N)', ids: () => [f(89)] },
+  { lugar: 'Gimnasio de Ciudad Mayólica', ids: () => [f(23)] },
+  { lugar: 'Ruta 5 (Cheren)', ids: rivalB(90) },
+  { lugar: 'Ciudad Fayenza (Bel)', ids: rivalB(491) },
+  { lugar: 'Gimnasio de Ciudad Fayenza', ids: () => [f(24)] },
+  { lugar: 'Cueva Electrorroca (N)', ids: () => [f(218)] },
+  { lugar: 'Gimnasio de Ciudad Loza', ids: () => [f(25)] },
+  { lugar: 'Monte Tuerca (Cheren)', ids: rivalB(539) },
+  { lugar: 'Gimnasio de Ciudad Teja', ids: () => [f(131)] },
+  { lugar: 'Ruta 8 (Bel)', ids: rivalB(494) },
+  { lugar: 'Gimnasio de Ciudad Caolín', ids: () => [f(blanco ? 132 : 133)] },
+  { lugar: 'Ruta 10 (Cheren)', ids: rivalB(588) },
+  { lugar: 'Alto Mando', ids: () => [228, 229, 230, 231].map(f) },
+  { lugar: 'Palacio de N', ids: () => [f(blanco ? 586 : 587), f(232)] },
+  { lugar: 'Pueblo Arenisca (Cintia)', ids: () => [f(567)] },
+  { lugar: 'Pueblo Arcilla (Bel, tras la Liga)', ids: rivalB(594) },
+  { lugar: 'Calle Victoria (Cheren, tras la Liga)', ids: rivalB(591) },
+  { lugar: 'Alto Mando (revancha) y Mirto', ids: () => [563, 564, 565, 566, 407].map(f) },
+  { lugar: 'Ciudad Porcelana (GAME FREAK)', ids: () => [f(542)] },
+];
 const esZafiro = p => /^AXP/.test(p.manifiesto?.codigo_juego ?? '');
-const esFR = p => ['frlg', 'e', 'rs', 'pt', 'dp', 'hgss'].includes(p.manifiesto?.juego_base);
+const esFR = p => ['frlg', 'e', 'rs', 'pt', 'dp', 'hgss', 'bw'].includes(p.manifiesto?.juego_base);
 
 /**
  * p: paquete del hack; variante: 1-3 (inicial del jugador para el rival).
@@ -218,13 +252,13 @@ export function resumenJefes(p, variante = 1) {
     const pg = p.reglas?.parches_gba;
     const jb = p.manifiesto?.juego_base;
     const hf = pg?.limite ? calcularHitos(p, pg, jb) : null; // v1.33: también Esmeralda (sus líderes van en orden fijo y tienen su hito)
-    const lideres = jb === 'e' || jb === 'rs' || jb === 'pt' || jb === 'dp' || jb === 'hgss' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
+    const lideres = jb === 'e' || jb === 'rs' || jb === 'pt' || jb === 'dp' || jb === 'hgss' || jb === 'bw' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
     const topeFR = id => {
       if (!hf) return null;
       const h = hf.hitos.find(x => x.ents?.includes(id) || (jb === 'hgss' && x.de?.includes(id))) ?? (lideres.includes(id) ? hf.hitos.find(x => x.id === `med${rango(lideres, id) + 1}`) : null);
       return h?.tope ?? null;
     };
-    for (const b of jb === 'e' ? ORDEN_E : jb === 'rs' ? ORDEN_RS(esZafiro(p)) : jb === 'pt' ? ORDEN_PT : jb === 'dp' ? ORDEN_DP : jb === 'hgss' ? ORDEN_HGSS : ORDEN_FRLG) {
+    for (const b of jb === 'e' ? ORDEN_E : jb === 'rs' ? ORDEN_RS(esZafiro(p)) : jb === 'pt' ? ORDEN_PT : jb === 'dp' ? ORDEN_DP : jb === 'hgss' ? ORDEN_HGSS : jb === 'bw' ? ORDEN_BW(/^IRA/.test(p.manifiesto?.codigo_juego ?? '')) : ORDEN_FRLG) {
       const ents = b.ids(variante).map(id => E.get(id)).filter(t => t?.equipo?.length).map(t => ({ t, tramo: t.jefe?.tramo ?? null, tope: topeFR(t.id) }));
       if (ents.length) out.push({ lugar: b.lugar, entrenadores: ents });
     }
@@ -248,6 +282,6 @@ export function resumenJefes(p, variante = 1) {
 
 /** Nombre del inicial con el que el rival sale en la variante v (su primer combate) */
 export function inicialRival(p, v) {
-  const t = (p.entrenadores ?? []).find(x => x.id === (['e', 'rs'].includes(p.manifiesto?.juego_base) ? f([529, 532, 535][v - 1]) : p.manifiesto?.juego_base === 'dp' ? f(247 + v - 1) : p.manifiesto?.juego_base === 'hgss' ? f(495 + v - 1) : p.manifiesto?.juego_base === 'pt' ? f(850 + v - 1) : esFR(p) ? f(326 + v - 1) : rival(1, v)));
+  const t = (p.entrenadores ?? []).find(x => x.id === (['e', 'rs'].includes(p.manifiesto?.juego_base) ? f([529, 532, 535][v - 1]) : p.manifiesto?.juego_base === 'dp' ? f(247 + v - 1) : p.manifiesto?.juego_base === 'bw' ? f(53 + v - 1) : p.manifiesto?.juego_base === 'hgss' ? f(495 + v - 1) : p.manifiesto?.juego_base === 'pt' ? f(850 + v - 1) : esFR(p) ? f(326 + v - 1) : rival(1, v)));
   return t?.equipo?.at(-1)?.especie ?? null;
 }
