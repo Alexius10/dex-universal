@@ -1,0 +1,7 @@
+// v1.89: Negro y Blanco: cambiar los nombres más anchos y volver a los originales. uso: node bw-nombres.mjs negro|blanco
+import { leer, escribir, rom, cuenta } from './base.mjs'; const { ok, fin } = cuenta(), g = process.argv[2] ?? 'negro', r = rom(`ds/nb/${g}.nds`), b = await leer(r), ids = ['sacred-fire', 'heavy-slam', 'stored-power', 'tackle'];
+const e = structuredClone(b); ids.forEach((i, k) => { e.movimientos.find(m => m.id === i).nombre = 'Golpe ' + k; }); e.especies.find(x => x.id === 'snivy').nombre = 'Hojita';
+const w = escribir(r, b, e), r2 = new Uint8Array(w.rom), q = await leer(r2); ok(!w.noAplicados.length, 'se cambian'); ok(ids.every((i, k) => q.movimientos.find(m => m.id === i).nombre === 'Golpe ' + k) && q.especies.find(x => x.id === 'snivy').nombre === 'Hojita', 'se releen');
+const v = structuredClone(q); for (const i of ids) v.movimientos.find(m => m.id === i).nombre = b.movimientos.find(m => m.id === i).nombre; v.especies.find(x => x.id === 'snivy').nombre = b.especies.find(x => x.id === 'snivy').nombre;
+const z = escribir(r2, q, v), y = await leer(new Uint8Array(z.rom)); ok(!z.noAplicados.length, 'vuelven: ' + z.noAplicados); ok(JSON.stringify(y.movimientos) === JSON.stringify(b.movimientos), 'iguales que en el original');
+const n = structuredClone(b); n.movimientos.find(m => m.id === 'tackle').nombre = 'Trece letras.'; ok(escribir(r, b, n).noAplicados.length === 1, 'un nombre de 13 letras se rechaza'); fin();

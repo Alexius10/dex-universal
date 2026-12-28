@@ -4,7 +4,7 @@
 // Las palabras del chat fácil (bancos 101 a 124) no se tocan: van en orden alfabético.
 import { abrirTextos5, cerrarTextos5, cambiarTrozo5, codificar5, ajustar5, plano5 } from './textos5.js';
 
-const ESP = 70, ESP_MAY = 284, POKEDEX = [235, 236], MOTES = 35, MOV = 203, MOV_MAY = 286, USA = 13, LARGO_ESP = 10, LARGO_MOV = 12;
+const ESP = 70, ESP_MAY = 284, POKEDEX = [235, 236], MOTES = 35, MOV = 203, MOV_MAY = 286, USA = 13, LARGO_ESP = 10, LARGO_MOV = 12, ANCHO_MOV = 72; // el más ancho del original («Fuegosagrado»)
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Cambia todos los nombres de m (viejo → nuevo) que haya en la línea, a la vez. Un espacio del nombre puede ser un salto de línea. null si no hay ninguno */
 export function renombrar5(c, m, re) {
@@ -36,7 +36,7 @@ export function escribirNombres5({ sis, his, ancho, vale }, especies, movimiento
       if (hay) his.poner(k, cerrarTextos5(t));
     }
   }
-  const mide = s => codificar5(s).reduce((a, c) => a + ancho(c), 0), tope = movimientos.length ? Math.max(...banco(MOV).map(c => mide(plano5(c).s))) : 0;
+  const mide = s => codificar5(s).reduce((a, c) => a + ancho(c), 0), tope = movimientos.length ? Math.max(ANCHO_MOV, ...banco(MOV).map(c => mide(plano5(c).s))) : 0;
   for (const x of movimientos) try {
     const n = revisa(x, LARGO_MOV); if (mide(n) > tope) throw new Error('el nombre es demasiado ancho para las pantallas del juego');
     poner(MOV, x.n, n); poner(MOV_MAY, x.n, n.toUpperCase());
