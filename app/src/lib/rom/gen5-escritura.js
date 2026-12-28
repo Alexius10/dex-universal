@@ -25,6 +25,7 @@ import { escribirFrente3 } from './frente3.js';
 import { escribirFrente4, RUTAS_FRENTE4 } from './frente4.js'; // v1.62
 import { escribirTorre3 } from './torre3.js';
 import { escribirParches3 } from './parches3.js';
+import { escribirParches5, RUTA_OBJETOS5, sinNegarse5 } from './parches5.js'; // v1.88
 import { localizarMochila3, escribirMochila3 } from './mochila3.js';
 import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3, escribirGuarderia3 } from './nivel3.js';
@@ -351,6 +352,11 @@ export function escribirGen5(buffer, base, editado) {
     cambios.push(`${t.nombre} (n.º ${o.indice}): combate ${o.combate} → ${t.combate}`);
   }
   if (datosEnt) A.guardar(rutaEnt, datosEnt.lista);
+  // v1.88: en Negro y Blanco, quien pide un doble no lucha si solo tienes un Pokémon: suelta una frase que los entrenadores individuales no tienen
+  // (salía un globo vacío). El combate con menos Pokémon de los que caben funciona bien, así que lucha igual
+  if (bw && (editado.entrenadores ?? []).some(t => t.combate !== 'individual' && bEnt.get(t.id)?.combate === 'individual')) {
+    try { const scr = A.lista(F.guiones); if (sinNegarse5(scr)) A.guardar(F.guiones, scr); } catch (err) { noAplicados.push(`Combates dobles con un solo Pokémon: ${err.message}.`); }
+  }
   if (equipos) A.guardar(F.trpoke, equipos);
 
   // ---- Pokémon salvajes
@@ -660,6 +666,17 @@ export function escribirGen5(buffer, base, editado) {
       if (r.tocaTextos) A.guardar(F.rutaTextos, txt);
       if (r.objetos) A.guardar(RO, datos);
       if (r.tocaGuion) A.guardar(RS, scr);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
+  }
+
+  // ---- Mejoras del juego de Negro y Blanco (v1.88)
+  if (bw && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
+    try {
+      const sis = A.lista(F.sistema), datos = A.lista(RUTA_OBJETOS5);
+      const r = escribirParches5({ C: A.codigo(), textos: { banco: n => sis[n], poner: (n, b) => { sis[n] = b; } }, datos, ixDe: id => iObj.get(id), nombreDe: id => base.objetos.find(o => o.id === id)?.nombre ?? id }, editado.reglas?.parches_gba, base.reglas?.parches_gba);
+      if (r.tocaTextos) A.guardar(F.sistema, sis);
+      if (r.objetos) A.guardar(RUTA_OBJETOS5, datos);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
   }

@@ -13,6 +13,8 @@ function claro(s, x) {
   for (const [k, v] of Object.entries(x)) if (!FUERA.has(k) && !(s === 'tiendas' && k === 'nombre')) y[k] = v;
   if (s === 'tiendas' && y.objetos) y.objetos = [...y.objetos.filter(o => !/^tm\d/.test(o)), ...y.objetos.filter(o => /^tm\d/.test(o))]; // v1.86: al escribir, las MT pasan al final de la lista
   if (s === 'zonas' && y.metodos) y.metodos = sinRepetidos4(y.metodos);
+  // v1.88: el dibujo de estación (Deerling, Sawsbuck) lo decide el juego: si el azar repite la misma especie, se conserva
+  if (s === 'zonas' && y.metodos) y.metodos = y.metodos.map(m => ({ ...m, ranuras: (m.ranuras ?? []).map(r => (r.crudo ? { ...r, crudo: { ...r.crudo, forma: 0 } } : r)) }));
   if (s === 'entrenadores' && y.equipo) y.equipo = y.equipo.map(({ crudo, iv, ...m }) => m);
   return y;
 }

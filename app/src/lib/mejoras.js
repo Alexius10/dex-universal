@@ -46,9 +46,11 @@ export const OBJ_EVENTO = ['pt', 'dp', 'hgss'];
 export const MEJORAS_PT = ['limite', 'caramelo', 'repelente', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'vida', 'miel', 'feebas', 'ivev']; // v1.61: todas menos correr en interiores, que Platino ya lo permite
 /** v1.77: HeartGold y SoulSilver (correr en interiores ya lo permiten) */
 export const MEJORAS_HG = ['limite', 'repelente', 'botiquin', 'recordador', 'caramelo', 'mt', 'texto', 'obediencia', 'mo', 'tickets', 'dobles', 'vida', 'ivev'];
+/** v1.88: Negro y Blanco (las MT ya no se gastan y ya se corre en interiores) */
+export const MEJORAS_BW = ['repelente', 'caramelo', 'texto', 'obediencia', 'mo'];
 export function datosRepelente3(p) {
   const OBJ = p.indices_juego?.objetos ?? {};
-  const pt = ['pt', 'dp', 'hgss'].includes(p.manifiesto?.juego_base), rep = OBJ[pt ? 79 : 0x56], sup = OBJ[pt ? 76 : 0x53]; // v1.59: Platino
+  const pt = ['pt', 'dp', 'hgss', 'bw'].includes(p.manifiesto?.juego_base), rep = OBJ[pt ? 79 : 0x56], sup = OBJ[pt ? 76 : 0x53]; // v1.59: Platino
   if (!rep || !sup) return null;
   const obj = (p.objetos_mapa ?? []).filter(o => o.objeto === rep).map(o => ({ ...structuredClone(o), objeto: sup }));
   const tie = (p.tiendas ?? []).filter(t => t.objetos.includes(rep)).map(t => ({ ...structuredClone(t), objetos: t.objetos.filter(x => x !== rep) }));

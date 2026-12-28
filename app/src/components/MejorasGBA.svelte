@@ -1,7 +1,7 @@
 <script>
   // v1.14: mejoras del juego de Rojo Fuego / Verde Hoja (regla parches_gba); v1.33: también Esmeralda.
   import { repelentesDelSuelo } from '../lib/objetosAzar.js';
-  import { datosRepelente3, MEJORAS_PT, MEJORAS_HG, CON_IVEV } from '../lib/mejoras.js';
+  import { datosRepelente3, MEJORAS_PT, MEJORAS_HG, MEJORAS_BW, CON_IVEV } from '../lib/mejoras.js';
   import { confirmar } from '../lib/dialogo.svelte.js';
   import ElegirObjeto from './ElegirObjeto.svelte';
   import Objeto from './Objeto.svelte';
@@ -20,7 +20,8 @@
   }
   const esDP = $derived(hack.base.manifiesto.juego_base === 'dp'), esPt = $derived(hack.base.manifiesto.juego_base === 'pt' || hack.base.manifiesto.juego_base === 'dp'); // v1.59: Platino; v1.69: Diamante y Perla llevan las mismas
   const esHG = $derived(hack.base.manifiesto.juego_base === 'hgss'); // v1.77
-  const tiene = k => (esHG ? MEJORAS_HG.includes(k) : esPt ? MEJORAS_PT.includes(k) : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : !['vida', 'miel', 'feebas'].includes(k));
+  const esBW = $derived(hack.base.manifiesto.juego_base === 'bw'); // v1.88
+  const tiene = k => (esBW ? MEJORAS_BW.includes(k) : esHG ? MEJORAS_HG.includes(k) : esPt ? MEJORAS_PT.includes(k) : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : !['vida', 'miel', 'feebas'].includes(k));
   // v1.23: límite de nivel (mismos dos modos que en Cristal: automático o personalizado)
   const esRS = $derived(hack.base.manifiesto.juego_base === 'rs'); // v1.37: Rubí/Zafiro
   const esE = $derived(hack.base.manifiesto.juego_base === 'e' || esRS); // en casi todo, Rubí/Zafiro va como Esmeralda
@@ -58,7 +59,7 @@
   const mochila = $derived(cfg.mochila ?? []);
   const nomObj = $derived(new Map((ix.p.objetos ?? []).map(o => [o.id, o.nombre])));
   const elegibles = $derived((ix.p.objetos ?? []).filter(o => o.bolsillo && o.bolsillo !== 'clave' && !/^hm\d/.test(o.id) && !deMejora.has(o.id) && !mochila.some(x => x.objeto === o.id)));
-  const topeN = id => (/^tm\d/.test(id) ? 99 : 999);
+  const topeN = id => (/^tm\d/.test(id) ? (esBW ? 1 : 99) : 999); // en Negro y Blanco las MT no se gastan
   const guardarMochila = l => poner({ mochila: l.length ? l : undefined });
   async function meter(v) {
     if (!v?.trim() || mochila.some(x => x.objeto === v || nomObj.get(x.objeto)?.toLowerCase() === v.trim().toLowerCase())) return;
@@ -104,7 +105,7 @@
   ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: sin el límite de nivel puedes subir el equipo hasta el 100.'],
   ['recordador', 'Recordador de movimientos', 'Objeto clave nuevo que viene en la mochila: al usarlo eliges un Pokémon y le haces recordar un movimiento que haya olvidado, como con el tutor de movimientos del juego, en cualquier sitio y con el coste que elijas (gratis, dinero o un objeto).'],
   ['dobles', 'Combates dobles solo con 2 Pokémon', 'Si un entrenador de combate doble te reta cuando solo tienes un Pokémon que pueda luchar, el combate pasa a ser individual. Sin esto, el juego saca un segundo Pokémon tuyo que no existe. Útil si usas «Hacer dobles».'],
-  ['mo', 'MO sin enseñarlas', (esHG ? 'Corte, Surf, Fuerza, Torbellino, Golpe Roca, Cascada y Treparrocas' : esPt ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Treparrocas' : esE ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Buceo' : 'Corte, Surf, Fuerza, Golpe Roca y Cascada') + ' se pueden usar con solo tener la MO en la mochila (y la medalla que pide el juego); las hace el primer Pokémon del equipo. ' + (esPt ? 'Vuelo y Despejar' : 'Vuelo y Destello') + ' se usan desde el menú del equipo, así que siguen necesitando un Pokémon que los sepa.' + (esHG ? ' Golpe Cabeza no es una MO: también hay que enseñarlo.' : '')],
+  ['mo', 'MO sin enseñarlas', (esBW ? 'Corte, Surf, Fuerza, Cascada y Buceo' : esHG ? 'Corte, Surf, Fuerza, Torbellino, Golpe Roca, Cascada y Treparrocas' : esPt ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Treparrocas' : esE ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Buceo' : 'Corte, Surf, Fuerza, Golpe Roca y Cascada') + ' se pueden usar con solo tener la MO en la mochila' + (esBW ? '' : ' (y la medalla que pide el juego)') + '; las hace el primer Pokémon del equipo' + (esBW ? ', salvo que otro la sepa. ' : '. ') + (esBW ? 'Vuelo se usa desde el menú del equipo, así que sigue necesitando un Pokémon que lo sepa.' : (esPt ? 'Vuelo y Despejar' : 'Vuelo y Destello') + ' se usan desde el menú del equipo, así que siguen necesitando un Pokémon que los sepa.') + (esHG ? ' Golpe Cabeza no es una MO: también hay que enseñarlo.' : '')],
   ['correr', 'Correr en interiores', 'Con las Deportivas puedes correr también dentro de edificios, cuevas y Centros Pokémon.'],
   ['texto', 'Texto rápido', 'La velocidad del texto empieza en «Rápida» en vez de «Media». Se puede cambiar en Opciones.'],
   ['mt', 'MT reutilizables', 'Las MT no se gastan al enseñarlas, como en los juegos recientes. Ej.: con una MT Terremoto puedes enseñárselo a todo el equipo.'],
@@ -162,16 +163,16 @@
   </ol>
   <p class="nota">Antes del primer combate, el tope es el del primero.{esPt && !esDP ? ' El rival de la Ruta 201 no cuenta: si pierdes, la historia sigue y no habría forma de subir el tope.' : ''}{esHG ? ' El rival de Ciudad Cerezo no cuenta: si pierdes, la historia sigue. Tampoco los combates que te puedes saltar, como Eusine o las revanchas.' : ''}{esPt || esHG ? ' En una partida ya empezada, los combates ganados antes con otra ROM no constan (las medallas, sí).' : ''}</p>
 {/if}
-{#if esPt || esHG}
+{#if esPt || esHG || esBW}
   <h3>Mochila al empezar</h3>
   <p class="nota">Objetos que quieres tener ya en la mochila en una partida nueva, además de los de las mejoras. Se ven cuando el juego te da la mochila. Sin objetos clave ni MO: tenerlos antes de tiempo puede romper la historia.</p>
   {#if mochila.length}<ul class="moch">
     {#each mochila as x (x.objeto)}<li><Objeto {ix} id={x.objeto} /><span>{nomObj.get(x.objeto) ?? x.objeto}</span><input type="number" min="1" max={topeN(x.objeto)} inputmode="numeric" value={x.n} aria-label="Cantidad de {nomObj.get(x.objeto) ?? x.objeto}" onchange={e => cantidad(x.objeto, e.currentTarget.value)} /><button aria-label="Quitar {nomObj.get(x.objeto) ?? x.objeto}" onclick={() => guardarMochila($state.snapshot(mochila).filter(y => y.objeto !== x.objeto))}>×</button></li>{/each}
   </ul>{/if}
   {#if mochila.length < MAX_MOCHILA}{#key mochila.length}<ElegirObjeto {ix} valor={null} cambia={meter} etiqueta="Añadir objeto a la mochila" vacio="Añadir objeto" lista={elegibles} />{/key}{/if}
-  <p class="nota">«Correr en interiores» no está porque {esHG ? 'HeartGold y SoulSilver ya lo permiten' : esDP ? 'Diamante y Perla ya lo permiten' : 'Platino ya lo permite'}.</p>
+  {#if esBW}<p class="nota">«MT reutilizables» y «Correr en interiores» no están porque Negro y Blanco ya funcionan así. El límite de nivel, el Botiquín, el Recordador, los IV y EV a la vista y los objetos de evento llegarán en próximas versiones.</p>{:else}<p class="nota">«Correr en interiores» no está porque {esHG ? 'HeartGold y SoulSilver ya lo permiten' : esDP ? 'Diamante y Perla ya lo permiten' : 'Platino ya lo permite'}.</p>{/if}
 {/if}
-{#if !esHG && !esPt}<details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto.{esE && !esRS ? '' : ' No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.'}</p></details>{/if}
+{#if !esHG && !esPt && !esBW}<details class="mas-info"><summary>Más información</summary><p>Tickets: hacen lo mismo que el evento original: el ticket en la mochila y el permiso del barco. Comprobado en el emulador que los tickets salen en Obj. clave al empezar; no se ha jugado hasta el puerto.{esE && !esRS ? '' : ' No se ha comprobado jugando en qué momento de la historia te deja embarcar el marinero.'}</p></details>{/if}
 
 <style>
   .rec-coste { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: -4px 0 8px 34px; font-size: 0.92em; }

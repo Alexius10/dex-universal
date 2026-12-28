@@ -19,6 +19,7 @@ import { leerFrente4, RUTAS_FRENTE4 } from './frente4.js'; // v1.62
 import { leerTorre3 } from './torre3.js';
 import { leerParches3 } from './parches3.js';
 import { leerParches4, JUEGO4 } from './parches4.js'; // v1.59
+import { leerParches5, OV5 } from './parches5.js'; // v1.88
 import { leerCategorias3 } from './categorias3.js';
 import { leerEncuentros4, RUTA_TRATOS4 } from './encuentros4.js';
 import { leerEncuentros3, leerCasino3, leerIntercambios3, etiquetar as etiquetarEnc3 } from './encuentros3.js';
@@ -987,6 +988,10 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   if (conIA4(fam)) try { // v1.59: Platino; v1.69: Diamante y Perla; v1.77: HeartGold y SoulSilver
     const lista = await rom.overlays(), ov = async id => { const o = lista.find(x => x.id === id); return { d: await rom.overlay(o), ram: o.ram }; };
     parches3 = leerParches4({ a9: await rom.arm9(), ov5: await ov(JUEGO4[fam].campo), ov6: await ov(JUEGO4[fam].repel), ov16: await ov(JUEGO4[fam].combate), ov84: await ov(JUEGO4[fam].mochila), propios: narc(await rom.archivo(F.guiones))[JUEGO4[fam].guion], juego: fam });
+  } catch { parches3 = null; }
+  if (fam === 'bw') try { // v1.88
+    const lista = await rom.overlays(), ov = async id => { const o = lista.find(x => x.id === id); return { d: await rom.overlay(o), ram: o.ram }; };
+    parches3 = leerParches5({ a9: await rom.arm9(), ram9: 0x2004000, ov: { mapa: await ov(OV5.mapa), objetos: await ov(OV5.objetos), combate: await ov(OV5.combate) } });
   } catch { parches3 = null; }
   if (parches3?.mochilaIdx) { parches3.mochila = parches3.mochilaIdx.map(([k, n]) => ({ objeto: idObjArr[k]?.id ?? mapa.objetos?.[k], n })).filter(x => x.objeto); delete parches3.mochilaIdx; } // v1.61
   // v1.29: coste del Recordador: el índice del objeto pasa a su id
