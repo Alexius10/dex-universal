@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { quitarRevivir, REVIVIR } from '/home/claude/dex-universal/app/src/lib/objetosAzar.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const b = await leer(new Uint8Array(fs.readFileSync('/tmp/v103.gba')));
+console.log(b.objetos_mapa.filter(x => REVIVIR.has(x.objeto)).map(x => x.lugar + (x.oculto ? '*' : '') + ' ' + x.crudo.off.toString(16)).join(' | '));
+const b0 = await leer(new Uint8Array(fs.readFileSync('/home/claude/roms/fr/pkrofu.gba')));
+const r = quitarRevivir(b0, b0.objetos_mapa, b0.tiendas);
+console.log(r.suelo.filter(x => REVIVIR.has(x.objeto)).length, r.suelo.filter((x, i) => x.objeto !== b0.objetos_mapa[i].objeto).map(x => x.objeto).join(','));

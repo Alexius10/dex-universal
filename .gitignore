@@ -7,3 +7,10 @@ pruebas/**/*.st
 pruebas/**/*.sav
 pruebas/**/*.gba
 pruebas/**/*.gbc
+pruebas/out_*
+pruebas/resultados.txt
+pruebas/**/__pycache__
+laboratorio/**/__pycache__
+laboratorio/**/*.nds
+laboratorio/**/*.st
+laboratorio/**/*.gb*

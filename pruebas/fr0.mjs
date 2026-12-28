@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const rom = new Uint8Array(fs.readFileSync('/home/claude/roms/fr/pkrofu.gba'));
+const r = await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id));
+const p = r.paquete;
+console.log(p.manifiesto.juego_base, p.manifiesto.nombre);
+for (const [k, v] of Object.entries(p)) if (Array.isArray(v)) console.log(k, v.length);
+console.log('lectura', JSON.stringify(p.manifiesto.lectura).slice(0, 300));
+const t = (p.entrenadores ?? [])[5]; console.log(JSON.stringify(t)?.slice(0, 300));
+console.log(p.zonas.slice(0, 6).map(z => z.nombre + ': ' + z.metodos.map(m => m.nombre + ' ' + m.ranuras.map(r => r.especie + ' ' + r.nivel_min + '-' + r.nivel_max).slice(0, 3).join(', ')).join(' | ')).join('\n'));
+console.log(p.zonas.map(z => z.nombre).join('; '));

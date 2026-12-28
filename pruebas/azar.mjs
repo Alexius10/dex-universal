@@ -1,0 +1,33 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { generador, azarSalvajes, azarEntrenadores, azarRegalos } from '/home/claude/dex-universal/app/src/lib/aleatorio.js';
+import { tamEntrenador2 } from '/home/claude/dex-universal/app/src/lib/rom/entrenadores2.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const orig = new Uint8Array(fs.readFileSync('/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'));
+const leer = async buf => (await leerRomDS(async (o, l) => buf.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const b = await leer(orig);
+const rnd = generador(12345), t0 = Date.now();
+const ed = structuredClone(b);
+ed.regalos = azarRegalos(b, b.regalos, rnd);
+const ini = new Map(b.regalos.filter(x => x.inicial).map((x, i) => [x.especie, ed.regalos[i].especie]));
+ed.zonas = azarSalvajes(b, b.zonas, rnd);
+ed.entrenadores = azarEntrenadores(b, b.entrenadores, rnd, { iniciales: ini });
+console.log('ms', Date.now() - t0, 'regalos', ed.regalos.map(x => x.especie).join(','));
+const n = new Map(b.especies.map(e => [e.id, e.nombre]));
+const z29 = ed.zonas.find(z => z.nombre === 'Ruta 29'); console.log('Ruta 29', z29.metodos[0].ranuras.map(r => n.get(r.especie)).join(', '));
+for (const nom of ['Líder Pegaso', 'Líder Morti', 'Campeón Lance']) { const t = ed.entrenadores.find(x => x.nombre === nom); console.log(nom, t.equipo.map(m => n.get(m.especie) + ' ' + m.nivel).join(', ')); }
+console.log('rivales', ed.entrenadores.filter(t => t.nombre === 'Rival').slice(0, 9).map(t => t.equipo.map(m => n.get(m.especie)).join('/')).join(' | '));
+console.log('espacio', ed.entrenadores.reduce((s, t) => s + tamEntrenador2(t), 0), b.manifiesto.lectura.espacio_entrenadores);
+const r = escribirGen5(orig.slice().buffer, b, ed); console.log('cambios', r.cambios.length, 'no aplicados', r.noAplicados);
+// misma semilla -> mismo resultado
+const rnd2 = generador(12345); const e2 = azarRegalos(b, b.regalos, rnd2); console.log('reproducible', JSON.stringify(e2) === JSON.stringify(ed.regalos));
+const re = await leer(r.rom);
+const lim = z => JSON.stringify(z.metodos.map(m => m.ranuras.map(x => [x.especie, x.nivel_min])));
+const reZ = new Map(re.zonas.map(z => [z.id, z])); console.log('zonas distintas', ed.zonas.filter(z => lim(z) !== lim(reZ.get(z.id))).length);
+const reE = new Map(re.entrenadores.map(t => [t.id, t])); const lt = t => JSON.stringify(t.equipo.map(m => [m.especie, m.nivel, t.con_movimientos ? m.movimientos : 0]));
+console.log('entrenadores distintos', ed.entrenadores.filter(t => lt(t) !== lt(reE.get(t.id))).length);
+fs.writeFileSync('/tmp/azar.gbc', r.rom);

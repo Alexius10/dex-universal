@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const rom = new Uint8Array(fs.readFileSync('/tmp/evo.gbc'));
+const { paquete: re } = await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id));
+const b = JSON.parse(fs.readFileSync('/tmp/crbase.json'));
+for (const id of ['poliwhirl','kadabra','slowpoke','onix','seadra','eevee','porygon']) console.log(id, JSON.stringify(re.especies.find(e => e.id === id).evoluciones));
+const resto = x => JSON.stringify(x.especies.map(e => ({ ...e, evoluciones: null })));
+console.log('resto especies igual:', resto(re) === resto(b), 'aprendizaje igual', JSON.stringify(re.especies.map(e=>e.aprendizaje)) === JSON.stringify(b.especies.map(e=>e.aprendizaje)));

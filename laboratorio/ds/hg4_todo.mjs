@@ -1,0 +1,5 @@
+import fs from 'node:fs'; import {leer,escribir} from '/home/claude/pruebas/base.mjs';
+for(const g of ['hgss','ss']){const r=new Uint8Array(fs.readFileSync(`/home/claude/roms/ds/${g}.nds`)),b=await leer(r),R=structuredClone(b); console.log('base',b.reglas.parches_gba);
+R.reglas.parches_gba={texto:true,mt:true,obediencia:true,caramelo:true,mo:true,dobles:true,vida:true,limite:true,topes:{},repelente:true,mochila:[{objeto:'master-ball',n:5},{objeto:'potion',n:9},{objeto:'rare-candy',n:1},{objeto:'tm01',n:1},{objeto:'hm01',n:1},{objeto:'oran-berry',n:3}].filter(x=>b.objetos.some(o=>o.id===x.objeto))};
+const T=R.entrenadores.find(t=>t.id==='t-20'||t.indice===20||/-20$/.test(t.id)); console.log(T?.id,T?.nombre,T?.equipo?.length,Object.keys(T??{}).join()); T.combate='doble';
+const w=escribir(r,b,R); console.log(w.cambios,w.noAplicados); const l=await leer(new Uint8Array(w.rom)); console.log(JSON.stringify(l.reglas.parches_gba)); fs.writeFileSync(`/tmp/hg4/${g}_m.nds`,new Uint8Array(w.rom)); const w2=escribir(new Uint8Array(w.rom),l,l); console.log('otra vez',w2.cambios,w2.noAplicados)}

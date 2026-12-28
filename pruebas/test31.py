@@ -1,0 +1,35 @@
+from plant import pl
+from playwright.sync_api import sync_playwright
+import navhack
+ROM='/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    ctx=b.new_context(viewport={'width':412,'height':900},accept_downloads=True)
+    pg=ctx.new_page(); pg.add_init_script("new MutationObserver(()=>{const b=document.querySelector('.dlg .d-si'); if(b) setTimeout(()=>b.click(),30); const w=document.querySelector('.bienv .b-op:not(.oscura)'); if(w) setTimeout(()=>w.click(),30);}).observe(document,{childList:true,subtree:true})")
+    pg.on('pageerror',lambda e: errs.append(str(e)))
+    pg.on('console',lambda m: m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
+    pg.on('dialog', lambda d: (print('dialogo:', d.message), d.accept())); pg.add_init_script("new MutationObserver(()=>{const b=document.querySelector('.dlg .d-si'); if(b) setTimeout(()=>b.click(),30); const w=document.querySelector('.bienv .b-op:not(.oscura)'); if(w) setTimeout(()=>w.click(),30);}).observe(document,{childList:true,subtree:true})")
+    pg.goto('http://localhost:4173/#hack'); pg.wait_for_selector('.hack')
+    pg.uncheck('.guardar input'); pg.set_input_files('.hack input[type=file]', ROM)
+    pg.wait_for_selector('text=Generar ROM', timeout=120000)
+    print(pg.locator('h2:has-text("Objetos y tiendas") + p.sub').inner_text())
+    pg.click('summary:has-text("Ayudas para Nuzlocke")')
+    pl(pg,0); pg.wait_for_selector('p.ok'); print(pg.locator('p.ok').first.inner_text())
+    pl(pg,1); pg.wait_for_timeout(500); print(pg.locator('p.ok').first.inner_text())
+    pg.click('summary:has-text("Objetos del suelo")'); pg.fill('input[aria-label="Buscar objeto del suelo"]','Ruta 29'); pg.wait_for_timeout(300)
+    print(pg.locator('.filas li').all_inner_texts()[:3])
+    inp=pg.locator('.filas li input').first; inp.fill('Carameloraro'); inp.dispatch_event('change'); pg.wait_for_timeout(500)
+    print(pg.locator('.filas li').first.inner_text().replace('\n',' '))
+    pg.click('summary:has-text("Tiendas")')
+    t=pg.locator('.tiendas li').first; print(t.inner_text().replace('\n',' | ')[:200])
+    t.locator('input').fill('Súper Ball'); pg.keyboard.press('Tab'); pg.wait_for_timeout(400)
+    t.locator('.chip button').nth(1).click(); pg.wait_for_timeout(400)
+    print(pg.locator('.tiendas li').first.inner_text().replace('\n',' | ')[:200])
+    pg.locator('.tiendas li').first.screenshot(path='/tmp/o2.png')
+    pg.click('text=Generar ROM y parche'); pg.wait_for_selector('.resultado', timeout=120000)
+    print(pg.locator('.resultado h3').inner_text()); pg.click('text=Qué se ha escrito'); print(pg.locator('.resultado').inner_text()[-300:].replace('\n',' | '))
+    with pg.expect_download() as dl: pg.locator('.resultado a').first.click()
+    dl.value.save_as('/tmp/obj_ui.gbc')
+    b.close()
+print('ERR', errs)

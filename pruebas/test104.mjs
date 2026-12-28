@@ -1,0 +1,15 @@
+// v1.54: Platino: objetos del suelo (visibles y ocultos) y tiendas: escritura, relectura, hack sobre hack, límites
+import fs from 'node:fs'; import {leer,escribir,L} from './base.mjs'; const {narc,abrirNDS}=await import(L+'rom/nds.js');
+let f=0; const ok=(c,t)=>{console.log(c?'ok ':'FALLO',t); if(!c) f++;}; const c=x=>structuredClone(x);
+const R0=new Uint8Array(fs.readFileSync('/home/claude/roms/pt/platino_nointro.nds')),b=await leer(R0);
+ok(b.objetos_mapa.length===572&&b.objetos_mapa.filter(x=>x.oculto).length===250,'572 objetos, 250 ocultos'); ok(b.tiendas.length===26,'26 tiendas'); ok(b.objetos.every(o=>o.bolsillo),'todos los objetos con bolsillo');
+ok(Buffer.compare(Buffer.from(escribir(R0,b,c(b)).rom),Buffer.from(R0))===0,'sin cambios = idéntica');
+const T=(e,k)=>e.tiendas.find(t=>t.id==='pt-tienda-'+k), mira=async(r0,b0,m,t)=>{const e=c(b0);m(e);const r=escribir(r0,b0,e);ok(!r.noAplicados.length,t+': aplicado '+r.noAplicados.join(' '));const p=await leer(r.rom);for(const s of ['objetos_mapa','tiendas','regalos','entrenadores','zonas'])ok(JSON.stringify(p[s])===JSON.stringify(e[s]),t+': '+s);return{r:r.rom,p};};
+let s=11; const az=n=>(s=(s*48271)%2147483647)%n; const pool=b.objetos.filter(o=>o.precio>0&&o.bolsillo==='objetos').map(o=>o.id), varios=n=>{const l=new Set();while(l.size<n)l.add(pool[az(pool.length)]);return[...l]};
+const A=await mira(R0,b,e=>{for(const x of e.objetos_mapa)x.objeto=pool[az(pool.length)]; for(let k=1;k<7;k++)T(e,'comun-'+k).objetos=varios(k===1?12:10); for(const t of e.tiendas)if(!/comun/.test(t.id))t.objetos=varios(14); e.regalos[0].especie='gible';},'A todo lleno'); fs.writeFileSync('/tmp/pt104a.nds',A.r);
+const B=await mira(A.r,A.p,e=>{for(let k=2;k<7;k++)T(e,'comun-'+k).objetos=k%2?[]:varios(3); for(const t of e.tiendas)if(!/comun/.test(t.id))t.objetos=varios(1+az(14));},'B sobre A'); 
+{const e=c(b),mt=b.objetos.filter(o=>/^tm/.test(o.id)).slice(0,2).map(o=>o.id);T(e,'comun-1').objetos.unshift(mt[0]);T(e,'0').objetos=[mt[1],...T(b,'0').objetos];const p=await leer(escribir(R0,b,e).rom);ok(T(p,'comun-1').objetos.at(-1)===mt[0]&&T(p,'0').objetos.at(-1)===mt[1]&&T(p,'0').objetos.length===3,'las MT pasan al final')}
+const C=await mira(B.r,B.p,e=>{e.objetos_mapa=c(b.objetos_mapa);e.tiendas=c(b.tiendas);e.regalos=c(b.regalos)},'C de vuelta al original');
+const G=async r=>narc(await(await abrirNDS(async(o,l)=>r.subarray(o,o+l))).archivo('fielddata/script/scr_seq.narc')); const g0=await G(R0),g1=await G(C.r); ok(g0.every((d,i)=>Buffer.compare(Buffer.from(d),Buffer.from(g1[i]))===0),'C: guiones como los originales');
+{const e=c(b);T(e,'comun-1').objetos=[];const r=escribir(R0,b,e);ok(r.noAplicados.length===1,'tienda inicial vacía rechazada');} {const e=c(b);T(e,'0').objetos=varios(15);ok(escribir(R0,b,e).noAplicados.length===1,'15 objetos rechazados');} {const e=c(b);for(let k=1;k<7;k++)T(e,'comun-'+k).objetos=varios(12);ok(escribir(R0,b,e).noAplicados.length===1,'72 en la común rechazados');}
+console.log('FALLOS',f); process.exit(f?1:0);

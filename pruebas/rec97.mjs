@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const rom = new Uint8Array(fs.readFileSync(process.argv[2] ?? '/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'));
+const base = await leer(rom);
+const coste = JSON.parse(process.argv[3] ?? '{"tipo":"gratis"}');
+const R = structuredClone(base); R.reglas.parches_cristal = { ...(R.reglas.parches_cristal ?? {}), recordador: coste, ...(JSON.parse(process.argv[5] ?? '{}')) };
+const r = escribirGen5(rom.slice().buffer, base, R);
+console.log(r.cambios.filter(x => /ecordador|Partida/.test(x)), r.noAplicados);
+const out = new Uint8Array(r.rom ?? r.buffer ?? r); fs.writeFileSync(process.argv[4] ?? '/tmp/rec.gbc', out);
+const b2 = await leer(out);
+console.log('releído:', JSON.stringify(b2.reglas.parches_cristal?.recordador));

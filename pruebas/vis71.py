@@ -1,0 +1,20 @@
+from playwright.sync_api import sync_playwright
+ROM='/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    pg=b.new_page(viewport={'width':390,'height':844}); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto('http://localhost:4173/#hack'); pg.wait_for_selector('.hack')
+    pg.set_input_files('.hack input[type=file]', ROM); pg.wait_for_selector('.teselas', timeout=120000)
+    pg.evaluate("document.documentElement.dataset.tema='claro'")
+    pg.screenshot(path='v71_inicio.png', full_page=True)
+    pg.click('.tesela:has(b:text-is("Entrenadores"))'); pg.wait_for_timeout(400)
+    pg.screenshot(path='v71_ent.png')
+    pg.click('.volver'); pg.click('.tesela:has(b:text-is("Dificultad"))'); pg.wait_for_timeout(400)
+    pg.click('button:has-text("Aplicar")'); pg.wait_for_timeout(2500)
+    pg.screenshot(path='v71_toast.png')
+    pg.click('.volver'); pg.click('.tesela:has(b:text-is("Entrenadores"))'); pg.wait_for_timeout(300)
+    pg.click('button.reset-sec'); pg.wait_for_timeout(400)
+    pg.screenshot(path='v71_dialogo.png')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    print('dlg tras Esc', pg.locator('.dlg').count(), 'errs', errs)
+    b.close()

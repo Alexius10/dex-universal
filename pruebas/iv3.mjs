@@ -1,0 +1,2 @@
+import fs from 'node:fs'; import {leer,escribir} from '/home/claude/pruebas/base.mjs'; const [,,ruta,dst,todo]=process.argv; const r0=new Uint8Array(fs.readFileSync(ruta)),b=await leer(r0),e=structuredClone(b);
+e.reglas.parches_gba={ivev:true,...(todo?{caramelo:true,botiquin:true,texto:true,recordador:{tipo:'gratis'}}:{})}; const w=escribir(r0,b,e); console.log(w.cambios,w.noAplicados); fs.writeFileSync(dst,new Uint8Array(w.rom)); console.log((await leer(new Uint8Array(w.rom))).reglas.parches_gba);

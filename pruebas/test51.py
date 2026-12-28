@@ -1,0 +1,31 @@
+# v0.59: dificultad por perfiles y jefes por tramos: aplicar Muy difícil, generar, releer
+from playwright.sync_api import sync_playwright
+ROM='/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    ctx=b.new_context(viewport={'width':390,'height':844}, accept_downloads=True); pg=ctx.new_page(); errs=[]
+    pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept()); pg.add_init_script("new MutationObserver(()=>{const b=document.querySelector('.dlg .d-si'); if(b) setTimeout(()=>b.click(),30); const w=document.querySelector('.bienv .b-op:not(.oscura)'); if(w) setTimeout(()=>w.click(),30);}).observe(document,{childList:true,subtree:true})")
+    pg.goto('http://localhost:4173/#hack'); pg.wait_for_selector('.hack')
+    pg.uncheck('.guardar input'); pg.set_input_files('.hack input[type=file]', ROM); pg.wait_for_selector('.teselas', timeout=120000)
+    pg.click('.teselas:not(.seguir) .tesela:has(b:text-is("Dificultad"))')
+    pg.click('.perfiles button:has-text("Muy difícil")'); pg.wait_for_timeout(200)
+    print('pct', pg.locator('input[aria-label="Porcentaje de subida de nivel"]').input_value(), '| tramo1 pk', pg.locator('select[aria-label="Pokémon por jefe: Hasta la 3.ª medalla"]').input_value())
+    pg.fill('input[aria-label="Semilla de la dificultad"]', '1234')
+    pg.screenshot(path='/tmp/v59.png', full_page=True)
+    pg.click('.acciones .prim:has-text("Aplicar dificultad")'); pg.wait_for_selector('.dif .ok', timeout=60000); print(pg.locator('.dif .ok').inner_text())
+    pg.screenshot(path='/tmp/v60dbg.png', full_page=True)
+    print('ia/curas:', pg.evaluate("() => [...document.querySelectorAll('.dif input[type=checkbox]')].map(x => x.closest('label').innerText.slice(0,20) + ':' + x.checked)"))
+    pg.click('.n-movil'); pg.wait_for_timeout(300); print('reglas:', pg.locator('section.receta-c').inner_text().replace(chr(10),' | '))
+    print('ia/curas:', pg.evaluate("() => [...document.querySelectorAll('.dif input[type=checkbox]')].map(x => x.closest('label').innerText.slice(0,20) + ':' + x.checked)"))
+    pg.click('.n-movil'); pg.wait_for_timeout(300); print('reglas:', pg.locator('section.receta-c').inner_text().replace(chr(10),' | '))
+    pg.click('.gen-btn, .gen-inicio'); pg.click('text=Generar ROM y parche'); pg.wait_for_selector('.resultado', timeout=180000)
+    print('res:', pg.locator('.resultado h3').inner_text(), '| no aplicado:', pg.locator('.aviso-bloque').all_inner_texts()[:3])
+    with pg.expect_download() as dl: pg.click('text=Descargar ROM')
+    dl.value.save_as('/tmp/v59.gbc')
+    print([t for t in pg.locator('.resultado details li').all_inner_texts() if 'Jefes' in t])
+    ctx2=b.new_context(viewport={'width':1280,'height':900}); pg2=ctx2.new_page(); pg2.add_init_script("new MutationObserver(()=>{const w=document.querySelector('.bienv .b-op:not(.oscura)'); if(w) setTimeout(()=>w.click(),30);}).observe(document,{childList:true,subtree:true})")
+    pg2.goto('http://localhost:4173/#hack'); pg2.wait_for_selector('.hack'); pg2.uncheck('.guardar input')
+    pg2.set_input_files('.hack input[type=file]', '/tmp/v59.gbc'); pg2.wait_for_selector('.teselas', timeout=120000)
+    pg2.click('.teselas:not(.seguir) .tesela:has(b:text-is("Dificultad"))'); pg2.wait_for_timeout(300)
+    print('releída: avisos', [x for x in pg2.locator('body').inner_text().split(chr(10)) if 'jefes' in x.lower()][:3])
+    print('ERR', errs); b.close()

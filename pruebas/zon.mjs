@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { calcularReceta } from '/home/claude/dex-universal/app/src/lib/receta.js';
+import { cargarFuentes } from '/home/claude/dex-universal/app/src/lib/actualizar.js';
+import { PERFILES } from '/home/claude/dex-universal/app/src/lib/dificultad.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+import { otraVersion, ponerExclusivos } from '/home/claude/dex-universal/app/src/lib/exclusivos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const b = await leer(new Uint8Array(fs.readFileSync('/home/claude/roms/em/ind-pes.gba')));
+for (const z of b.zonas.filter(z => /117|114|VICTORIA|METEORO|102\b/i.test(z.nombre))) console.log(z.id, z.nombre, z.metodos.map(m => m.id + ':' + m.ranuras.map(r => r.especie).join(',')).join(' || '));
+const ov = otraVersion(b.manifiesto); console.log(ov.esta, ov.otra, [...ov.mapa]);
+const x = ponerExclusivos(b.zonas, ov, 'dos'); console.log('cambiadas', x.cambiadas, 'sinSitio', x.sinSitio);
+for (const z of x.zonas) console.log(z.nombre, z.metodos.map(m => m.ranuras.map(r => r.especie).join(',')).join(' || ').slice(0, 200));
+const y = ponerExclusivos(b.zonas.map(z => x.zonas.find(q => q.id === z.id) ?? z), ov, 'dos'); console.log('2ª vez cambiadas', y.cambiadas);

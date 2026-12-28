@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { calcularReceta } from '/home/claude/dex-universal/app/src/lib/receta.js';
+import { cargarFuentes } from '/home/claude/dex-universal/app/src/lib/actualizar.js';
+import { PERFILES } from '/home/claude/dex-universal/app/src/lib/dificultad.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+import { otraVersion, ponerExclusivos } from '/home/claude/dex-universal/app/src/lib/exclusivos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const b = await leer(new Uint8Array(fs.readFileSync('/home/claude/roms/em/ind-pes.gba'))); console.log(JSON.stringify(b.zonas.find(z=>z.nombre==='Ruta 117').metodos.map(m=>({...m, ranuras: m.ranuras.length}))));

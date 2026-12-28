@@ -1,0 +1,16 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { PNG } from '/tmp/sp/png.mjs';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const orig = new Uint8Array(fs.readFileSync(process.argv[2]));
+const r = await leerRomDS(async (o, l) => orig.subarray(o, o + l), mapas, nombres, async id => cargar(id));
+const s = r.sprites, ids = r.paquete.especies.filter(e => !e.forma_de).map(e => e.id);
+const faltan = ids.filter(id => !s.indice[id]); console.log('faltan', faltan.length, faltan.slice(0, 10));
+const T = +process.argv[3] || 56, C = 20, lista = ids.filter(id => s.indice[id]).slice(+process.argv[4] || 0, (+process.argv[4] || 0) + 200);
+const W = C * T, H = Math.ceil(lista.length / C) * T, out = new Uint8Array(W * H * 4).fill(240);
+lista.forEach((id, k) => { const [off, w, h] = s.indice[id]; const ox = (k % C) * T, oy = Math.floor(k / C) * T;
+  for (let y = 0; y < Math.min(h, T); y++) for (let x = 0; x < Math.min(w, T); x++) { const v = s.datos[off + 96 + y * w + x]; if (v === 255) continue; const q = ((oy + y) * W + ox + x) * 4; out[q] = s.datos[off + v*3]; out[q+1] = s.datos[off+v*3+1]; out[q+2] = s.datos[off+v*3+2]; out[q+3] = 255; } });
+fs.writeFileSync('/tmp/sp/hoja.png', PNG(W, H, out));

@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const orig = new Uint8Array(fs.readFileSync(process.argv[2]));
+const lee = async b => (await leerRomDS(async (o, l) => b.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const base = await lee(orig), ed = structuredClone(base);
+const z = ed.zonas.find(z => z.nombre === 'Monte Corona');
+z.metodos.find(m => m.clave === 'hierba_noche').ranuras[1].especie = 'gible';
+const r = escribirGen5(orig.slice().buffer, base, ed); console.log(r.cambios, r.noAplicados);
+const re = await lee(r.rom); const z2 = re.zonas.find(x => x.id === z.id);
+console.log(z2.metodos.map(m => m.nombre + ': ' + m.ranuras.map(x => x.especie).join(',')).join('\n'));

@@ -1,0 +1,1 @@
+import fs from 'node:fs'; import {leer} from './base.mjs'; const R=f=>new Uint8Array(fs.readFileSync('/home/claude/roms/pt/'+f)); const l=p=>{const q=structuredClone(p);delete q.manifiesto;return JSON.stringify(q)}; console.log('datos leídos iguales',l(await leer(R('PKPLT(ES).nds')))===l(await leer(R('platino_nointro.nds'))));

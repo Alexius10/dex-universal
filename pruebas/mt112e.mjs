@@ -1,0 +1,24 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { calcularReceta } from '/home/claude/dex-universal/app/src/lib/receta.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const rom = new Uint8Array(fs.readFileSync(process.argv[2])); const b = await leer(rom);
+const t = id => b.especies.find(e => e.id === id)?.aprendizaje.tutor.join(',');
+console.log('tutores:', b.tutores?.map(x => x.movimiento).join(' '), '| lectura', b.manifiesto.lectura.tutores3?.toString(16));
+console.log('bulbasaur', t('bulbasaur'), '| mew', t('mew'), '| charmander', t('charmander'));
+const { R } = calcularReceta(b, { aleatorio: { mts: true, semilla: 21 } }, null, b.reglas);
+console.log('MT nuevas:', R.maquinas.slice(0, 6).map(m => m.id + ':' + m.movimiento).join(' '));
+const r = escribirGen5(rom.slice().buffer, b, R);
+console.log('cambios', r.cambios.filter(x => /MT|Tutor/.test(x)).length, r.noAplicados.slice(0, 4));
+const b2 = await leer(new Uint8Array(r.rom));
+const k = p => JSON.stringify([p.maquinas.map(m => [m.id, m.movimiento]), (p.tutores ?? []).map(x => x.movimiento), p.especies.map(e => [e.id, e.aprendizaje.maquinas, e.aprendizaje.tutor])]);
+console.log('releído igual:', k(b2) === k(R));
+if (k(b2) !== k(R)) { const d = R.especies.find((e, i) => JSON.stringify(e.aprendizaje.maquinas) !== JSON.stringify(b2.especies[i].aprendizaje.maquinas) || JSON.stringify(e.aprendizaje.tutor) !== JSON.stringify(b2.especies[i].aprendizaje.tutor)); console.log(d?.id, d?.aprendizaje.tutor, b2.especies.find(e => e.id === d?.id)?.aprendizaje.tutor, d?.aprendizaje.maquinas.length, b2.especies.find(e => e.id === d?.id)?.aprendizaje.maquinas.length); }
+const b3 = await leer(new Uint8Array(r.rom)); console.log('releído 2 lectura tutores', b3.manifiesto.lectura.tutores3?.toString(16), b3.tutores?.length);
+console.log('maq b2', b2.maquinas.slice(0, 4).map(m => m.id + ':' + m.movimiento + ':' + m.bit).join(' '), b2.manifiesto.notas.slice(0, 300));
+console.log('bulba b', b.especies[0].id, b.especies.find(e => e.id === 'bulbasaur').aprendizaje.maquinas.length, 'lectura', JSON.stringify(b.manifiesto.lectura), JSON.stringify(b2.manifiesto.lectura));

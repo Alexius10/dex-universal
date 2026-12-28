@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async f => { const rom = new Uint8Array(fs.readFileSync(f)); return (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete; };
+const a = await leer(process.argv[3] ?? '/home/claude/roms/fr/pkrofu.gba'), b = await leer(process.argv[2]);
+const dh = b.especies.filter(e => JSON.stringify(e.habilidades) !== JSON.stringify(a.especies.find(x => x.id === e.id)?.habilidades)).length;
+const br = b.entrenadores.find(t => t.id === 'entrenador-414'), bf = b.especies.find(e => e.id === 'butterfree');
+console.log('releído: especies con otra habilidad', dh, '| Brock', br.ia, br.curas.join(','), '| Butterfree', JSON.stringify(bf.objetos_salvaje));
+console.log('shedinja', b.especies.find(e => e.id === 'shedinja').habilidades.map(h => h.id).join('/'), 'slaking', b.especies.find(e => e.id === 'slaking').habilidades.map(h => h.id).join('/'));

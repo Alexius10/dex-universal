@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import { leerRomGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapa = JSON.parse(fs.readFileSync(P + 'mapas/gen5.json')), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const fd = fs.openSync(process.argv[2], 'r');
+const leer = async (off, len) => { const b = Buffer.alloc(len); fs.readSync(fd, b, 0, len, off); return new Uint8Array(b.buffer, b.byteOffset, len); };
+const t0 = Date.now();
+const { paquete: p, sprites } = await leerRomGen5(leer, mapa, nombres, async id => cargar(id));
+const con = Object.keys(sprites.indice);
+const sin = p.especies.filter(e => !(e.id in sprites.indice));
+console.log('ms', Date.now() - t0, 'especies', p.especies.length, 'con sprite', con.length, 'MB', (sprites.datos.length / 1e6).toFixed(1));
+console.log('sin sprite (base):', sin.filter(e => !e.forma_de).map(e => e.id).slice(0, 20));
+console.log('formas sin sprite:', sin.filter(e => e.forma_de).length, sin.filter(e => e.forma_de).slice(0, 8).map(e => e.id));
+console.log('formas con sprite:', p.especies.filter(e => e.forma_de && e.id in sprites.indice).map(e => e.id).join(' '));
+fs.writeFileSync('/tmp/spr_' + process.argv[3] + '.json', JSON.stringify({ indice: sprites.indice, ids: ['bulbasaur','sylveon','froakie','deoxys-attack','kyurem-black','rotom-wash','pecharunt','landorus-therian'] }));
+fs.writeFileSync('/tmp/spr_' + process.argv[3] + '.bin', sprites.datos);

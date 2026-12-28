@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const rom = new Uint8Array(fs.readFileSync('/home/claude/roms/fr/pkrofu.gba'));
+const base = await leer(rom); const R = structuredClone(base);
+const e = R.especies.find(x => x.id === 'treecko'); e.nombre = 'Ñandúito'; e.tipos = ['fire'];
+const m = R.movimientos.find(x => x.id === 'tackle'); m.nombre = 'Embestida Ñ'; m.potencia = 40;
+const r = escribirGen5(rom.slice().buffer, base, R); console.log(r.cambios.filter(x => /Treecko|Placaje|Ñ/.test(x)), r.noAplicados.filter(x => /Ñ|Embest/.test(x)));
+const b = await leer(new Uint8Array(r.rom));
+console.log(b.especies.find(x => x.id === 'treecko').nombre, b.movimientos.find(x => x.id === 'tackle').nombre, b.movimientos.find(x => x.id === 'tackle').potencia);

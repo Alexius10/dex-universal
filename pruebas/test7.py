@@ -1,0 +1,27 @@
+from playwright.sync_api import sync_playwright
+ROM='/mnt/user-data/uploads/5585_-_Pokemon_-_Black_Version_full_Español.nds'; SAV='/mnt/user-data/uploads/0648052b-5585_-_Pokemon_-_Black_Version_full_Espa_ol.sav'
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,accept_downloads=True); pg=ctx.new_page()
+    pg.add_init_script("new MutationObserver(()=>{const b=document.querySelector('.dlg .d-si'); if(b) setTimeout(()=>b.click(),30); const w=document.querySelector('.bienv .b-op:not(.oscura)'); if(w) setTimeout(()=>w.click(),30);}).observe(document,{childList:true,subtree:true})")
+    pg.on('pageerror',lambda e: errs.append(str(e)))
+    pg.on('console',lambda m: m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
+    pg.goto('http://localhost:4173/'); pg.wait_for_selector('text=1. ROM del juego')
+    pg.set_input_files('input[aria-label="Elegir ROM"]', ROM); pg.fill('input[aria-label="Nombre del hack"]','Blaze Black (ES)'); pg.click('text=Leer datos'); pg.wait_for_selector('.msg', timeout=60000)
+    pg.set_input_files('input[aria-label="Elegir partida"]', SAV); pg.wait_for_selector('text=Equipo')
+    pg.click('text=Cambiar dinero'); pg.fill('input[aria-label="Dinero"]','1000000'); pg.click('.nuevo >> text=Aplicar'); print('err dinero:', pg.inner_text('.error'))
+    pg.fill('input[aria-label="Dinero"]','500000'); pg.click('.nuevo >> text=Aplicar'); pg.wait_for_timeout(300); print([l for l in pg.inner_text('main').split('\n') if '₽' in l])
+    pg.click('.acciones >> text=Mochila'); pg.wait_for_selector('text=Mochila')
+    pg.click('.pestanas >> text=Medicinas'); pg.fill('input[aria-label="Objeto a añadir"]','Más PP'); pg.fill('.chk input.cant','5'); pg.click('.filamov >> text=Añadir')
+    print('err?', pg.inner_text('.error') if pg.locator('.error').count() else 'no')
+    pg.fill('input[aria-label="Objeto a añadir"]','Master Ball'); pg.click('.filamov >> text=Añadir'); print('bolsillo equivocado:', pg.inner_text('.error'))
+    print([x for x in pg.inner_text('table.movs').split('\n')][:30]); pg.locator('table.movs input.cant').last.fill('999')
+    pg.click('button.prim:has-text("Aplicar cambios")'); pg.wait_for_timeout(300)
+    pg.screenshot(path='/home/claude/pruebas/m1.png', full_page=True)
+    print([r for r in pg.inner_text('table.movs').split('\n') if 'aramelo' in r or 'PP' in r])
+    pg.click('.volver'); print(pg.inner_text('.confirma').split('\n')[0])
+    with pg.expect_download() as d: pg.click('text=Descargar .sav editado')
+    d.value.save_as('/home/claude/pruebas/desde_app2.sav')
+    b.close()
+print('ERR', errs)

@@ -1,0 +1,31 @@
+from playwright.sync_api import sync_playwright
+import navhack
+B2="/mnt/user-data/uploads/Pokemon_Edicion_Oro_HeartGold_ESP.nds"
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,accept_downloads=True)
+    pg=ctx.new_page()
+    pg.add_init_script("new MutationObserver(()=>{const b=document.querySelector('.dlg .d-si'); if(b) setTimeout(()=>b.click(),30); const w=document.querySelector('.bienv .b-op:not(.oscura)'); if(w) setTimeout(()=>w.click(),30);}).observe(document,{childList:true,subtree:true})")
+    pg.on('pageerror',lambda e: errs.append(str(e)))
+    pg.on('console',lambda m: m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
+    pg.goto('http://localhost:4173/'); pg.wait_for_selector('.hack'); pg.screenshot(path='/home/claude/pruebas/h1.png')
+    pg.fill('input[aria-label="Nombre del nuevo hack"]','Prueba Meganium')
+    pg.set_input_files('.hack input[type=file]', B2)
+    pg.wait_for_selector('text=Basado en', timeout=180000); pg.screenshot(path='/home/claude/pruebas/h2.png', full_page=True)
+    pg.click('.teselas:not(.seguir) .tesela:has(b:text-is("Pokémon"))'); pg.wait_for_timeout(1500); print('TRAS CLIC', pg.evaluate("() => [...document.querySelectorAll('.lista li')].slice(0,2).map(l => [l.outerHTML.slice(0,200), JSON.stringify(l.getBoundingClientRect())])")); pg.wait_for_selector('.lista li')
+    pg.fill('input[type=search]','Meganium'); pg.wait_for_timeout(300); pg.locator('.lista li').first.click()
+    pg.click('.edbar >> text=Editar'); pg.select_option('label:has-text("Tipo 2") select','ground')
+    pg.locator('label:has-text("Velocidad") input').fill('99'); pg.click('form >> text=Guardar'); pg.wait_for_timeout(500)
+    pg.click('.volver'); pg.wait_for_timeout(500); pg.click('.tabs >> text=Datos'); pg.click('.seg-datos >> text=Movimientos'); pg.wait_for_timeout(1000); pg.fill('input[placeholder="Buscar movimiento"]','Placaje'); pg.wait_for_timeout(400); pg.click('main >> text=Placaje')
+    pg.click('.edbar >> text=Editar'); pg.locator('label:has-text("Potencia") input').fill('60'); pg.click('form >> text=Guardar'); pg.wait_for_timeout(500)
+    pg.click('.volver'); pg.click('.tabs >> text=Hack'); pg.wait_for_selector('text=Generar ROM')
+    pg.click('text=Generar ROM y parche'); pg.wait_for_selector('.resultado', timeout=180000)
+    pg.screenshot(path='/home/claude/pruebas/h3.png', full_page=True)
+    print(pg.locator('.resultado').inner_text()[:600])
+    with pg.expect_download(timeout=120000) as d: pg.click('text=Descargar parche')
+    d.value.save_as('/tmp/webhg.bps')
+    with pg.expect_download(timeout=300000) as d2: pg.click('text=Descargar ROM')
+    d2.value.save_as('/tmp/webhg.nds')
+    b.close()
+print('ERR', errs)

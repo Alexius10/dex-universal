@@ -1,0 +1,25 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { calcularReceta } from '/home/claude/dex-universal/app/src/lib/receta.js';
+import { PERFILES } from '/home/claude/dex-universal/app/src/lib/dificultad.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const rom = new Uint8Array(fs.readFileSync(process.argv[2]));
+const b = await leer(rom);
+const t0 = b.entrenadores.find(t => t.jefe); console.log('leído:', t0.nombre, t0.ia, t0.curas);
+const pf = PERFILES.dificil;
+const { R } = calcularReceta(b, { dificultad: { porcentaje: pf.porcentaje, evolucionar: true, modo: 'tramos', perfil: 'dificil', jefes: pf.jefes } }, null, b.reglas);
+console.log('jefes con ia/curas en el perfil:', !!pf.jefes?.ia, !!pf.jefes?.curas);
+const r = escribirGen5(rom.slice().buffer, b, R);
+console.log(r.cambios.filter(x => /curación|IA/.test(x)).length, r.noAplicados.slice(0, 3));
+const b2 = await leer(new Uint8Array(r.rom));
+const dif = R.entrenadores.filter(t => { const y = b2.entrenadores.find(z => z.id === t.id); return t.ia !== y.ia || JSON.stringify(t.curas ?? []) !== JSON.stringify(y.curas ?? []); });
+console.log('releído distinto:', dif.length);
+for (const id of ['entrenador-414', 'entrenador-348', 'entrenador-438']) { const y = b2.entrenadores.find(z => z.id === id); if (y) console.log(id, y.nombre, y.ia, y.curas.join(',')); }
+fs.writeFileSync('/tmp/ia106.gba', new Uint8Array(r.rom));
+console.log('jefes sin 7:', R.entrenadores.filter(t => t.jefe && !t.sin_uso && (t.ia & 7) !== 7).map(t => t.id + ' ' + t.nombre).join('; '));
+console.log('jefes base ya con 7:', b.entrenadores.filter(t => t.jefe && (t.ia & 7) === 7).length, 'jefes', b.entrenadores.filter(t => t.jefe).length);

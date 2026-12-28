@@ -1,0 +1,32 @@
+from playwright.sync_api import sync_playwright
+ROM='/mnt/user-data/uploads/5585_-_Pokemon_-_Black_Version_full_Español.nds'; SAV='/mnt/user-data/uploads/0648052b-5585_-_Pokemon_-_Black_Version_full_Espa_ol.sav'
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,accept_downloads=True); pg=ctx.new_page()
+    pg.add_init_script("new MutationObserver(()=>{const b=document.querySelector('.dlg .d-si'); if(b) setTimeout(()=>b.click(),30); const w=document.querySelector('.bienv .b-op:not(.oscura)'); if(w) setTimeout(()=>w.click(),30);}).observe(document,{childList:true,subtree:true})")
+    pg.on('pageerror',lambda e: errs.append(str(e)))
+    pg.on('console',lambda m: m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
+    pg.goto('http://localhost:4173/'); pg.wait_for_selector('text=1. ROM del juego')
+    pg.set_input_files('input[aria-label="Elegir ROM"]', ROM); pg.fill('input[aria-label="Nombre del hack"]','Blaze Black (ES)'); pg.click('text=Leer datos'); pg.wait_for_selector('.msg', timeout=60000)
+    pg.set_input_files('input[aria-label="Elegir partida"]', SAV); pg.wait_for_selector('text=Equipo')
+    pg.locator('.lista button').nth(5).click(); pg.wait_for_selector('.ficha'); pg.click('.edbar >> text=Editar')
+    f=pg.locator('.editor')
+    f.locator('label:has-text("Nivel") input').fill('70')
+    f.locator('label:has-text("Naturaleza") select').select_option(label='Miedosa')
+    f.locator('label:has-text("Movimiento 4") input').fill('Terremoto')
+    pg.click('text=Aplicar cambios'); pg.wait_for_timeout(300)
+    print('error esperado:', pg.inner_text('.editor .error'))
+    pg.locator('label.chk:has-text("Solo aprendibles") input').uncheck(); f.locator('table input').nth(7).fill('0')
+    pg.click('text=Aplicar cambios'); pg.wait_for_timeout(400)
+    print(pg.inner_text('.ficha')[:1000])
+    pg.screenshot(path='/home/claude/pruebas/e3.png', full_page=True)
+    pg.click('.volver'); print(pg.inner_text('.confirma'))
+    # caja: subir nivel a un pokemon de caja
+    pg.click('text=BOX 1'); pg.locator('details .lista button').first.click(); pg.click('.edbar >> text=Editar')
+    pg.locator('.editor label:has-text("Nivel") input').fill('80'); pg.click('text=Aplicar cambios'); pg.wait_for_timeout(300); print('caja', pg.inner_text('.ficha .datos').split('\n')[:3])
+    pg.click('.volver')
+    with pg.expect_download() as d: pg.click('text=Descargar .sav editado')
+    d.value.save_as('/home/claude/pruebas/desde_app.sav'); print('descargado', d.value.suggested_filename)
+    b.close()
+print('ERR', errs)

@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { calcularReceta } from '/home/claude/dex-universal/app/src/lib/receta.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const rom = new Uint8Array(fs.readFileSync('/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'));
+const base = await leer(rom);
+const { R } = calcularReceta(base, { aleatorio: { movs: true, semilla: 9, v: 2 } }, null, base.reglas);
+R.reglas.parches_cristal = { recordador: { tipo: 'gratis' } };
+const r = escribirGen5(rom.slice().buffer, base, R);
+fs.writeFileSync('/tmp/recmov.gbc', new Uint8Array(r.rom ?? r.buffer ?? r));
+const e = R.especies.find(x => x.id === 'bulbasaur'); const ix = new Map(Object.entries(base.indices_juego.movimientos).map(([k, v]) => [v, +k]));
+console.log(r.noAplicados, JSON.stringify(e.aprendizaje).slice(0, 400));

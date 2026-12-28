@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const orig = new Uint8Array(fs.readFileSync('/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'));
+const leer = async buf => (await leerRomDS(async (o, l) => buf.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const b = await leer(orig);
+const of = cargar('cristal'); const ofm = new Map(of.movimientos.map(m => [m.id, m]));
+const dif = b.movimientos.filter(m => JSON.stringify(m.efecto) !== JSON.stringify(ofm.get(m.id)?.efecto ?? null));
+console.log('con probabilidad', b.movimientos.filter(m => m.efecto?.probabilidad != null).length, 'distintos del oficial', dif.map(m => `${m.nombre}: ${JSON.stringify(m.efecto)} vs ${JSON.stringify(ofm.get(m.id)?.efecto)}`));
+const r0 = escribirGen5(orig.slice().buffer, b, structuredClone(b)); console.log('idéntica', r0.rom.every((x, i) => x === orig[i]));
+const ed = structuredClone(b); const M = id => ed.movimientos.find(m => m.id === id);
+M('ember').efecto.probabilidad = 30; M('bite').efecto.probabilidad = 100; M('thunder-wave').efecto.probabilidad = 50; M('tri-attack').efecto.probabilidad = 50;
+const r = escribirGen5(orig.slice().buffer, b, ed); console.log(r.cambios, r.noAplicados);
+const re = await leer(r.rom); console.log(['ember', 'bite', 'thunder-wave', 'tri-attack'].map(id => [id, re.movimientos.find(m => m.id === id).efecto]));

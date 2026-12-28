@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { aplicarDificultad } from '/home/claude/dex-universal/app/src/lib/dificultad.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const rom = new Uint8Array(fs.readFileSync('/tmp/dif.gbc'));
+const { paquete: re } = await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id));
+const b = JSON.parse(fs.readFileSync('/tmp/crbase.json'));
+const esperado = aplicarDificultad(b, b.entrenadores, { porcentaje: 25 });
+const lim = t => JSON.stringify([t.con_movimientos, t.equipo.map(m => [m.especie, m.nivel, t.con_movimientos ? m.movimientos : null])]);
+const reE = new Map(re.entrenadores.map(t => [t.id, t]));
+const mal = esperado.filter(t => lim(t) !== lim(reE.get(t.id)));
+console.log('leídos', re.entrenadores.length, 'distintos', mal.length, mal.slice(0, 2).map(t => [lim(t), lim(reE.get(t.id))]));

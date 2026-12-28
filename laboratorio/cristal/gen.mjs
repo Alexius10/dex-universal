@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js'; import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js'; import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+const P='/home/claude/dex-universal/app/public/';const cargar=id=>{const p=JSON.parse(fs.readFileSync(P+'paquetes/'+id+'.json'));return p.manifiesto.extiende?resolver(cargar(p.manifiesto.extiende),p):p};
+const rom=new Uint8Array(fs.readFileSync('/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'));
+const leer=async r=>(await leerRomDS(async(o,l)=>r.subarray(o,o+l),async g=>JSON.parse(fs.readFileSync(P+`mapas/gen${g}.json`)),JSON.parse(fs.readFileSync(P+'mapas/nombres.json')),async id=>cargar(id))).paquete;
+const b=await leer(rom), e=structuredClone(b);
+const obj=n=>{const o=b.objetos.find(x=>x.nombre.toLowerCase()===n.toLowerCase()); if(!o) throw n+': '+b.objetos.slice(0,60).map(x=>x.nombre); return o.id};
+console.log(b.regalos.map(x=>x.id+' '+x.nombre+' '+x.especie).join('\n')); console.log(b.tiendas.slice(0,5).map(t=>t.nombre+': '+t.objetos)); console.log(b.objetos_mapa.filter(x=>/Ruta (29|30)\b/.test(x.lugar)).map(x=>JSON.stringify(x)).join('\n'));
+const z=e.zonas.find(x=>x.nombre==='Ruta 29'); for(const m of z.metodos) for(const r of m.ranuras){r.especie='larvitar';r.nivel_min=r.nivel_max=3;r.crudo={forma:0}} console.log(z.metodos.map(m=>m.nombre));
+e.regalos[0].especie='dratini'; e.regalos[0].nivel=30; e.regalos[0].objeto=obj('Restos');
+for(const x of e.objetos_mapa) if(/Ruta 29\b/.test(x.lugar)) x.objeto=obj('Pepita');
+for(const t of e.tiendas.slice(0,2)) t.objetos=[obj('Pepita'),...['Súper Poción','Ultra Ball','Revivir'].map(obj),...t.objetos].slice(0,8);
+const s=escribirGen5(rom.slice().buffer,b,e); console.log(s.cambios,s.noAplicados); fs.writeFileSync('t.gbc',s.rom);
+fs.writeFileSync('ids.json',JSON.stringify({tiendas:e.tiendas.slice(0,2)}));

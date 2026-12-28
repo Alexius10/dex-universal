@@ -1,0 +1,34 @@
+// v1.35: Frente Batalla de Esmeralda: leer, escribir y releer
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+let fallos = 0; const ok = (c, m) => { if (!c) { fallos++; console.log('FALLO', m); } };
+const rom = new Uint8Array(fs.readFileSync('/home/claude/roms/em/ind-pes.gba'));
+const b = await leer(rom);
+const f = b.frente ?? [];
+ok(f.filter(x => x.tipo === 'frente').length === 882, 'E: 882 del Frente');
+ok(f.filter(x => x.tipo === 'as').length === 42, 'E: 42 de los Ases');
+const s0 = f[0], a0 = f.find(x => x.id === 'as-0-0-0');
+console.log(JSON.stringify(s0)); console.log(JSON.stringify(a0)); console.log('objetos:', b.manifiesto.lectura.objetosFrente?.length);
+ok(s0.especie === 'sunkern' && a0.especie === 'alakazam' && a0.objeto === 'bright-powder' && a0.naturaleza === 'modest', 'primeros');
+ok(!f.some(x => x.especie.startsWith('especie-') || x.movimientos.some(m => m && m.startsWith('movimiento-'))), 'todo identificado');
+const ed = structuredClone(b);
+ed.frente[0] = { ...ed.frente[0], especie: 'mewtwo', movimientos: ['psychic', 'ice-beam', null, null], objeto: 'leftovers', naturaleza: 'timid' };
+ed.frente[881] = { ...ed.frente[881], especie: 'pikachu' };
+const ia = ed.frente.findIndex(x => x.id === 'as-6-1-2');
+ed.frente[ia] = { ...ed.frente[ia], especie: 'rayquaza', objeto: 'master-ball', movimientos: ['outrage', 'extreme-speed', 'earthquake', 'dragon-dance'] };
+const r = escribirGen5(rom.slice().buffer, b, ed);
+console.log('cambios:', r.cambios.filter(c => /Frente/.test(c)), '| no aplicados:', r.noAplicados);
+const b2 = await leer(new Uint8Array(r.rom));
+for (const k of [0, 881, ia]) ok(JSON.stringify(b2.frente[k]) === JSON.stringify(ed.frente[k]), 'releído ' + JSON.stringify(b2.frente[k]));
+ok(b2.frente.filter((x, k) => ![0, 881, ia].includes(k)).every((x) => JSON.stringify(x) === JSON.stringify(b.frente.find(y => y.id === x.id))), 'el resto igual');
+// objeto que no está en la tabla del Frente → aviso
+const ed2 = structuredClone(b); ed2.frente[1] = { ...ed2.frente[1], objeto: 'master-ball' };
+const r2 = escribirGen5(rom.slice().buffer, b, ed2);
+ok(r2.noAplicados.some(t => /Frente/.test(t)), 'aviso de objeto no válido');
+console.log(fallos ? `FALLOS: ${fallos}` : 'TODO BIEN');

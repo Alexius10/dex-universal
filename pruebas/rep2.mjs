@@ -1,0 +1,12 @@
+import fs from 'fs';
+import { localizarRepelente2, escribirRepelente2, leerRepelente2 } from '../dex-universal/app/src/lib/rom/repelente2.js';
+const d = new Uint8Array(fs.readFileSync('/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'));
+const loc = localizarRepelente2(d);
+console.log(JSON.stringify(loc, (k, v) => typeof v === 'number' ? '0x' + v.toString(16) : v));
+const libre = new Map();
+const reservar = (b, n) => { if (!libre.has(b)) { let e = (b + 1) * 0x4000; const r = d[e - 1]; while (d[e - 1] === r) e--; libre.set(b, e + 16); } const p = libre.get(b); libre.set(b, p + n); return p; };
+escribirRepelente2(d, loc, (o, b) => d.set(b, o), reservar);
+console.log('reservado', [...libre].map(([b, p]) => b.toString(16) + ':' + p.toString(16)));
+fs.writeFileSync('/tmp/rep.gbc', d);
+const l2 = localizarRepelente2(d); console.log('releído', JSON.stringify(l2), leerRepelente2(d));
+console.log('original leído', leerRepelente2(new Uint8Array(fs.readFileSync('/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'))));

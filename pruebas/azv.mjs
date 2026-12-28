@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const rom = new Uint8Array(fs.readFileSync('/tmp/azar_ui.gbc'));
+const { paquete: re } = await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id));
+console.log(JSON.stringify(re.entrenadores[0].equipo.map(m => [m.especie, m.nivel])), re.zonas.find(z => z.nombre === 'Ruta 29').metodos[0].ranuras.map(r => r.especie).join(','));
+console.log('starters bytes', [0x78c93, 0x78cd5, 0x78d11].map(o => rom[o + 1]));

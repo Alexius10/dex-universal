@@ -1,0 +1,7 @@
+import {rom,leer,escribir} from './base.mjs'; import * as V from '/tmp/viejo/base.mjs'; import fs from 'node:fs';
+const r=rom('cristal'); const h=async(B)=>{const b=await B.leer(r),e=structuredClone(b); e.reglas.parches_cristal={limite:true,caramelo:true,topes:{},repelente:true,correr:true,mt:true,texto:true,obediencia:true,botiquin:true,mo:true,gsball:true,recordador:{tipo:'dinero',cantidad:500}}; e.reglas.categoria_dano='por_movimiento'; e.reglas.jefes_cristal={ia:true,curas:true}; return B.escribir(r,b,e).rom};
+const n=await h({leer,escribir}),v=await h(V); fs.writeFileSync('/tmp/gs/cristal_viejo.gbc',v); fs.writeFileSync('/tmp/gs/cristal_nuevo.gbc',n); let z=[];for(let i=0;i<n.length;i++) if(n[i]!==v[i]){ if(z.length&&i-z.at(-1)[1]<40) z.at(-1)[1]=i; else z.push([i,i])} console.log(z.map(([a,b])=>a.toString(16)+'-'+b.toString(16)));
+// reparación de una ROM hecha con la versión anterior
+const l=await leer(v); console.log('lee la vieja',JSON.stringify(l.reglas.parches_cristal)); const e=structuredClone(l); e.entrenadores[0].equipo[0].nivel=8; const w=escribir(v,l,e); console.log(w.noAplicados,w.cambios); fs.writeFileSync('/tmp/gs/cristal_reparado.gbc',w.rom);
+const seg=(d)=>Buffer.from(d.slice(0x7c*0x4000+0x3c00,0x7d*0x4000)).toString('hex'); console.log('reparada = nueva:',seg(w.rom)===seg(n), Buffer.from(w.rom.slice(0x3fc0,0x3fd0)).toString('hex')===Buffer.from(n.slice(0x3fc0,0x3fd0)).toString('hex'));
+let k=0; for(let i=0x4000*0xd;i<0x4000*0x10;i++) if(w.rom[i]!==n[i]) k++; console.log('banco F distinto',k);

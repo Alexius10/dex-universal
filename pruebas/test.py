@@ -1,0 +1,28 @@
+from playwright.sync_api import sync_playwright
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    pg=b.new_page(viewport={'width':390,'height':844},device_scale_factor=2)
+    pg.add_init_script("new MutationObserver(()=>{const b=document.querySelector('.dlg .d-si'); if(b) setTimeout(()=>b.click(),30); const w=document.querySelector('.bienv .b-op:not(.oscura)'); if(w) setTimeout(()=>w.click(),30);}).observe(document,{childList:true,subtree:true})")
+    pg.on('console',lambda m: m.type in('error','warning') and errs.append(m.text))
+    pg.on('pageerror',lambda e: errs.append(str(e)))
+    pg.goto('http://localhost:4173/'); pg.wait_for_selector('.lista li'); pg.screenshot(path='/home/claude/pruebas/1-lista.png')
+    print('lista SV', pg.inner_text('.cuenta'))
+    pg.select_option('.juego','cristal'); pg.wait_for_timeout(800); print('cristal', pg.inner_text('.cuenta'))
+    pg.fill('input[type=search]','cynda'); pg.click('.lista button'); pg.wait_for_selector('.ficha'); pg.screenshot(path='/home/claude/pruebas/2-ficha.png',full_page=True)
+    print(pg.inner_text('.stats')); 
+    pg.click('text=Lanzallamas'); pg.wait_for_selector('.cifras'); print(pg.inner_text('.ficha')[:300]); pg.screenshot(path='/home/claude/pruebas/3-mov.png')
+    pg.click('.tabs >> text=Datos'); pg.click('.seg-datos >> text=Tipos'); pg.select_option('select[aria-label="Primer tipo"]','fire'); pg.wait_for_timeout(200); pg.screenshot(path='/home/claude/pruebas/4-tipos.png',full_page=True)
+    pg.click('.tabs >> text=Datos'); pg.click('.seg-datos >> text=Movimientos'); pg.wait_for_timeout(200); print('movs', pg.inner_text('.cuenta'))
+    pg.click('.tabs >> text=Paquetes'); pg.set_input_files('input[type=file]','/home/claude/pruebas/hack-prueba.json'); pg.wait_for_timeout(1000)
+    pg.wait_for_selector('.msg',timeout=5000); print('msg', pg.inner_text('.msg'))
+    pg.click('.tabs >> text=Pokédex'); pg.fill('input[type=search]','cynda'); pg.click('.lista button'); pg.wait_for_selector('.ficha')
+    print('hack', pg.inner_text('.ficha header'), pg.inner_text('.stats').split('\n')[-3:])
+    pg.click('.volver'); pg.fill('input[type=search]','unown'); print('unown', pg.inner_text('.cuenta'))
+    pg.click('.tabs >> text=Datos'); pg.click('.seg-datos >> text=Tipos'); pg.select_option('select[aria-label="Primer tipo"]','steel'); print('acero', pg.inner_text('main section'))
+    pg.reload(); pg.wait_for_selector('.matriz'); pg.click('.tabs >> text=Pokédex'); print('tras recarga', pg.input_value('.juego'))
+    pg.select_option('.juego','rojo-azul'); pg.wait_for_timeout(500); pg.fill('input[type=search]','gengar'); pg.click('.lista button'); pg.wait_for_selector('.ficha'); print('G1', pg.inner_text('.stats'))
+    pg.select_option('.juego','x-y'); pg.wait_for_timeout(800); pg.fill('input[type=search]','charizard'); print(pg.inner_text('.lista'))
+    pg.click('.lista button >> nth=1'); pg.wait_for_selector('.ficha'); print(pg.inner_text('.ficha header')); pg.screenshot(path='/home/claude/pruebas/5-mega.png',full_page=True)
+    b.close()
+print('ERRORES', errs)

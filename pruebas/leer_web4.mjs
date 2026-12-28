@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapa = JSON.parse(fs.readFileSync(P + 'mapas/gen5.json')), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const fd = fs.openSync(process.argv[2], 'r');
+const leer = async (off, len) => { const b = Buffer.alloc(len); fs.readSync(fd, b, 0, len, off); return new Uint8Array(b.buffer, b.byteOffset, len); };
+const { paquete: p } = await leerRomDS(leer, async g => JSON.parse(fs.readFileSync(P + 'mapas/gen' + g + '.json')), nombres, async id => cargar(id));
+const e = p.especies.find(x => x.id === 'meganium'), m = p.movimientos.find(x => x.id === 'tackle');
+console.log('Emboar', e.tipos, e.stats, '| Tackle', m.potencia, m.tipo);

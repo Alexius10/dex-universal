@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { calcularReceta } from '/home/claude/dex-universal/app/src/lib/receta.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const rom = new Uint8Array(fs.readFileSync(process.argv[2])); const b = await leer(rom);
+console.log(b.encuentros.filter(x => x.tipo === 'intercambio').map(x => `${x.id} ${x.pide}→${x.especie} ${x.lugar}`).join('\n'));
+const { R } = calcularReceta(b, { aleatorio: { enc: true, semilla: 4 } }, null, b.reglas);
+const r = escribirGen5(rom.slice().buffer, b, R);
+console.log('cambios', r.cambios.filter(x => /intercambio|Casino|nv\./.test(x)).length, r.noAplicados);
+const b2 = await leer(new Uint8Array(r.rom));
+const k = x => JSON.stringify(x.encuentros.map(y => [y.id, y.especie, y.nivel ?? null, y.pide ?? null]));
+console.log('releído igual:', k(b2) === k(R));

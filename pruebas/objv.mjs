@@ -1,0 +1,16 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const rom = new Uint8Array(fs.readFileSync(process.argv[2]));
+const { paquete: re } = await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id));
+const b = JSON.parse(fs.readFileSync('/tmp/crbase.json'));
+const pr = new Map(b.objetos.map(o => [o.id, o]));
+console.log('revivir suelo', re.objetos_mapa.filter(x => /revive/.test(x.objeto)).length, 'tiendas', re.tiendas.filter(t => t.objetos.some(i => /revive/.test(i))).length);
+console.log('cerezo', re.tiendas[0].objetos, 'ruta29', re.objetos_mapa.filter(x => x.lugar === 'Ruta 29').map(x => x.objeto));
+const cambios = re.objetos_mapa.map((x, i) => [b.objetos_mapa[i].objeto, x.objeto]).filter(([a, c]) => a !== c);
+const ratio = cambios.map(([a, c]) => pr.get(c).precio / pr.get(a).precio);
+console.log('cambiados', cambios.length, 'ratio precio min/max', Math.min(...ratio).toFixed(2), Math.max(...ratio).toFixed(2), 'mt/clave cambiados', cambios.filter(([a]) => !['objetos','balls'].includes(pr.get(a).bolsillo)).length);
+console.log('ejemplos', cambios.slice(0, 8).map(([a, c]) => `${pr.get(a).nombre}→${pr.get(c).nombre}`).join(', '));

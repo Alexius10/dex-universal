@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { PNG } from '/tmp/sp/png.mjs';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const orig = new Uint8Array(fs.readFileSync(process.argv[2]));
+const r = await leerRomDS(async (o, l) => orig.subarray(o, o + l), mapas, nombres, async id => cargar(id));
+const s = r.sprites, rows = process.argv[3].split(',');
+const T = 82; let maxN = 1; rows.forEach(id => { maxN = Math.max(maxN, s.indice[id]?.[3] ?? 0); });
+const W = maxN * T, H = rows.length * T, out = new Uint8Array(W * H * 4).fill(235);
+rows.forEach((id, row) => { const e = s.indice[id]; if (!e) return; const [off, w, h, n] = e; console.log(id, n, JSON.stringify(s.anims[id]));
+  for (let f = 0; f < n; f++) { const b = off + 96 + f * w * h; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = s.datos[b + y * w + x]; if (v === 255) continue; const q = ((y + row * T) * W + f * T + x) * 4; out[q] = s.datos[off + v*3]; out[q+1] = s.datos[off+v*3+1]; out[q+2] = s.datos[off+v*3+2]; out[q+3] = 255; } } });
+fs.writeFileSync('/tmp/sp/fr.png', PNG(W, H, out));

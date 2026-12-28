@@ -1,0 +1,11 @@
+// v1.67: Diamante y Perla, exclusivos de la otra versión y combates fijos: comprobado con las dos ROM
+import fs from 'node:fs'; const SRC=process.env.SRC??'/home/claude/dex-universal/app/src'; const {leer,escribir}=await import('./base.mjs'),{otraVersion,ponerExclusivos}=await import(SRC+'/lib/exclusivos.js'),{verificarRom}=await import(SRC+'/lib/verificarRom.js');
+let mal=0; const ok=(c,t)=>{console.log(c?'OK ':'FALLO',t);mal+=!c}; const R={},B={}; for(const g of ['diamante','perla']){R[g]=new Uint8Array(fs.readFileSync(`/home/claude/roms/dp/${g}.nds`));B[g]=await leer(R[g])}
+const esp=zs=>new Set(zs.flatMap(z=>z.metodos.flatMap(m=>m.ranuras.map(r=>r.especie)))); const lim=zs=>JSON.stringify(zs.map(z=>[z.id,z.metodos.map(m=>[m.clave,m.ranuras.map(r=>[r.especie,r.nivel_min,r.nivel_max])])]));
+for(const [g,o] of [['diamante','perla'],['perla','diamante']]){ const b=B[g],ov=otraVersion(b.manifiesto); const con=(modo,zs=b.zonas)=>{const x=ponerExclusivos(zs,ov,modo),m=new Map(x.zonas.map(z=>[z.id,z]));return {x,z:zs.map(z=>m.get(z.id)??z)}};
+  const a=con('otra'); ok(lim(a.z)===lim(B[o].zonas),`${g} «como en ${o}»: salvajes idénticos a los de la otra ROM (${a.x.cambiadas} zonas)`);
+  const d=con('dos'),E=esp(d.z); const las=new Set([...esp(b.zonas),...esp(B[o].zonas)]); const f=[...las].filter(x=>!E.has(x)); ok(!f.length&&!d.x.sinSitio.length,`${g} «las dos»: salen todos los de las dos (${E.size}) ${f}`); ok(!con('dos',d.z).x.cambiadas,'aplicarlo dos veces no cambia nada');
+  for(const q of [a,d]){const e={...structuredClone(b),zonas:q.z},w=escribir(R[g],b,e),l=await leer(new Uint8Array(w.rom)),v=verificarRom(b,e,l); ok(!w.noAplicados.length&&!v.mal.length&&!v.extra.length,`${g}: escrito y comprobado (${v.total})`)}
+  const n=b.encuentros.map(x=>x.id); ok(n.length===18&&n.includes(g==='perla'?'dp-fijo-palkia':'dp-fijo-dialga')&&!n.includes(g==='perla'?'dp-fijo-dialga':'dp-fijo-palkia'),`${g}: 18 combates e intercambios`);
+  const e=structuredClone(b); e.encuentros.find(x=>x.id==='dp-errante-mesprit').especie='cresselia'; const w=escribir(R[g],b,e); ok(/Errantes: dos errantes/.test(w.noAplicados.join()),'dos errantes iguales: no se deja'); }
+console.log('FALLOS',mal); process.exit(mal?1:0);

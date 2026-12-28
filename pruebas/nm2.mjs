@@ -1,0 +1,12 @@
+import fs from 'fs';
+import { localizarNivelMax2, escribirNivelMax2, leerNivelMax2, carameloInfinito2 } from '../dex-universal/app/src/lib/rom/nivelmax2.js';
+const d = new Uint8Array(fs.readFileSync('/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'));
+const loc = localizarNivelMax2(d);
+console.log(JSON.stringify(loc, (k, v) => typeof v === 'number' ? '0x' + v.toString(16) : v));
+const hitos = [{ tipo: 0, numero: 1213, tope: 9 }, { tipo: 1, numero: 2, tope: 16 }, { tipo: 2, numero: 1, tope: 30 }];
+escribirNivelMax2(d, loc, { conLimite: true, hitos, final: 77, infinito: true }, (o, b) => d.set(b, o));
+fs.writeFileSync('/tmp/nm.gbc', d);
+const l2 = localizarNivelMax2(d); console.log('releído', l2.parcheado, l2.banco.toString(16), JSON.stringify(leerNivelMax2(d)), 'infinito', carameloInfinito2(d, l2));
+escribirNivelMax2(d, l2, { conLimite: true, hitos: hitos.slice(0, 2), final: 50 }, (o, b) => d.set(b, o));
+console.log('reescrito', JSON.stringify(leerNivelMax2(d)));
+import { } from '../dex-universal/app/src/lib/rom/nivelmax2.js';

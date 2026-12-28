@@ -1,0 +1,6 @@
+{"manifiesto":{"id":"cristal-prueba","nombre":"Cristal (hack de prueba)","version":"0.1.0","formato":"0.4","extiende":"cristal"},
+ "reglas":{"habilidades":false},
+ "tabla_tipos":{"fire":{"steel":1}},
+ "especies":[{"id":"cyndaquil","tipos":["fire","ground"],"stats":{"velocidad":80}}],
+ "movimientos":[{"id":"ember","potencia":50}],
+ "eliminar":{"especies":["unown"]}}

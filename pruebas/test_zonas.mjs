@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const buf = new Uint8Array(fs.readFileSync(process.argv[2]));
+const { paquete: p, avisos } = await leerRomDS(async (o, l) => buf.subarray(o, o + l), mapas, nombres, async id => cargar(id));
+const nom = id => p.especies.find(e => e.id === id)?.nombre ?? id;
+console.log(p.manifiesto.juego_base, 'zonas', p.zonas?.length, avisos.filter(a => /salvaj/.test(a)));
+for (const z of (p.zonas ?? []).slice(0, +(process.argv[3] ?? 6))) console.log(z.nombre, '|', z.metodos.map(m => `${m.nombre}(${m.tasa}): ` + m.ranuras.map(r => `${nom(r.especie)} ${r.nivel_min}-${r.nivel_max}`).join(', ')).join(' || ').slice(0, 300));
+fs.writeFileSync('/tmp/paq_z.json', JSON.stringify(p));

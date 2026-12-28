@@ -1,0 +1,19 @@
+// v1.73: «Más variedad entre rutas». Fuerza parecida, menos repetición, determinista, apagada = igual que antes, y viaja en el código y la receta
+import fs from 'node:fs'; import {leer,escribir,L} from './base.mjs'; const A=await import(L+'aleatorio.js'), {crearCodigo,leerCodigo}=await import(L+'codigoRapido.js'), {calcularHackRapido,recetaDeRapido}=await import(L+'hackRapido.js');
+let mal=0; const ok=(c,t)=>{console.log(c?'OK':'FALLO',t); if(!c)mal++}; const R='/home/claude/roms/', tot=e=>Object.values(e.stats).reduce((a,b)=>a+b,0);
+for(const f of ['cr/Pokemon - Edicion Cristal (Spain).gbc','fr/pkrofu.gba','em/ind-pes.gba','pt/platino_nointro.nds','dp/diamante.nds']){
+  const r0=new Uint8Array(fs.readFileSync(R+f)), p=await leer(r0), n=f.split('/')[1].slice(0,12), esp=new Map(p.especies.map(e=>[e.id,e])), pool=A.especiesAzar(p).map(i=>[i,tot(esp.get(i))]);
+  const suelo=z=>z.metodos.filter(m=>/^hierba/.test(m.clave)).flatMap(m=>m.ranuras.map(r=>r.especie)).filter(Boolean), niv=z=>{const q=z.metodos.filter(m=>/^hierba/.test(m.clave)).flatMap(m=>m.ranuras).filter(r=>r.especie).map(r=>r.nivel_min);return q.length?q.reduce((a,b)=>a+b)/q.length:null};
+  const pri=p.zonas.map((z,k)=>[k,niv(z)]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]).slice(0,8).map(x=>x[0]);
+  const rep=(zs,ks)=>{const c=new Map(); for(const k of ks) for(const e of new Set(suelo(zs[k]))) c.set(e,(c.get(e)??0)+1); return [...c.values()].filter(v=>v>1).length};
+  const dist=zs=>new Set(zs.flatMap(z=>z.metodos.flatMap(m=>m.ranuras.map(r=>r.especie))).filter(Boolean)).size;
+  for(const modo of ['zona']){ let a=0,b=0,da=0,db=0,fz=0,ig=0,cre=0; const N=12;
+    for(let s=1;s<=N;s++){ const x=A.azarSalvajes(p,p.zonas,A.generador(s*7919),{modo}), y=A.azarSalvajes(p,p.zonas,A.generador(s*7919),{modo,variedad:true}), y2=A.azarSalvajes(p,p.zonas,A.generador(s*7919),{modo,variedad:true}); a+=rep(x,pri); b+=rep(y,pri); da+=dist(x); db+=dist(y); ig+=JSON.stringify(y)!==JSON.stringify(y2);
+      y.forEach((z,i)=>z.metodos.forEach((m,j)=>m.ranuras.forEach((r,k)=>{const o=p.zonas[i].metodos[j].ranuras[k]; if(!!o.especie!==!!r.especie||r.nivel_min!==o.nivel_min||r.nivel_max!==o.nivel_max) cre++; if(!r.especie||m.hueco_hora!=null)return; const t=tot(esp.get(o.especie)), d=Math.abs(tot(esp.get(r.especie))-t); if(d>t*.1+1e-9&&pool.filter(([i,v])=>i!==o.especie&&Math.abs(v-t)<=t*.1).length>=3) fz++}))) }
+    ok(!fz&&!ig&&!cre&&b<a&&db>=da,`${n} ${modo}: repetidos en las 8 primeras zonas ${(a/N).toFixed(1)} → ${(b/N).toFixed(1)}; Pokémon distintos en el juego ${(da/N).toFixed(0)} → ${(db/N).toFixed(0)}`); }
+  for(const modo of ['global','hueco']){ const g=A.azarSalvajes(p,p.zonas,A.generador(5),{modo}), g2=A.azarSalvajes(p,p.zonas,A.generador(5),{modo,variedad:true}); ok(JSON.stringify(g)===JSON.stringify(g2),n+' '+modo+': igual');}
+  const e=structuredClone(p); e.zonas=A.azarSalvajes(p,p.zonas,A.generador(9),{variedad:true}); const w=escribir(r0,p,e), q=await leer(new Uint8Array(w.rom)); const pl=z=>JSON.stringify(z.map(x=>x.metodos.map(m=>[m.clave,m.ranuras.map(r=>r.especie)]))); ok(!w.noAplicados?.length&&pl(q.zonas)===pl(e.zonas),n+': escrito y releído '+(w.noAplicados?.length??0));
+}
+for(const j of ['cristal','frlg','pt','diamante']){const o={salv:true,variedad:true,perfil:'normal',semilla:77,mejoras:{ivev:true}}, l=leerCodigo(crearCodigo(j,o)); ok(l.o.variedad&&l.o.mejoras.ivev&&l.o.salv&&!l.o.ent,j+' código'); ok(!leerCodigo(crearCodigo(j,{...o,variedad:false})).o.variedad,j+' código sin variedad'); ok(crearCodigo(j,{...o,variedad:false})===crearCodigo(j,{salv:true,perfil:'normal',semilla:77,mejoras:{ivev:true}}),j+' código anterior igual')}
+ok(recetaDeRapido({salv:true,variedad:true,perfil:'normal',semilla:7,mejoras:{}}).aleatorio.variedad===true,'receta');
+console.log('FALLOS',mal); process.exit(mal?1:0);

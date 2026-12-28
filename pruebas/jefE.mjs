@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { calcularReceta } from '/home/claude/dex-universal/app/src/lib/receta.js';
+import { cargarFuentes } from '/home/claude/dex-universal/app/src/lib/actualizar.js';
+import { PERFILES } from '/home/claude/dex-universal/app/src/lib/dificultad.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+import { otraVersion, ponerExclusivos } from '/home/claude/dex-universal/app/src/lib/exclusivos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+import { resumenJefes, inicialRival } from '/home/claude/dex-universal/app/src/lib/jefes.js';
+const b = await leer(new Uint8Array(fs.readFileSync('/home/claude/roms/em/ind-pes.gba')));
+for (const v of [1,2,3]) console.log('variante', v, inicialRival(b, v));
+for (const g of resumenJefes(b, 1)) console.log(g.lugar.padEnd(36), g.entrenadores.map(e => `${e.t.nombre}:${Math.max(...e.t.equipo.map(m => m.nivel))} t${e.tramo}`).join(', '));
+console.log('jefes marcados', b.entrenadores.filter(t => t.jefe).length, 'tramo0', b.entrenadores.filter(t => t.jefe?.tramo === 0).map(t => t.id.slice(11)).join(','));
+for (const v of [1,2,3]) console.log(v, resumenJefes(b, v).filter(g => /rival/.test(g.lugar)).map(g => g.entrenadores[0].t.equipo.map(m => m.especie).join('+')).join(' | '));

@@ -1,0 +1,43 @@
+// v1.33: Esmeralda: las 12 mejoras del juego + límite de nivel + Físico/Especial: escribir, releer y hack sobre hack
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+import { calcularHitos } from '/home/claude/dex-universal/app/src/lib/nivelmax.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+let fallos = 0; const ok = (c, m) => { if (!c) { fallos++; console.log('FALLO', m); } };
+const ruta = process.argv[2] ?? '/home/claude/roms/em/ind-pes.gba';
+const rom = new Uint8Array(fs.readFileSync(ruta));
+const b = await leer(rom);
+const juego = b.manifiesto.juego_base;
+ok(!b.reglas.parches_gba, 'la ROM original no trae mejoras');
+const ed = structuredClone(b);
+const todas = { tickets: true, texto: true, mt: true, obediencia: true, caramelo: true, repelente: true, botiquin: true, correr: true, mo: true, dobles: true, recordador: { tipo: 'dinero', cantidad: 700 }, limite: true, topes: {}, ...(juego === 'e' ? { tutores: true } : {}) };
+ed.reglas = { ...ed.reglas, parches_gba: todas, categoria_dano: 'por_movimiento' };
+ed.movimientos = ed.movimientos.map(m => (m.id === 'bite' ? { ...m, categoria: 'fisico' } : m.id === 'tackle' ? { ...m, categoria: 'especial' } : m));
+const r = escribirGen5(rom.slice().buffer, b, ed);
+console.log(r.cambios.filter(c => /Mejoras|Tickets|Repelente|Botiquín|Caramelo|dobles|MO |Correr|Texto|MT reut|Obediencia|Recordador|Límite|División/.test(c)).join('\n'));
+ok(!r.noAplicados.length, 'no aplicados: ' + r.noAplicados.join(' | '));
+const b2 = await leer(new Uint8Array(r.rom));
+const pg = b2.reglas.parches_gba ?? {};
+for (const k of ['tickets', 'texto', 'mt', 'obediencia', 'caramelo', 'repelente', 'botiquin', 'correr', 'mo', 'dobles', 'limite', ...(juego === 'e' ? ['tutores'] : [])]) ok(pg[k], 'releída: ' + k);
+ok(pg.recordador?.tipo === 'dinero' && pg.recordador.cantidad === 700, 'recordador con coste ' + JSON.stringify(pg.recordador));
+ok(JSON.stringify(pg.topes) === '{}', 'topes automáticos: ' + JSON.stringify(pg.topes));
+ok(b2.reglas.categoria_dano === 'por_movimiento', 'división releída');
+ok(b2.movimientos.find(m => m.id === 'bite').categoria === 'fisico' && b2.movimientos.find(m => m.id === 'tackle').categoria === 'especial', 'categorías releídas');
+const h = calcularHitos(b2, pg, juego);
+console.log('hitos:', h.hitos.length, h.hitos.slice(0, 4).map(x => x.nombre + ' ' + x.tope).join(' | '), '… final', h.final.tope);
+fs.writeFileSync('/tmp/t87.gba', new Uint8Array(r.rom));
+// topes personalizados y releer
+const ed2 = structuredClone(b2); ed2.reglas.parches_gba = { ...b2.reglas.parches_gba, topes: Object.fromEntries(h.hitos.map((x, k) => [x.id, 10 + k])), final: 99 };
+const r2 = escribirGen5(new Uint8Array(r.rom).slice().buffer, b2, ed2);
+const b3 = await leer(new Uint8Array(r2.rom));
+ok(h.hitos.every((x, k) => b3.reglas.parches_gba.topes?.[x.id] === 10 + k) && b3.reglas.parches_gba.final === 99, 'topes personalizados releídos ' + JSON.stringify(b3.reglas.parches_gba.topes));
+// hack sobre hack sin cambios: igual
+const r3 = escribirGen5(new Uint8Array(r.rom).slice().buffer, b2, structuredClone(b2));
+ok(Buffer.compare(Buffer.from(new Uint8Array(r3.rom)), Buffer.from(new Uint8Array(r.rom))) === 0, 'hack sobre hack sin cambios = igual');
+console.log(fallos ? `FALLOS: ${fallos}` : 'TODO BIEN');
+process.exit(fallos ? 1 : 0);

@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async f => { const rom = new Uint8Array(fs.readFileSync(f)); return (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete; };
+const a = await leer('/home/claude/roms/fr/pkrofu.gba'), b = await leer('/home/claude/roms/vh.gba');
+console.log(JSON.stringify(a.zonas[5]).slice(0, 600));
+const pares = new Map();
+a.zonas.forEach((z, i) => { const y = b.zonas[i]; if (z.nombre !== y.nombre) console.log('zona distinta', i); z.metodos.forEach((m, j) => { const n = y.metodos[j]; (m.ranuras ?? m.pokemon ?? []).forEach((r, k) => { const s = (n.ranuras ?? n.pokemon)[k]; if (r.especie !== s.especie || r.nivel_min !== s.nivel_min) { const key = r.especie + '>' + s.especie; pares.set(key, (pares.get(key) ?? 0) + 1); } }); }); });
+console.log([...pares].join(' '));

@@ -1,0 +1,25 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { calcularReceta } from '/home/claude/dex-universal/app/src/lib/receta.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+import { localizarCasino3 } from '/home/claude/dex-universal/app/src/lib/rom/encuentros3.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const leer = async rom => (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const rom = new Uint8Array(fs.readFileSync(process.argv[2])); const b = await leer(rom);
+const cas = b.encuentros.filter(x => x.tipo === 'casino');
+console.log(cas.map(x => `${x.id} ${x.especie}${x.nivel} ${x.lugar}`).join('\n'));
+const R = structuredClone(b);
+R.encuentros = R.encuentros.map(x => x.id === 'g3-casino-0' ? { ...x, especie: 'gyarados', nivel: 20 } : x.id === 'g3-casino-4' ? { ...x, especie: process.argv[3] ?? 'mew', nivel: 5 } : x);
+R.especies = R.especies.map(e => e.id === 'mew' ? { ...e, nombre: 'Mewcito' } : e);
+const r = escribirGen5(rom.slice().buffer, b, R);
+console.log(r.cambios.filter(x => /Casino/.test(x)), r.noAplicados);
+const out = new Uint8Array(r.rom); const b2 = await leer(out);
+console.log('releído:', b2.encuentros.filter(x => x.tipo === 'casino').map(x => x.especie + x.nivel).join(' '));
+const dec = a => a.map(c => c === 0 ? ' ' : c >= 0xbb && c <= 0xd4 ? String.fromCharCode(65 + c - 0xbb) : c >= 0xa1 && c <= 0xaa ? String(c - 0xa1) : c === 0xad ? '.' : '').join('');
+const c2 = localizarCasino3(out, i => { const r = []; const o = 0; return null; });
+fs.writeFileSync('/tmp/cas111.gba', out);
+// menú
+const ne = 0x24164c;

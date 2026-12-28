@@ -1,0 +1,30 @@
+from playwright.sync_api import sync_playwright
+import navhack
+ROM='/home/claude/roms/em/ind-pes.gba'
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,accept_downloads=True)
+    pg=ctx.new_page()
+    pg.add_init_script("new MutationObserver(()=>{const b=document.querySelector('.dlg .d-si'); if(b) setTimeout(()=>b.click(),30); const w=document.querySelector('.bienv .b-op:not(.oscura)'); if(w) setTimeout(()=>w.click(),30);}).observe(document,{childList:true,subtree:true})")
+    pg.on('pageerror',lambda e: errs.append(str(e)))
+    pg.on('console',lambda m: m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
+    pg.goto('http://localhost:4173/'); pg.wait_for_selector('.hack')
+    pg.fill('input[aria-label="Nombre del nuevo hack"]','Equipos Esmeralda')
+    pg.set_input_files('.hack input[type=file]', ROM)
+    pg.wait_for_selector('text=Entrenadores', timeout=180000)
+    pg.fill('input[aria-label="Buscar entrenador"]','Petra'); pg.wait_for_timeout(400)
+    pg.locator('.ents li').first.locator('button:has-text("Equipo")').click(); pg.wait_for_timeout(400)
+    pg.screenshot(path='/home/claude/pruebas/q1.png', full_page=True)
+    pg.fill('input[aria-label="Pokémon 1"]','Pikachu'); pg.fill('input[aria-label="Nivel del Pokémon 1"]','20')
+    pg.fill('input[aria-label="Movimiento 1 del Pokémon 1"]','Rayo')
+    pg.click('text=Añadir Pokémon'); pg.fill('input[aria-label="Pokémon 4"]','Onix'); pg.fill('input[aria-label="Movimiento 1 del Pokémon 4"]','Placaje')
+    pg.click('text=Guardar equipo'); pg.wait_for_timeout(1500)
+    pg.screenshot(path='/home/claude/pruebas/q2.png', full_page=True)
+    print(pg.locator('.ents li').first.inner_text())
+    pg.click('text=Generar ROM y parche'); pg.wait_for_selector('.resultado', timeout=180000)
+    print(pg.locator('.resultado').inner_text()[:300])
+    with pg.expect_download(timeout=300000) as d2: pg.click('text=Descargar ROM')
+    d2.value.save_as('/tmp/webeq.gba')
+    b.close()
+print('ERR', errs)

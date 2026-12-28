@@ -1,0 +1,32 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { escribirGen5 } from '/home/claude/dex-universal/app/src/lib/rom/gen5-escritura.js';
+import { crearBPSPaginas, crc32 } from '/home/claude/dex-universal/app/src/lib/rom/nds-escritura.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const deBuf = buf => async (off, len) => buf.subarray(off, off + len);
+const orig = new Uint8Array(fs.readFileSync(process.argv[2]));
+const { paquete: base } = await leerRomDS(deBuf(orig), mapas, nombres, async id => cargar(id));
+const r0 = escribirGen5(orig.slice().buffer, base, structuredClone(base));
+console.log('sin cambios idéntica:', r0.rom.every((x, i) => x === orig[i]));
+const ed = structuredClone(base);
+const zs = ed.zonas;
+zs[0].metodos.filter(m => m.nivel_unico).forEach(m => { m.ranuras[0].nivel_min = m.ranuras[0].nivel_max = 7; }); zs[0].metodos[0].ranuras[0].especie = 'pikachu';
+const z2 = zs.find(z => z.metodos.length > 1 && z !== zs[0]);
+z2.metodos[1].ranuras.forEach(r => { r.especie = 'eevee'; r.nivel_min = 10; r.nivel_max = z2.metodos[1].nivel_unico ? 10 : 12; });
+const z3 = zs[zs.length - 1]; z3.metodos[0].ranuras[2].especie = 'dratini';
+const r = escribirGen5(orig.slice().buffer, base, ed);
+console.log('cambios', r.cambios, 'no aplicados', r.noAplicados);
+const { paquete: re } = await leerRomDS(deBuf(r.rom), mapas, nombres, async id => cargar(id));
+const lim = z => JSON.stringify(z.metodos.map(m => m.ranuras.map(x => [x.especie, x.nivel_min, x.nivel_max])));
+const reZ = new Map(re.zonas.map(z => [z.id, z]));
+console.log('zonas distintas:', ed.zonas.filter(z => lim(z) !== lim(reZ.get(z.id))).map(z => z.nombre));
+const resto = x => JSON.stringify({ ...x, zonas: null, manifiesto: null });
+console.log('resto igual:', resto(re) === resto(base));
+const pp = crearBPSPaginas(r.rom, r.paginas, crc32(orig)); fs.writeFileSync('/tmp/z.bps', pp); fs.writeFileSync('/tmp/z.rom', r.rom);
+console.log('zonas', base.zonas.length, base.zonas.slice(0, 6).map(z => z.nombre + ': ' + z.metodos.map(m => m.nombre + ' ' + m.ranuras[0].especie + ' ' + m.ranuras[0].nivel_min).join(' / ')));
+// error esperado: niveles de hierba desiguales en HG/SS
+const ed2 = structuredClone(base); const zh = ed2.zonas.find(z => z.metodos.filter(m => m.grupo_niveles).length > 1);
+if (zh) { zh.metodos[0].ranuras[0].nivel_min = zh.metodos[0].ranuras[0].nivel_max = 50; console.log('desigual:', escribirGen5(orig.slice().buffer, base, ed2).noAplicados); }

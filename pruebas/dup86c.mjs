@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import { leerRomDS } from '/home/claude/dex-universal/app/src/lib/rom/gen5.js';
+import { resolver } from '/home/claude/dex-universal/app/src/lib/datos.js';
+import { aplicarDificultad, esJefe } from '/home/claude/dex-universal/app/src/lib/dificultad.js';
+const P = '/home/claude/dex-universal/app/public/';
+const cargar = id => { const p = JSON.parse(fs.readFileSync(P + 'paquetes/' + id + '.json')); return p.manifiesto.extiende ? resolver(cargar(p.manifiesto.extiende), p) : p; };
+const mapas = async g => JSON.parse(fs.readFileSync(P + `mapas/gen${g}.json`)), nombres = JSON.parse(fs.readFileSync(P + 'mapas/nombres.json'));
+const rom = new Uint8Array(fs.readFileSync('/home/claude/roms/cr/Pokemon - Edicion Cristal (Spain).gbc'));
+const base = (await leerRomDS(async (o, l) => rom.subarray(o, o + l), mapas, nombres, async id => cargar(id))).paquete;
+const r = aplicarDificultad(base, base.entrenadores, { porcentaje: 20, evolucionar: true, jefes: true, semilla: 1 });
+const dup = t => t.equipo.length - new Set(t.equipo.map(m => m.especie)).size;
+const j = r.filter(t => !t.sin_uso && esJefe(t));
+console.log('sencillo: jefes con repetidos', j.filter(t => dup(t)).map(t => t.nombre).join(', ') || 'ninguno', '| Morti:', j.find(t => t.nombre.endsWith('Morti')).equipo.map(m => m.especie).join(','));
+const malMov = r.filter(t => t.con_movimientos).flatMap(t => t.equipo).filter(m => !m.movimientos?.length).length;
+console.log('sin movimientos:', malMov);

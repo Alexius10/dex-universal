@@ -1,0 +1,15 @@
+// v1.79: hack sobre hack hasta llenar la ROM: los textos crecen en cada vuelta y ningún archivo se estropea ni se pisa con otro
+import fs from 'node:fs'; import {createHash} from 'node:crypto'; const L='/home/claude/dex-universal/app/src/lib/rom/'; const {romEditable,crearBPSPaginas,crc32}=await import(L+'nds-escritura.js');
+const u=(r,o)=>(r[o]|r[o+1]<<8|r[o+2]<<16|r[o+3]<<24)>>>0, md=x=>createHash('md5').update(x).digest('hex'); let mal=0; const ok=(c,t)=>{if(!c||!/^vuelta/.test(t))console.log(c?'OK ':'FALLO',t);mal+=!c};
+export function aplicar(src,p){ let o=4; const num=()=>{let v=0,s=1;for(;;){const x=p[o++];v+=(x&127)*s;if(x&128)break;s*=128;v+=s;}return v;}; const ls=num(),lt=num(); const meta=num(); o+=meta; const t=new Uint8Array(lt); let q=0,ps=0,pt=0,lit=0; if(ls!==src.length) throw 'tamaño';
+  while(o<p.length-12){ const v=num(),n=Math.floor(v/4)+1; switch(v%4){case 0:t.set(src.subarray(q,q+n),q);q+=n;break;case 1:t.set(p.subarray(o,o+n),q);o+=n;q+=n;lit+=n;break;case 2:{const d=num();ps+=(d%2?-1:1)*Math.floor(d/2);t.set(src.subarray(ps,ps+n),q);ps+=n;q+=n;break;}default:{const d=num();pt+=(d%2?-1:1)*Math.floor(d/2);for(let k=0;k<n;k++)t[q++]=t[pt++];}} }
+  return {t,q,lit}; }
+for(const f of ['ds/hgss.nds','ds/ss.nds','pt/platino_nointro.nds','dp/diamante.nds']){ let rom=new Uint8Array(fs.readFileSync('/home/claude/roms/'+f)); const N=u(rom,0x4c)/8, esperado=[]; { const R=romEditable(rom.slice()); for(let i=0;i<N;i++)esperado.push(md(R.leerId(i))); }
+  const tam=i=>u(rom,u(rom,0x48)+i*8+4)-u(rom,u(rom,0x48)+i*8), G=[...Array(N).keys()].sort((a,b)=>tam(b)-tam(a)).filter(i=>tam(i)<5e6&&tam(i)>2e5).slice(0,14); let v=0,fin='';
+  for(;v<60&&!fin;v++){ const R=romEditable(rom.slice()); for(const i of [G[v%14],G[(v*5+3)%14],G[(v*3+7)%14]]){ const d=R.leerId(i), n=new Uint8Array(d.length+300+v*997); n.set(d); n.fill(v+1,d.length); try{R.escribirId(i,n); esperado[i]=md(n)}catch(e){fin=e.message;break} }
+    const a=R.rom.subarray(u(R.rom,0x20),u(R.rom,0x20)+u(R.rom,0x2c)); if(v===2){const m=new Uint8Array(a.length+4000);m.set(a);R.escribirArm9(m)}
+    const antes=rom; if(R.movidos.length>6||v===2){ const p=crearBPSPaginas(R.rom,R.paginas,crc32(antes),R.movidos), a=aplicar(antes,p); ok(Buffer.compare(Buffer.from(a.t),Buffer.from(R.rom))===0,`parche en la vuelta ${v}, ${R.movidos.length} archivos movidos, ${p.length} bytes`); }
+    rom=R.rom; const T=[[u(rom,0x20),u(rom,0x20)+u(rom,0x2c),'arm9'],[u(rom,0x50),u(rom,0x50)+u(rom,0x54),'ov']]; const X=romEditable(rom); let dif=0; for(let i=0;i<N;i++){ if(md(X.leerId(i))!==esperado[i])dif++; const o=u(rom,0x48)+i*8; if(u(rom,o+4)>u(rom,o))T.push([u(rom,o),u(rom,o+4),i]); } T.sort((x,y)=>x[0]-y[0]); let pisa=0; for(let i=1;i<T.length;i++)if(T[i][0]<T[i-1][1])pisa++;
+    ok(!dif&&!pisa&&T.at(-1)[1]<=rom.length,`vuelta ${v} ${f}: ${dif} archivos distintos, ${pisa} pisados`); if(dif||pisa)break; }
+  ok(v>=60||/espacio/.test(fin),`${f}: ${v} vueltas ${fin}`); }
+console.log('fallos',mal); process.exitCode=mal?1:0;

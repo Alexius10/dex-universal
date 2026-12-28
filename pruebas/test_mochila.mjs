@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import { leerSavBW, escribirMochila, escribirDinero, comprobarSumas } from '/home/claude/dex-universal/app/src/lib/sav/bw.js';
+const buf = new Uint8Array(fs.readFileSync(process.argv[2]));
+const sav = leerSavBW(buf); console.log('sumas', sav.sumasMal, sav.mochila.map(b => b.nombre + ':' + b.items.length));
+const m = structuredClone(sav.mochila);
+m.find(b => b.id === 'medicinas').items.find(i => i.indice === 50).cantidad = 999;
+m.find(b => b.id === 'objetos').items.push({ indice: 1, cantidad: 3 });
+let out = escribirMochila(buf, m); out = escribirDinero(out, 999999);
+const s2 = leerSavBW(out); console.log('sumas tras', s2.sumasMal, s2.entrenador.dinero, s2.mochila.find(b=>b.id==='medicinas').items.find(i=>i.indice===50), s2.mochila[0].items.at(-1));
+fs.writeFileSync('/home/claude/pruebas/mochila.sav', out);
