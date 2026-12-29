@@ -15,3 +15,4 @@ laboratorio/**/*.nds
 laboratorio/**/*.st
 laboratorio/**/*.gb*
 laboratorio/gba/gbarun
+pruebas/*.png

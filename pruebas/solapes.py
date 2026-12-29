@@ -48,7 +48,7 @@ with sync_playwright() as p:
             for x in pg.locator('main [role=tab]:visible, main .pestanas button:visible').all(): x.click(); pg.wait_for_timeout(200); mira(pg,'mochila bolsillo',W)
             pg.context.close()
             for rom in arg:
-                pg=b.new_context(viewport={'width':W,'height':800}).new_page(); pg.add_init_script(INIT.replace(".dlg .d-si",".nada")); ir(pg,'hack','.hack'); pg.uncheck('.guardar input'); pg.set_input_files('.hack input[type=file]',rom); pg.wait_for_selector('.teselas',timeout=120000)
+                pg=b.new_context(viewport={'width':W,'height':800}).new_page(); pg.add_init_script(INIT.replace(".dlg .d-si",".nada")); ir(pg,'hack','.hack'); pg.uncheck('.guardar input'); pg.set_input_files('.hack input[type=file]',rom); pg.wait_for_selector('.teselas:visible, .gen-inicio',timeout=120000)
                 for q in('a','pal','mewtwo','poción','ruta 1','zzz'): pg.fill('.buscador input',q); pg.wait_for_timeout(350); mira(pg,'buscador '+q,W); foto('buscador')
                 pg.fill('.buscador input',''); ses=lambda t:(pg.click(f'.teselas:not(.seguir) .tesela:has(b:text-is("{t}"))'),pg.wait_for_timeout(700))
                 ses('Hack rápido'); pg.click('button:has-text("Aplicar todo")'); pg.wait_for_selector('.hecho',timeout=240000); foto('hecho'); pg.click('.hecho button:has-text("Generar la ROM")'); pg.wait_for_timeout(600); mira(pg,'generar',W); foto('generar'); pg.click('text=Generar ROM y parche'); pg.wait_for_selector('.resultado',timeout=300000); pg.wait_for_timeout(600); mira(pg,'resultado',W); pg.locator('.resultado').scroll_into_view_if_needed(); foto('resultado')
@@ -66,7 +66,7 @@ with sync_playwright() as p:
                 pg.context.close()
         else:
             for rom in arg:
-                pg=pagina(b,W); ir(pg,'hack','.hack'); pg.uncheck('.guardar input'); pg.set_input_files('.hack input[type=file]',rom); pg.wait_for_selector('.teselas',timeout=120000); pg.wait_for_timeout(500); R=rom.split('/')[-1][:8]
+                pg=pagina(b,W); ir(pg,'hack','.hack'); pg.uncheck('.guardar input'); pg.set_input_files('.hack input[type=file]',rom); pg.wait_for_selector('.teselas:visible, .gen-inicio',timeout=120000); pg.wait_for_timeout(500); R=rom.split('/')[-1][:8]
                 T='.teselas:not(.seguir) .tesela'; mira(pg,R+' secciones',W); n=pg.locator(T+' b').all_inner_texts()
                 def volver():
                     for _ in range(5):
