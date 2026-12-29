@@ -14,7 +14,7 @@ with sync_playwright() as p:
     pg.set_input_files('.hack input[type=file]', ROM)
     pg.wait_for_selector('h2:has-text("Entrenadores")', timeout=180000)
     print(pg.locator('.filtros-ent + p').inner_text())
-    pg.evaluate("document.querySelector('.ops').open=true"); pg.click('text=Hacer todos individuales'); pg.wait_for_timeout(2500)
+    pg.evaluate("document.querySelector('.ops').open=true"); [(pg.locator(f'button:has-text("{b}")').click(), pg.wait_for_timeout(2500)) for b in ('Triples y rotatorios a individuales', 'Dobles a individuales')]
     print(pg.locator('.filtros-ent + p').inner_text())
     pg.fill('input[aria-label="Buscar entrenador"]','Catleya'); pg.wait_for_timeout(400)
     pg.screenshot(path='/home/claude/pruebas/z1.png', full_page=True)
