@@ -13,7 +13,7 @@ export function obtenibles(p) {
     if (x && m.condicion === 'gba') { const t = `${z.nombre}: ${m.nombre.replace(/ \(.*$/, '').toLowerCase()}`; if (!x.evento.includes(t)) x.evento.push(t); continue; } // v1.56: hace falta otro juego en la ranura de GBA
     if (x && !x.salvaje.includes(z.nombre)) x.salvaje.push(z.nombre);
   }
-  for (const r of p.regalos ?? []) { const x = res.get(r.especie); if (x) x.regalo.push(r.nombre); }
+  for (const r of p.regalos ?? []) { const x = res.get(r.especie); if (!x) continue; if (r.id !== 'bw-zorua') x.regalo.push(r.nombre); else if (p.reglas?.parches_gba?.tickets) x.regalo.push('Zorua de Ciudad Porcelana'); else x.evento.push(r.nombre); } // v1.93: el de Negro y Blanco pide un evento
   const TIPO = { fijo: 'Combate fijo', errante: 'Errante', casino: 'Premio', concurso: 'Concurso', intercambio: 'Intercambio', prestado: 'Prestado' };
   const tratos = [], nomDe = id => p.especies.find(e => e.id === id)?.nombre;
   for (const r of p.encuentros ?? []) {
@@ -23,6 +23,7 @@ export function obtenibles(p) {
     else if (r.tipo === 'evento' && /^g3-fijo-/.test(r.id) && p.reglas?.parches_gba?.tickets) x.otro.push(`Combate fijo: ${r.lugar.replace(/; necesita.*\)/, ', con el ticket de la mochila)')} (nivel ${r.nivel})`); // v1.14
     else if (r.tipo === 'evento' && ['pt', 'dp'].includes(p.manifiesto?.juego_base) && p.reglas?.parches_gba?.tickets && /Carné Socio|Carta Pr Oak|Flauta Azur/.test(r.lugar)) x.otro.push(`Combate fijo: ${r.lugar.replace(/ \(con (el|la) (Carné Socio|Carta Pr Oak|Flauta Azur).*\)/, ' (con $1 $2 de la mochila, después de la Liga)')} (nivel ${r.nivel})`); // v1.61
     else if (r.tipo === 'evento' && p.manifiesto?.juego_base === 'hgss' && p.reglas?.parches_gba?.tickets) x.otro.push(`Combate fijo: ${r.id === 'hgss-fijo-rayquaza' ? `Torre Oculta, llevando a ${nomDe(p.encuentros.find(e => /^hgss-fijo-(kyogre|groudon)$/.test(e.id))?.especie) ?? 'el Pokémon de la misma torre'}` : 'Ciudad Plateada, con el Misticristal de la mochila'} (nivel ${r.nivel})`); // v1.81
+    else if (r.tipo === 'evento' && p.manifiesto?.juego_base === 'bw' && p.reglas?.parches_gba?.tickets) x.otro.push(`Combate fijo: ${{ 'bw-fijo-landorus': r.lugar.replace(' y a ', ' o a '), 'bw-fijo-victini': 'Isla Libertad, con el T. Libertad de la mochila', 'bw-fijo-zoroark': 'Bosque Perdidos' }[r.id] ?? r.lugar} (nivel ${r.nivel})`); // v1.93
     else if (r.tipo === 'evento') x.evento.push(r.lugar);
     else if (r.tipo === 'intercambio' && !r.pide) x.otro.push(`Intercambio: ${r.lugar}`); // v1.76
     else if (r.tipo === 'intercambio') tratos.push(r);

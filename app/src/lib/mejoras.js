@@ -41,13 +41,13 @@ export function datosBotiquin(p, original) {
 /** v1.70: juegos con «Naturaleza, IV y EV a la vista» */
 export const CON_IVEV = ['pt', 'dp', 'frlg', 'e', 'rs'];
 /** v1.81: juegos donde los tickets se llaman «objetos de evento» */
-export const OBJ_EVENTO = ['pt', 'dp', 'hgss'];
+export const OBJ_EVENTO = ['pt', 'dp', 'hgss', 'bw'];
 /** v1.59: mejoras de Platino */
 export const MEJORAS_PT = ['limite', 'caramelo', 'repelente', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'vida', 'miel', 'feebas', 'ivev']; // v1.61: todas menos correr en interiores, que Platino ya lo permite
 /** v1.77: HeartGold y SoulSilver (correr en interiores ya lo permiten) */
 export const MEJORAS_HG = ['limite', 'repelente', 'botiquin', 'recordador', 'caramelo', 'mt', 'texto', 'obediencia', 'mo', 'tickets', 'dobles', 'vida', 'ivev'];
 /** v1.88: Negro y Blanco (las MT ya no se gastan y ya se corre en interiores) */
-export const MEJORAS_BW = ['limite', 'repelente', 'botiquin', 'recordador', 'sinTriples', 'sinDobles', 'caramelo', 'texto', 'obediencia', 'mo', 'ivev'];
+export const MEJORAS_BW = ['limite', 'repelente', 'botiquin', 'recordador', 'tickets', 'sinTriples', 'sinDobles', 'caramelo', 'texto', 'obediencia', 'mo', 'ivev'];
 /** v1.90 y v1.91: el combate que tendrá un entrenador en la ROM. Con «Triples y rotatorios a individuales» o «Dobles a individuales», los que el juego trae de
  *  esa clase son individuales, salvo los que el usuario ponga a mano (los que deja como en el original van en «salvo»). Si la ROM base ya la lleva, está decidido */
 export const reglaCombate = c => ({ doble: 'sinDobles', triple: 'sinTriples', rotatorio: 'sinTriples' })[c];

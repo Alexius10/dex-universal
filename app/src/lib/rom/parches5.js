@@ -13,10 +13,10 @@ import { ordenes5 } from './guiones5.js';
 import { blThumb, aOffset9 } from './codigo-nds.js';
 import { abrirTextos5, cerrarTextos5, codificar5 } from './textos5.js';
 
-export const HECHAS_BW = ['texto', 'obediencia', 'caramelo', 'repelente', 'mo', 'mochila', 'botiquin', 'recordador', 'ivev', 'sinTriples', 'sinDobles'];
-export const NOMBRES5 = { texto: 'Texto rápido', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', mo: 'MO sin enseñarlas', botiquin: 'Botiquín', recordador: 'Recordador de movimientos', ivev: 'IV y EV a la vista', sinTriples: 'Triples y rotatorios a individuales', sinDobles: 'Dobles a individuales' };
+export const HECHAS_BW = ['texto', 'obediencia', 'caramelo', 'repelente', 'mo', 'mochila', 'botiquin', 'recordador', 'ivev', 'tickets', 'sinTriples', 'sinDobles'];
+export const NOMBRES5 = { texto: 'Texto rápido', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', mo: 'MO sin enseñarlas', botiquin: 'Botiquín', recordador: 'Recordador de movimientos', ivev: 'IV y EV a la vista', tickets: 'Objetos de evento', sinTriples: 'Triples y rotatorios a individuales', sinDobles: 'Dobles a individuales' };
 export const OV5 = { mapa: 10, campo: 21, mochila: 70, objetos: 91, combate: 93, datos: 131 }; // partes del código (overlays)
-const REPELENTE = 79, CARAMELO = 50, BOTIQUIN = 113, RECORDADOR = 114, TEXTOS = { mochila: 3, desc: 53, nombres: 54, varios: 280, datos: 158 }, FINAL = 0xffff;
+const REPELENTE = 79, CARAMELO = 50, BOTIQUIN = 113, LIBERTAD = 574, RECORDADOR = 114, TEXTOS = { mochila: 3, desc: 53, nombres: 54, varios: 280, datos: 158 }, FINAL = 0xffff;
 export const RUTA_OBJETOS5 = 'a/0/2/4';
 
 // patrón: pares hex; «..» vale cualquiera. Detrás, dónde está lo que interesa
@@ -222,9 +222,25 @@ function guionPropio5(d, que, coste, T) {
   return Uint8Array.from([...g, ...MARCA_BR, que, coste.tipo === 'dinero' ? 1 : coste.tipo === 'objeto' ? 2 : 0, 0, 0, ...le32(coste.tipo === 'dinero' ? coste.cantidad : coste.tipo === 'objeto' ? coste.ix : 0)]);
 }
 
+// ---- Objetos de evento (v1.93): cambios en su sitio, del mismo tamaño, en los guiones [guion, dónde, lo que hay, lo que se pone]. 1E: salta; 28: guarda un valor
+const hex5 = s => s.split(' ').map(x => parseInt(x, 16)), igual5 = (d, o, s) => !!d && hex5(s).every((v, k) => d[o + k] === v);
+const EVENTOS5 = [
+  [72, 0x19a, '29 02 01 00 10 80', '28 00 10 80 01 00'], [474, 0x31c, '29 02 01 00 10 80', '28 00 10 80 01 00'], // Victini: «¿se recibió el T. Libertad?», siempre sí (al ir y al volver)
+  // Zorua: no hace falta el Celebi de evento, y se salta lo que hace Celebi en la escena (sale, se le ve, se mueve y vuelve)
+  [94, 0x45, '20 02 fb 00 00 00', '1e 00 17 00 00 00'], [94, 0x669, '20 02 fb 00 00 00', '1e 00 17 00 00 00'],
+  [94, 0x88, '04 00 44 01 00 00', '1e 00 18 00 00 00'], [94, 0xac, '28 02 fb 00 20 80', '1e 00 00 00 00 00'], [94, 0xe2, '64 00 fb 00 fe 07 00 00', '1e 00 02 00 00 00 00 00'], [94, 0x106, '04 00 0e 01 00 00', '1e 00 00 00 00 00'],
+  [770, 0xa3, '09 00 24 80 08 00', '1e 00 4b 00 00 00'], [770, 0x22c, '09 00 29 80 08 00', '1e 00 4b 00 00 00'], [770, 0x3d1, '28 02 21 80 20 80', '1e 00 00 00 00 00'], // Zoroark: sin Raikou, Entei ni Suicune de evento
+  [752, 0x585, '11 00 07 00 11 00 07 00', '11 00 06 00 11 00 06 00'], // Landorus: Tornadus o Thundurus, en vez de los dos
+];
+const FRASES_EVENTOS5 = [
+  [52, [12], ' y Celebi se llevan\nmuy bien!', ' te aprecia\nmuchísimo!'], [52, [19, 20, 28, 29], ' y Celebi se llevan\nestupendamente!', ' te aprecia\nmuchísimo!'],
+  [52, [12, 19, 20, 28, 29], 'contigo y con Celebi!', 'contigo!'], [52, [18], 'ver a su amigo Celebi!', 'conocer a alguien como tú!'],
+  [417, [6], 'el Pokémon que llevabas.', 'los Pokémon que llevabas.'], [408, [13], 'Las Poké Balls que encierran a Tornadus\ny Thundurus se agitan con fuerza.', '¡Algo se agita con fuerza en tus\nPoké Balls!'],
+];
+
 // ---- Lectura
 /** ctx: { a9, ram9, ov: { mapa, mochila, objetos, combate } } con { d, ram }. Lo que ya lleva la ROM; null si nada */
-export function leerParches5({ a9, ram9, ov, guion }) { // guion: el 859, donde van los guiones del Botiquín y el Recordador
+export function leerParches5({ a9, ram9, ov, guion, guiones }) { // guion: el 859, donde van los guiones del Botiquín y el Recordador
   const r = {}, si = (k, f) => { try { if (f()) r[k] = true; } catch { /* no se reconoce: no está */ } };
   si('texto', () => { const o = sitio5(a9, 'texto'); return o >= 0 && a9[o] === 2; });
   si('obediencia', () => { const o = sitio5(ov.combate.d, 'obediencia'); return o >= 0 && ov.combate.d[o + 1] === 0xe0; });
@@ -235,11 +251,12 @@ export function leerParches5({ a9, ram9, ov, guion }) { // guion: el 859, donde 
   si('caramelo', () => { const o = sitio5(ov.objetos.d, 'caramelo'); return o >= 0 && !llamadas(ov.objetos.d, o).length; });
   si('repelente', () => sitio5(a9, 'pasos') < 0 && unico(a9, PASOS) >= 0);
   si('mo', () => { const c = ov.mapa.d, o = unico(c, QUIEN_NUEVA); return o >= 0 && propio(destino(c, o + 42, ov.mapa.ram)); });
+  si('tickets', () => EVENTOS5.every(([g, o, , pon]) => igual5(guiones[g], o, pon)));
   si('ivev', () => { const d = ov.datos.d, o = sitio5(d, 'ivTecla'); return o >= 0 && propio(destino(d, o, ov.datos.ram)); });
   { const m = leerMarca5(guion); if (m?.que & 1) r.botiquin = true; if (m?.que & 2) r.recordador = m.tipo === 1 ? { tipo: 'dinero', cantidad: m.valor } : m.tipo === 2 ? { tipo: 'objeto', objetoIdx: m.valor } : { tipo: 'gratis' }; } // v1.92
   { const t = tablaNivel5(a9); if (t) { const x = [a9[t.q], ...Array.from({ length: t.n }, (_, k) => a9[t.q + 5 + k * 8])]; r.limite = true; r.leidos = { caps: x.slice(0, -1), final: x.at(-1) }; } } // v1.89
   try {
-    const l = mochilaActual(a9, ram9).lista.filter(([, ix]) => !(ix === CARAMELO && r.caramelo) && !(ix === REPELENTE && r.repelente) && !(ix === BOTIQUIN && r.botiquin) && !(ix === RECORDADOR && r.recordador));
+    const l = mochilaActual(a9, ram9).lista.filter(([, ix]) => !(ix === CARAMELO && r.caramelo) && !(ix === REPELENTE && r.repelente) && !(ix === BOTIQUIN && r.botiquin) && !(ix === RECORDADOR && r.recordador) && !(ix === LIBERTAD && r.tickets));
     if (l.length) r.mochilaIdx = l.map(([, ix, n]) => [ix, n]);
   } catch { /* no se reconoce */ }
   return Object.keys(r).length ? r : null;
@@ -320,6 +337,16 @@ export function escribirParches5({ C, textos, historia, datos, ixDe, nombreDe, g
     const c = C.overlay(OV5.campo), v = busca(c.d, 'dosVen'), g = guiones ? sinCompanero5(guiones.lista()) : null;
     C.poner(OV5.campo, c.ram + v + 1, [0xe0]); if (g) guiones.poner(g); // «si hay menos de 2, no busques a otro» → «no busques a otro»
   });
+  hacer('tickets', () => {
+    const scr = guiones.lista(); for (const [g, o, era] of EVENTOS5) if (!igual5(scr[g], o, era)) throw new Error('no se reconocen los guiones de los eventos');
+    for (const [g, o, , pon] of EVENTOS5) { scr[g] = Uint8Array.from(scr[g]); scr[g].set(hex5(pon), o); }
+    guiones.poner(scr);
+    for (const [bn, lineas, era, pon] of FRASES_EVENTOS5) {
+      const t = abrirTextos5(historia.banco(bn)), a = codificar5(era), b = codificar5(pon); let toca = false;
+      for (const n of lineas) { const x = t[n], k = x.findIndex((_, i) => a.every((v, j) => x[i + j] === v)); if (k >= 0) { t[n] = Object.assign([...x.slice(0, k), ...b, ...x.slice(k + a.length)], { marca: x.marca }); toca = true; } } // si el texto se ha cambiado antes, se deja como está
+      if (toca) historia.poner(bn, cerrarTextos5(t));
+    }
+  });
   hacer('ivev', () => {
     const { d, ram } = C.overlay(OV5.datos), p = busca(d, 'ivPagina'), k = busca(d, 'ivTecla'), D = n => destino(d, p + n, ram), T = n => destino(d, destino(d, k, 0) + n, ram), no = () => { throw new Error('no se reconoce esa parte del juego'); };
     const nums = [0x64, 0xb8, 0x116, 0x174, 0x1d2, 0x230, 0x28e], numero0 = D(nums[0]), abre = []; if (nums.some(n => D(n) !== numero0) || D(0x7e) !== D(0x2a)) no();
@@ -370,6 +397,7 @@ export function escribirParches5({ C, textos, historia, datos, ixDe, nombreDe, g
     if (con('repelente')) l.push([4, REPELENTE, 1]);
     if (con('botiquin')) l.push([4, BOTIQUIN, 1]);
     if (con('recordador')) l.push([4, RECORDADOR, 1]);
+    if (con('tickets')) l.push([4, LIBERTAD, 1]);
     if (con('caramelo')) l.push([bolsillo(CARAMELO), CARAMELO, 1]);
     for (const x of q.mochila ?? []) { const ix = ixDe(x.objeto); if (!ix || !datos[ix]) { noAplicados.push(`Mochila al empezar: ${nombreDe(x.objeto)} no está en esta ROM.`); continue; } l.push([bolsillo(ix), ix, bolsillo(ix) === 2 ? 1 : Math.max(1, Math.min(999, x.n | 0))]); }
     if ((l.length || (b.mochila ?? []).length) && darAlEmpezar5(C, l)) { const e = (q.mochila ?? []).length; if (e || (b.mochila ?? []).length) cambios.push(e ? `Mochila al empezar: ${e} ${e === 1 ? 'objeto' : 'objetos'}` : 'Mochila al empezar: sin objetos elegidos'); }
