@@ -6,6 +6,7 @@ const L=(process.env.SRC??'/home/claude/dex-universal/app/src')+'/lib/';
 const {calcularReceta}=await import(L+'receta.js'),{cargarFuentes}=await import(L+'actualizar.js'),{PERFILES,tramosDe}=await import(L+'dificultad.js'),{validar}=await import(L+'datos.js'),{avisosHack}=await import(L+'avisos.js');
 const {verificarRom}=process.env.SRC?{}:await import(L+'verificarRom.js');
 const ROMS={ss:'ds/ss.nds',cristal:'cr/Pokemon - Edicion Cristal (Spain).gbc',oro:'gs/oro.gbc',plata:'gs/plata.gbc',frlg:'fr/pkrofu.gba',vh:'vh.gba',e:'em/ind-pes.gba',rubi:'rs/rubi.gba',zafiro:'rs/zafiro.gba',am:'am/Pokemon - Edicion Amarilla - Edicion Especial Pikachu (Spain) (GBC,SGB Enhanced).gb',pt:'pt/platino_nointro.nds',hgss:'ds/hgss.nds',dia:'dp/diamante.nds',per:'dp/perla.nds',bw:'ds/nb/negro.nds',blanco:'ds/nb/blanco.nds'};
+const {conCombateReal:real=e=>e}=await import(L+'mejoras.js'); // v1.90
 const {sinRepetidos4}=await import(L+'rom/zonas.js');
 const fuentes=await cargarFuentes(async id=>cargar(id));
 const gen=s=>{s=(s*7919+13)%2147483647;const f=()=>{s=(s*48271)%2147483647;return s/2147483647};for(let i=0;i<5;i++)f();return f};
@@ -56,7 +57,7 @@ for(const g of cual==='todos'?Object.keys(ROMS):cual.split(',')){
       if(['pt','dp'].includes(b.manifiesto.juego_base))for(const z of x.R.zonas??[])z.metodos=sinRepetidos4(z.metodos);/* v1.76: la misma regla exacta que usa el lector */
       if(w.noAplicados.some(t=>/^Frente Batalla: no se escribe\. .*se quedaría colgado buscando\.$/.test(t))){ /* protección: tiene que quedar el Frente de partida, sin tocar */
         if(JSON.stringify(l.frente)!==JSON.stringify(b.frente)){mal++;console.log('FRENTE A MEDIAS',g,s,vuelta)} x.R.frente=structuredClone(b.frente); for(const k of [...vistos.keys()])if(/VERIF mal Frente Batalla/.test(k)&&vistos.get(k).ej[0]===s&&vistos.get(k).ej[1]===vuelta)vistos.delete(k); }
-      const d=comparar(x.R,l), txt=w.noAplicados.join('\n');
+      const d=comparar({...x.R,entrenadores:real(x.R.entrenadores,b.entrenadores,x.R.reglas,b.reglas)},l), txt=w.noAplicados.join('\n');
       const v=validar(l); if(v.errores.length){mal++;console.log('VALIDAR',g,s,vuelta,v.errores.slice(0,3))}
       for(const q of d){if(q[2]==='categoria'&&q[3]==='"estado"')continue;if(q[0]==='tiendas'&&/^(fr|em|rs)/.test(q[1])&&(q[2]==='falta'||q[2]==='nombre'))continue;/* 3.ª gen: una tienda que crece cambia de sitio y de id; en las demás sí cuenta (v1.75) */const clave=g+' '+q[0]+'.'+q[2];const k=vistos.get(clave)??{n:0,ej:null};k.n++;k.ej??=[s,vuelta,...q,'| no aplicados:',w.noAplicados.slice(0,3)];vistos.set(clave,k)}
       for(const t of w.noAplicados){const clave=g+' NA '+t.replace(/\d+/g,'#').replace(/^[^:]{0,25}: movimientos por/,'X: movimientos por').replace(/«[^»]*»/g,'«»').slice(0,110);const k=vistos.get(clave)??{n:0,ej:[s,vuelta,t]};k.n++;vistos.set(clave,k)}
