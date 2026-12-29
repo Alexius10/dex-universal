@@ -3,14 +3,14 @@ import { leer, escribir, L, rom, cuenta } from './base.mjs';
 const { abrirNDS, narc } = await import(L + 'rom/nds.js'), { codigoNDS } = await import(L + 'rom/codigo-nds.js'), { romEditable } = await import(L + 'rom/nds-escritura.js'), { datosRepelente3, MEJORAS_BW } = await import(L + 'mejoras.js'), { calcularHitos } = await import(L + 'nivelmax.js');
 const JG = process.argv[2] ?? 'negro', parte = process.argv[3], { ok, fin } = cuenta(), r0 = rom(`ds/nb/${JG}.nds`), p = await leer(r0);
 const ab = r => abrirNDS(async (a, n) => r.subarray(a, a + n)), igual = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0, cod = r => codigoNDS(romEditable(r.slice().buffer)), U = w => new Uint8Array(w.rom);
-const con = (pg, f) => { const e = structuredClone(p); e.reglas = { ...e.reglas, parches_gba: pg }; f?.(e); return e; }, SIN = MEJORAS_BW.filter(k => k !== 'limite'), todo = { ...Object.fromEntries(SIN.map(k => [k, true])), mochila: [{ objeto: 'potion', n: 20 }, { objeto: 'master-ball', n: 5 }, { objeto: 'tm26', n: 1 }] };
+const con = (pg, f) => { const e = structuredClone(p); e.reglas = { ...e.reglas, parches_gba: pg }; f?.(e); return e; }, SIN = MEJORAS_BW.filter(k => k !== 'limite'), V = k => (k === 'recordador' ? { tipo: 'gratis' } : true), todo = { ...Object.fromEntries(SIN.map(k => [k, V(k)])), mochila: [{ objeto: 'potion', n: 20 }, { objeto: 'master-ball', n: 5 }, { objeto: 'tm26', n: 1 }] };
 ok(!p.reglas.parches_gba, 'el original no lleva ninguna');
 if (parte !== 'nivel') {
   const e = con(todo, x => { const d = datosRepelente3(x); for (const o of d.objetos_mapa) Object.assign(x.objetos_mapa.find(y => y.id === o.id), o); for (const t of d.tiendas) Object.assign(x.tiendas.find(y => y.id === t.id), t); });
-  const w = escribir(r0, p, e), rA = U(w), q = await leer(rA); ok(!w.noAplicados.length, 'todo se aplica: ' + w.noAplicados); ok(SIN.every(k => q.reglas.parches_gba[k] === true) && JSON.stringify(q.reglas.parches_gba.mochila) === JSON.stringify(todo.mochila), 'se releen ' + JSON.stringify(q.reglas.parches_gba));
+  const w = escribir(r0, p, e), rA = U(w), q = await leer(rA); ok(!w.noAplicados.length, 'todo se aplica: ' + w.noAplicados); ok(SIN.every(k => JSON.stringify(q.reglas.parches_gba[k]) === JSON.stringify(V(k))) && JSON.stringify(q.reglas.parches_gba.mochila) === JSON.stringify(todo.mochila), 'se releen ' + JSON.stringify(q.reglas.parches_gba));
   ok(q.objetos.find(o => o.id === 'repel').bolsillo === 'clave' && !q.objetos_mapa.some(o => o.objeto === 'repel') && !q.tiendas.some(t => t.objetos.includes('repel')), 'Repelente, objeto clave y fuera del suelo y las tiendas');
   ok(igual(U(escribir(rA, q, structuredClone(q))), rA), 'el hack sin cambios sale idéntico');
-  for (const k of SIN) { const w5 = escribir(r0, p, con({ [k]: true })), y = await leer(U(w5)); ok(!w5.noAplicados.length && JSON.stringify(y.reglas.parches_gba) === JSON.stringify({ [k]: true }), 'sola: ' + k); }
+  for (const k of SIN) { const w5 = escribir(r0, p, con({ [k]: V(k) })), y = await leer(U(w5)); ok(!w5.noAplicados.length && JSON.stringify(y.reglas.parches_gba) === JSON.stringify({ [k]: V(k) }), 'sola: ' + k); }
 }
 if (parte !== 'mejoras') {
   const z = structuredClone(p); z.entrenadores.find(x => x.combate === 'individual' && x.equipo.length > 1).combate = 'doble'; const w7 = escribir(r0, p, z), r7 = U(w7), O = cod(r0).overlay(10).d, N = cod(r7).overlay(10).d; let d = 0; for (let i = 0; i < O.length; i++) if (O[i] !== N[i]) d++;
