@@ -1,4 +1,5 @@
 import { calcularReceta, recetaVacia, necesitaFuentes, ajusteCategoria } from './receta.js';
+import { alDia } from './mejoras.js';
 import { cargarFuentes } from './actualizar.js';
 // Carga, herencia y validación de paquetes (formato v0.4)
 
@@ -28,7 +29,7 @@ export async function listarImportados() {
     const db = await abrirDB();
     return await new Promise((ok, ko) => {
       const r = db.transaction(STORE).objectStore(STORE).getAll();
-      r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+      r.onsuccess = () => ok(r.result.map(alDia)); r.onerror = () => ko(r.error);
     });
   } catch { return []; }
 }
@@ -37,6 +38,7 @@ const canal = typeof BroadcastChannel === 'function' ? new BroadcastChannel('fra
 canal?.unref?.(); // (Node, en las pruebas)
 export const alCambiarEnOtraPestana = f => { if (canal) canal.onmessage = ev => f(ev.data); };
 export async function guardarImportado(p) {
+  alDia(p);
   const db = await abrirDB();
   await new Promise((ok, ko) => {
     const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).put(p);
@@ -61,6 +63,7 @@ export async function listarCopias(hackId) {
   try {
     const db = await abrirDB();
     const todas = await new Promise((ok, ko) => { const r = db.transaction(COPIAS).objectStore(COPIAS).getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+    for (const c of todas) alDia(c.hijo);
     return todas.filter(c => c.hack === hackId).sort((a, b) => b.fecha - a.fecha);
   } catch { return []; }
 }

@@ -1,5 +1,5 @@
 <script>
-  import { combateReal } from '../lib/mejoras.js';
+  import { combateReal, reglaCombate } from '../lib/mejoras.js';
   import { esGen2 } from '../lib/rom/familia2.js';
   import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   import EditorEquipo from './EditorEquipo.svelte';
@@ -229,8 +229,8 @@
   const usadoEnt = $derived(espacioEnt ? ents.reduce((s, t) => s + tamEntrenador2(t), 0) : 0);
   const nombreEsp = id => ix.especies.get(id)?.nombre ?? id;
   const ents = $derived(ix.p.entrenadores ?? []);
-  const indBase = $derived(!!hack?.base.reglas?.parches_gba?.individual), soloInd = $derived(!!ix?.reglas?.parches_gba?.individual && !indBase); // v1.90
-  const real = t => combateReal(t, baseEnt.get(t.id), ix.reglas.parches_gba, hack.base.reglas?.parches_gba);
+  const esBW = $derived(hack?.base.manifiesto.juego_base === 'bw'), pgBase = $derived(hack?.base.reglas?.parches_gba); // v1.90
+  const real = t => combateReal(t, baseEnt.get(t.id), ix.reglas.parches_gba, pgBase);
   const cuenta = $derived(Object.fromEntries(TODOS.map(([k]) => [k, ents.filter(t => real(t) === k).length])));
   const baseEnt = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
   // 3.ª gen: la clase va aparte del nombre («Líder» + «Brock»)
@@ -325,18 +325,24 @@
   }
   // v1.06: entrenadores que pueden pasar a dobles (2 o más Pokémon y en uso)
   const paraDobles = $derived(ents.filter(t => t.combate === 'individual' && !t.sin_uso && (t.equipo?.length ?? 0) >= 2 && !esPrimerRival(t.id, hack.base.manifiesto.juego_base)));
+  // v1.91: Negro y Blanco. «Triples y rotatorios» y «Dobles» son dos mejoras; los del original que se quieren dejar como estaban se apuntan aparte (salvo)
+  async function combatesBW(lista, combate, mejora) {
+    try {
+      const pg = { ...(ed.regla('parches_gba') ?? {}) }, ids = new Set(lista.map(t => t.id)); if (mejora) pg[mejora] = true;
+      const salvo = (pg.salvo ?? []).filter(id => !ids.has(id)), cambian = [];
+      for (const t of lista) {
+        const o = baseEnt.get(t.id)?.combate, k = reglaCombate(o), cubre = k && pg[k] && !pgBase?.[k];
+        if (cubre && combate === o) salvo.push(t.id);
+        const c = cubre && combate === 'individual' ? o : combate; if (c !== t.combate) cambian.push({ ...$state.snapshot(t), combate: c });
+      }
+      if (salvo.length) pg.salvo = salvo; else delete pg.salvo;
+      await ed.reglaYDatos('parches_gba', Object.keys(pg).length ? pg : null, { entrenadores: cambian }, []);
+    } catch (e) { error = e.message; }
+  }
+  const pasar = async (clases, mejora) => { guardandoEnt = true; await combatesBW(ents.filter(t => clases.includes(real(t))), 'individual', mejora); guardandoEnt = false; };
   async function cambiarCombate(lista, combate) {
     guardandoEnt = true;
-    if (soloInd || (combate === 'individual' && lista.length > 1 && hack.base.manifiesto.juego_base === 'bw' && !indBase)) { // v1.90: con «Solo combates individuales», los del original que se dejan como estaban se apuntan aparte
-      try {
-        const pg = { ...(ed.regla('parches_gba') ?? {}), individual: true }, ids = new Set(lista.map(t => t.id)), orig = t => baseEnt.get(t.id)?.combate;
-        const salvo = (pg.salvo ?? []).filter(id => !ids.has(id)), ents2 = [];
-        for (const t of lista) { const o = orig(t); if (combate === o && o !== 'individual') salvo.push(t.id); const c = combate === 'individual' ? o : combate; if (c !== t.combate) ents2.push({ ...$state.snapshot(t), combate: c }); }
-        if (salvo.length) pg.salvo = salvo; else delete pg.salvo;
-        await ed.reglaYDatos('parches_gba', pg, { entrenadores: ents2 }, []);
-      } catch (e) { error = e.message; }
-      guardandoEnt = false; return;
-    }
+    if (esBW) { await combatesBW(lista, combate); guardandoEnt = false; return; }
     try { await ed.guardarVarios('entrenadores', lista.map(t => ({ ...$state.snapshot(t), combate }))); } catch (e) { error = e.message; }
     guardandoEnt = false;
   }
@@ -645,8 +651,11 @@
         <input type="search" placeholder="Nombre, número o Pokémon" bind:value={buscaEnt} aria-label="Buscar entrenador" />
       </div>
         {#if !sinCombate}<p class="sub">{cuenta.individual} individuales · {cuenta.doble} {cuenta.doble === 1 ? 'doble' : 'dobles'}{#if COMBATES.length > 2}{' · '}{cuenta.triple} {cuenta.triple === 1 ? 'triple' : 'triples'} · {cuenta.rotatorio} {cuenta.rotatorio === 1 ? 'rotatorio' : 'rotatorios'}{/if}</p>{/if}
-        {#if hack.base.manifiesto.juego_base === 'bw' && !indBase}<div class="acciones"><button disabled={guardandoEnt || (cuenta.individual === ents.length && (soloInd || indBase || hack.base.manifiesto.juego_base !== 'bw'))} onclick={() => cambiarCombate(ents.filter(t => real(t) !== 'individual'), 'individual')}>Hacer todos individuales</button></div>
-        <p class="nota">Incluye la hierba oscura y los combates con Cheren de compañero. Es la mejora «Solo combates individuales»: se quita en Mejoras del juego.</p>{/if}
+        {#if esBW}<div class="acciones">
+          <button disabled={guardandoEnt || (!cuenta.triple && !cuenta.rotatorio && !!ix.reglas.parches_gba?.sinTriples)} onclick={() => pasar(['triple', 'rotatorio'], 'sinTriples')}>Triples y rotatorios a individuales</button>
+          <button disabled={guardandoEnt || (!cuenta.doble && !!ix.reglas.parches_gba?.sinDobles)} onclick={() => pasar(['doble'], 'sinDobles')}>Dobles a individuales</button>
+        </div>
+        <p class="nota">Solo combates contra entrenadores: la hierba oscura no cambia. «Dobles» incluye los combates con Cheren de compañero. Las dos se quitan en Mejoras del juego.</p>{/if}
       <details class="mas-info ops" open={soloEsp || verSinUso}>
         <summary>{sinCombate || hack.base.manifiesto.juego_base === 'bw' ? 'Filtros' : 'Filtros y combates dobles'}</summary>
         <div>
@@ -654,7 +663,7 @@
         {#if nSinUso}<label class="chk"><input type="checkbox" bind:checked={verSinUso} /> Mostrar los {nSinUso} registros sin usar <small class="sub">(el juego no los usa; ninguna herramienta los cambia)</small></label>{/if}
         {#if !sinCombate}
         <div class="acciones">
-          {#if hack.base.manifiesto.juego_base !== 'bw'}<button disabled={guardandoEnt || (cuenta.individual === ents.length && (soloInd || indBase || hack.base.manifiesto.juego_base !== 'bw'))} onclick={() => cambiarCombate(ents.filter(t => real(t) !== 'individual'), 'individual')}>Hacer todos individuales</button>{/if}
+          {#if hack.base.manifiesto.juego_base !== 'bw'}<button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => real(t) !== 'individual'), 'individual')}>Hacer todos individuales</button>{/if}
           {#if GBA.includes(hack.base.manifiesto.juego_base)}<button disabled={guardandoEnt || !paraDobles.length} onclick={() => cambiarCombate(paraDobles, 'doble')}>Hacer dobles los de 2 o más Pokémon</button>{/if}
         </div>
         {#if GBA.includes(hack.base.manifiesto.juego_base)}<p class="nota">Dobles: el entrenador saca dos Pokémon a la vez. Ej.: Brock con Geodude y Onix juntos. Necesitas llevar al menos dos Pokémon: con uno solo, el juego muestra un segundo Pokémon tuyo que no existe{['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? ' (se arregla con la mejora «Combates dobles solo con 2 Pokémon»)' : ''}. Por eso el primer combate contra el rival no cambia.</p>{/if}

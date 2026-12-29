@@ -26,7 +26,7 @@ import { escribirFrente3 } from './frente3.js';
 import { escribirFrente4, RUTAS_FRENTE4 } from './frente4.js'; // v1.62
 import { escribirTorre3 } from './torre3.js';
 import { escribirParches3 } from './parches3.js';
-import { escribirParches5, escribirNivel5, RUTA_OBJETOS5, pocosPokemon5, claseCambiada5, combateOriginal5 } from './parches5.js'; // v1.88
+import { escribirParches5, escribirNivel5, RUTA_OBJETOS5, pocosPokemon5, claseCambiada5, hierbaOscura5, combateOriginal5 } from './parches5.js'; // v1.88
 import { localizarMochila3, escribirMochila3 } from './mochila3.js';
 import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3, escribirGuarderia3 } from './nivel3.js';
@@ -58,7 +58,7 @@ const tope = (m, min) => Math.max(min, ...Object.keys(m ?? {}).map(Number).map(k
  * @returns { rom: Uint8Array, cambios: string[], noAplicados: string[] }
  */
 export function escribirGen5(buffer, base, editado) {
-  if (editado.reglas?.parches_gba?.individual) editado = { ...editado, entrenadores: conCombateReal(editado.entrenadores, base.entrenadores, editado.reglas, base.reglas) }; // v1.90
+  if (editado.reglas?.parches_gba?.sinTriples || editado.reglas?.parches_gba?.sinDobles) editado = { ...editado, entrenadores: conCombateReal(editado.entrenadores, base.entrenadores, editado.reglas, base.reglas) }; // v1.90
   if (['amarillo', 'rojo-azul', 'cristal', 'oro-plata'].includes(base.manifiesto.juego_base)) return escribirGB(buffer, base, editado);
   const F = familia(base.manifiesto.juego_base, base.manifiesto.codigo_juego), sinnoh = ['pt', 'dp'].includes(base.manifiesto.juego_base); // v1.65
   const hgss = base.manifiesto.juego_base === 'hgss', bw = base.manifiesto.juego_base === 'bw'; // v1.74; v1.86
@@ -675,6 +675,9 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
   }
 
+  if (bw && base.reglas?.parches_gba?.sinDobles && base.reglas.parches_gba.sinTriples) { // v1.91
+    try { if (hierbaOscura5(A.codigo())) cambios.push('Hierba oscura: vuelve a sacar dos salvajes, como en el original'); } catch (err) { noAplicados.push(`Hierba oscura: ${err.message}.`); }
+  }
   // ---- Mejoras del juego de Negro y Blanco (v1.88)
   if (bw && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
     try {

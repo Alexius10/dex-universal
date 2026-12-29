@@ -47,10 +47,13 @@ export const MEJORAS_PT = ['limite', 'caramelo', 'repelente', 'mt', 'texto', 'ob
 /** v1.77: HeartGold y SoulSilver (correr en interiores ya lo permiten) */
 export const MEJORAS_HG = ['limite', 'repelente', 'botiquin', 'recordador', 'caramelo', 'mt', 'texto', 'obediencia', 'mo', 'tickets', 'dobles', 'vida', 'ivev'];
 /** v1.88: Negro y Blanco (las MT ya no se gastan y ya se corre en interiores) */
-export const MEJORAS_BW = ['limite', 'repelente', 'individual', 'caramelo', 'texto', 'obediencia', 'mo'];
-/** v1.90: el combate que tendrá un entrenador en la ROM. Con «Solo combates individuales», los dobles, triples y rotatorios del juego son individuales, salvo
- *  los que el usuario ponga a mano (los que deja como en el original van en «salvo»). Si la ROM base ya la lleva, lo que tenga ya está decidido */
-export const combateReal = (t, o, pg, pgBase) => (pg?.individual && !pgBase?.individual && o && t.combate === o.combate && !pg.salvo?.includes(t.id) ? 'individual' : t.combate);
+export const MEJORAS_BW = ['limite', 'repelente', 'sinTriples', 'sinDobles', 'caramelo', 'texto', 'obediencia', 'mo'];
+/** v1.90 y v1.91: el combate que tendrá un entrenador en la ROM. Con «Triples y rotatorios a individuales» o «Dobles a individuales», los que el juego trae de
+ *  esa clase son individuales, salvo los que el usuario ponga a mano (los que deja como en el original van en «salvo»). Si la ROM base ya la lleva, está decidido */
+export const reglaCombate = c => ({ doble: 'sinDobles', triple: 'sinTriples', rotatorio: 'sinTriples' })[c];
+export const combateReal = (t, o, pg, pgBase) => { const k = reglaCombate(o?.combate); return k && pg?.[k] && !pgBase?.[k] && t.combate === o.combate && !pg.salvo?.includes(t.id) ? 'individual' : t.combate; };
+/** v1.91: la mejora «Solo combates individuales» de la v1.90 son ahora dos. Pone al día un paquete guardado */
+export function alDia(p) { const pg = p?.reglas?.parches_gba; if (pg?.individual) { pg.sinTriples = pg.sinDobles = true; delete pg.individual; } return p; }
 export const conCombateReal = (ents, baseEnt, reglas, reglasBase) => { const B = new Map((baseEnt ?? []).map(t => [t.id, t])); return (ents ?? []).map(t => { const c = combateReal(t, B.get(t.id), reglas?.parches_gba, reglasBase?.parches_gba); return c === t.combate ? t : { ...t, combate: c }; }); };
 export function datosRepelente3(p) {
   const OBJ = p.indices_juego?.objetos ?? {};

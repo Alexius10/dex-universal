@@ -5,7 +5,7 @@ import { conCombateReal } from './mejoras.js';
 import { sinRepetidos4 } from './rom/zonas.js';
 const SEC = [['especies', 'Pokémon'], ['movimientos', 'Movimiento'], ['entrenadores', 'Entrenador'], ['zonas', 'Salvajes'], ['regalos', 'Regalo'], ['encuentros', 'Combate fijo o intercambio'], ['objetos_mapa', 'Objeto del suelo'], ['tiendas', 'Tienda'], ['maquinas', 'MT'], ['tutores', 'Tutor'], ['frente', 'Frente Batalla']];
 const CAMPOS = { stats: 'estadísticas', tipos: 'tipos', habilidades: 'habilidades', habilidad_oculta: 'habilidad', aprendizaje: 'movimientos que aprende', evoluciones: 'evoluciones', nombre: 'nombre', ratio_captura: 'ratio de captura', equipo: 'equipo', objetos: 'objetos', combate: 'tipo de combate', metodos: 'Pokémon', ranuras: 'Pokémon', especie: 'Pokémon', nivel: 'nivel', objeto: 'objeto', movimiento: 'movimiento', potencia: 'potencia', precision: 'precisión', pp: 'PP', tipo: 'tipo', categoria: 'categoría', prioridad: 'prioridad', ia: 'inteligencia' };
-const MEJ = { individual: 'Solo combates individuales', limite: 'Límite de nivel', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', correr: 'Correr', mt: 'MT reutilizables', texto: 'Texto rápido', obediencia: 'Obediencia total', botiquin: 'Botiquín', mo: 'MO sin enseñarlas', recordador: 'Recordador de movimientos', tickets: 'Tickets u objetos de evento', mochila: 'Objetos en la mochila', dobles: 'Combates dobles solo con 2 Pokémon', tutores: 'Tutores reutilizables', gsball: 'GS Ball', evonac: 'Evolucionar sin la Pokédex Nacional', vida: 'Barra de vida rápida', miel: 'Árboles de miel sin espera', feebas: 'Feebas en todo su lago', ivev: 'Naturaleza, IV y EV a la vista' };
+const MEJ = { sinTriples: 'Triples y rotatorios a individuales', sinDobles: 'Dobles a individuales', limite: 'Límite de nivel', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', correr: 'Correr', mt: 'MT reutilizables', texto: 'Texto rápido', obediencia: 'Obediencia total', botiquin: 'Botiquín', mo: 'MO sin enseñarlas', recordador: 'Recordador de movimientos', tickets: 'Tickets u objetos de evento', mochila: 'Objetos en la mochila', dobles: 'Combates dobles solo con 2 Pokémon', tutores: 'Tutores reutilizables', gsball: 'GS Ball', evonac: 'Evolucionar sin la Pokédex Nacional', vida: 'Barra de vida rápida', miel: 'Árboles de miel sin espera', feebas: 'Feebas en todo su lago', ivev: 'Naturaleza, IV y EV a la vista' };
 // lo que no es un cambio del juego: datos internos de lectura y textos que Fragua toma del juego oficial
 const FUERA = new Set(['id', 'crudo', 'descripcion', 'descripcion_de', 'descripcion_cambio']);
 const orden = v => (Array.isArray(v) ? v.map(orden) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, orden(v[k])])) : v);
@@ -23,7 +23,7 @@ const J = v => JSON.stringify(orden(v)) ?? '';
 
 /** base: la ROM de partida; hack: lo que se pidió; leido: lo que hay en la ROM nueva. { total, bien, mal: [texto], extra: [texto] } */
 export function verificarRom(base, hack, leido) {
-  if (hack.reglas?.parches_gba?.individual) hack = { ...hack, entrenadores: conCombateReal(hack.entrenadores, base.entrenadores, hack.reglas, base.reglas) }; // v1.90
+  if (hack.reglas?.parches_gba) hack = { ...hack, entrenadores: conCombateReal(hack.entrenadores, base.entrenadores, hack.reglas, base.reglas) }; // v1.90
   let total = 0; const mal = [], extra = [];
   for (const [s, que] of SEC) {
     if (!hack[s]?.length) continue;

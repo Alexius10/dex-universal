@@ -3,8 +3,9 @@
 // - texto: velocidad del texto con la que empieza la partida. - obediencia: el juego deja de mirar las medallas.
 // - caramelo: usar el Caramelo Raro no lo gasta (venderlo o darlo, sí). - repelente: el Repelente pasa a objeto clave y se enciende y se apaga;
 //   el contador de pasos va de 0 a 255 y el mayor del juego es 250: 255 queda como «encendido» y ya no baja.
-// - individual (v1.90): además de los entrenadores (gen5-escritura), la hierba oscura saca un solo salvaje, dos entrenadores que te ven a la vez luchan de
-//   uno en uno (el segundo te ve al acabar el primero), y los dos combates con Cheren de compañero son dos individuales seguidos.
+// - sinTriples y sinDobles (v1.91; en la v1.90, una sola: individual): los entrenadores cambian en gen5-escritura. sinTriples solo deja una marca para
+//   reconocerla al abrir. sinDobles, además, hace que dos entrenadores que te ven a la vez luchen de uno en uno (el segundo te ve al acabar el primero) y que
+//   los dos combates con Cheren de compañero sean dos individuales seguidos. La hierba oscura no se toca (la v1.90 sí: se devuelve al original).
 // - mo: quien pregunta «¿quién sabe esta MO?» mira además si está en la mochila. - mochila: objetos elegidos para empezar la partida.
 import { u16, u32 } from './nds.js';
 import { w16 } from './nds-escritura.js';
@@ -12,8 +13,8 @@ import { ordenes5 } from './guiones5.js';
 import { blThumb, aOffset9 } from './codigo-nds.js';
 import { abrirTextos5, cerrarTextos5, codificar5 } from './textos5.js';
 
-export const HECHAS_BW = ['texto', 'obediencia', 'caramelo', 'repelente', 'mo', 'mochila', 'individual'];
-export const NOMBRES5 = { texto: 'Texto rápido', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', mo: 'MO sin enseñarlas', individual: 'Solo combates individuales' };
+export const HECHAS_BW = ['texto', 'obediencia', 'caramelo', 'repelente', 'mo', 'mochila', 'sinTriples', 'sinDobles'];
+export const NOMBRES5 = { texto: 'Texto rápido', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', mo: 'MO sin enseñarlas', sinTriples: 'Triples y rotatorios a individuales', sinDobles: 'Dobles a individuales' };
 export const OV5 = { mapa: 10, campo: 21, mochila: 70, objetos: 91, combate: 93 }; // partes del código (overlays)
 const REPELENTE = 79, CARAMELO = 50, TEXTOS = { mochila: 3, desc: 53 }, FINAL = 0xffff;
 export const RUTA_OBJETOS5 = 'a/0/2/4';
@@ -161,13 +162,25 @@ export function escribirNivel5(C, hitos, final) {
   return true;
 }
 
+const MARCA_TR = [0x46, 0x52, 0x33, 0x49];
+const hayMarca = a => { for (let i = 0; i + 4 <= a.length; i += 4) if (MARCA_TR.every((b, k) => a[i + k] === b)) return true; return false; };
+const hierbaV190 = c => { const o = sitio5(c, 'dosSalvajes'); return o >= 0 && c[o + 1] === 0xe0; };
+/** v1.91: en una ROM de la v1.90, la hierba oscura vuelve a sacar dos salvajes. true si la ha cambiado */
+export function hierbaOscura5(C) {
+  const c = C.overlay(OV5.campo); if (!hierbaV190(c.d)) return false;
+  C.poner(OV5.campo, c.ram + sitio5(c.d, 'dosSalvajes') + 1, [0xdb]); if (!hayMarca(C.arm9())) C.reservar(MARCA_TR); return true;
+}
+
 // ---- Lectura
 /** ctx: { a9, ram9, ov: { mapa, mochila, objetos, combate } } con { d, ram }. Lo que ya lleva la ROM; null si nada */
 export function leerParches5({ a9, ram9, ov }) {
   const r = {}, si = (k, f) => { try { if (f()) r[k] = true; } catch { /* no se reconoce: no está */ } };
   si('texto', () => { const o = sitio5(a9, 'texto'); return o >= 0 && a9[o] === 2; });
   si('obediencia', () => { const o = sitio5(ov.combate.d, 'obediencia'); return o >= 0 && ov.combate.d[o + 1] === 0xe0; });
-  si('individual', () => { const o = sitio5(ov.campo.d, 'dosSalvajes'), v = sitio5(ov.campo.d, 'dosVen'); return o >= 0 && v >= 0 && ov.campo.d[o + 1] === 0xe0 && ov.campo.d[v + 1] === 0xe0; });
+{ // v1.91; un hack de la v1.90 (hierba oscura cambiada) lleva las dos
+    const c = ov.campo.d, v = sitio5(c, 'dosVen'), h = hierbaV190(c); r.sinDobles = v >= 0 && c[v + 1] === 0xe0; r.sinTriples = hayMarca(a9) || (h && r.sinDobles);
+    for (const k of ['sinDobles', 'sinTriples']) if (!r[k]) delete r[k];
+  }
   si('caramelo', () => { const o = sitio5(ov.objetos.d, 'caramelo'); return o >= 0 && !llamadas(ov.objetos.d, o).length; });
   si('repelente', () => sitio5(a9, 'pasos') < 0 && unico(a9, PASOS) >= 0);
   si('mo', () => { const c = ov.mapa.d, o = unico(c, QUIEN_NUEVA); return o >= 0 && propio(destino(c, o + 42, ov.mapa.ram)); });
@@ -249,10 +262,10 @@ export function escribirParches5({ C, textos, datos, ixDe, nombreDe, guiones }, 
     const p = m.ram + o; C.poner(OV5.mapa, p + 12, [0xc0, 0x46, 0xc0, 0x46]);
     C.poner(OV5.mapa, p + 0x26, [0x30, 0x1c, 0x39, 0x1c, ...blThumb(p + 0x2a, quien), 0x00, 0x99, 0x08, 0x80, 0x11, 0xe0]);
   });
-  hacer('individual', () => {
-    const c = C.overlay(OV5.campo), s = busca(c.d, 'dosSalvajes'), v = busca(c.d, 'dosVen');
-    for (const o of [s, v]) C.poner(OV5.campo, c.ram + o + 1, [0xe0]); // «si hay menos de 2, no» → «no»
-    if (guiones) guiones.poner(sinCompanero5(guiones.lista()));
+  hacer('sinTriples', () => { if (!hayMarca(C.arm9())) C.reservar(MARCA_TR); });
+  hacer('sinDobles', () => {
+    const c = C.overlay(OV5.campo), v = busca(c.d, 'dosVen'), g = guiones ? sinCompanero5(guiones.lista()) : null;
+    C.poner(OV5.campo, c.ram + v + 1, [0xe0]); if (g) guiones.poner(g); // «si hay menos de 2, no busques a otro» → «no busques a otro»
   });
   // Lo que va en la mochila al empezar: los objetos de las mejoras y los elegidos (siempre la lista completa)
   try {

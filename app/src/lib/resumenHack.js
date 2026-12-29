@@ -12,7 +12,8 @@ export function resumenHack(hack, reglas) {
   if (pg.botiquin) mejoras.push('Botiquín');
   if (pg.caramelo) mejoras.push('Caramelo Raro infinito');
   if (pg.recordador) mejoras.push('Recordador de movimientos');
-  if (pg.individual) mejoras.push('Solo combates individuales');
+  if (pg.sinTriples) mejoras.push('Triples y rotatorios a individuales');
+  if (pg.sinDobles) mejoras.push('Dobles a individuales');
   if (pg.limite) mejoras.push('Límite de nivel');
   if (pg.dobles) mejoras.push('Combates dobles solo con 2 Pokémon');
   if (pg.mo) mejoras.push('MO sin enseñarlas');
