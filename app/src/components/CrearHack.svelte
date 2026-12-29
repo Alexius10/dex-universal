@@ -1,4 +1,5 @@
 <script>
+  import { combateReal } from '../lib/mejoras.js';
   import { esGen2 } from '../lib/rom/familia2.js';
   import { confirmar, avisar } from '../lib/dialogo.svelte.js';
   import EditorEquipo from './EditorEquipo.svelte';
@@ -213,7 +214,7 @@
   }
   // ---- Entrenadores: tipo de combate
   const GBA = ['frlg', 'e', 'rs'];
-  const nMejoras3 = pg => Object.keys(pg ?? {}).filter(k => !['topes', 'final'].includes(k) && pg[k]).length;
+  const nMejoras3 = pg => Object.keys(pg ?? {}).filter(k => !['topes', 'final', 'salvo'].includes(k) && pg[k]).length;
   const TODOS = [['individual', 'Individual'], ['doble', 'Doble'], ['triple', 'Triple'], ['rotatorio', 'Rotatorio']];
   // En 4.ª generación solo hay combates individuales y dobles
   const COMBATES = $derived(['hgss', 'pt', 'dp', ...GBA].includes(hack?.base.manifiesto.juego_base) ? TODOS.slice(0, 2) : TODOS);
@@ -228,7 +229,9 @@
   const usadoEnt = $derived(espacioEnt ? ents.reduce((s, t) => s + tamEntrenador2(t), 0) : 0);
   const nombreEsp = id => ix.especies.get(id)?.nombre ?? id;
   const ents = $derived(ix.p.entrenadores ?? []);
-  const cuenta = $derived(Object.fromEntries(TODOS.map(([k]) => [k, ents.filter(t => t.combate === k).length])));
+  const indBase = $derived(!!hack?.base.reglas?.parches_gba?.individual), soloInd = $derived(!!ix?.reglas?.parches_gba?.individual && !indBase); // v1.90
+  const real = t => combateReal(t, baseEnt.get(t.id), ix.reglas.parches_gba, hack.base.reglas?.parches_gba);
+  const cuenta = $derived(Object.fromEntries(TODOS.map(([k]) => [k, ents.filter(t => real(t) === k).length])));
   const baseEnt = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
   // 3.ª gen: la clase va aparte del nombre («Líder» + «Brock»)
   const nombreCompleto = t => (t.clase && !t.nombre.startsWith(t.clase) && !t.sin_uso ? `${t.clase} ${t.nombre}` : t.nombre);
@@ -324,6 +327,16 @@
   const paraDobles = $derived(ents.filter(t => t.combate === 'individual' && !t.sin_uso && (t.equipo?.length ?? 0) >= 2 && !esPrimerRival(t.id, hack.base.manifiesto.juego_base)));
   async function cambiarCombate(lista, combate) {
     guardandoEnt = true;
+    if (soloInd || (combate === 'individual' && lista.length > 1 && hack.base.manifiesto.juego_base === 'bw' && !indBase)) { // v1.90: con «Solo combates individuales», los del original que se dejan como estaban se apuntan aparte
+      try {
+        const pg = { ...(ed.regla('parches_gba') ?? {}), individual: true }, ids = new Set(lista.map(t => t.id)), orig = t => baseEnt.get(t.id)?.combate;
+        const salvo = (pg.salvo ?? []).filter(id => !ids.has(id)), ents2 = [];
+        for (const t of lista) { const o = orig(t); if (combate === o && o !== 'individual') salvo.push(t.id); const c = combate === 'individual' ? o : combate; if (c !== t.combate) ents2.push({ ...$state.snapshot(t), combate: c }); }
+        if (salvo.length) pg.salvo = salvo; else delete pg.salvo;
+        await ed.reglaYDatos('parches_gba', pg, { entrenadores: ents2 }, []);
+      } catch (e) { error = e.message; }
+      guardandoEnt = false; return;
+    }
     try { await ed.guardarVarios('entrenadores', lista.map(t => ({ ...$state.snapshot(t), combate }))); } catch (e) { error = e.message; }
     guardandoEnt = false;
   }
@@ -639,7 +652,7 @@
         {#if nSinUso}<label class="chk"><input type="checkbox" bind:checked={verSinUso} /> Mostrar los {nSinUso} registros sin usar <small class="sub">(el juego no los usa; ninguna herramienta los cambia)</small></label>{/if}
         {#if !sinCombate}
         <div class="acciones">
-          <button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => t.combate !== 'individual'), 'individual')}>Hacer todos individuales</button>
+          <button disabled={guardandoEnt || (cuenta.individual === ents.length && (soloInd || indBase || hack.base.manifiesto.juego_base !== 'bw'))} onclick={() => cambiarCombate(ents.filter(t => real(t) !== 'individual'), 'individual')}>Hacer todos individuales</button>
           {#if GBA.includes(hack.base.manifiesto.juego_base)}<button disabled={guardandoEnt || !paraDobles.length} onclick={() => cambiarCombate(paraDobles, 'doble')}>Hacer dobles los de 2 o más Pokémon</button>{/if}
         </div>
         {#if GBA.includes(hack.base.manifiesto.juego_base)}<p class="nota">Dobles: el entrenador saca dos Pokémon a la vez. Ej.: Brock con Geodude y Onix juntos. Necesitas llevar al menos dos Pokémon: con uno solo, el juego muestra un segundo Pokémon tuyo que no existe{['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? ' (se arregla con la mejora «Combates dobles solo con 2 Pokémon»)' : ''}. Por eso el primer combate contra el rival no cambia.</p>{/if}
@@ -654,11 +667,11 @@
           <li class:abierto={editando === t.id}>
             <div class="cab-ent">
               <span class="nom"><b>{nombreCompleto(t)}</b> {#if !t.nombre.includes(`n.º ${t.indice}`)}<small class="sin-salto">n.º {t.indice}</small>{/if}
-                {#if o && o.combate !== t.combate}<small class="cambiado">antes {o.combate}</small>{/if}
+                {#if o && o.combate !== real(t)}<small class="cambiado">antes {o.combate}</small>{/if}
                 {#if o && t.equipo && JSON.stringify(o.equipo) !== JSON.stringify(t.equipo)}<small class="cambiado">equipo cambiado</small>{/if}
                 {#if t.equipo}<small class="resumen">{t.equipo.map(m => `${nombreEsp(m.especie)} ${m.nivel}`).join(' · ')}</small>{/if}</span>
               {#if COMBATES.length > 1 && !sinCombate}
-                <select value={t.combate} disabled={guardandoEnt} aria-label="Tipo de combate de {t.nombre}" onchange={e => cambiarCombate([t], e.currentTarget.value)}>
+                <select value={real(t)} disabled={guardandoEnt} aria-label="Tipo de combate de {t.nombre}" onchange={e => cambiarCombate([t], e.currentTarget.value)}>
                   {#each COMBATES as [k, n]}<option value={k} disabled={t.n_pokemon < MIN[k]}>{n}</option>{/each}
                 </select>
               {/if}

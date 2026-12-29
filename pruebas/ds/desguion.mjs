@@ -1,0 +1,4 @@
+// desguion.mjs archivo [desde hasta]: lista las órdenes de un guion de Negro/Blanco (archivo suelto sacado de a/0/5/7)
+import fs from 'node:fs'; import {L} from '../base.mjs'; const {ordenes5,entradas5}=await import(L+'rom/guiones5.js');
+const d=new Uint8Array(fs.readFileSync(process.argv[2])),a0=parseInt(process.argv[3]??'0',16),z=parseInt(process.argv[4]??'ffff',16),E=entradas5(d),O=ordenes5(d);
+O.forEach(({o,c,a},i)=>{if(o<a0||o>z)return; const f=O[i+1]?.o??d.length; const e=E.indexOf(o); console.log((e>=0?`[${e}] `:'')+o.toString(16),c.toString(16).padStart(3),Buffer.from(d.slice(a,Math.min(f,a+16))).toString('hex').replace(/(..)(..)/g,'$2$1 ')+([0x1e,4].includes(c)?'→'+(a+4+(new DataView(d.buffer).getInt32(a,true))).toString(16):[0x1f,0x20].includes(c)?'→'+(a+5+(new DataView(d.buffer).getInt32(a+1,true))).toString(16):''))});

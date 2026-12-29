@@ -15,6 +15,7 @@
     const nuevo = { ...(ed.regla('parches_gba') ?? {}), ...cambio };
     // lo que ya da una mejora no se repite en la mochila elegida a mano
     if (nuevo.mochila) { const l = nuevo.mochila.filter(x => !(nuevo.caramelo && x.objeto === 'rare-candy') && !(nuevo.repelente && x.objeto === 'repel')); nuevo.mochila = l.length ? l : undefined; }
+    if (!nuevo.individual) delete nuevo.salvo; // v1.90
     for (const k of Object.keys(nuevo)) if (!nuevo[k]) delete nuevo[k];
     try { await ed.reglaYDatos('parches_gba', Object.keys(nuevo).length ? nuevo : null, datos, restaurar); msg = 'Guardado.'; return true; } catch (e) { error = e.message; return false; }
   }
@@ -105,6 +106,7 @@
   ['caramelo', 'Caramelo Raro infinito', 'Un Caramelo Raro en la mochila al empezar que no se gasta: úsalo las veces que quieras. Ojo: sin el límite de nivel puedes subir el equipo hasta el 100.'],
   ['recordador', 'Recordador de movimientos', 'Objeto clave nuevo que viene en la mochila: al usarlo eliges un Pokémon y le haces recordar un movimiento que haya olvidado, como con el tutor de movimientos del juego, en cualquier sitio y con el coste que elijas (gratis, dinero o un objeto).'],
   ['dobles', 'Combates dobles solo con 2 Pokémon', 'Si un entrenador de combate doble te reta cuando solo tienes un Pokémon que pueda luchar, el combate pasa a ser individual. Sin esto, el juego saca un segundo Pokémon tuyo que no existe. Útil si usas «Hacer dobles».'],
+  ['individual', 'Solo combates individuales', 'Todos los combates de la aventura pasan a ser de uno contra uno: los entrenadores de doble, triple y rotatorio; la hierba oscura, donde a veces salen dos salvajes a la vez; dos entrenadores que te ven al mismo tiempo, que luchan uno detrás de otro; y los dos combates con Cheren de compañero, que haces tú solo contra los dos rivales, uno después del otro y sin que cure a tu equipo. En Entrenadores puedes dejar alguno en doble, triple o rotatorio. El Metro Batalla no cambia. Vale también para una partida empezada.'],
   ['mo', 'MO sin enseñarlas', (esBW ? 'Corte, Surf, Fuerza, Cascada y Buceo' : esHG ? 'Corte, Surf, Fuerza, Torbellino, Golpe Roca, Cascada y Treparrocas' : esPt ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Treparrocas' : esE ? 'Corte, Surf, Fuerza, Golpe Roca, Cascada y Buceo' : 'Corte, Surf, Fuerza, Golpe Roca y Cascada') + ' se pueden usar con solo tener la MO en la mochila' + (esBW ? '' : ' (y la medalla que pide el juego)') + '; las hace el primer Pokémon del equipo' + (esBW ? ', salvo que otro la sepa. ' : '. ') + (esBW ? 'Vuelo se usa desde el menú del equipo, así que sigue necesitando un Pokémon que lo sepa.' : (esPt ? 'Vuelo y Despejar' : 'Vuelo y Destello') + ' se usan desde el menú del equipo, así que siguen necesitando un Pokémon que los sepa.') + (esHG ? ' Golpe Cabeza no es una MO: también hay que enseñarlo.' : '')],
   ['correr', 'Correr en interiores', 'Con las Deportivas puedes correr también dentro de edificios, cuevas y Centros Pokémon.'],
   ['texto', 'Texto rápido', 'La velocidad del texto empieza en «Rápida» en vez de «Media». Se puede cambiar en Opciones.'],

@@ -73,3 +73,12 @@ __attribute__((naked)) u32 guarde6(void) { __asm__("adds r2, r6, #0\n push {r3, 
 // juego con un mensaje de error, y en un triple, «MOVER» lo deja sin responder
 extern u32 tipoDe(u32, u32), vivos(u8*);
 u32 tipoCombate(u32 t, u32 que) { u32 v = tipoDe(t, que); return v && vivos(bloque(guardado(), 0x1a)) < (v == 1 ? 2 : 3) ? 0 : v; }
+
+// v1.90: el juego supone que un doble son dos personajes y que los demás van solos. Con el tipo cambiado: (1) un doble que va solo se quedaba buscando a su
+// pareja y bloqueaba el juego: ahora sigue por donde los triples (42 bytes más allá); (2) las frases de una clase que no existen se cogen de la otra
+extern u32 pareja0(u32, u32), frase0(u32, u32, u8*, u32);
+__attribute__((naked)) u32 pareja(void) { __asm__("push {lr}\n bl pareja0\n cmp r0, #0\n beq 1f\n pop {pc}\n1: pop {r1}\n adds r1, #0x2a\n bx r1"); }
+u32 frase(u32 t, u32 k, u8 *a, u32 h) { // 0 antes, 2 después; en parejas, 3 y 5 el primero, 7 y 9 el segundo. Si la suya no existe, el juego deja el texto vacío
+  u32 r = frase0(t, k, a, h), o = k == 0 ? 3 : k == 2 ? 5 : k == 3 || k == 7 ? 0 : k == 5 || k == 9 ? 2 : 99;
+  return o < 99 && !*(u16*)(a + 2) ? frase0(t, o, a, h) : r;
+}

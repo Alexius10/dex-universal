@@ -3,6 +3,7 @@
 // Compara el paquete editado con el paquete leído de esa misma ROM y solo toca lo que cambia:
 // el resto de bytes queda igual que en la ROM original.
 
+import { conCombateReal } from '../mejoras.js';
 import { escribirMasiva } from './masiva5.js';
 import { escribirRegalos5 } from './regalos5.js'; // v1.86
 import { abrirTextos5, anchos5 } from './textos5.js'; // v1.86
@@ -25,7 +26,7 @@ import { escribirFrente3 } from './frente3.js';
 import { escribirFrente4, RUTAS_FRENTE4 } from './frente4.js'; // v1.62
 import { escribirTorre3 } from './torre3.js';
 import { escribirParches3 } from './parches3.js';
-import { escribirParches5, escribirNivel5, RUTA_OBJETOS5, pocosPokemon5, COMBATE_BW } from './parches5.js'; // v1.88
+import { escribirParches5, escribirNivel5, RUTA_OBJETOS5, pocosPokemon5, claseCambiada5, combateOriginal5 } from './parches5.js'; // v1.88
 import { localizarMochila3, escribirMochila3 } from './mochila3.js';
 import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3, escribirGuarderia3 } from './nivel3.js';
@@ -57,6 +58,7 @@ const tope = (m, min) => Math.max(min, ...Object.keys(m ?? {}).map(Number).map(k
  * @returns { rom: Uint8Array, cambios: string[], noAplicados: string[] }
  */
 export function escribirGen5(buffer, base, editado) {
+  if (editado.reglas?.parches_gba?.individual) editado = { ...editado, entrenadores: conCombateReal(editado.entrenadores, base.entrenadores, editado.reglas, base.reglas) }; // v1.90
   if (['amarillo', 'rojo-azul', 'cristal', 'oro-plata'].includes(base.manifiesto.juego_base)) return escribirGB(buffer, base, editado);
   const F = familia(base.manifiesto.juego_base, base.manifiesto.codigo_juego), sinnoh = ['pt', 'dp'].includes(base.manifiesto.juego_base); // v1.65
   const hgss = base.manifiesto.juego_base === 'hgss', bw = base.manifiesto.juego_base === 'bw'; // v1.74; v1.86
@@ -354,8 +356,11 @@ export function escribirGen5(buffer, base, editado) {
   if (datosEnt) A.guardar(rutaEnt, datosEnt.lista);
   // v1.89: en Negro y Blanco, un doble, triple o rotatorio con pocos Pokémon es individual (el juego no lo hace con los jefes, y con los demás se niega a
   // luchar con una frase que los entrenadores cambiados no tienen). También en un hack que ya los traiga
-  if (bw && (editado.entrenadores ?? []).some(t => t.combate !== 'individual' && (bEnt.get(t.id)?.combate === 'individual' || !COMBATE_BW.has(bEnt.get(t.id)?.indice)))) {
+  if (bw && (editado.entrenadores ?? []).some(t => bEnt.has(t.id) && t.combate !== 'individual' && t.combate !== combateOriginal5(bEnt.get(t.id).indice))) {
     try { if (pocosPokemon5(A.codigo())) cambios.push('Combates dobles, triples y rotatorios: con pocos Pokémon, individuales'); } catch (err) { noAplicados.push(`Combates dobles con pocos Pokémon: ${err.message}.`); }
+  }
+  if (bw && (editado.entrenadores ?? []).some(t => bEnt.has(t.id) && t.combate !== combateOriginal5(bEnt.get(t.id).indice))) { // v1.90
+    try { if (claseCambiada5(A.codigo())) cambios.push('Entrenadores con otro tipo de combate: arreglos para que luchen y hablen bien'); } catch (err) { noAplicados.push(`Entrenadores con otro tipo de combate: ${err.message}.`); }
   }
   if (equipos) A.guardar(F.trpoke, equipos);
 
@@ -673,8 +678,9 @@ export function escribirGen5(buffer, base, editado) {
   // ---- Mejoras del juego de Negro y Blanco (v1.88)
   if (bw && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
     try {
-      const sis = A.lista(F.sistema), datos = A.lista(RUTA_OBJETOS5);
-      const r = escribirParches5({ C: A.codigo(), textos: { banco: n => sis[n], poner: (n, b) => { sis[n] = b; } }, datos, ixDe: id => iObj.get(id), nombreDe: id => base.objetos.find(o => o.id === id)?.nombre ?? id }, editado.reglas?.parches_gba, base.reglas?.parches_gba);
+      const sis = A.lista(F.sistema), datos = A.lista(RUTA_OBJETOS5); let scr5 = null;
+      const r = escribirParches5({ C: A.codigo(), textos: { banco: n => sis[n], poner: (n, b) => { sis[n] = b; } }, datos, ixDe: id => iObj.get(id), nombreDe: id => base.objetos.find(o => o.id === id)?.nombre ?? id, guiones: { lista: () => A.lista(F.guiones), poner: l => { scr5 = l; } } }, editado.reglas?.parches_gba, base.reglas?.parches_gba);
+      if (scr5) A.guardar(F.guiones, scr5);
       if (r.tocaTextos) A.guardar(F.sistema, sis);
       if (r.objetos) A.guardar(RUTA_OBJETOS5, datos);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);

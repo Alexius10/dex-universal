@@ -3,14 +3,17 @@
 // - texto: velocidad del texto con la que empieza la partida. - obediencia: el juego deja de mirar las medallas.
 // - caramelo: usar el Caramelo Raro no lo gasta (venderlo o darlo, sí). - repelente: el Repelente pasa a objeto clave y se enciende y se apaga;
 //   el contador de pasos va de 0 a 255 y el mayor del juego es 250: 255 queda como «encendido» y ya no baja.
+// - individual (v1.90): además de los entrenadores (gen5-escritura), la hierba oscura saca un solo salvaje, dos entrenadores que te ven a la vez luchan de
+//   uno en uno (el segundo te ve al acabar el primero), y los dos combates con Cheren de compañero son dos individuales seguidos.
 // - mo: quien pregunta «¿quién sabe esta MO?» mira además si está en la mochila. - mochila: objetos elegidos para empezar la partida.
 import { u16, u32 } from './nds.js';
 import { w16 } from './nds-escritura.js';
+import { ordenes5 } from './guiones5.js';
 import { blThumb, aOffset9 } from './codigo-nds.js';
 import { abrirTextos5, cerrarTextos5, codificar5 } from './textos5.js';
 
-export const HECHAS_BW = ['texto', 'obediencia', 'caramelo', 'repelente', 'mo', 'mochila'];
-export const NOMBRES5 = { texto: 'Texto rápido', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', mo: 'MO sin enseñarlas' };
+export const HECHAS_BW = ['texto', 'obediencia', 'caramelo', 'repelente', 'mo', 'mochila', 'individual'];
+export const NOMBRES5 = { texto: 'Texto rápido', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', mo: 'MO sin enseñarlas', individual: 'Solo combates individuales' };
 export const OV5 = { mapa: 10, campo: 21, mochila: 70, objetos: 91, combate: 93 }; // partes del código (overlays)
 const REPELENTE = 79, CARAMELO = 50, TEXTOS = { mochila: 3, desc: 53 }, FINAL = 0xffff;
 export const RUTA_OBJETOS5 = 'a/0/2/4';
@@ -32,6 +35,9 @@ const P = {
   nvPuede: ['301c 9e21 0022 .... .... 6428 05d2', 6], nvUsa: ['281c 9e21 0022 .... .... 1690 201c 1c21', 6], // Caramelo Raro: ¿se puede? y usarlo
   guarVer: ['011c 0198 .... .... 0099 021c 3804 0904', 4], guarSacar: ['391c .... .... 021c 9542 00d2 2a1c', 2], // Guardería: lo que dice la señora y lo que gana
   tipo: ['08b5 0221 .... .... 0128 01d1 0120 08bd 0020 08bd 08b5 0221 .... .... 0006 000e 08bd', 4], vivos: ['f8b5 051c 0026 .... .... 071c 0024 002f 0fdd 281c 211c .... .... 281c 211c .... .... .... .... 0028 00d0 761c 641c', 0], // ¿qué clase de combate pide? y cuántos pueden luchar
+  dosSalvajes: ['a868 a962 0128 0cd1 381c .... .... 0228 07d. .... .... 2828 03d2', 16, 'a868 a962 0128 0cd1 381c .... .... 0228 07e0 .... .... 2828 03d2', 16], // hierba oscura con 2 Pokémon o más: 40 de cada 100 veces salen dos
+  dosVen: ['002e 21d1 0228 07d3 00ae 0699', 6, '002e 21d1 0228 07e0 00ae 0699', 6], // te ve un entrenador de combate individual: ¿te ve otro?
+  parejaDe: ['0a99 0698 0904 090c .... .... 089b 00ae', 8], frase: ['031c 0799 049a 301c .... .... 281c', 8], // te ve uno de una pareja: ¿dónde está el otro? y «la frase k del entrenador t»
   bolsa: ['1921 0901 4058 7047 6521 8900 4058 7047', 0], // «dame la mochila» y «dame el equipo»
 };
 const PASOS = '3130 0178 491e fe29 04d2 0170 0029 01d1 0120 7047 0020 7047'; // ni sin repelente (0) ni encendido (255) cuentan pasos
@@ -82,6 +88,8 @@ const COD = {
   guarde4: '221c 08b5 {guardeC} 08bd', // C
   guarde6: '321c 08b5 {guardeC} 08bd', // C
   tipoCombate: 'b0b5 02af {tipoDe} 0400 0028 0ed0 012c 01d0 0325 00e0 0225 {guardado} 1a21 {bloque} {vivos} a842 00d2 0024 2000 b0bd', // C
+  pareja: '00b5 {pareja0} 0028 00d0 00bd 02bc 2a31 0847', // C
+  frase: 'f0b5 03af 81b0 1500 0c00 0600 0093 {frase0} 002c 03d0 022c 03d1 0521 0de0 0321 0be0 0421 2200 8a43 032a 01d1 0021 04e0 0221 052c 01d0 092c 07d1 6a88 002a 04d1 3000 2a00 009b {frase0} 01b0 f0bd', // C
   quien: 'f0b5 03af 87b0 0691 0190 {equipo} 0590 {cuantos} 0621 0390 0028 0091 02b4 10bc 26d0 0624 0025 4c20 0490 0598 2900 {pokemon} 0600 0022 0499 {dato} 0028 13d1 0294 3624 0022 3000 2100 {dato} 0699 8842 32d0 641c 3a2c f4d1 0299 0629 20b4 01bc 00d0 0800 0400 6d1c 0398 8542 dcd1 0294 0024 124d 6920 8000 0590 6d20 0490 6000 285a 0699 8842 11d1 0598 2618 0198 {bolsa} 0b49 4018 0499 0288 9642 02d1 4288 002a 08d1 491e 001d 0029 f5d1 641c 062c e5d1 009d 00e0 029d 2800 07b0 f0bd <mos> 2406 0000', // C
 };
 const MOS = [15, 19, 57, 70, 127, 291]; // Corte, Vuelo, Surf, Fuerza, Cascada y Buceo: MO01 a MO06 (objetos 420 a 425)
@@ -159,6 +167,7 @@ export function leerParches5({ a9, ram9, ov }) {
   const r = {}, si = (k, f) => { try { if (f()) r[k] = true; } catch { /* no se reconoce: no está */ } };
   si('texto', () => { const o = sitio5(a9, 'texto'); return o >= 0 && a9[o] === 2; });
   si('obediencia', () => { const o = sitio5(ov.combate.d, 'obediencia'); return o >= 0 && ov.combate.d[o + 1] === 0xe0; });
+  si('individual', () => { const o = sitio5(ov.campo.d, 'dosSalvajes'), v = sitio5(ov.campo.d, 'dosVen'); return o >= 0 && v >= 0 && ov.campo.d[o + 1] === 0xe0 && ov.campo.d[v + 1] === 0xe0; });
   si('caramelo', () => { const o = sitio5(ov.objetos.d, 'caramelo'); return o >= 0 && !llamadas(ov.objetos.d, o).length; });
   si('repelente', () => sitio5(a9, 'pasos') < 0 && unico(a9, PASOS) >= 0);
   si('mo', () => { const c = ov.mapa.d, o = unico(c, QUIEN_NUEVA); return o >= 0 && propio(destino(c, o + 42, ov.mapa.ram)); });
@@ -174,7 +183,29 @@ const QUIEN_NUEVA = 'f8b5 0d1c 041c 281c .... .... c046 c046 061c 201c 291c ....
 
 // ---- Escritura
 /** C: codigoNDS; textos: { banco, poner }; datos: ficheros de objetos; ixDe(id) → índice. Devuelve { cambios, noAplicados, tocaTextos, objetos } */
-export function escribirParches5({ C, textos, datos, ixDe, nombreDe }, quiere, base) {
+/** v1.90: orden 0x86 (tu equipo y el de un compañero contra dos entrenadores) → dos combates individuales seguidos. El sitio de la orden pasa a ser un salto
+ *  a un trozo nuevo al final del guion, que lucha con el primero y, si se gana, con el segundo, y vuelve donde seguía */
+export function sinCompanero5(scr) {
+  let n = 0;
+  scr.forEach((d, k) => {
+    const O = ordenes5(d)?.filter(x => x.c === 0x86); if (!O?.length) return;
+    const g = [...d]; while (g.length & 3) g.push(0);
+    for (const { o, a } of O) {
+      const b = [], sigue = a + 8, ini = g.length, w = (...v) => v.forEach(x => b.push(x & 255, (x >> 8) & 255)), rel = q => { const v = q - (ini + b.length + 4); b.push(...le32(v >>> 0)); };
+      const t1 = u16(d, a + 2), t2 = u16(d, a + 4);
+      w(0x85, t1, 0, 0, 0x8d, 0x8010, 0x09, 0x8010, 0x08, 1, 0x11, 1); // combate, ¿ha perdido?
+      w(0x1f); b.push(0xff); rel(sigue); // si pierde, sigue como si acabara el original
+      w(0x8e, 0x85, t2, 0, 0, 0x1e); rel(sigue); // si gana, vuelve al mapa y empieza el segundo
+      g.push(...b); while (g.length & 3) g.push(0);
+      g.splice(o, 10, 0x1e, 0, ...le32((ini - (o + 6)) >>> 0), 0, 0, 0, 0); n++;
+    }
+    scr[k] = new Uint8Array(g);
+  });
+  if (n !== 6) throw new Error('no se reconocen los combates con compañero');
+  return scr;
+}
+
+export function escribirParches5({ C, textos, datos, ixDe, nombreDe, guiones }, quiere, base) {
   const cambios = [], noAplicados = [], q = quiere ?? {}, b = base ?? {}, B = C.base9, fallo = new Set(); let tocaTextos = false, objetos = false;
   for (const k of Object.keys(b)) if (b[k] && !q[k] && NOMBRES5[k]) noAplicados.push(`${NOMBRES5[k]}: la ROM base ya lo lleva y no se puede quitar; se mantiene.`);
   const nuevo = k => q[k] && !b[k];
@@ -218,6 +249,11 @@ export function escribirParches5({ C, textos, datos, ixDe, nombreDe }, quiere, b
     const p = m.ram + o; C.poner(OV5.mapa, p + 12, [0xc0, 0x46, 0xc0, 0x46]);
     C.poner(OV5.mapa, p + 0x26, [0x30, 0x1c, 0x39, 0x1c, ...blThumb(p + 0x2a, quien), 0x00, 0x99, 0x08, 0x80, 0x11, 0xe0]);
   });
+  hacer('individual', () => {
+    const c = C.overlay(OV5.campo), s = busca(c.d, 'dosSalvajes'), v = busca(c.d, 'dosVen');
+    for (const o of [s, v]) C.poner(OV5.campo, c.ram + o + 1, [0xe0]); // «si hay menos de 2, no» → «no»
+    if (guiones) guiones.poner(sinCompanero5(guiones.lista()));
+  });
   // Lo que va en la mochila al empezar: los objetos de las mejoras y los elegidos (siempre la lista completa)
   try {
     const con = k => (q[k] && !fallo.has(k)) || b[k], l = [];
@@ -229,6 +265,17 @@ export function escribirParches5({ C, textos, datos, ixDe, nombreDe }, quiere, b
   return { cambios, noAplicados, tocaTextos, objetos };
 }
 
+/** El combate de cada entrenador en el juego original: hasta el n.º 449, los dobles van en pareja; después, triples y rotatorios de uno solo */
+const TRIPLES_BW = new Set([506, 514, 529, 530, 604, 606, 608]);
+export const combateOriginal5 = n => (!COMBATE_BW.has(n) ? 'individual' : n < 500 ? 'doble' : TRIPLES_BW.has(n) ? 'triple' : 'rotatorio');
+/** v1.90: entrenadores con el tipo de combate cambiado: que un doble que va solo no bloquee el juego y que todos digan sus frases. true si lo ha puesto */
+export function claseCambiada5(C) {
+  const c = C.overlay(OV5.campo), o = busca(c.d, 'parejaDe'), q = busca(c.d, 'frase'), x = destino(c.d, o, c.ram), y = destino(c.d, q, c.ram);
+  if (propio(x) && propio(y)) return false;
+  if (propio(x) || propio(y) || u16(c.d, o + 46) !== 0x9906 || u16(c.d, o + 48) !== 0x1c28) throw new Error('no se reconoce esa parte del juego');
+  for (const [i, f] of [[o, C.reservar(montar(COD.pareja, { pareja0: x }))], [q, C.reservar(montar(COD.frase, { frase0: y }))]]) C.poner(OV5.campo, c.ram + i, blThumb(c.ram + i, f));
+  return true;
+}
 /** Los que ya son dobles, triples o rotatorios en el juego original (los mismos en las dos versiones) */
 export const COMBATE_BW = new Set([18, 32, 157, 172, 173, 174, 175, 176, 204, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 448, 449, 506, 513, 514, 527, 528, 529, 530, 603, 604, 605, 606, 607, 608, 609, 615]);
 /** v1.89: un doble, triple o rotatorio con menos Pokémon de los que hacen falta pasa a individual (con 2 para un doble y 3 para los otros). El guion de los
