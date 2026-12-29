@@ -88,3 +88,31 @@ u32 frase(u32 t, u32 k, u8 *a, u32 h) { // 0 antes, 2 después; en parejas, 3 y 
 extern struct U usado; extern void *lanzar(void*, u32, void*, u32), *miel(void*, void*);
 u32 usarPropio(u8 *s) { usado.t = *(u16*)(s + 0x84c) - 112; *(u32*)(s + 0x844) = 15; estado(s, 0); return 1; }
 void *alMapa(void *mapa, void *juego) { u32 u = usado.t; usado.t = 0; return u ? lanzar(juego, 2261 + u, 0, 1) : miel(mapa, juego); }
+
+// ---- IV y EV a la vista (v1.92), en la página «Características» de los datos del Pokémon: SELECT pasa de las características a los IV, a los EV y otra vez.
+// s+0x58: página (1); s+0x90: sus ventanas, desde +0x5C (0 PS, 1 barra, 2 a 6 características, 7 habilidad). La naturaleza ya la pinta el juego
+extern struct U modo; extern u32 tecla0(u8*), teclas(void); extern void *bichoDe(u8*); extern u32 datoEquipo(void*, u32, u32); extern const u8 textoIV;
+extern void numero0(u8*, void*, void*, u32, u32, u32, u32), letras0(u8*, void*, u32, u32, u32, u32), ponNum(void*, u32, u32, u32, u32, u32), abre0(u8*, u8*), pintaIV(u8*, u8*), limpia(void*, u32), copia(void*); extern void *dibujoDe(void*);
+#define MODO(s) (*(u32*)((s) + 0x58) == 1 ? modo.t : 0)
+void numeroIV(u8 *s, void *v, void *f, u32 t, u32 x, u32 y, u32 c) { // t: 0x77 PS, 0x76 PS máximos, 0x78 Ataque, Defensa, At. Esp., Def. Esp. y Velocidad
+  u32 m = MODO(s);
+  if (m) {
+    if (t == 0x76) return;
+    u32 i = t == 0x77 ? 0 : t < 0x7a ? t - 0x77 : t == 0x7c ? 3 : t - 0x76; // orden del dato: PS, At., Def., Vel., At. Esp., Def. Esp.
+    ponNum(f, 0, datoEquipo(bichoDe(s), (m == 1 ? 0x46 : 13) + i, 0), 3, 1, 1); t = (u32)&textoIV + m - 1; x = 0x69;
+  }
+  numero0(s, v, f, t, x, y, c);
+}
+void barraIV(u8 *s, void *v, u32 t, u32 x, u32 y, u32 c) { if (!MODO(s)) letras0(s, v, t, x, y, c); }
+void abreIV(u8 *s, u8 *p) { modo.t = 0; abre0(s, p); }
+u32 teclaIV(u8 *s) {
+  u32 r = tecla0(s);
+  if (*(u32*)(s + 0x58) != 1) { modo.t = 0; return r; }
+  if (r || !(teclas() & 4)) return r;
+  u32 m = modo.t + 1; modo.t = m > 2 ? 0 : m;
+  u8 *p = *(u8**)(s + 0x90); void **w = (void**)(p + 0x5c);
+  for (u32 i = 0; i < 8; i++) if (i != 1) limpia(dibujoDe(w[i]), 0);
+  pintaIV(s, p);
+  for (u32 i = 0; i < 8; i++) if (i != 1) copia(w[i]);
+  sonido(0x665); return 1;
+}

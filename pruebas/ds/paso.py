@@ -7,7 +7,7 @@ def cb(a,z):
     return 1
 if gan!='-':
     for q in gan.split(','): s.m.register_exec(int(q,16),cb)
-N={'x':'x','a':'a','b':'b','y':'y','u':'up','d':'down','l':'left','r':'right','s':'start'}; s.foto()
+N={'x':'x','a':'a','b':'b','y':'y','u':'up','d':'down','l':'left','r':'right','s':'start','S':'select','L':'l','R':'r'}; s.foto()
 for q in tec.split(','):
     if q[0]=='w': s.t(int(q[1:]))
     elif q[0]=='t': s.toca(*map(int,q[1:].split(':')),60)

@@ -991,7 +991,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   } catch { parches3 = null; }
   if (fam === 'bw') try { // v1.88
     const lista = await rom.overlays(), ov = async id => { const o = lista.find(x => x.id === id); return { d: await rom.overlay(o), ram: o.ram }; };
-    parches3 = leerParches5({ a9: await rom.arm9(), ram9: 0x2004000, guion: narc(await rom.archivo(F.guiones))[GUION5], ov: { mapa: await ov(OV5.mapa), campo: await ov(OV5.campo), objetos: await ov(OV5.objetos), combate: await ov(OV5.combate) } });
+    parches3 = leerParches5({ a9: await rom.arm9(), ram9: 0x2004000, guion: narc(await rom.archivo(F.guiones))[GUION5], ov: { mapa: await ov(OV5.mapa), campo: await ov(OV5.campo), objetos: await ov(OV5.objetos), combate: await ov(OV5.combate), datos: await ov(OV5.datos) } });
   } catch { parches3 = null; }
   if (parches3?.mochilaIdx) { parches3.mochila = parches3.mochilaIdx.map(([k, n]) => ({ objeto: idObjArr[k]?.id ?? mapa.objetos?.[k], n })).filter(x => x.objeto); delete parches3.mochilaIdx; } // v1.61
   // v1.29: coste del Recordador: el índice del objeto pasa a su id

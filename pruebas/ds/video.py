@@ -1,6 +1,6 @@
 # video.py salida.mp4 "título izq|rom|estado" "título der|rom|estado" teclas: dos partidas a la vez, original y hack, con las mismas teclas (como paso.py)
 from emu import *; import sys,subprocess; from PIL import ImageDraw,ImageFont
-out,A,B,tec=sys.argv[1:5]; f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',18); N={'x':'x','a':'a','b':'b','y':'y','u':'up','d':'down','l':'left','r':'right','s':'start'}
+out,A,B,tec=sys.argv[1:5]; f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',18); N={'x':'x','a':'a','b':'b','y':'y','u':'up','d':'down','l':'left','r':'right','s':'start','S':'select','L':'l','R':'r'}
 def graba(q,k):
     t,rom,est=q.split('|'); s=E(rom,est); n=0; d=f'/tmp/_v{k}'; subprocess.run(['rm','-rf',d]); os.makedirs(d)
     def t_(m,key=0):

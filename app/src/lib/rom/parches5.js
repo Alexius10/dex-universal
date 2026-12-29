@@ -13,10 +13,10 @@ import { ordenes5 } from './guiones5.js';
 import { blThumb, aOffset9 } from './codigo-nds.js';
 import { abrirTextos5, cerrarTextos5, codificar5 } from './textos5.js';
 
-export const HECHAS_BW = ['texto', 'obediencia', 'caramelo', 'repelente', 'mo', 'mochila', 'botiquin', 'recordador', 'sinTriples', 'sinDobles'];
-export const NOMBRES5 = { texto: 'Texto rápido', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', mo: 'MO sin enseñarlas', botiquin: 'Botiquín', recordador: 'Recordador de movimientos', sinTriples: 'Triples y rotatorios a individuales', sinDobles: 'Dobles a individuales' };
-export const OV5 = { mapa: 10, campo: 21, mochila: 70, objetos: 91, combate: 93 }; // partes del código (overlays)
-const REPELENTE = 79, CARAMELO = 50, BOTIQUIN = 113, RECORDADOR = 114, TEXTOS = { mochila: 3, desc: 53, nombres: 54, varios: 280 }, FINAL = 0xffff;
+export const HECHAS_BW = ['texto', 'obediencia', 'caramelo', 'repelente', 'mo', 'mochila', 'botiquin', 'recordador', 'ivev', 'sinTriples', 'sinDobles'];
+export const NOMBRES5 = { texto: 'Texto rápido', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', mo: 'MO sin enseñarlas', botiquin: 'Botiquín', recordador: 'Recordador de movimientos', ivev: 'IV y EV a la vista', sinTriples: 'Triples y rotatorios a individuales', sinDobles: 'Dobles a individuales' };
+export const OV5 = { mapa: 10, campo: 21, mochila: 70, objetos: 91, combate: 93, datos: 131 }; // partes del código (overlays)
+const REPELENTE = 79, CARAMELO = 50, BOTIQUIN = 113, RECORDADOR = 114, TEXTOS = { mochila: 3, desc: 53, nombres: 54, varios: 280, datos: 158 }, FINAL = 0xffff;
 export const RUTA_OBJETOS5 = 'a/0/2/4';
 
 // patrón: pares hex; «..» vale cualquiera. Detrás, dónde está lo que interesa
@@ -43,6 +43,7 @@ const P = {
   usos: ['30b4 0a4b 0025 e900 5a5a 5c18 9042 06d3 6188 5118 8842 02da 281c 30bc 7047 6d1c ..2d f0d3', 0], // mochila: qué hace cada objeto que se usa en el mapa
   miel: ['38b5 051c e868 0421 .... .... 0028 0cd0 1448 0f21 2950 281c 0021 .... .... 281c 0121', 0], alMapa: ['08b5 031c 101c 024a db00 d258 9047 08bd', 0], // la Miel; y lo que hace el mapa al cerrarse la mochila
   lanzar: ['38b5 0d1c 141c 0021 0091 191c 2a1c 231c .... .... 38bd', 0], // lanzar un guion
+  ivPagina: ['f0b5 8db0 051c 0c1c .... .... 7021 0022 0390 .... .... 071c 0126 f120', 0], ivTecla: ['10b5 041c 606c 0128 0ed1 201c 8430 0068 .... .... 0128 07d1 201c .... .... 0028 02d1 201c', 26], // página «Características» de los datos del Pokémon, y sus botones
   bolsa: ['1921 0901 4058 7047 6521 8900 4058 7047', 0], // «dame la mochila» y «dame el equipo»
 };
 const PASOS = '3130 0178 491e fe29 04d2 0170 0029 01d1 0120 7047 0020 7047'; // ni sin repelente (0) ni encendido (255) cuentan pasos
@@ -95,6 +96,10 @@ const COD = {
   tipoCombate: 'b0b5 02af {tipoDe} 0400 0028 0ed0 012c 01d0 0325 00e0 0225 {guardado} 1a21 {bloque} {vivos} a842 00d2 0024 2000 b0bd', // C
   pareja: '00b5 {pareja0} 0028 00d0 00bd 02bc 2a31 0847', // C
   frase: 'f0b5 03af 81b0 1500 0c00 0600 0093 {frase0} 002c 03d0 022c 03d1 0521 0de0 0321 0be0 0421 2200 8a43 032a 01d1 0021 04e0 0221 052c 01d0 092c 07d1 6a88 002a 04d1 3000 2a00 009b {frase0} 01b0 f0bd', // C
+  numeroIV: 'f0b5 03af 87b0 1400 0600 826d b868 012a 32d1 0691 1e49 0d68 002d 2cd0 762b 34d0 772b 01d1 0023 08e0 792b 01d8 773b 04e0 7c2b 01d0 763b 00e0 0323 012d 0594 01d0 0d20 00e0 4620 1818 0490 3000 {bichoDe} 0024 0499 2200 {datoEquipo} 0200 0120 0090 0190 0323 0598 2100 0400 {ponNum} 0948 4019 431e 6920 0699 3d69 fa68 0090 0192 0295 3000 2200 {numero0} 07b0 f0bd c046 <modo> <textoIV>', // C
+  barraIV: 'b0b5 02af 82b0 846d 012c 03d1 054c 2468 002c 05d1 fc68 bd68 0095 0194 {letras0} 02b0 b0bd <modo>', // C
+  abreIV: '80b5 00af 024a 0023 1360 {abre0} 80bd <modo>', // C
+  teclaIV: 'f0b5 03af 81b0 0400 {tecla0} a16d 0129 07d1 0028 08d1 {teclas} 4007 06d4 0020 02e0 1749 0022 0a60 01b0 f0bd 1448 0168 491c 0229 00d9 0021 0160 9020 2558 5c26 0020 0090 602e 05d0 a859 {dibujoDe} 0099 {limpia} 361d 7c2e f4d1 2000 2900 {pintaIV} 5c24 602c 02d0 2859 {copia} 241d 7c2c f7d1 0348 {sonido} 0120 d4e7 c046 <modo> 6506 0000', // C
   usarPropio: '80b5 00af 0649 4218 1289 703a 054b 1a60 0f22 4250 0021 {estado} 0120 80bd c046 4408 0000 <usado>', // C
   alMapa: 'd0b5 02af 084b 1a68 0024 1c60 002a 08d0 0648 1418 0022 0123 0800 2100 {lanzar} d0bd {miel} d0bd <usado> d508 0000', // C
   quien: 'f0b5 03af 87b0 0691 0190 {equipo} 0590 {cuantos} 0621 0390 0028 0091 02b4 10bc 26d0 0624 0025 4c20 0490 0598 2900 {pokemon} 0600 0022 0499 {dato} 0028 13d1 0294 3624 0022 3000 2100 {dato} 0699 8842 32d0 641c 3a2c f4d1 0299 0629 20b4 01bc 00d0 0800 0400 6d1c 0398 8542 dcd1 0294 0024 124d 6920 8000 0590 6d20 0490 6000 285a 0699 8842 11d1 0598 2618 0198 {bolsa} 0b49 4018 0499 0288 9642 02d1 4288 002a 08d1 491e 001d 0029 f5d1 641c 062c e5d1 009d 00e0 029d 2800 07b0 f0bd <mos> 2406 0000', // C
@@ -196,7 +201,7 @@ function guionPropio5(d, que, coste, T) {
   const si = (va, val, n) => { h(0x19, va, val, 0x1f); b.push(1); salto(n); }; // si es igual, salta
   const decir = t => h(0x34, t, 2, 0x32, 0x36), fin = () => h(0x30, 0x2f, 2);
   en('cura'); h(0x2e, 0xb3, 3, 0, 16, 2, 0xb4, 0x104, 0xa9, 0x514, 0xaa, 0xb3, 3, 16, 0, 2, 0xb4); decir(T.curado); fin();
-  en('rec'); h(0x2e);
+  en('rec'); h(0x2e, 0x103, SI_NO, 0); si(SI_NO, 0, 'nada'); // sin equipo, la pantalla de elegir Pokémon se queda bloqueada
   if (coste.tipo === 'dinero') { h(0x28, HAY, coste.cantidad, 0xfb, SI_NO, HAY); si(SI_NO, 0, 'pobre'); }
   if (coste.tipo === 'objeto') { h(0xb8, coste.ix, 1, SI_NO); si(SI_NO, 0, 'pobre'); }
   h(0x107, SI_NO, QUIEN, 0); si(SI_NO, 0, 'nada');
@@ -230,6 +235,7 @@ export function leerParches5({ a9, ram9, ov, guion }) { // guion: el 859, donde 
   si('caramelo', () => { const o = sitio5(ov.objetos.d, 'caramelo'); return o >= 0 && !llamadas(ov.objetos.d, o).length; });
   si('repelente', () => sitio5(a9, 'pasos') < 0 && unico(a9, PASOS) >= 0);
   si('mo', () => { const c = ov.mapa.d, o = unico(c, QUIEN_NUEVA); return o >= 0 && propio(destino(c, o + 42, ov.mapa.ram)); });
+  si('ivev', () => { const d = ov.datos.d, o = sitio5(d, 'ivTecla'); return o >= 0 && propio(destino(d, o, ov.datos.ram)); });
   { const m = leerMarca5(guion); if (m?.que & 1) r.botiquin = true; if (m?.que & 2) r.recordador = m.tipo === 1 ? { tipo: 'dinero', cantidad: m.valor } : m.tipo === 2 ? { tipo: 'objeto', objetoIdx: m.valor } : { tipo: 'gratis' }; } // v1.92
   { const t = tablaNivel5(a9); if (t) { const x = [a9[t.q], ...Array.from({ length: t.n }, (_, k) => a9[t.q + 5 + k * 8])]; r.limite = true; r.leidos = { caps: x.slice(0, -1), final: x.at(-1) }; } } // v1.89
   try {
@@ -313,6 +319,18 @@ export function escribirParches5({ C, textos, historia, datos, ixDe, nombreDe, g
   hacer('sinDobles', () => {
     const c = C.overlay(OV5.campo), v = busca(c.d, 'dosVen'), g = guiones ? sinCompanero5(guiones.lista()) : null;
     C.poner(OV5.campo, c.ram + v + 1, [0xe0]); if (g) guiones.poner(g); // «si hay menos de 2, no busques a otro» → «no busques a otro»
+  });
+  hacer('ivev', () => {
+    const { d, ram } = C.overlay(OV5.datos), p = busca(d, 'ivPagina'), k = busca(d, 'ivTecla'), D = n => destino(d, p + n, ram), T = n => destino(d, destino(d, k, 0) + n, ram), no = () => { throw new Error('no se reconoce esa parte del juego'); };
+    const nums = [0x64, 0xb8, 0x116, 0x174, 0x1d2, 0x230, 0x28e], numero0 = D(nums[0]), abre = []; if (nums.some(n => D(n) !== numero0) || D(0x7e) !== D(0x2a)) no();
+    for (let i = 0; i + 4 <= d.length; i += 2) if (u16(d, i) >> 11 === 0x1e && u16(d, i + 2) >> 11 === 0x1f && destino(d, i, 0) === p - 0x474) abre.push(i);
+    if (abre.length !== 2 || destino(d, p - 0x432, ram) !== ram + p - 0x280) no();
+    const t = abrirTextos5(textos.banco(TEXTOS.datos)), n = t.length; if (t[0x78]?.[0] !== 0xf000 || n > 250) no();
+    for (const s of [' IV', ' EV']) t.push(Object.assign([...t[0x78].slice(0, -1), ...codificar5(s), FINAL], { marca: t[0x78].marca }));
+    const refs = { modo: C.reservar([0, 0, 0, 0]), textoIV: n, numero0, letras0: D(0x7e), bichoDe: D(8), datoEquipo: D(0x12), ponNum: D(0x4c), tecla0: ram + destino(d, k, 0), teclas: { arm: T(0xf8) }, sonido: T(0x40), abre0: ram + p - 0x474, pintaIV: ram + p, dibujoDe: { arm: D(0x3f0) }, limpia: { arm: D(0x3f6) }, copia: { arm: D(-0x252) } };
+    const f = Object.fromEntries(['numeroIV', 'barraIV', 'abreIV', 'teclaIV'].map(x => [x, C.reservar(montar(COD[x], refs))]));
+    for (const [o, x] of [...nums.map(n => [p + n, f.numeroIV]), [p + 0x7e, f.barraIV], [abre[0], f.abreIV], [k, f.teclaIV]]) C.poner(OV5.datos, ram + o, blThumb(ram + o, x));
+    textos.poner(TEXTOS.datos, cerrarTextos5(t)); tocaTextos = true;
   });
   if (q.botiquin || b.botiquin || q.recordador || b.recordador) try {
     const scr = guiones.lista(), m0 = leerMarca5(scr[GUION5]), que = (q.botiquin || b.botiquin ? 1 : 0) | (q.recordador || b.recordador ? 2 : 0), c = q.recordador || b.recordador, antes = m0?.que ?? 0;
