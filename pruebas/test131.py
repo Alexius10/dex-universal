@@ -11,10 +11,11 @@ def corre(rom,st,c):
     subprocess.run(a,capture_output=True); return [Image.open(f'/tmp/_t{k}.ppm').convert('RGB').copy() for k in range(n)]
 Y=(40,53,92,66,79) # At, Def, Vel, AtE, DefE
 def color(im,c): return [k for k in range(5) if any(all(abs(a-b)<10 for a,b in zip(im.getpixel((x,y)),c)) for x in range(215,238) for y in range(Y[k],Y[k]+11))]
-SB=0x2025540 # datos de la partida en el estado de Verde Hoja
-for q,rom,st,pre in (('Rojo Fuego','/home/claude/roms/fr/pkrofu.gba',G+'frlab2.st',''),('Verde Hoja','/home/claude/roms/vh.gba',G+'vhhab.st',f'poke 2024029 1 poke {SB+0xee0+0x105:x} 1 ')):
+sys.path.insert(0,G); from estados import sb1 # estados: laboratorio/gba/estados.py; la partida cambia de sitio en memoria
+VE=lambda st:f'poke 2024029 1 poke {sb1(st)+0xee0+0x105:x} 1 '; EM=sb1('emruta101.st')+0x137c
+for q,rom,st,pre in (('Rojo Fuego','/home/claude/roms/fr/pkrofu.gba',G+'frlab2.st',VE('frlab2.st')),('Verde Hoja','/home/claude/roms/vh.gba',G+'vhhab.st',VE('vhhab.st'))):
     subprocess.run(['node','/home/claude/pruebas/iv3.mjs',rom,'/tmp/t131.gba'],check=True,capture_output=True); A='w30 start w40 a w120 a w40 a w200 right w80 '; m=0
-    for n in range(25 if not pre else 6):
+    for n in range(25):
         im,=corre('/tmp/t131.gba',st,pre+poner(0x2024284,mon(n))+' '+A+'foto'); r,b=color(im,(0xe8,0x30,0)),color(im,(0x68,0x90,0xf0)); m+=(r,b)!=(([],[]) if n//5==n%5 else ([n//5],[n%5]))
     ok(not m,f'{q}: colores de las naturalezas')
     f=corre('/tmp/t131.gba',st,pre+poner(0x2024284,mon(0))+' '+A+'foto a w20 foto a w20 foto a w20 foto a w20 right w80 left w80 foto'); h=[hashlib.md5(x.tobytes()).hexdigest() for x in f]
@@ -24,7 +25,7 @@ for q,rom,st,pre in (('Rojo Fuego','/home/claude/roms/fr/pkrofu.gba',G+'frlab2.s
 # Esmeralda, Rubí y Zafiro: además, sin colores la página es igual que la del juego original salvo el botón de arriba
 E=[(130,74),(130,90),(216,90),(216,58),(216,74)]
 def color2(im,c): return [k for k,(a,b) in enumerate(E) if any(all(abs(u-v)<10 for u,v in zip(im.getpixel((x,y)),c)) for x in range(a,a+(46 if a<200 else 22)) for y in range(b,b+11))]
-for q,rom,st,pre,eq,az in (('Esmeralda','/home/claude/roms/em/ind-pes.gba',G+'emruta101.st','poke 2026df0 1 poke 2026df1 80 poke 20244e9 1 ',0x20244ec,(0,136,184)),*((n,f'/home/claude/roms/rs/{r}.gba',G+t,'poke 2026a54 1 poke 2026a55 80 poke 3004360 1 ',0x3004370,None) for n,r,t in (('Rubí','rubi','rsruta101.st'),('Zafiro','zafiro','zafcamion.st')))):
+for q,rom,st,pre,eq,az in (('Esmeralda','/home/claude/roms/em/ind-pes.gba',G+'emruta101.st',f'poke {EM:x} 1 poke {EM+1:x} 80 poke 20244e9 1 ',0x20244ec,(0,136,184)),*((n,f'/home/claude/roms/rs/{r}.gba',G+t,'poke 2026a54 1 poke 2026a55 80 poke 3004360 1 ',0x3004370,None) for n,r,t in (('Rubí','rubi','rsruta101.st'),('Zafiro','zafiro','zafcamion.st')))):
     subprocess.run(['node','/home/claude/pruebas/iv3.mjs',rom,'/tmp/t131.gba'],check=True,capture_output=True); A='w30 start w40 a w120 a w40 a w200 right w80 '; m=0; ro=(224,8,8) if az else (255,0,0); az=az or (0,140,189)
     for n in range(25):
         im,=corre('/tmp/t131.gba',st,pre+poner(eq,mon(n,especie=280))+' '+A+'foto'); r,b=color2(im,ro),color2(im,az); m+=(r,b)!=(([],[]) if n//5==n%5 else ([n//5],[n%5]))

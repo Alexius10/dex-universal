@@ -7,7 +7,7 @@
     const e = n.parentElement; if (!n.data.trim() || !e || e.closest('script,style,option,svg,noscript') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const r = document.createRange(); r.selectNodeContents(n); const cs = getComputedStyle(e);
     let caja = [-1e9, -1e9, 1e9, 1e9], fijo = false, desl = false, recorta = null;
-    for (let x = e; x && x !== document.documentElement; x = x.parentElement) { const c = getComputedStyle(x), b = x.getBoundingClientRect(); if (/fixed|sticky/.test(c.position)) fijo = true;
+    for (let x = e; x && x !== document.documentElement; x = x.parentElement) { const c = getComputedStyle(x), b = x.getBoundingClientRect(); if (/fixed|sticky/.test(c.position) || c.position === 'absolute' && c.zIndex > 0 && c.backgroundColor !== 'rgba(0, 0, 0, 0)' && x.matches('ul,[role=listbox]')) fijo = true;
       if (c.clip !== 'auto' && c.position === 'absolute' && b.width <= 2) { recorta = 'oculto'; break; }
       if (c.overflowX !== 'visible' || c.overflowY !== 'visible') { if (/auto|scroll/.test(c.overflowX + c.overflowY) && x !== document.body) desl = true; else if (!recorta && c.overflowX !== 'visible' && x !== document.body) recorta = x; caja = [Math.max(caja[0], b.left), Math.max(caja[1], b.top), Math.min(caja[2], b.right), Math.min(caja[3], b.bottom)]; } }
     if (recorta === 'oculto') continue;
@@ -29,7 +29,7 @@
   }
   // algo que no es suyo tapa el centro (solo lo que se ve ahora)
   for (const x of T) { const cx = (x.l + x.r) / 2, cy = (x.a + x.b) / 2; if (x.fijo || cy < 0 || cy >= innerHeight || cx < 0 || cx >= W) continue; const s = document.elementsFromPoint(cx, cy)[0]; if (!s || s.contains(x.e) || x.e.contains(s)) continue;
-    let f = false; for (let z = s; z; z = z.parentElement) if (/fixed|sticky/.test(getComputedStyle(z).position)) f = true; if (f || s.closest('label,button') && s.closest('label,button') === x.e.closest('label,button')) continue; if (getComputedStyle(s).opacity === '0') continue; falla('tapa', x.e, x.t, cl(s)); }
+    let f = false; for (let z = s; z; z = z.parentElement) { const c = getComputedStyle(z); if (/fixed|sticky/.test(c.position) || c.position === 'absolute' && c.zIndex > 0 && z.matches('ul,[role=listbox]')) f = true; } if (f || s.closest('label,button') && s.closest('label,button') === x.e.closest('label,button')) continue; if (getComputedStyle(s).opacity === '0') continue; falla('tapa', x.e, x.t, cl(s)); }
   const cv = document.createElement('canvas').getContext('2d');
   for (const i of document.querySelectorAll('input[placeholder]')) if (!i.value && i.checkVisibility()) { const c = getComputedStyle(i); cv.font = c.font; if (cv.measureText(i.placeholder).width > i.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) + 1) falla('casilla', i, i.placeholder); }
   return out;

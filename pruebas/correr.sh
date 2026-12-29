@@ -32,7 +32,7 @@ timeout 300 node mej.mjs > out_mej.txt 2>&1; grep -q "fallos 0" out_mej.txt; ech
 timeout 500 python3 opl.py > out_opl.txt 2>&1; echo "opl oro-plata $?" >> resultados.txt
 node test99.mjs > out_test99.txt 2>&1; echo "test99 $?" >> resultados.txt
 timeout 900 node fuzz.mjs cristal,oro,plata,frlg,vh,e,rubi,zafiro,am,pt,dia,per,hgss,ss 2 $((RANDOM)) > out_fuzz.txt 2>&1; echo "fuzz $?" >> resultados.txt
-PYTHONPATH=shim timeout 900 python3 mono.py cr,em 150 $((RANDOM)) > out_mono.txt 2>&1; echo "mono $?" >> resultados.txt
+mkdir -p /tmp/gs /tmp/fz; PYTHONPATH=shim timeout 900 python3 mono.py cr,em 150 $((RANDOM)) > out_mono.txt 2>&1; echo "mono $?" >> resultados.txt
 node test100.mjs > out_test100.txt 2>&1; echo "test100 $?" >> resultados.txt
 for t in 101 103 104 105 107 109; do node test$t.mjs > out_test$t.txt 2>&1; echo "test$t $?" >> resultados.txt; done
 PYTHONPATH=shim timeout 300 python3 test102.py > out_test102.txt 2>&1; echo "test102 $?" >> resultados.txt
