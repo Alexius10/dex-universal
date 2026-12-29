@@ -681,9 +681,10 @@ export function escribirGen5(buffer, base, editado) {
   // ---- Mejoras del juego de Negro y Blanco (v1.88)
   if (bw && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
     try {
-      const sis = A.lista(F.sistema), datos = A.lista(RUTA_OBJETOS5); let scr5 = null;
-      const r = escribirParches5({ C: A.codigo(), textos: { banco: n => sis[n], poner: (n, b) => { sis[n] = b; } }, datos, ixDe: id => iObj.get(id), nombreDe: id => base.objetos.find(o => o.id === id)?.nombre ?? id, guiones: { lista: () => A.lista(F.guiones), poner: l => { scr5 = l; } } }, editado.reglas?.parches_gba, base.reglas?.parches_gba);
+      const sis = A.lista(F.sistema), datos = A.lista(RUTA_OBJETOS5); let scr5 = null, his5 = null;
+      const r = escribirParches5({ C: A.codigo(), textos: { banco: n => sis[n], poner: (n, b) => { sis[n] = b; } }, datos, ixDe: id => iObj.get(id), nombreDe: id => base.objetos.find(o => o.id === id)?.nombre ?? id, guiones: { lista: () => scr5 ?? A.lista(F.guiones), poner: l => { scr5 = l; } }, historia: { banco: n => (his5 ?? A.lista(F.historia))[n], poner: (n, b) => { his5 ??= A.lista(F.historia); his5[n] = b; } } }, editado.reglas?.parches_gba, base.reglas?.parches_gba);
       if (scr5) A.guardar(F.guiones, scr5);
+      if (his5) A.guardar(F.historia, his5);
       if (r.tocaTextos) A.guardar(F.sistema, sis);
       if (r.objetos) A.guardar(RUTA_OBJETOS5, datos);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);

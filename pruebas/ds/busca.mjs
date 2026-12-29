@@ -1,0 +1,3 @@
+// busca.mjs orden[,orden]: en qué guiones de Negro sale cada orden y con qué datos
+import fs from 'node:fs'; import {L} from '../base.mjs'; const {ordenes5}=await import(L+'rom/guiones5.js'); const Q=process.argv[2].split(',').map(x=>parseInt(x,16));
+for(const q of Q){const r=[];for(let i=0;i<895;i++){let d;try{d=new Uint8Array(fs.readFileSync('/tmp/nb/g/gui/'+i))}catch{continue} const O=ordenes5(d);O?.forEach(({o,c,a},k)=>{if(c===q)r.push(`g${i}@${o.toString(16)}:`+Buffer.from(d.slice(a,Math.min(a+8,O[k+1]?.o??d.length))).toString('hex').replace(/(..)(..)/g,'$2$1 '))})} console.log('==',q.toString(16),r.length,r.slice(0,+(process.argv[3]??9)).join('| '))}

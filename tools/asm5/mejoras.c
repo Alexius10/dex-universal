@@ -82,3 +82,9 @@ u32 frase(u32 t, u32 k, u8 *a, u32 h) { // 0 antes, 2 después; en parejas, 3 y 
   u32 r = frase0(t, k, a, h), o = k == 0 ? 3 : k == 2 ? 5 : k == 3 || k == 7 ? 0 : k == 5 || k == 9 ? 2 : 99;
   return o < 99 && !*(u16*)(a + 2) ? frase0(t, o, a, h) : r;
 }
+
+// ---- Botiquín (113) y Recordador (114), v1.92. Usarlos en la mochila deja apuntado cuál (1 o 2) y la cierra como hace la Miel; el mapa, en vez de
+// esparcir miel, lanza el guion 2262 o 2263. s+0x844: con qué se cierra la mochila (0xF, la Miel); s+0x84C: el objeto
+extern struct U usado; extern void *lanzar(void*, u32, void*, u32), *miel(void*, void*);
+u32 usarPropio(u8 *s) { usado.t = *(u16*)(s + 0x84c) - 112; *(u32*)(s + 0x844) = 15; estado(s, 0); return 1; }
+void *alMapa(void *mapa, void *juego) { u32 u = usado.t; usado.t = 0; return u ? lanzar(juego, 2261 + u, 0, 1) : miel(mapa, juego); }

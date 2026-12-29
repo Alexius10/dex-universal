@@ -44,12 +44,12 @@
     poner({ topes: todos(), final: limpiar(v) });
   }
   // v1.29: coste del Recordador (como en Cristal)
-  const PAGOS = ['pearl', 'big-pearl', 'nugget', 'tiny-mushroom', 'big-mushroom', 'stardust', 'star-piece'];
+  const PAGOS = [...(esBW ? ['heart-scale'] : []), 'pearl', 'big-pearl', 'nugget', 'tiny-mushroom', 'big-mushroom', 'stardust', 'star-piece'];
   const pagos = $derived(PAGOS.map(id => ix.p.objetos?.find(o => o.id === id)).filter(Boolean));
   const rec = $derived(typeof cfg.recordador === 'object' && cfg.recordador ? cfg.recordador : { tipo: 'gratis' });
   function recordador(c) {
     let n = { ...c };
-    if (n.tipo === 'dinero') n = { tipo: 'dinero', cantidad: Math.max(1, Math.min(99999, Math.round(Number(n.cantidad) || 500))) };
+    if (n.tipo === 'dinero') n = { tipo: 'dinero', cantidad: Math.max(1, Math.min(esBW ? 65535 : 99999, Math.round(Number(n.cantidad) || 500))) };
     else if (n.tipo === 'objeto') n = { tipo: 'objeto', objeto: pagos.some(o => o.id === n.objeto) ? n.objeto : pagos[0]?.id };
     else n = { tipo: 'gratis' };
     poner({ recordador: n });
@@ -127,7 +127,7 @@
     <div class="rec-coste" role="radiogroup" aria-label="Coste del recordador">
       <label><input type="radio" name="rec-coste" checked={rec.tipo === 'gratis'} onchange={() => recordador({ tipo: 'gratis' })} /> Gratis</label>
       <label><input type="radio" name="rec-coste" checked={rec.tipo === 'dinero'} onchange={() => recordador({ tipo: 'dinero', cantidad: rec.cantidad ?? 500 })} /> Dinero</label>
-      {#if rec.tipo === 'dinero'}<label class="num">Dinero por movimiento <input type="number" min="1" max="99999" step="100" inputmode="numeric" value={rec.cantidad} onchange={e => recordador({ tipo: 'dinero', cantidad: e.currentTarget.value })} /></label>{/if}
+      {#if rec.tipo === 'dinero'}<label class="num">Dinero por movimiento <input type="number" min="1" max={esBW ? 65535 : 99999} step="100" inputmode="numeric" value={rec.cantidad} onchange={e => recordador({ tipo: 'dinero', cantidad: e.currentTarget.value })} /></label>{/if}
       {#if pagos.length}<label><input type="radio" name="rec-coste" checked={rec.tipo === 'objeto'} onchange={() => recordador({ tipo: 'objeto', objeto: rec.objeto ?? pagos[0].id })} /> Un objeto</label>{/if}
       {#if rec.tipo === 'objeto'}<label class="num">Objeto <select value={rec.objeto} onchange={e => recordador({ tipo: 'objeto', objeto: e.currentTarget.value })}>{#each pagos as o (o.id)}<option value={o.id}>{o.nombre}</option>{/each}</select></label>{/if}
       <small>Solo se cobra si el Pokémon aprende el movimiento. Si no tienes con qué pagar, avisa y no abre el menú.</small>

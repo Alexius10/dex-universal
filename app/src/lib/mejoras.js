@@ -47,7 +47,7 @@ export const MEJORAS_PT = ['limite', 'caramelo', 'repelente', 'mt', 'texto', 'ob
 /** v1.77: HeartGold y SoulSilver (correr en interiores ya lo permiten) */
 export const MEJORAS_HG = ['limite', 'repelente', 'botiquin', 'recordador', 'caramelo', 'mt', 'texto', 'obediencia', 'mo', 'tickets', 'dobles', 'vida', 'ivev'];
 /** v1.88: Negro y Blanco (las MT ya no se gastan y ya se corre en interiores) */
-export const MEJORAS_BW = ['limite', 'repelente', 'sinTriples', 'sinDobles', 'caramelo', 'texto', 'obediencia', 'mo'];
+export const MEJORAS_BW = ['limite', 'repelente', 'botiquin', 'recordador', 'sinTriples', 'sinDobles', 'caramelo', 'texto', 'obediencia', 'mo'];
 /** v1.90 y v1.91: el combate que tendrá un entrenador en la ROM. Con «Triples y rotatorios a individuales» o «Dobles a individuales», los que el juego trae de
  *  esa clase son individuales, salvo los que el usuario ponga a mano (los que deja como en el original van en «salvo»). Si la ROM base ya la lleva, está decidido */
 export const reglaCombate = c => ({ doble: 'sinDobles', triple: 'sinTriples', rotatorio: 'sinTriples' })[c];
