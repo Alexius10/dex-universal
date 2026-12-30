@@ -2,6 +2,7 @@
   import { confirmar as preguntar, avisar } from '../lib/dialogo.svelte.js';
   // Herramienta Físico/Especial (v0.46 Cristal; v1.24 también Rojo Fuego / Verde Hoja): activa la división física/especial y permite elegir la
   // categoría de cada movimiento con daño. «Oficiales» = las de la 4.ª generación en adelante (Diamante/Perla).
+  import { monsFrente } from '../lib/rom/frente4.js';
   import Icono from './Icono.svelte';
   import TipoBadge from './TipoBadge.svelte';
   let { ix, ed, hack, cargarOficial } = $props();
@@ -87,7 +88,7 @@
     {#if !enBase}<button disabled={ocupado} onclick={desactivar}>Desactivar</button>{/if}
   </div>
   <label class="chk-ajuste"><input type="checkbox" checked={ajuste} disabled={ocupado} onchange={e => cambiarAjuste(e.currentTarget.checked)} /><span>Ajustar los ataques de los entrenadores{hack.base.manifiesto.juego_base === 'e' ? ' y del Frente Batalla' : hack.base.manifiesto.juego_base === 'rs' ? ' y de la Torre Batalla' : ''} a su categoría
-    <small>Un Pokémon físico (Ataque mayor que At. Esp. en más de un 15 %) que lleva un ataque especial lo cambia por uno físico que pueda aprender, del mismo tipo si lo hay; y al revés. Ej.: el Gyarados de Plubio cambia Surf por Cascada. Sin azar: siempre sale lo mismo. Los Pokémon mixtos, los ataques de estado y tus cambios a mano no se tocan.{#if ajuste && cifrasAjuste} Ahora: {[cifrasAjuste.entrenadores && `${cifrasAjuste.entrenadores} entrenadores`, cifrasAjuste.frente && `${cifrasAjuste.frente} Pokémon ${hack.base.manifiesto.juego_base === 'rs' ? 'de la Torre' : 'del Frente'}`].filter(Boolean).join(' y ')}.{/if}</small></span></label>
+    <small>Un Pokémon físico (Ataque mayor que At. Esp. en más de un 15 %) que lleva un ataque especial lo cambia por uno físico que pueda aprender, del mismo tipo si lo hay; y al revés. Ej.: el Gyarados de Plubio cambia Surf por Cascada. Sin azar: siempre sale lo mismo. Los Pokémon mixtos, los ataques de estado y tus cambios a mano no se tocan.{#if ajuste && cifrasAjuste} Ahora: {[cifrasAjuste.entrenadores && `${cifrasAjuste.entrenadores} entrenadores`, cifrasAjuste.frente && `${cifrasAjuste.frente} ${monsFrente(hack.base.manifiesto.juego_base)}`].filter(Boolean).join(' y ')}.{/if}</small></span></label>
   <div class="filtros">
     <input type="search" placeholder="Buscar movimiento" bind:value={busca} aria-label="Buscar movimiento" />
     <label class="chk"><input type="checkbox" bind:checked={soloCambian} /> Solo los distintos de su tipo</label>

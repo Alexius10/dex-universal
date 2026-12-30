@@ -939,9 +939,9 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   if (RUTAS_FRENTE4[fam]) { // v1.83: también HeartGold y SoulSilver
     try {
       const R4 = RUTAS_FRENTE4[fam], [mons, ent, sala] = await Promise.all([R4.mons, R4.ent, R4.sala].map(async r => r && narc(await rom.archivo(r))));
-      const r = leerFrente4({ mons, ent, sala }, { esp, mov, obj });
+      const r = leerFrente4({ mons, ent, sala }, { esp, mov, obj }, fam === 'bw');
       if (r) { frente = r.lista; equiposFrente = r.equipos; objetosFrente = objetos.filter(o => o.bolsillo && o.bolsillo !== 'clave' && !/^(tm|hm)\d/.test(o.id) && !/-mail$|^data-card/.test(o.id)).map(o => o.id); }
-    } catch { avisos.push(`No se pudieron leer los Pokémon ${fam === 'dp' ? 'de la Torre' : 'del Frente'} Batalla.`); }
+    } catch { avisos.push(`No se pudieron leer los Pokémon ${fam === 'dp' ? 'de la Torre' : fam === 'bw' ? 'del Metro' : 'del Frente'} Batalla.`); }
   }
   // v1.40: Torre Batalla de Rubí y Zafiro (va en la misma sección `frente`, con tipo 'torre')
   if (gba && fam === 'rs') {

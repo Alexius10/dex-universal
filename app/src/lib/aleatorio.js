@@ -11,7 +11,7 @@ import { esGen2 } from './rom/familia2.js';
 import { LEGENDARIOS, mejoresMovimientos, movimientosJefe, movsDe } from './dificultad.js';
 import { rolEspecie } from './aleatorioMovs.js';
 import { torreViable, ventana as ventanaTorre } from './rom/torre3.js';
-import { frenteViable4 } from './rom/frente4.js';
+import { frenteViable4, esMetro, TRAMOS_FRENTE } from './rom/frente4.js';
 
 /** Generador con semilla (mulberry32) */
 export function generador(semilla) {
@@ -386,11 +386,12 @@ export function azarFrente(p, frente, rnd, { libre = false, torreEquipos = null,
     x.naturaleza = nat[Math.floor(rnd() * nat.length)];
     if (x.evs != null) x.evs = EV_ROL[rol] ?? (2 | 16 | 8);
   };
+  const metro = esMetro(frente);
   const out = frente.map(x0 => {
     const x = structuredClone(x0);
     // v1.62: en Platino, sin repetir Pokémon dentro de cada tramo de la lista (como en el original): la Fábrica saca 6 de un tramo
-    const tramo = equiposFrente && x.tipo === 'frente' ? [150, 250, 350, 486, 622, 758, 894, 950].findIndex(t => Number(x.id.slice(3)) <= t) : -1;
-    const grupo = x.tipo === 'as' ? x.id.split('-').slice(0, 3).join('-') : tramo >= 0 ? `tramo-${tramo}` : x.id;
+    const tramo = equiposFrente && x.tipo === 'frente' ? TRAMOS_FRENTE[metro ? 5 : 4].findIndex(t => Number(x.id.slice(3)) <= t) : -1;
+    const grupo = metro && /^as-[23]-/.test(x.id) ? `as-m-${x.id.split('-')[2]}` /* v1.94: los dos Jefes luchan juntos */ : x.tipo === 'as' ? x.id.split('-').slice(0, 3).join('-') : tramo >= 0 ? `tramo-${tramo}` : x.id;
     if (!porEquipo.has(grupo)) porEquipo.set(grupo, { esp: new Set(), estado: new Set() });
     const eq = porEquipo.get(grupo);
     let n;

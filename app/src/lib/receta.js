@@ -11,6 +11,7 @@
 //   dificultad: { porcentaje, evolucionar, modo: 'tramos'|'sencillo'|'no', perfil, nombre, semilla, jefes } | null,
 // }
 // Las mejoras del juego siguen siendo reglas del hack (hijo.reglas.parches_cristal) con sus datos en la capa a mano.
+import { nombreFrente, esMetro } from './rom/frente4.js';
 import { esGen2 } from './rom/familia2.js';
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
 import { amigosTrato5 } from './tratos5.js'; // v1.87
@@ -186,7 +187,7 @@ export function choquesConReceta(hijo, antes, despues) {
       const c = f.filter(k => !igual.includes(k));
       if (c.length) { (out.campos[s] ??= {})[e.id] = c; n++; }
     }
-    if (n) { out.n += n; out.lista.push(`${NOMBRE_SEC[s]}: ${n}`); }
+    if (n) { out.n += n; out.lista.push(`${s === 'frente' ? nombreFrente(esMetro(antes.frente) ? 'bw' : (antes.frente ?? []).some(x => x.tipo === 'torre') ? 'rs' : null) : NOMBRE_SEC[s]}: ${n}`); }
   }
   return out;
 }

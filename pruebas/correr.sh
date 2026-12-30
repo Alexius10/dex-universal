@@ -94,9 +94,12 @@ for g in hgss; do PYTHONPATH=shim timeout 580 python3 test117.py /home/claude/ro
 for g in negro blanco; do R=/home/claude/roms/ds/nb/$g.nds; for p in mejoras nivel; do timeout 580 node --max-old-space-size=5000 bw-mejoras.mjs $g $p > out_bwmej_${g}_$p.txt 2>&1; echo "bw-mejoras $g $p $?" >> resultados.txt; done
 timeout 580 node --max-old-space-size=5000 bw-eventos.mjs $g > out_bwev_$g.txt 2>&1; echo "bw-eventos $g $?" >> resultados.txt
 timeout 580 node --max-old-space-size=5000 bw-botiquin.mjs $g > out_bwbot_$g.txt 2>&1; echo "bw-botiquin $g $?" >> resultados.txt
+timeout 580 node --max-old-space-size=5000 bw-rapido.mjs $g > out_bwrap_$g.txt 2>&1; echo "bw-rapido $g $?" >> resultados.txt
+timeout 580 node --max-old-space-size=5000 bw-metro.mjs $g > out_bwmet_$g.txt 2>&1; echo "bw-metro $g $?" >> resultados.txt
 timeout 580 node --max-old-space-size=5000 bw-individual.mjs $g > out_bwind_$g.txt 2>&1; echo "bw-individual $g $?" >> resultados.txt
 node --max-old-space-size=5000 bw-nombres.mjs $g > out_bwnom_$g.txt 2>&1; echo "bw-nombres $g $?" >> resultados.txt; timeout 900 node --max-old-space-size=5000 todopt.mjs $((RANDOM)) $R > out_todopt_$g.txt 2>&1; echo "todopt $g $?" >> resultados.txt
 timeout 900 node --max-old-space-size=5000 espacio.mjs $R > out_espacio_$g.txt 2>&1; echo "espacio $g $?" >> resultados.txt; timeout 900 node --expose-gc --max-old-space-size=5000 barrido.mjs $R 25 $((RANDOM%25)) > out_barrido_$g.txt 2>&1; echo "barrido $g $?" >> resultados.txt; done
 for g in bw blanco; do timeout 900 node --max-old-space-size=5000 fuzz.mjs $g 6 $((RANDOM)) > out_fuzz_$g.txt 2>&1; echo "fuzz $g $?" >> resultados.txt; done
+PYTHONPATH=shim timeout 580 python3 bw-rapido-ui.py > out_bwrapui.txt 2>&1; echo "bw-rapido-ui $?" >> resultados.txt; PYTHONPATH=shim timeout 580 python3 bw-metro-ui.py > out_bwmetui.txt 2>&1; echo "bw-metro-ui $?" >> resultados.txt
 PYTHONPATH=shim timeout 580 python3 bw-ui.py > out_bwui.txt 2>&1; echo "bw-ui $?" >> resultados.txt
 echo FIN >> resultados.txt

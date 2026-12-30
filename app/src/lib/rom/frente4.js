@@ -8,11 +8,22 @@ const u16 = (d, o) => d[o] | (d[o + 1] << 8), p16 = v => [v & 255, (v >> 8) & 25
 // v1.69: Diamante y Perla solo tienen la Torre Batalla, con archivos de la misma forma: 950 Pokémon, 300 rivales, 5 acompañantes y Jericor
 export const RUTAS_FRENTE4 = { pt: { mons: 'battle/b_pl_tower/pl_btdpm.narc', ent: 'battle/b_pl_tower/pl_btdtr.narc', sala: 'battle/b_pl_stage/pl_bsdpm.narc' }, dp: { mons: 'battle/b_tower/btdpm.narc', ent: 'battle/b_tower/btdtr.narc' },
   // v1.83: HeartGold y SoulSilver llevan los tres archivos de Platino, byte a byte, y el mismo código en otro overlay
-  hgss: { mons: 'a/2/0/3', ent: 'a/2/0/2', sala: 'a/2/0/4' } };
-const N = 950, N_SALA = 477, OVS = { pt: 104, hgss: 80 };
+  hgss: { mons: 'a/2/0/3', ent: 'a/2/0/2', sala: 'a/2/0/4' },
+  // v1.94: Metro Batalla de Negro y Blanco: misma forma, con 988 Pokémon y los Jefes Metro como Ases. (a/1/6/8 y a/1/6/9 son los de Platino, que ya nadie usa)
+  bw: { mons: 'a/2/1/4', ent: 'a/2/1/5' } };
+/** Cómo se llama en cada juego */
+export const nombreFrente = juego => juego === 'bw' ? 'Metro Batalla' : ['rs', 'dp'].includes(juego) ? 'Torre Batalla' : 'Frente Batalla';
+export const monsFrente = juego => `Pokémon ${['rs', 'dp'].includes(juego) ? 'de la' : 'del'} ${nombreFrente(juego)}`;
+const N = 950, N5 = 988, N_SALA = 477, OVS = { pt: 104, hgss: 80 };
 export const NATURALEZAS4 = ['hardy', 'lonely', 'brave', 'adamant', 'naughty', 'bold', 'docile', 'relaxed', 'impish', 'lax', 'timid', 'hasty', 'serious', 'jolly', 'naive', 'modest', 'mild', 'quiet', 'bashful', 'rash', 'calm', 'gentle', 'sassy', 'careful', 'quirky'];
 // Ases con equipo propio: [entrenador, instalación, combate]. Argenta (Sala) y Espinal (Fábrica) usan las listas comunes.
 export const ASES4 = [['Jericor', 'Torre Batalla', 305, 306], ['Delila', 'Ruleta Batalla', 311, 312], ['Kokuran', 'Castillo Batalla', 313, 314]];
+// v1.94: Jefes Metro [jefe, línea, primer combate, segundo combate, los dos trenes]. En los Combates Múltiples luchan juntos y ninguno repite Pokémon del otro
+export const ASES5 = [['Fero', 'Combate Individual', 307, 308, ['Tren Individual', 'Supertrén Individual']], ['Caril', 'Combate Doble', 309, 310, ['Tren Doble', 'Supertrén Doble']], ['Fero', 'Combate Múltiple', 311, 313, ['Tren Multi', 'Supertrén Multi']], ['Caril', 'Combate Múltiple', 312, 314, ['Tren Multi', 'Supertrén Multi']]];
+/** Dónde acaba cada tramo de la lista (para no repetir Pokémon dentro de un tramo al sortear) */
+export const TRAMOS_FRENTE = { 4: [150, 250, 350, 486, 622, 758, 894, 950], 5: [66, 132, 170, 208, 296, 383, 471, 558, 646, 733, 821, 908, 988] };
+export const esMetro = frente => (frente ?? []).some(x => x.id === `bf-${N5}`);
+const MIN_METRO = 6; // especies distintas que necesita la lista de un rival: saca hasta 4 sin repetir las de su compañero
 // Tramos de la lista de los que salen los Pokémon de la Fábrica (código del juego)
 const TRAMOS = [[1, 150], [151, 250], [251, 350], [351, 486], [487, 622], [623, 758], [759, 894], [351, 950], [623, 950], [759, 950]];
 // Tramos de la Sala según el rango del tipo elegido (el último de cada tramo no lo visita el juego)
@@ -22,16 +33,17 @@ const MIN_SALA = 3; // el Pokémon del jugador, el del combate anterior y uno m�
 const lista = d => { const n = u16(d, 2); return Array.from({ length: n }, (_, k) => u16(d, 4 + 2 * k)); };
 
 /** archivos: { mons, ent, sala } (listas de registros); ids: { esp, mov, obj } → { lista, lectura } o null */
-export function leerFrente4({ mons, ent, sala }, { esp, mov, obj }) {
-  if (mons.length <= N || ent.length < (sala ? 315 : 307) || (sala && sala.length <= N_SALA)) return null;
+export function leerFrente4({ mons, ent, sala }, { esp, mov, obj }, metro = false) {
+  const N_ = metro ? N5 : N;
+  if (mons.length <= N_ || (metro && ent.length < 315) || ent.length < (sala ? 315 : 307) || (sala && sala.length <= N_SALA)) return null;
   const leer = (d, resto) => ({ ...resto, especie: esp(u16(d, 0)), movimientos: [0, 1, 2, 3].map(k => { const v = u16(d, 2 + 2 * k); return v ? mov(v) ?? null : null; }), objeto: u16(d, 12) ? obj(u16(d, 12)) ?? null : null, naturaleza: NATURALEZAS4[d[11]] ?? 'hardy', evs: d[10] & 63 });
   const out = [];
-  for (let n = 1; n <= N; n++) out.push(leer(mons[n], { id: `bf-${n}`, tipo: 'frente' }));
-  ASES4.forEach(([quien, sitio, a, b], f) => [a, b].forEach((t, s) => ent[t] && lista(ent[t]).forEach((n, k, l) => { if (mons[n] && l.indexOf(n) === k) out.push(leer(mons[n], { id: `as-${f}-${s}-${k}`, tipo: 'as', lugar: `${quien} (${sitio}), ${s ? 'segundo' : 'primer'} combate` })); })));
+  for (let n = 1; n <= N_; n++) out.push(leer(mons[n], { id: `bf-${n}`, tipo: 'frente' }));
+  (metro ? ASES5 : ASES4).forEach(([quien, sitio, a, b, trenes], f) => [a, b].forEach((t, s) => ent[t] && lista(ent[t]).forEach((n, k, l) => { if (mons[n] && l.indexOf(n) === k) out.push(leer(mons[n], { id: `as-${f}-${s}-${k}`, tipo: 'as', lugar: trenes ? `${quien} (${trenes[s]})` : `${quien} (${sitio}), ${s ? 'segundo' : 'primer'} combate` })); })));
   if (sala) for (let n = 1; n <= N_SALA; n++) out.push(leer(sala[n], { id: `sb-${n}`, tipo: 'sala' }));
   // Listas distintas de los rivales y acompañantes (varios comparten la misma)
   const vistas = new Map();
-  for (let t = 0; t <= 304; t++) { const l = [...new Set(lista(ent[t]))].sort((x, y) => x - y), k = l.join(); if (!vistas.has(k)) vistas.set(k, { l, n: 0 }); vistas.get(k).n++; }
+  for (let t = metro ? 1 : 0; t <= (metro ? 306 : 304); t++) { const l = [...new Set(lista(ent[t]))].sort((x, y) => x - y), k = l.join(); if (!vistas.has(k)) vistas.set(k, { l, n: 0 }); vistas.get(k).n++; }
   return { lista: out, equipos: [...vistas.values()].map(x => [x.n, ...x.l]) };
 }
 
@@ -54,6 +66,14 @@ const suma = (l, clave, n) => { const m = new Map(); for (const x of l) m.set(cl
 /** Qué dejaría colgado al juego: [{ que, texto, ids }]. tiposDe(especie) → [tipo, tipo] */
 export function frenteViable4(frente, equipos, tiposDe) {
   const malos = [], F = new Map(frente.filter(x => x.tipo === 'frente').map(x => [Number(x.id.slice(3)), x]));
+  if (F.size === N5) { // v1.94: el Metro deja repetir objeto si no hay más remedio (pone otro); la especie, nunca
+    for (const [n, ...l] of equipos ?? []) { const c = l.map(k => F.get(k)).filter(Boolean); if (new Set(c.map(x => x.especie)).size < MIN_METRO) malos.push({ que: 'equipo', n, ids: c.map(x => x.id), texto: `${n} ${n === 1 ? 'rival tendría' : 'rivales tendrían'} menos de ${MIN_METRO} Pokémon distintos en su lista` }); }
+    for (const s of [0, 1]) for (const [g, quien] of [[[0], `Fero (${ASES5[0][4][s]})`], [[1], `Caril (${ASES5[1][4][s]})`], [[2, 3], `Fero y Caril (${ASES5[2][4][s]})`]]) {
+      const c = frente.filter(x => g.some(f => x.id.startsWith(`as-${f}-${s}-`)));
+      if (new Set(c.map(x => x.especie)).size < c.length) malos.push({ que: 'as', ids: c.map(x => x.id), texto: `${quien} ${g.length > 1 ? 'llevarían' : 'llevaría'} dos Pokémon iguales` });
+    }
+    return malos;
+  }
   if (F.size && equipos) {
     for (const [n, ...l] of equipos) {
       const c = l.map(k => F.get(k)).filter(Boolean);
@@ -111,7 +131,7 @@ function arreglarSorteo(d, poner) {
 
 /** ar: { mons, ent, sala } (listas que se modifican), C: código (o función que lo da), ix: { esp, mov, obj, tipo } */
 export function escribirFrente4(ar, C, base, editado, ix) {
-  const cambios = [], no = [], toca = { mons: false, ent: false, sala: false }, F_ = ar.sala ? 'Frente Batalla' : 'Torre Batalla';
+  const cambios = [], no = [], toca = { mons: false, ent: false, sala: false }, metro = base.manifiesto.juego_base === 'bw', ASES = metro ? ASES5 : ASES4, N_ = metro ? N5 : N, F_ = metro ? 'Metro Batalla' : ar.sala ? 'Frente Batalla' : 'Torre Batalla';
   const B = new Map((base.frente ?? []).map(x => [x.id, x])), J = JSON.stringify;
   const ed = (editado.frente ?? []).filter(x => B.has(x.id) && J(x) !== J(B.get(x.id)));
   const eB = new Map(base.especies.map(e => [e.id, e])), eN = new Map(editado.especies.map(e => [e.id, e]));
@@ -132,10 +152,10 @@ export function escribirFrente4(ar, C, base, editado, ix) {
   };
   // Ases: copia propia la primera vez que se toca algo de la lista común
   const suyo = new Map();
-  if (ed.some(x => x.tipo !== 'sala')) ASES4.forEach(([, , a, b], f) => [a, b].forEach((t, s) => {
+  if (ed.some(x => x.tipo !== 'sala')) ASES.forEach(([, , a, b], f) => [a, b].forEach((t, s) => {
     if (!ar.ent[t]) return;
     const l = lista(ar.ent[t]);
-    if (l.some(n => n <= N)) { const d = ar.ent[t].slice(), copia = new Map(); l.forEach((n, k) => { if (!copia.has(n)) { ar.mons.push(ar.mons[n].slice()); copia.set(n, ar.mons.length - 1); } d.set(p16(copia.get(n)), 4 + 2 * k); }); ar.ent[t] = d; toca.ent = toca.mons = true; }
+    if (l.some(n => n <= N_)) { const d = ar.ent[t].slice(), copia = new Map(); l.forEach((n, k) => { if (!copia.has(n)) { ar.mons.push(ar.mons[n].slice()); copia.set(n, ar.mons.length - 1); } d.set(p16(copia.get(n)), 4 + 2 * k); }); ar.ent[t] = d; toca.ent = toca.mons = true; }
     lista(ar.ent[t]).forEach((n, k) => suyo.set(`as-${f}-${s}-${k}`, n));
   }));
   const cuenta = { frente: 0, as: 0, sala: 0 };
@@ -160,7 +180,7 @@ export function escribirFrente4(ar, C, base, editado, ix) {
     }
   }
   if (cuenta.frente) cambios.push(`${F_}: ${cuenta.frente} Pokémon de ${ar.sala ? 'rivales y de alquiler' : 'los rivales'}`);
-  if (cuenta.as) cambios.push(`${F_}: ${cuenta.as} Pokémon de ${ar.sala ? 'los Ases' : 'Jericor'}`);
+  if (cuenta.as) cambios.push(`${F_}: ${cuenta.as} Pokémon de ${metro ? 'los Jefes Metro' : ar.sala ? 'los Ases' : 'Jericor'}`);
   if (cuenta.sala) cambios.push(`Frente Batalla: ${cuenta.sala} Pokémon de la Sala Batalla`);
   return { cambios, noAplicados: no, toca };
 }

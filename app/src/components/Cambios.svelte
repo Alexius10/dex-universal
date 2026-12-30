@@ -3,16 +3,18 @@
   import { confirmar as preguntar, avisar } from '../lib/dialogo.svelte.js';
   // Pantalla de Cambios (v0.43): todo lo que el hack cambia respecto al juego base, por secciones,
   // con un resumen «antes → ahora» y la opción de devolver cada cosa (o una sección entera) al original.
+  import { nombreFrente, monsFrente } from '../lib/rom/frente4.js';
   import Icono from './Icono.svelte';
   import { STAT_NOMBRE } from '../lib/ui.js';
   import { VERSION } from '../lib/version.js';
   let { hack, ix, ed, irA = null } = $props();
+  const juegoBase = hack?.base?.manifiesto?.juego_base;
 
   const SECC = [
     ['especies', 'Pokémon', 'pokemon'], ['movimientos', 'Movimientos', 'movimientos'], ['entrenadores', 'Entrenadores', 'entrenadores'],
     ['zonas', 'Pokémon salvajes', 'salvajes'], ['objetos_mapa', 'Objetos del suelo', 'objetos'], ['tiendas', 'Tiendas', 'tienda'],
     ['regalos', 'Iniciales y regalos', 'regalos'], ['encuentros', 'Combates fijos y premios', 'encuentros'], ['habilidades', 'Habilidades', 'efectos'], ['objetos', 'Objetos', 'objetos'],
-    ['tipos', 'Tipos', 'tipos'], ['naturalezas', 'Naturalezas', 'efectos'], ['maquinas', 'MT', 'efectos'], ['tutores', 'Tutores', 'efectos'], ['frente', (['rs', 'dp'].includes(hack?.base?.manifiesto?.juego_base) ? 'Torre Batalla' : 'Frente Batalla'), 'entrenadores'],
+    ['tipos', 'Tipos', 'tipos'], ['naturalezas', 'Naturalezas', 'efectos'], ['maquinas', 'MT', 'efectos'], ['tutores', 'Tutores', 'efectos'], ['frente', nombreFrente(juegoBase), 'entrenadores'],
   ];
   const nEsp = id => ix.especies.get(id)?.nombre ?? id;
   const nMov = id => ix.movimientos.get(id)?.nombre ?? id;
@@ -95,7 +97,7 @@
     if (s === 'objetos_mapa') return `${x.lugar}${x.oculto ? ' (oculto)' : ''}`;
     if (s === 'entrenadores') return `${x.nombre}${x.indice != null ? ` n.º ${x.indice}` : ''}`;
     if (s === 'encuentros') return x.lugar ? x.lugar[0].toUpperCase() + x.lugar.slice(1) : x.id;
-    if (s === 'frente') return x.tipo === 'as' ? x.lugar : x.tipo === 'sala' ? `Sala Batalla, n.º ${x.id.slice(3)}` : hack.base.manifiesto.juego_base === 'dp' ? `Rivales y acompañantes, n.º ${x.id.slice(3)}` : ['pt', 'hgss'].includes(hack.base.manifiesto.juego_base) ? `Rivales y alquiler, n.º ${x.id.slice(3)}` : x.tipo === 'torre' ? `Nivel ${x.id.slice(2).split('-')[0]}, n.º ${Number(x.id.split('-')[1]) + 1}` : `Rivales y alquiler, n.º ${Number(x.id.slice(3)) + 1}`;
+    if (s === 'frente') return x.tipo === 'as' ? x.lugar : x.tipo === 'sala' ? `Sala Batalla, n.º ${x.id.slice(3)}` : ['dp', 'bw'].includes(hack.base.manifiesto.juego_base) ? `Rivales y acompañantes, n.º ${x.id.slice(3)}` : ['pt', 'hgss'].includes(hack.base.manifiesto.juego_base) ? `Rivales y alquiler, n.º ${x.id.slice(3)}` : x.tipo === 'torre' ? `Nivel ${x.id.slice(2).split('-')[0]}, n.º ${Number(x.id.split('-')[1]) + 1}` : `Rivales y alquiler, n.º ${Number(x.id.slice(3)) + 1}`;
     return x.nombre ?? x.id;
   }
 
@@ -117,10 +119,10 @@
     const j = a => a.filter(Boolean).join(' · ');
     return [
       r.regulacion && { k: 'regulacion', ir: 'actualizar', t: 'Regulación actual', d: j([pl(c.regulacion?.movimientos, 'movimiento', 'movimientos'), pl(c.regulacion?.especies, 'Pokémon', 'Pokémon')]) || 'Activa' },
-      r.aleatorio && { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', extra: `Semilla ${r.aleatorio.semilla}`, d: j([r.aleatorio.salv && `${pl(c.aleatorio?.zonas, 'zona', 'zonas')}${(r.aleatorio.modoSalv === 'global' ? ' (igual en todo el juego)' : r.aleatorio.modoSalv === 'hueco' ? ' (todo al azar)' : '')}${r.aleatorio.variedad ? ', con más variedad entre rutas' : ''}${c.aleatorio?.cubiertos ? `, ${c.aleatorio.cubiertos} añadidos para conseguirlos todos` : ''}`, r.aleatorio.ent && `${pl(c.aleatorio?.entrenadores, 'entrenador', 'entrenadores')}${r.aleatorio.libre ? ' (todo al azar)' : ''}`, r.aleatorio.reg && `iniciales y regalos${(r.aleatorio.modoIni === 'tres_fases' ? ' (que evolucionen dos veces)' : r.aleatorio.modoIni === 'trio' ? ' (Planta, Fuego y Agua)' : r.aleatorio.modoIni === 'libre' ? ' (todo al azar)' : '')}`, r.aleatorio.enc && 'combates fijos, Casino e intercambios', r.aleatorio.mts && 'qué enseña cada MT', r.aleatorio.tut && 'qué enseña cada tutor', r.aleatorio.suelo && `${pl(c.aleatorio?.suelo, 'objeto del suelo', 'objetos del suelo') || 'objetos del suelo'}${r.aleatorio.suelo === 'libre' ? ' (cualquiera)' : ''}`, r.aleatorio.hab && `habilidades${r.aleatorio.habCada ? ' que cambian al evolucionar' : ''}${r.aleatorio.habFijas ? ', Superguarda y Pereza respetadas' : ''}${c.aleatorio?.habilidades ? ` (${c.aleatorio.habilidades} Pokémon)` : ''}`, r.aleatorio.objs && 'objetos de los salvajes', r.aleatorio.fre && `${['rs', 'dp'].includes(hack?.base?.manifiesto?.juego_base) ? 'Torre Batalla' : 'Frente Batalla'}${r.aleatorio.fre === 'libre' ? ' (todo al azar)' : ''}`, r.aleatorio.movs && 'movimientos que aprenden', ...(c.aleatorio?.mo ?? []).map(x => `${nEsp(x.especie)} en ${x.zona} para ${x.mo}`), c.aleatorio?.moSinArreglo?.length && `sin Pokémon para ${c.aleatorio.moSinArreglo.join(', ')}`, `semilla ${r.aleatorio.semilla}`]) },
+      r.aleatorio && { k: 'aleatorio', ir: 'aleatorio', t: 'Aleatorio', extra: `Semilla ${r.aleatorio.semilla}`, d: j([r.aleatorio.salv && `${pl(c.aleatorio?.zonas, 'zona', 'zonas')}${(r.aleatorio.modoSalv === 'global' ? ' (igual en todo el juego)' : r.aleatorio.modoSalv === 'hueco' ? ' (todo al azar)' : '')}${r.aleatorio.variedad ? ', con más variedad entre rutas' : ''}${c.aleatorio?.cubiertos ? `, ${c.aleatorio.cubiertos} añadidos para conseguirlos todos` : ''}`, r.aleatorio.ent && `${pl(c.aleatorio?.entrenadores, 'entrenador', 'entrenadores')}${r.aleatorio.libre ? ' (todo al azar)' : ''}`, r.aleatorio.reg && `iniciales y regalos${(r.aleatorio.modoIni === 'tres_fases' ? ' (que evolucionen dos veces)' : r.aleatorio.modoIni === 'trio' ? ' (Planta, Fuego y Agua)' : r.aleatorio.modoIni === 'libre' ? ' (todo al azar)' : '')}`, r.aleatorio.enc && 'combates fijos, Casino e intercambios', r.aleatorio.mts && 'qué enseña cada MT', r.aleatorio.tut && 'qué enseña cada tutor', r.aleatorio.suelo && `${pl(c.aleatorio?.suelo, 'objeto del suelo', 'objetos del suelo') || 'objetos del suelo'}${r.aleatorio.suelo === 'libre' ? ' (cualquiera)' : ''}`, r.aleatorio.hab && `habilidades${r.aleatorio.habCada ? ' que cambian al evolucionar' : ''}${r.aleatorio.habFijas ? ', Superguarda y Pereza respetadas' : ''}${c.aleatorio?.habilidades ? ` (${c.aleatorio.habilidades} Pokémon)` : ''}`, r.aleatorio.objs && 'objetos de los salvajes', r.aleatorio.fre && `${nombreFrente(juegoBase)}${r.aleatorio.fre === 'libre' ? ' (todo al azar)' : ''}`, r.aleatorio.movs && 'movimientos que aprenden', ...(c.aleatorio?.mo ?? []).map(x => `${nEsp(x.especie)} en ${x.zona} para ${x.mo}`), c.aleatorio?.moSinArreglo?.length && `sin Pokémon para ${c.aleatorio.moSinArreglo.join(', ')}`, `semilla ${r.aleatorio.semilla}`]) },
       r.evo && { k: 'evo', ir: 'evoluciones', t: 'Evoluciones', d: pl(c.evo?.especies, 'Pokémon', 'Pokémon') || 'Activa' },
       r.dificultad && { k: 'dificultad', ir: 'dificultad', t: 'Dificultad', extra: r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado', d: j([pl(c.dificultad?.entrenadores, 'entrenador cambiado', 'entrenadores cambiados'), r.dificultad.porcentaje ? `niveles +${r.dificultad.porcentaje} %` : '', ix.reglas.jefes_cristal?.ia && 'IA más lista', ix.reglas.jefes_cristal?.curas && 'más curas', r.dificultad.nombre ?? PERF[r.dificultad.perfil] ?? 'Personalizado']) },
-      c.ajuste && { k: 'ajuste', ir: 'categorias', t: 'Ataques según Físico/Especial', d: j([pl(c.ajuste.entrenadores, 'entrenador', 'entrenadores'), c.ajuste.frente && pl(c.ajuste.frente, `Pokémon de la ${(['rs', 'dp'].includes(hack?.base?.manifiesto?.juego_base) ? 'Torre Batalla' : 'Frente Batalla')}`, `Pokémon de la ${(['rs', 'dp'].includes(hack?.base?.manifiesto?.juego_base) ? 'Torre Batalla' : 'Frente Batalla')}`)]) },
+      c.ajuste && { k: 'ajuste', ir: 'categorias', t: 'Ataques según Físico/Especial', d: j([pl(c.ajuste.entrenadores, 'entrenador', 'entrenadores'), c.ajuste.frente && pl(c.ajuste.frente, monsFrente(juegoBase), monsFrente(juegoBase))]) },
     ].filter(Boolean);
   });
   let abiertos = $state({}), ocupado = $state(false);

@@ -2,6 +2,7 @@
 // Dice cuántos cambios están y cuáles no. No dice si el juego los usa bien: eso solo se ve jugando.
 import { calcularHitos } from './nivelmax.js';
 import { conCombateReal } from './mejoras.js';
+import { nombreFrente } from './rom/frente4.js';
 import { sinRepetidos4 } from './rom/zonas.js';
 const SEC = [['especies', 'Pokémon'], ['movimientos', 'Movimiento'], ['entrenadores', 'Entrenador'], ['zonas', 'Salvajes'], ['regalos', 'Regalo'], ['encuentros', 'Combate fijo o intercambio'], ['objetos_mapa', 'Objeto del suelo'], ['tiendas', 'Tienda'], ['maquinas', 'MT'], ['tutores', 'Tutor'], ['frente', 'Frente Batalla']];
 const CAMPOS = { stats: 'estadísticas', tipos: 'tipos', habilidades: 'habilidades', habilidad_oculta: 'habilidad', aprendizaje: 'movimientos que aprende', evoluciones: 'evoluciones', nombre: 'nombre', ratio_captura: 'ratio de captura', equipo: 'equipo', objetos: 'objetos', combate: 'tipo de combate', metodos: 'Pokémon', ranuras: 'Pokémon', especie: 'Pokémon', nivel: 'nivel', objeto: 'objeto', movimiento: 'movimiento', potencia: 'potencia', precision: 'precisión', pp: 'PP', tipo: 'tipo', categoria: 'categoría', prioridad: 'prioridad', ia: 'inteligencia' };
@@ -36,7 +37,7 @@ export function verificarRom(base, hack, leido) {
       const cx = claro(s, x), cb = claro(s, b), cn = n ? claro(s, n) : null, ks = [...new Set([...Object.keys(cx), ...Object.keys(cb)])];
       const cambiados = ks.filter(k => J(cx[k]) !== J(cb[k]));
       if (cambiados.length) total++;
-      const nombre = `${que}: ${x.nombre ?? x.lugar ?? x.id}`;
+      const nombre = `${s === 'frente' ? nombreFrente(base.manifiesto?.juego_base) : que}: ${x.nombre ?? x.lugar ?? x.id}`;
       if (!cn) { (cambiados.length ? mal : extra).push(`${nombre} (no aparece)`); continue; }
       const no = cambiados.filter(k => J(cn[k]) !== J(cx[k])), otros = ks.filter(k => !cambiados.includes(k) && J(cn[k]) !== J(cb[k]));
       const di = l => l.map(k => CAMPOS[k] ?? k.replaceAll('_', ' ')).join(', ');
