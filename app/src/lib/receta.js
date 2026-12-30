@@ -86,7 +86,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     if (a.ent && (R.entrenadores ?? []).length) { R.entrenadores = azarEntrenadores(v, R.entrenadores, gen('ent'), { iniciales, libre: !!a.libre }); hecho.entrenadores = R.entrenadores.filter(t => !t.sin_uso).length; }
     // v0.90: combates fijos, errantes, Casino e intercambios (con su propia semilla derivada, para no cambiar lo demás)
     if (a.enc && (R.encuentros ?? []).length) {
-      v = V(); const ob = obtenibles(v), ok = id => { const v = ob.get(id); return !!v && !['intercambio', 'evento', 'sin_datos'].includes(viaPrincipal(v)); };
+      v = V(); const ob = obtenibles(v, { seguro: true }), ok = id => { const v = ob.get(id); return !!v && !['intercambio', 'evento', 'sin_datos'].includes(viaPrincipal(v)); };
       R.encuentros = azarEncuentros(v, R.encuentros, generador(sem('enc')), { conseguible: ok });
       hecho.encuentros = R.encuentros.filter(x => x.tipo !== 'concurso').length;
       { const m = new Map(amigosTrato5(V(), R.encuentros, R.entrenadores).map(t => [t.id, t])); if (m.size) R.entrenadores = R.entrenadores.map(t => m.get(t.id) ?? t); } // v1.87
@@ -96,7 +96,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     // v0.95: «Que se puedan conseguir todos»: los que no salen por ningún sitio entran en huecos de salvaje
     if (a.salv && a.todos && (R.zonas ?? []).length) {
       v = V();
-      const ob = obtenibles(v), OK = new Set(['salvaje', 'regalo', 'otro', 'evolucion', 'cria']);
+      const ob = obtenibles(v, { seguro: true }), OK = new Set(['salvaje', 'regalo', 'otro', 'evolucion', 'cria']);
       const previas = new Set(v.especies.flatMap(e => (e.evoluciones ?? []).map(x => x.a)));
       const faltan = especiesAzar(v).filter(id => { const x = ob.get(id); return x && !OK.has(viaPrincipal(x)) && !previas.has(id); });
       const c = cubrirTodos(v, R.zonas, faltan, generador(sem('salv') ^ 0x7070));

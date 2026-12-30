@@ -16,7 +16,7 @@ function todo(e){
   for(const x of e.encuentros){x.especie=err.pop();if(x.nivel)x.nivel=ent(1,100);if(x.pide)x.pide=err.pop();}
   const mt=[...MV].sort(()=>rnd()-.5);for(const m of e.maquinas)if(m.id.startsWith('tm'))m.movimiento=mt.pop();
   for(const x of e.especies)if(x.aprendizaje?.maquinas)x.aprendizaje.maquinas=e.maquinas.filter(()=>rnd()<.4).map(m=>m.movimiento).filter((v,i,a)=>a.indexOf(v)===i).sort();
-  for(const o of e.objetos_mapa??[])if(OB.includes(o.objeto))o.objeto=uno(OB);
+  for(const o of e.objetos_mapa??[]){if(OB.includes(o.objeto)||o.precio!=null)o.objeto=uno(OB);if(o.precio!=null)o.precio=ent(1,65535);}
   let nn=0;for(const x of e.especies)if(!x.forma_de&&rnd()<.3)x.nombre='Bicho '+(++nn);for(const m of e.movimientos)if(m.id!=='struggle'&&rnd()<.3)m.nombre='Golpe '+(++nn);
   e.reglas={...e.reglas,parches_gba:{texto:true,mt:true,obediencia:true,caramelo:true,repelente:true,botiquin:true,mo:true,tickets:true,dobles:true,vida:true,miel:true,feebas:true,ivev:true,limite:true,topes:{},recordador:{tipo:'dinero',cantidad:ent(1,9999)},mochila:[{objeto:uno(OB),n:ent(1,50)},{objeto:'master-ball',n:3}].filter(x=>!['rare-candy','repel'].includes(x.objeto))}}; // v1.61
   if(HG)for(const k of ['miel','feebas'])delete e.reglas.parches_gba[k];

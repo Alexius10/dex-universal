@@ -5,11 +5,13 @@
 // de eso se marca como «sin datos».
 
 /** @returns Map<id, { salvaje: string[], regalo: string[], evolucion: {de, metodo}[], cria: string[], soloIntercambio: bool }> */
-export function obtenibles(p) {
+/** seguro: sin contar lo que depende de la suerte de quién viva en el Bosque Blanco (v1.95); lo usa el azar para «Que se puedan conseguir todos» */
+export function obtenibles(p, { seguro = false } = {}) {
   const especies = p.especies.filter(e => !e.forma_de);
   const res = new Map(especies.map(e => [e.id, { salvaje: [], regalo: [], otro: [], evento: [], evolucion: [], cria: [], soloIntercambio: false }]));
   for (const z of p.zonas ?? []) for (const m of z.metodos ?? []) for (const r of m.ranuras ?? []) {
     const x = res.get(r.especie);
+    if (m.condicion === 'vecinos') { const t = `${z.nombre}, si vive ${r.quien}`; if (x && !seguro && !x.salvaje.includes(t)) x.salvaje.push(t); continue; }
     if (x && m.condicion === 'gba') { const t = `${z.nombre}: ${m.nombre.replace(/ \(.*$/, '').toLowerCase()}`; if (!x.evento.includes(t)) x.evento.push(t); continue; } // v1.56: hace falta otro juego en la ranura de GBA
     if (x && !x.salvaje.includes(z.nombre)) x.salvaje.push(z.nombre);
   }
