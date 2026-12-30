@@ -16,6 +16,7 @@ import { abrirTextos5, cerrarTextos5, codificar5 } from './textos5.js';
 export const HECHAS_BW = ['texto', 'obediencia', 'caramelo', 'repelente', 'mo', 'mochila', 'botiquin', 'recordador', 'ivev', 'tickets', 'sinTriples', 'sinDobles'];
 export const NOMBRES5 = { texto: 'Texto rápido', obediencia: 'Obediencia total', caramelo: 'Caramelo Raro infinito', repelente: 'Repelente infinito', mo: 'MO sin enseñarlas', botiquin: 'Botiquín', recordador: 'Recordador de movimientos', ivev: 'IV y EV a la vista', tickets: 'Objetos de evento', sinTriples: 'Triples y rotatorios a individuales', sinDobles: 'Dobles a individuales' };
 export const OV5 = { mapa: 10, campo: 21, mochila: 70, objetos: 91, combate: 93, datos: 131 }; // partes del código (overlays)
+export const OV5B = { mapa: 12, campo: 36, combate: 167 }; // v1.96: las de Negro 2 y Blanco 2 localizadas hasta ahora
 const REPELENTE = 79, CARAMELO = 50, BOTIQUIN = 113, LIBERTAD = 574, RECORDADOR = 114, TEXTOS = { mochila: 3, desc: 53, nombres: 54, varios: 280, datos: 158 }, FINAL = 0xffff;
 export const RUTA_OBJETOS5 = 'a/0/2/4';
 
@@ -30,7 +31,7 @@ const P = {
   quien: ['f8b5 0d1c 041c 281c .... .... .... .... 061c 201c 291c .... .... 0090 201c 291c .... .... 071c 301c .... .... 051c 0098 0621 0024 0180 002d 0edd', 0], // orden «¿quién sabe este movimiento?»
   busca: ['f8b5 82b0 0d1c .... .... 0090 .... .... 0026 0190 0028 2edd 371c 0098 311c .... .... 4c21', 0], // lo mismo, para el agua y las cascadas
   // v1.89: límite de nivel
-  guardado: ['08b5 0648 0068 0028 04d1 0548 0021 021c .... .... 0148 0068', 0], marcas: ['014b 2d21 1847 c046', 0], medallas: ['014b 3421 1847 c046', 0], expNivel: ['10b5 141c 1722 .... .... 211c .... .... 10bd', 0],
+  guardado: ['08b5 0648 0068 0028 04d1 0548 0021 021c .... .... 0148 0068', 0, '08b5 0648 0068 0028 04d1 0548 054a 0021 .... .... 0148 0068 08bd c046 .... .... .... .... .... .... f8b5 051c 2869 0121', 0], marcas: ['014b 2d21 1847 c046', 0], medallas: ['014b 3421 1847 c046', 0], expNivel: ['10b5 141c 1722 .... .... 211c .... .... 10bd', 0],
   nvCombate: ['090e .... .... 0f21 041c .... .... 6428 ..da 0798', 10], // reparto de experiencia, uno a uno: su nivel
   acaba: ['0121 0125 .... .... 0128 02d1 0020 2080 00e0 2580', 4], empieza: ['051c 301c 391c .... .... 061c 201c .... .... 0390', 14], // orden «¿ha ganado?» y orden de combate
   nvPuede: ['301c 9e21 0022 .... .... 6428 05d2', 6], nvUsa: ['281c 9e21 0022 .... .... 1690 201c 1c21', 6], // Caramelo Raro: ¿se puede? y usarlo
@@ -38,7 +39,7 @@ const P = {
   tipo: ['08b5 0221 .... .... 0128 01d1 0120 08bd 0020 08bd 08b5 0221 .... .... 0006 000e 08bd', 4], vivos: ['f8b5 051c 0026 .... .... 071c 0024 002f 0fdd 281c 211c .... .... 281c 211c .... .... .... .... 0028 00d0 761c 641c', 0], // ¿qué clase de combate pide? y cuántos pueden luchar
   dosSalvajes: ['a868 a962 0128 0cd1 381c .... .... 0228 07d. .... .... 2828 03d2', 16, 'a868 a962 0128 0cd1 381c .... .... 0228 07e0 .... .... 2828 03d2', 16], // hierba oscura con 2 Pokémon o más: 40 de cada 100 veces salen dos
   dosVen: ['002e 21d1 0228 07d3 00ae 0699', 6, '002e 21d1 0228 07e0 00ae 0699', 6], // te ve un entrenador de combate individual: ¿te ve otro?
-  parejaDe: ['0a99 0698 0904 090c .... .... 089b 00ae', 8], frase: ['031c 0799 049a 301c .... .... 281c', 8], // te ve uno de una pareja: ¿dónde está el otro? y «la frase k del entrenador t»
+  parejaDe: ['0a99 0698 0904 090c .... .... 089b 00ae', 8, '0a99 0698 0904 090c .... .... 089b 00af', 8], frase: ['031c 0799 049a 301c .... .... 281c', 8, '031c 0699 049a 201c .... .... 281c', 8], // te ve uno de una pareja: ¿dónde está el otro? y «la frase k del entrenador t»
   // v1.92: Botiquín y Recordador
   usos: ['30b4 0a4b 0025 e900 5a5a 5c18 9042 06d3 6188 5118 8842 02da 281c 30bc 7047 6d1c ..2d f0d3', 0], // mochila: qué hace cada objeto que se usa en el mapa
   miel: ['38b5 051c e868 0421 .... .... 0028 0cd0 1448 0f21 2950 281c 0021 .... .... 281c 0121', 0], alMapa: ['08b5 031c 101c 024a db00 d258 9047 08bd', 0], // la Miel; y lo que hace el mapa al cerrarse la mochila
@@ -408,23 +409,27 @@ export function escribirParches5({ C, textos, historia, datos, ixDe, nombreDe, g
 /** El combate de cada entrenador en el juego original: hasta el n.º 449, los dobles van en pareja; después, triples y rotatorios de uno solo */
 const TRIPLES_BW = new Set([506, 514, 529, 530, 604, 606, 608]);
 export const combateOriginal5 = n => (!COMBATE_BW.has(n) ? 'individual' : n < 500 ? 'doble' : TRIPLES_BW.has(n) ? 'triple' : 'rotatorio');
+// v1.96: Negro 2 y Blanco 2 (los mismos en las dos versiones)
+const CLASE_B = { doble: [21, 22, 23, 24, 25, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 175, 220, 226, 252, 257, 274, 291, 328, 560, 651, 753], triple: [269, 280, 295, 340, 366, 384, 393, 423, 524, 534, 546, 574, 688, 726, 729], rotatorio: [270, 279, 294, 339, 367, 385, 394, 421, 523, 535, 545, 573, 689] };
+const DE_B = new Map(Object.entries(CLASE_B).flatMap(([k, l]) => l.map(n => [n, k])));
+export const combateOriginal5B = n => DE_B.get(n) ?? 'individual';
 /** v1.90: entrenadores con el tipo de combate cambiado: que un doble que va solo no bloquee el juego y que todos digan sus frases. true si lo ha puesto */
-export function claseCambiada5(C) {
-  const c = C.overlay(OV5.campo), o = busca(c.d, 'parejaDe'), q = busca(c.d, 'frase'), x = destino(c.d, o, c.ram), y = destino(c.d, q, c.ram);
+export function claseCambiada5(C, ov = OV5) {
+  const c = C.overlay(ov.campo), o = busca(c.d, 'parejaDe'), q = busca(c.d, 'frase'), x = destino(c.d, o, c.ram), y = destino(c.d, q, c.ram);
   if (propio(x) && propio(y)) return false;
   if (propio(x) || propio(y) || u16(c.d, o + 46) !== 0x9906 || u16(c.d, o + 48) !== 0x1c28) throw new Error('no se reconoce esa parte del juego');
-  for (const [i, f] of [[o, C.reservar(montar(COD.pareja, { pareja0: x }))], [q, C.reservar(montar(COD.frase, { frase0: y }))]]) C.poner(OV5.campo, c.ram + i, blThumb(c.ram + i, f));
+  for (const [i, f] of [[o, C.reservar(montar(COD.pareja, { pareja0: x }))], [q, C.reservar(montar(COD.frase, { frase0: y }))]]) C.poner(ov.campo, c.ram + i, blThumb(c.ram + i, f));
   return true;
 }
 /** Los que ya son dobles, triples o rotatorios en el juego original (los mismos en las dos versiones) */
 export const COMBATE_BW = new Set([18, 32, 157, 172, 173, 174, 175, 176, 204, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 448, 449, 506, 513, 514, 527, 528, 529, 530, 603, 604, 605, 606, 607, 608, 609, 615]);
 /** v1.89: un doble, triple o rotatorio con menos Pokémon de los que hacen falta pasa a individual (con 2 para un doble y 3 para los otros). El guion de los
  *  entrenadores pregunta por el mismo sitio, así que tampoco se niega a luchar. true si lo ha puesto */
-export function pocosPokemon5(C) {
-  const a = C.arm9(), B = C.base9, m = C.overlay(OV5.mapa), o = busca(m.d, 'tipo'), x = destino(m.d, o, m.ram);
+export function pocosPokemon5(C, ov = OV5) {
+  const a = C.arm9(), B = C.base9, m = C.overlay(ov.mapa), o = busca(m.d, 'tipo'), x = destino(m.d, o, m.ram);
   if (propio(x)) return false;
   if (destino(m.d, o + 20, m.ram) !== x) throw new Error('no se reconoce esa parte del juego');
   const bloque = u32(a, busca(a, 'marcas') + 8) - 1, f = C.reservar(montar(COD.tipoCombate, { tipoDe: x, vivos: B + busca(a, 'vivos'), bloque, guardado: B + busca(a, 'guardado') }));
-  for (const q of [o, o + 20]) C.poner(OV5.mapa, m.ram + q, blThumb(m.ram + q, f));
+  for (const q of [o, o + 20]) C.poner(ov.mapa, m.ram + q, blThumb(m.ram + q, f));
   return true;
 }

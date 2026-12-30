@@ -4,7 +4,8 @@
 // el resto de bytes queda igual que en la ROM original.
 
 import { conCombateReal } from '../mejoras.js';
-import { escribirMasiva } from './masiva5.js';
+import { escribirMasiva, OV_MAPA5, OV_MAPA5B } from './masiva5.js';
+import { CLAROS5, RUTA_CLAROS5, escribirClaro5 } from './claros5.js'; // v1.96
 import { escribirRegalos5 } from './regalos5.js'; // v1.86
 import { abrirTextos5, anchos5 } from './textos5.js'; // v1.86
 import { dibujarEleccion5, RUTA_ELECCION5, RUTA_SPRITES5 } from './eleccion5.js'; // v1.86
@@ -13,7 +14,7 @@ import { escribirObjetos5 } from './objetos5.js'; // v1.86
 import { escribirMT5 } from './mt5.js'; // v1.86
 import { narc } from './nds.js';
 import { construirNARC, romEditable, w16 } from './nds-escritura.js';
-import { familia, esPerla, esBlanco } from './gen5.js';
+import { familia, esPerla, esBlanco, esBlanco2 } from './gen5.js';
 import { abrirGBA, almacenGBA, leerSalvajes3, ranurasSalvajes3, codificarTexto3 } from './gba.js';
 import { escribirRegalos3 } from './regalos3.js';
 import { escribirRegalos4 } from './regalos4.js'; // v1.53
@@ -27,7 +28,7 @@ import { escribirFrente3 } from './frente3.js';
 import { escribirFrente4, RUTAS_FRENTE4 } from './frente4.js'; // v1.62
 import { escribirTorre3 } from './torre3.js';
 import { escribirParches3 } from './parches3.js';
-import { escribirParches5, escribirNivel5, RUTA_OBJETOS5, pocosPokemon5, claseCambiada5, hierbaOscura5, combateOriginal5 } from './parches5.js'; // v1.88
+import { escribirParches5, escribirNivel5, RUTA_OBJETOS5, pocosPokemon5, claseCambiada5, hierbaOscura5, combateOriginal5, combateOriginal5B, OV5, OV5B } from './parches5.js'; // v1.88
 import { localizarMochila3, escribirMochila3 } from './mochila3.js';
 import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3, escribirGuarderia3 } from './nivel3.js';
@@ -62,7 +63,7 @@ export function escribirGen5(buffer, base, editado) {
   if (editado.reglas?.parches_gba?.sinTriples || editado.reglas?.parches_gba?.sinDobles) editado = { ...editado, entrenadores: conCombateReal(editado.entrenadores, base.entrenadores, editado.reglas, base.reglas) }; // v1.90
   if (['amarillo', 'rojo-azul', 'cristal', 'oro-plata'].includes(base.manifiesto.juego_base)) return escribirGB(buffer, base, editado);
   const F = familia(base.manifiesto.juego_base, base.manifiesto.codigo_juego), sinnoh = ['pt', 'dp'].includes(base.manifiesto.juego_base); // v1.65
-  const hgss = base.manifiesto.juego_base === 'hgss', bw = base.manifiesto.juego_base === 'bw'; // v1.74; v1.86
+  const hgss = base.manifiesto.juego_base === 'hgss', bw = base.manifiesto.juego_base === 'bw', b2w2 = base.manifiesto.juego_base === 'b2w2'; // v1.74; v1.86; v1.96
   const SOUL = hgss && /^IPG/i.test(base.manifiesto.codigo_juego ?? '');
   if (!F) throw new Error('Este juego base todavía no se puede escribir.');
   const g4 = F.gen <= 4, g3 = F.gen === 3, rutaEnt = F.entrenadores;
@@ -357,17 +358,18 @@ export function escribirGen5(buffer, base, editado) {
   if (datosEnt) A.guardar(rutaEnt, datosEnt.lista);
   // v1.89: en Negro y Blanco, un doble, triple o rotatorio con pocos Pokémon es individual (el juego no lo hace con los jefes, y con los demás se niega a
   // luchar con una frase que los entrenadores cambiados no tienen). También en un hack que ya los traiga
-  if (bw && (editado.entrenadores ?? []).some(t => bEnt.has(t.id) && t.combate !== 'individual' && t.combate !== combateOriginal5(bEnt.get(t.id).indice))) {
-    try { if (pocosPokemon5(A.codigo())) cambios.push('Combates dobles, triples y rotatorios: con pocos Pokémon, individuales'); } catch (err) { noAplicados.push(`Combates dobles con pocos Pokémon: ${err.message}.`); }
+  const suyo5 = t => (bw ? combateOriginal5 : combateOriginal5B)(bEnt.get(t.id).indice), partes5 = bw ? OV5 : OV5B; // v1.96: también Negro 2 y Blanco 2
+  if ((bw || b2w2) && (editado.entrenadores ?? []).some(t => bEnt.has(t.id) && t.combate !== 'individual' && t.combate !== suyo5(t))) {
+    try { if (pocosPokemon5(A.codigo(), partes5)) cambios.push('Combates dobles, triples y rotatorios: con pocos Pokémon, individuales'); } catch (err) { noAplicados.push(`Combates dobles con pocos Pokémon: ${err.message}.`); }
   }
-  if (bw && (editado.entrenadores ?? []).some(t => bEnt.has(t.id) && t.combate !== combateOriginal5(bEnt.get(t.id).indice))) { // v1.90
-    try { if (claseCambiada5(A.codigo())) cambios.push('Entrenadores con otro tipo de combate: arreglos para que luchen y hablen bien'); } catch (err) { noAplicados.push(`Entrenadores con otro tipo de combate: ${err.message}.`); }
+  if ((bw || b2w2) && (editado.entrenadores ?? []).some(t => bEnt.has(t.id) && t.combate !== suyo5(t))) { // v1.90
+    try { if (claseCambiada5(A.codigo(), partes5)) cambios.push('Entrenadores con otro tipo de combate: arreglos para que luchen y hablen bien'); } catch (err) { noAplicados.push(`Entrenadores con otro tipo de combate: ${err.message}.`); }
   }
   if (equipos) A.guardar(F.trpoke, equipos);
 
   // ---- Pokémon salvajes
   const bZon = new Map((base.zonas ?? []).map(z => [z.id, z]));
-  let encs = null, z3 = null, sueltos = null, sueltosHG = null, vec5 = null;
+  let encs = null, z3 = null, sueltos = null, sueltosHG = null, vec5 = null, claros = null;
   const escritos3 = new Map();
   const espDe = new Map(editado.especies.map(e => [e.id, e]));
   for (const z of editado.zonas ?? []) {
@@ -408,14 +410,16 @@ export function escribirGen5(buffer, base, editado) {
       if (o.indice >= SUELTOS4 && sinnoh) { sueltos ??= A.lista(RUTA_SUELTOS4); escribirSueltos4(sueltos, o.indice, metodos, esPerla(base.manifiesto.codigo_juego)); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.56
       if (o.indice >= SUELTOS4 && hgss) { sueltosHG ??= { safari: A.lista(RUTAS_HG.safari), arboles: A.lista(RUTAS_HG.arboles), concurso: A.leer(RUTAS_HG.concurso), tocado: new Set() }; escribirSueltosHG(sueltosHG, o.indice, metodos); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.74
       if (o.indice >= SUELTOS4 && base.manifiesto.juego_base === 'bw') { vec5 ??= A.lista(RUTA_VECINOS5); escribirBosque5(vec5, metodos); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.95
+      if (b2w2 && o.indice >= CLAROS5) { claros ??= A.lista(RUTA_CLAROS5); escribirClaro5(claros, o.indice - CLAROS5, esBlanco2(base.manifiesto.codigo_juego), metodos, k => espDe.get(ij.especies[k])?.ratio_hembra); cambios.push(`${z.nombre}: Pokémon`); continue; } // v1.96
       const ms = metodos.findIndex(m => m.clave === 'masiva'); // v1.85
-      if (ms >= 0 && !igual(z.metodos[ms], o.metodos[ms])) { const r = metodos[ms].ranuras[0]; if (!r.esp) throw new Error('la aparición masiva necesita un Pokémon'); escribirMasiva(A.codigo(), A.lista(F.mapas)[0], { ...r, zona: o.indice }); }
+      if (ms >= 0 && !igual(z.metodos[ms], o.metodos[ms])) { const r = metodos[ms].ranuras[0]; if (!r.esp) throw new Error('la aparición masiva necesita un Pokémon'); escribirMasiva(A.codigo(), A.lista(F.mapas)[0], { ...r, zona: o.indice }, bw ? OV_MAPA5 : OV_MAPA5B); }
       encs ??= A.lista(F.encuentros);
       encs[o.indice] = F.gen === 5 ? escribirZona5(encs[o.indice], metodos) : escribirZona4(encs[o.indice], metodos, base.manifiesto.juego_base);
       cambios.push(`${z.nombre}: Pokémon salvajes`);
     } catch (err) { noAplicados.push(`${z.nombre}: ${err.message}.`); }
   }
   if (vec5) A.guardar(RUTA_VECINOS5, vec5);
+  if (claros) A.guardar(RUTA_CLAROS5, claros);
   if (encs) A.guardar(F.encuentros, encs);
   if (sueltos) A.guardar(RUTA_SUELTOS4, sueltos);
   if (sueltosHG) for (const k of sueltosHG.tocado) (k === 'concurso' ? A.escribir : A.guardar)(RUTAS_HG[k], sueltosHG[k]);

@@ -12,6 +12,7 @@ export function obtenibles(p, { seguro = false } = {}) {
   for (const z of p.zonas ?? []) for (const m of z.metodos ?? []) for (const r of m.ranuras ?? []) {
     const x = res.get(r.especie);
     if (m.condicion === 'vecinos') { const t = `${z.nombre}, si vive ${r.quien}`; if (x && !seguro && !x.salvaje.includes(t)) x.salvaje.push(t); continue; }
+    if (m.condicion === 'claro' && seguro) continue; // v1.96: salen muy de tarde en tarde
     if (x && m.condicion === 'gba') { const t = `${z.nombre}: ${m.nombre.replace(/ \(.*$/, '').toLowerCase()}`; if (!x.evento.includes(t)) x.evento.push(t); continue; } // v1.56: hace falta otro juego en la ranura de GBA
     if (x && !x.salvaje.includes(z.nombre)) x.salvaje.push(z.nombre);
   }

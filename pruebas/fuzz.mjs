@@ -5,7 +5,7 @@ import fs from 'node:fs'; import crypto from 'node:crypto'; import {leer,escribi
 const L=(process.env.SRC??'/home/claude/dex-universal/app/src')+'/lib/';
 const {calcularReceta}=await import(L+'receta.js'),{cargarFuentes}=await import(L+'actualizar.js'),{PERFILES,tramosDe}=await import(L+'dificultad.js'),{validar}=await import(L+'datos.js'),{avisosHack}=await import(L+'avisos.js');
 const {verificarRom}=process.env.SRC?{}:await import(L+'verificarRom.js');
-const ROMS={ss:'ds/ss.nds',cristal:'cr/Pokemon - Edicion Cristal (Spain).gbc',oro:'gs/oro.gbc',plata:'gs/plata.gbc',frlg:'fr/pkrofu.gba',vh:'vh.gba',e:'em/ind-pes.gba',rubi:'rs/rubi.gba',zafiro:'rs/zafiro.gba',am:'am/Pokemon - Edicion Amarilla - Edicion Especial Pikachu (Spain) (GBC,SGB Enhanced).gb',pt:'pt/platino_nointro.nds',hgss:'ds/hgss.nds',dia:'dp/diamante.nds',per:'dp/perla.nds',bw:'ds/nb/negro.nds',blanco:'ds/nb/blanco.nds'};
+const ROMS={ss:'ds/ss.nds',cristal:'cr/Pokemon - Edicion Cristal (Spain).gbc',oro:'gs/oro.gbc',plata:'gs/plata.gbc',frlg:'fr/pkrofu.gba',vh:'vh.gba',e:'em/ind-pes.gba',rubi:'rs/rubi.gba',zafiro:'rs/zafiro.gba',am:'am/Pokemon - Edicion Amarilla - Edicion Especial Pikachu (Spain) (GBC,SGB Enhanced).gb',pt:'pt/platino_nointro.nds',hgss:'ds/hgss.nds',dia:'dp/diamante.nds',per:'dp/perla.nds',bw:'ds/nb/negro.nds',blanco:'ds/nb/blanco.nds',negro2:'ds/nb/negro2.nds',blanco2:'ds/nb/blanco2.nds'};
 const {conCombateReal:real=e=>e}=await import(L+'mejoras.js'); // v1.90
 const {sinRepetidos4}=await import(L+'rom/zonas.js');
 const fuentes=await cargarFuentes(async id=>cargar(id));
@@ -38,7 +38,7 @@ function cambios(b,rnd,g){
     if(e.aprendizaje?.nivel&&si(.4)){const n=ent(1,18);const l=[];const u=new Set();while(l.length<n){const m=uno(movs);if(!u.has(m)){u.add(m);l.push([l.length?ent(2,100):1,m])}}l.sort((a,c)=>a[0]-c[0]);e.aprendizaje.nivel=l}
     if(si(.3)&&e.evoluciones?.length)e.evoluciones[0]={a:uno(esp),metodo:'subir_nivel',condiciones:{nivel_minimo:ent(2,99)}}; else if(si(.1))e.evoluciones=[];});
   N('movimientos',den,m=>{if(m.potencia>1)m.potencia=ent(2,250);if(si(.4))m.pp=ent(1,jb==='pt'||jb==='dp'||G3?64:8)*(G3?1:5);if(m.pp>(G3?64:40))m.pp=40;if(m.precision&&si(.4))m.precision=ent(30,100);if(si(.3)&&m.id!=='struggle')m.tipo=uno(tipos)});
-  N('entrenadores',den,t=>{if(!t.equipo?.length||t.sin_uso)return;for(const m of t.equipo){if(si(.5))m.especie=uno(esp);if(si(.5))m.nivel=ent(1,100)}if(si(.4)&&t.equipo.length<6)t.equipo.push({...structuredClone(t.equipo[0]),especie:uno(esp),nivel:ent(1,100)});t.n_pokemon=t.equipo.length;if(jb==='bw'&&si(.4)&&t.combate)t.combate=uno(['individual',...(t.equipo.length>1?['doble']:[]),...(t.equipo.length>2?['triple']:[]),...(t.equipo.length>3?['rotatorio']:[])]);});
+  N('entrenadores',den,t=>{if(!t.equipo?.length||t.sin_uso)return;for(const m of t.equipo){if(si(.5))m.especie=uno(esp);if(si(.5))m.nivel=ent(1,100)}if(si(.4)&&t.equipo.length<6)t.equipo.push({...structuredClone(t.equipo[0]),especie:uno(esp),nivel:ent(1,100)});t.n_pokemon=t.equipo.length;if((jb==='bw'||jb==='b2w2')&&si(.4)&&t.combate)t.combate=uno(['individual',...(t.equipo.length>1?['doble']:[]),...(t.equipo.length>2?['triple']:[]),...(t.equipo.length>3?['rotatorio']:[])]);});
   N('zonas',den,z=>{for(const m of z.metodos)if(m.hueco_hora==null)for(const r of m.ranuras)if(r.especie&&si(.3)){r.especie=uno(esp);}});
   N('objetos_mapa',den,o=>{if(!o.fijo||o.precio!=null)o.objeto=uno(obj);if(o.precio!=null&&si(.7))o.precio=ent(1,65535)}); N('tiendas',den,t=>{if(t.objetos)t.objetos=[...new Set([...Array(ent(1,Math.min(13,t.max??13)))].map(()=>uno(obj)))]});
   N('regalos',den,r=>{r.especie=uno(esp);if(!r.huevo&&!r.sin_nivel)r.nivel=ent(2,99)}); for(const k of new Set((R.regalos??[]).map(r=>r.nivel_comun).filter(Boolean))){const g1=R.regalos?.filter(r=>r.nivel_comun===k);g1?.forEach(r=>r.nivel=g1[0].nivel)}
@@ -46,11 +46,11 @@ function cambios(b,rnd,g){
   return {R,receta,reglas,den};
 }
 const [,,cual='todos',n='10',ini='1']=process.argv; const hu=[]; let mal=0; const vistos=new Map();
-for(const g of cual==='todos'?Object.keys(ROMS):cual.split(',')){
+for(const g of cual==='todos'?Object.keys(ROMS).filter(x=>!/2$/.test(x)):cual.split(',')){
   const r0=new Uint8Array(fs.readFileSync('/home/claude/roms/'+ROMS[g])), b0=await leer(r0); hu.push(g+' lectura '+crypto.createHash('md5').update(JSON.stringify(b0)).digest('hex'));
   let na=0,c=0,nv=0;
   for(let s=+ini;s<+ini+ +n;s++){ let r=r0,b=b0;
-    for(const vuelta of [1,2]){ const rnd=gen(s*10+vuelta); let x,w,l;
+    for(const vuelta of [1,2]){ globalThis.gc?.(); const rnd=gen(s*10+vuelta); let x,w,l;
       try{ x=cambios(b,rnd,g); w=escribir(r,b,x.R); l=await leer(new Uint8Array(w.rom)); avisosHack(l,b); }catch(e){mal++;console.log('EXCEPCIÓN',g,s,vuelta,e.stack.split('\n').slice(0,4).join(' | '));break}
       if(HUELLA)fs.appendFileSync(HUELLA,`${g} ${s} ${vuelta} ${createHash('sha1').update(new Uint8Array(w.rom)).digest('hex')} ${createHash('sha1').update(JSON.stringify([w.cambios,w.noAplicados])).digest('hex')}\n`);
       na+=w.noAplicados.length; c++; if(verificarRom){const f=verificarRom(b,{...b,...x.R,reglas:x.reglas},l);nv+=f.total;for(const [q,z] of [['VERIF mal',f.mal],['VERIF extra',f.extra]])for(const t of z){const cl=g+' '+q+' '+t.replace(/^([^:]*): .*(\(.*\))$/,'$1 $2');const k=vistos.get(cl)??{n:0,ej:[s,vuelta,t,w.noAplicados.slice(0,3)]};k.n++;vistos.set(cl,k)}}

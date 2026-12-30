@@ -232,8 +232,43 @@ export const ORDEN_BW = blanco => [
   { lugar: 'Alto Mando (revancha) y Mirto', ids: () => [563, 564, 565, 566, 407].map(f) },
   { lugar: 'Ciudad Porcelana (GAME FREAK)', ids: () => [f(542)] },
 ];
+// v1.96: Negro 2 y Blanco 2. Variantes de Matís según tu inicial: Snivy, Tepig u Oshawott. Los del modo Reto son registros aparte
+export const ORDEN_B2W2 = blanco => [
+  { lugar: 'Ciudad Engobe (Matís)', ids: rivalB(161) },
+  { lugar: 'Rancho Ocre (Matís)', ids: rivalB(166) },
+  { lugar: 'Gimnasio de Ciudad Engobe', ids: () => [f(156), f(764)] },
+  { lugar: 'Gimnasio de Ciudad Hormigón', ids: () => [f(157), f(765)] },
+  { lugar: 'Ciudad Porcelana (GAME FREAK)', ids: () => [f(592), f(357)] },
+  { lugar: 'Gimnasio de Ciudad Porcelana', ids: () => [f(154), f(766)] },
+  { lugar: 'Ruta 4 (Acromo)', ids: () => [f(358)] },
+  { lugar: 'Gimnasio de Ciudad Mayólica', ids: () => [f(153), f(767)] },
+  { lugar: 'Ciudad Fayenza (Ruga)', ids: () => [f(346)] },
+  { lugar: 'Gimnasio de Ciudad Fayenza', ids: () => [f(158), f(768)] },
+  { lugar: 'Gimnasio de Ciudad Loza', ids: () => [f(155), f(769)] },
+  { lugar: 'Pueblo Arenisca (Matís)', ids: rivalB(378) },
+  { lugar: 'Pueblo Ladrillo (Menek)', ids: () => [f(704)] },
+  { lugar: 'Gimnasio de Ciudad Caolín', ids: () => [f(159), f(770)] },
+  { lugar: 'Ciudad Caolín (Equipo Plasma)', ids: () => [f(584), f(583)] },
+  { lugar: 'Gimnasio de Ciudad Marga', ids: () => [f(160), f(771)] },
+  { lugar: 'Fragata Plasma', ids: () => [497, 347, 348, 498, 499, 344].map(f) },
+  { lugar: 'Boquete Gigante (Ghechis)', ids: () => [f(345)] },
+  { lugar: 'Calle Victoria (Matís)', ids: rivalB(684) },
+  { lugar: 'Alto Mando', ids: () => [38, 40, 39, 41, 341].map(f) },
+  { lugar: 'Alto Mando (modo Reto)', ids: () => [772, 773, 774, 775, 776].map(f) },
+  { lugar: 'Pueblo Ocre (Mirto)', ids: () => [f(582)] },
+  { lugar: 'Pueblo Arenisca (Matís, tras la Liga)', ids: rivalB(693) },
+  { lugar: 'Ciudad Fayenza (Matís, tras la Liga)', ids: rivalB(696) },
+  { lugar: 'Ciudad Gres (Zeo, Maíz y Millo)', ids: () => [f(494), f(495), f(496)] },
+  { lugar: 'Ciudad Teja (Trío Sombrío)', ids: () => [f(687), f(688), f(689)] },
+  { lugar: 'Fragata Plasma (Acromo, tras la Liga)', ids: () => [f(813)] },
+  { lugar: 'Palacio de N (N)', ids: () => [blanco ? 6 : 5, 782, 783, 784, 785].map(f) },
+  { lugar: 'Alto Mando (revancha)', ids: () => [143, 145, 144, 146, 536].map(f) },
+  { lugar: 'Alto Mando (revancha, modo Reto)', ids: () => [777, 778, 779, 780, 781].map(f) },
+  { lugar: 'Pueblo Arenisca (Cintia)', ids: () => [f(456)] },
+  { lugar: 'Ciudad Porcelana (GAME FREAK, tras la Liga)', ids: () => [f(140), f(591)] },
+];
 const esZafiro = p => /^AXP/.test(p.manifiesto?.codigo_juego ?? '');
-const esFR = p => ['frlg', 'e', 'rs', 'pt', 'dp', 'hgss', 'bw'].includes(p.manifiesto?.juego_base);
+const esFR = p => ['frlg', 'e', 'rs', 'pt', 'dp', 'hgss', 'bw', 'b2w2'].includes(p.manifiesto?.juego_base);
 
 /**
  * p: paquete del hack; variante: 1-3 (inicial del jugador para el rival).
@@ -252,13 +287,13 @@ export function resumenJefes(p, variante = 1) {
     const pg = p.reglas?.parches_gba;
     const jb = p.manifiesto?.juego_base;
     const hf = pg?.limite ? calcularHitos(p, pg, jb) : null; // v1.33: también Esmeralda (sus líderes van en orden fijo y tienen su hito)
-    const lideres = jb === 'e' || jb === 'rs' || jb === 'pt' || jb === 'dp' || jb === 'hgss' || jb === 'bw' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
+    const lideres = jb === 'e' || jb === 'rs' || jb === 'pt' || jb === 'dp' || jb === 'hgss' || jb === 'bw' || jb === 'b2w2' ? [] : [414, 415, 416, 417, 418, 420, 419, 350].map(f);
     const topeFR = id => {
       if (!hf) return null;
       const h = hf.hitos.find(x => x.ents?.includes(id) || (jb === 'hgss' && x.de?.includes(id))) ?? (lideres.includes(id) ? hf.hitos.find(x => x.id === `med${rango(lideres, id) + 1}`) : null);
       return h?.tope ?? null;
     };
-    for (const b of jb === 'e' ? ORDEN_E : jb === 'rs' ? ORDEN_RS(esZafiro(p)) : jb === 'pt' ? ORDEN_PT : jb === 'dp' ? ORDEN_DP : jb === 'hgss' ? ORDEN_HGSS : jb === 'bw' ? ORDEN_BW(/^IRA/.test(p.manifiesto?.codigo_juego ?? '')) : ORDEN_FRLG) {
+    for (const b of jb === 'e' ? ORDEN_E : jb === 'rs' ? ORDEN_RS(esZafiro(p)) : jb === 'pt' ? ORDEN_PT : jb === 'dp' ? ORDEN_DP : jb === 'hgss' ? ORDEN_HGSS : jb === 'bw' ? ORDEN_BW(/^IRA/.test(p.manifiesto?.codigo_juego ?? '')) : jb === 'b2w2' ? ORDEN_B2W2(/^IRD/.test(p.manifiesto?.codigo_juego ?? '')) : ORDEN_FRLG) {
       const ents = b.ids(variante).map(id => E.get(id)).filter(t => t?.equipo?.length).map(t => ({ t, tramo: t.jefe?.tramo ?? null, tope: topeFR(t.id) }));
       if (ents.length) out.push({ lugar: b.lugar, entrenadores: ents });
     }
@@ -282,6 +317,6 @@ export function resumenJefes(p, variante = 1) {
 
 /** Nombre del inicial con el que el rival sale en la variante v (su primer combate) */
 export function inicialRival(p, v) {
-  const t = (p.entrenadores ?? []).find(x => x.id === (['e', 'rs'].includes(p.manifiesto?.juego_base) ? f([529, 532, 535][v - 1]) : p.manifiesto?.juego_base === 'dp' ? f(247 + v - 1) : p.manifiesto?.juego_base === 'bw' ? f(53 + v - 1) : p.manifiesto?.juego_base === 'hgss' ? f(495 + v - 1) : p.manifiesto?.juego_base === 'pt' ? f(850 + v - 1) : esFR(p) ? f(326 + v - 1) : rival(1, v)));
+  const t = (p.entrenadores ?? []).find(x => x.id === (['e', 'rs'].includes(p.manifiesto?.juego_base) ? f([529, 532, 535][v - 1]) : p.manifiesto?.juego_base === 'dp' ? f(247 + v - 1) : p.manifiesto?.juego_base === 'bw' ? f(53 + v - 1) : p.manifiesto?.juego_base === 'b2w2' ? f(161 + v - 1) : p.manifiesto?.juego_base === 'hgss' ? f(495 + v - 1) : p.manifiesto?.juego_base === 'pt' ? f(850 + v - 1) : esFR(p) ? f(326 + v - 1) : rival(1, v)));
   return t?.equipo?.at(-1)?.especie ?? null;
 }

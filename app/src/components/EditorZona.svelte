@@ -21,6 +21,7 @@
     radio: 'Solo con esa música puesta en la radio del Pokégear (con la Pokédex Nacional: los miércoles la de Hoenn y los jueves la de Sinnoh). El primero sustituye a las ranuras 3 y 4 de la hierba y el segundo, a la 5 y la 6, a cualquier hora y con sus niveles.',
     pesca_noche: 'Solo de noche. Sustituye a la ranura 4 de «Caña Buena» y a la 2 de «Supercaña», con sus niveles.',
     masiva: 'Solo tras la Liga, el día en que los paneles de los accesos anuncian una aparición masiva en esta ruta. En la hierba normal, 4 de cada 10 Pokémon son este.',
+    claro: 'Cada vez que el Claro se renueva, el juego sortea qué hay dentro: un Pokémon del grupo «Muy raro» (1 de cada 100 veces), «Raro» (4) o «Poco común» (15), un objeto o nada. De los cuatro del grupo sale uno cualquiera. Llevan su habilidad oculta, si la tienen.',
     enjambre_agua: 'Solo cuando el juego anuncia un enjambre en esta zona. Usa los niveles del agua.',
     safari: 'Los diez salen con la misma probabilidad.',
     bloques: 'Aparecen al poner bloques suficientes de los que les gustan. Cada uno ocupa el sitio de uno de los diez de siempre.',

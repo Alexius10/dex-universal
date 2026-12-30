@@ -17,7 +17,7 @@ const EVITAR = new Set(['self-destruct', 'explosion', 'dream-eater', 'focus-punc
 // v1.58: juegos que ya traen cada ataque como físico o especial: no se ajustan los ataques de los entrenadores
 export const DIVISION_DE_SERIE = new Set(['pt', 'dp', 'hgss', 'bw', 'b2w2']);
 // v1.58: 4.ª generación. Movimientos que debilitan al que los usa, dependen de su objeto o fallan casi siempre en manos de la IA
-const G4 = new Set(['pt', 'dp', 'hgss', 'bw']); // v1.85: Negro y Blanco usan las mismas listas y las suyas
+const G4 = new Set(['pt', 'dp', 'hgss', 'bw', 'b2w2']); // v1.85: Negro y Blanco usan las mismas listas y las suyas
 const EVITAR5 = new Set(['final-gambit', 'after-you', 'ally-switch', 'quash', 'quick-guard', 'wide-guard', 'bestow', 'heal-pulse', 'soak', 'reflect-type', 'telekinesis', 'magic-room', 'wonder-room', 'entrainment', 'simple-beam', 'guard-split', 'power-split', 'sky-drop']);
 const EVITAR4 = new Set(['memento', 'healing-wish', 'lunar-dance', 'natural-gift', 'fling', 'trump-card', 'me-first', 'copycat', 'captivate', 'grudge', 'imprison', 'recycle', 'teleport', 'splash', 'follow-me', 'helping-hand', 'spit-up', 'swallow', 'camouflage', 'worry-seed', 'gastro-acid', 'future-sight', 'doom-desire']);
 const evita = (id, movs) => EVITAR.has(id) || (movs.g4 && EVITAR4.has(id)) || (movs.g5 && EVITAR5.has(id));
@@ -64,7 +64,7 @@ export function movsDe(p) {
   const pm = (p.reglas?.categoria_dano ?? 'por_tipo') !== 'por_tipo';
   const ct = new Map((p.tipos ?? []).map(t => [t.id, t.categoria]));
   const r = new Map((p.movimientos ?? []).map(m => [m.id, { ...m, cat: categoriaEfectiva(m, pm, ct) }]));
-  r.g4 = G4.has(p.manifiesto?.juego_base); r.g5 = p.manifiesto?.juego_base === 'bw';
+  r.g4 = G4.has(p.manifiesto?.juego_base); r.g5 = ['bw', 'b2w2'].includes(p.manifiesto?.juego_base);
   return r;
 }
 // v0.91 (petición del usuario): un Pokémon físico (Ataque > At. Esp. + 15 %) solo lleva ataques físicos, uno especial solo
@@ -175,7 +175,7 @@ export function mejoresMovimientos(e, nivel, movs, propios = [], { rnd = null, e
 // v1.05 (decisión del usuario): el primer combate del rival (laboratorio) no recibe Pokémon extra ni refuerzo de jefe, solo
 // la subida de nivel: con 4 Pokémon contra un inicial de nivel 5 era casi imposible. Cristal y Rojo Fuego/Verde Hoja.
 // v1.30: por juego (los números de entrenador se repiten entre Rojo Fuego y Esmeralda). Esmeralda: Bruno y Aura en la Ruta 103
-const PRIMER_RIVAL_JUEGO = { bw: new Set([53, 54, 55, 59, 60, 61].map(n => `entrenador-${n}`)), hgss: new Set(['entrenador-495', 'entrenador-496', 'entrenador-497']), pt: new Set(['entrenador-850', 'entrenador-851', 'entrenador-852']), 'oro-plata': new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), cristal: new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), frlg: new Set(['entrenador-326', 'entrenador-327', 'entrenador-328']), e: new Set([520, 523, 526, 529, 532, 535, 853, 854].map(n => `entrenador-${n}`)), rs: new Set([520, 523, 526, 529, 532, 535].map(n => `entrenador-${n}`)) };
+const PRIMER_RIVAL_JUEGO = { b2w2: new Set([161, 162, 163].map(n => `entrenador-${n}`)), bw: new Set([53, 54, 55, 59, 60, 61].map(n => `entrenador-${n}`)), hgss: new Set(['entrenador-495', 'entrenador-496', 'entrenador-497']), pt: new Set(['entrenador-850', 'entrenador-851', 'entrenador-852']), 'oro-plata': new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), cristal: new Set(['cr-ent-9-1', 'cr-ent-9-2', 'cr-ent-9-3']), frlg: new Set(['entrenador-326', 'entrenador-327', 'entrenador-328']), e: new Set([520, 523, 526, 529, 532, 535, 853, 854].map(n => `entrenador-${n}`)), rs: new Set([520, 523, 526, 529, 532, 535].map(n => `entrenador-${n}`)) };
 export const esPrimerRival = (id, juego) => !!PRIMER_RIVAL_JUEGO[juego]?.has(id);
 export function aplicarDificultad(p, base, { porcentaje = 0, evolucionar = true, jefes = true, semilla = 1, libre = false }) {
   const esp = new Map(p.especies.map(e => [e.id, e]));

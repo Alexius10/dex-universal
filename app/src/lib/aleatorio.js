@@ -249,7 +249,7 @@ export function cubrirTodos(p, zonas, faltan, rnd) {
   const cuenta = new Map();
   const huecos = [];
   for (const z of out) for (const m of z.metodos) { if (m.hueco_hora != null || m.condicion) continue; for (const r of m.ranuras) if (r.especie) { cuenta.set(r.especie, (cuenta.get(r.especie) ?? 0) + 1); huecos.push({ m, r }); } }
-  for (const z of out) for (const m of z.metodos) if (m.hueco_hora != null || (m.condicion && m.condicion !== 'gba')) for (const r of m.ranuras) if (r.especie) cuenta.set(r.especie, (cuenta.get(r.especie) ?? 0) + 1);
+  for (const z of out) for (const m of z.metodos) if (m.hueco_hora != null || (m.condicion && m.condicion !== 'gba' && m.condicion !== 'claro')) for (const r of m.ranuras) if (r.especie) cuenta.set(r.especie, (cuenta.get(r.especie) ?? 0) + 1);
   const puestas = [], sinSitio = [];
   for (const id of barajarA(faltan, rnd)) {
     const t = total(ctx.esp.get(id));
@@ -287,6 +287,8 @@ export const MO_NECESARIAS = {
   // v1.74: las de Cristal; niveles aproximados
   hgss: [['cut', 'Corte', 12], ['surf', 'Surf', 19], ['strength', 'Fuerza', 23], ['whirlpool', 'Torbellino', 26], ['waterfall', 'Cascada', 32]],
   bw: [['cut', 'Corte', 10]], // v1.85: el Solar de los Sueños, tras la 1.ª medalla; las demás no hacen falta para llegar a la Liga
+  // v1.96: Corte (Ciudad Hormigón), Fuerza (Cloacas de Ciudad Porcelana), Surf (Ruta 6) y Cascada (Calle Victoria); las guías no coinciden en cuáles son imprescindibles, así que van las cuatro
+  b2w2: [['cut', 'Corte', 16], ['strength', 'Fuerza', 22], ['surf', 'Surf', 30], ['waterfall', 'Cascada', 48]],
   dp: [['rock-smash', 'Golpe Roca', 8], ['cut', 'Corte', 16], ['surf', 'Surf', 30], ['rock-climb', 'Treparrocas', 35], ['strength', 'Fuerza', 40], ['waterfall', 'Cascada', 41]], // v1.65: las mismas; niveles aproximados
 }; // nivel máximo de los salvajes de las zonas a las que se llega antes de necesitarla (aproximado)
 export function asegurarMO(p, zonas, regalos, rnd, necesarias) {
