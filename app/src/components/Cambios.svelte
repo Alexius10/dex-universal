@@ -66,6 +66,7 @@
       if (cam.length <= 3) out.push(...cam); else out.push(`${cam.length} ranuras cambiadas (${cam.slice(0, 2).join('; ')}…)`);
     } else if (s === 'objetos_mapa') {
       if (usar('objeto')) out.push(flecha(obj(b.objeto), obj(c.objeto)));
+      if (usar('precio')) out.push(`Precio: ${flecha(b.precio, c.precio)}`);
     } else if (s === 'tiendas') {
       if (usar('objetos')) {
         const mas = c.objetos.filter(o => !b.objetos.includes(o)).map(obj), menos = b.objetos.filter(o => !c.objetos.includes(o)).map(obj);

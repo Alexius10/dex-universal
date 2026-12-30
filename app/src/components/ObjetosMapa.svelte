@@ -22,7 +22,7 @@
   let busca = $state(''), soloCambios = $state(false), error = $state('');
   const lista = $derived.by(() => {
     const q = busca.trim().toLowerCase();
-    return suelo.filter(x => (!soloCambios || baseSuelo.get(x.id)?.objeto !== x.objeto) && (!q || x.lugar.toLowerCase().includes(q) || (nom.get(x.objeto) ?? '').toLowerCase().includes(q)));
+    return suelo.filter(x => (!soloCambios || baseSuelo.get(x.id)?.objeto !== x.objeto || baseSuelo.get(x.id)?.precio !== x.precio) && (!q || x.lugar.toLowerCase().includes(q) || (nom.get(x.objeto) ?? '').toLowerCase().includes(q)));
   });
 
   async function cambiarSuelo(x, texto) {
@@ -30,6 +30,11 @@
     const id = idDe.get(texto.trim().toLowerCase());
     if (!id) { error = `${x.lugar}: «${texto}» no es un objeto de este juego.`; return; }
     if (id !== x.objeto) await ed.guardar('objetos_mapa', { ...$state.snapshot(x), objeto: id });
+  }
+  async function cambiarPrecio(x, campo) { // v1.95
+    const v = Math.round(Number(campo.value)); error = '';
+    if (!(v >= 1 && v <= 65535)) { error = `${x.lugar}: el precio va de 1 a 65 535.`; campo.value = x.precio; return; }
+    if (v !== x.precio) await ed.guardar('objetos_mapa', { ...$state.snapshot(x), precio: v });
   }
   async function quitarDeTienda(t, k) {
     if (t.objetos.length <= 1 && !(t.puede_vaciarse && t.id !== tiendas[0]?.id)) { error = `${t.nombre}: una tienda necesita al menos un objeto.`; return; }
@@ -75,6 +80,7 @@
       <li>
         <span class="lug">{x.lugar}{#if x.oculto} <small>oculto</small>{/if}{#if b && b.objeto !== x.objeto} <small class="cambiado">antes {nom.get(b.objeto) ?? b.objeto}</small>{/if}</span>
         <ElegirObjeto {ix} valor={x.objeto} cambia={v => cambiarSuelo(x, v)} etiqueta="Objeto en {x.lugar}" vacio="Elige un objeto" />
+        {#if x.precio != null}<label class="precio">Precio (₽) <input type="number" min="1" max="65535" value={x.precio} onchange={e => cambiarPrecio(x, e.currentTarget)} />{#if b && b.precio !== x.precio} <small class="cambiado">antes {b.precio}</small>{/if}</label>{/if}
       </li>
     {:else}<li class="sub">Ninguno.</li>{/each}
   </ul>
@@ -97,7 +103,7 @@
       </li>
     {/each}
   </ul>
-  <p class="nota">Como mucho {esBW ? 24 : MAX_TIENDA} objetos por tienda.{esBW ? ' El primer vendedor vende lo mismo en todas las ciudades y su lista cambia con tus medallas: aquí están las seis listas, cada una entera. Las MT salen siempre al final. El segundo tiene productos propios de cada sitio. Un objeto sin precio se vende gratis y una MT solo se puede comprar una vez. No se cambian las tiendas de Ciudad Negra que dependen de su gente, las máquinas de bebidas, el mercadillo ni los premios del Metro Batalla.' : esPt ? ' El primer dependiente vende lo mismo en todas las ciudades y su lista crece con tus medallas (caben 12 objetos por tramo y 63 en total); el segundo tiene productos propios de cada ciudad. Las MT salen siempre al final de la lista. Un objeto sin precio se vende gratis. No se cambian ' + (esHG ? 'los sellos, las máquinas de bebidas, el Pokéathlon, los premios de los Casinos ni los del Frente Batalla.' : 'los sellos, los adornos del Subsuelo, las máquinas de bebidas ni los premios del Frente Batalla.') : esCristal ? ' Algunas tiendas cambian durante la historia (Ciudad Cerezo con y sin Pokédex, Pueblo Caoba con y sin el Team Rocket) y la 5.ª planta de Trigal según el día.' : ' Si una ciudad tiene varias tiendas (por ejemplo, las plantas del centro comercial), se numeran en el orden en que están en el juego.'}</p>
+  <p class="nota">Como mucho {esBW ? 24 : MAX_TIENDA} objetos por tienda.{esBW ? ' El primer vendedor vende lo mismo en todas las ciudades y su lista cambia con tus medallas: aquí están las seis listas, cada una entera. Las MT salen siempre al final. El segundo tiene productos propios de cada sitio. Un objeto sin precio se vende gratis y una MT solo se puede comprar una vez. Lo que venden en Ciudad Negra según quién viva allí está en «Objetos del suelo». No se cambian las máquinas de bebidas, el mercadillo ni los premios del Metro Batalla.' : esPt ? ' El primer dependiente vende lo mismo en todas las ciudades y su lista crece con tus medallas (caben 12 objetos por tramo y 63 en total); el segundo tiene productos propios de cada ciudad. Las MT salen siempre al final de la lista. Un objeto sin precio se vende gratis. No se cambian ' + (esHG ? 'los sellos, las máquinas de bebidas, el Pokéathlon, los premios de los Casinos ni los del Frente Batalla.' : 'los sellos, los adornos del Subsuelo, las máquinas de bebidas ni los premios del Frente Batalla.') : esCristal ? ' Algunas tiendas cambian durante la historia (Ciudad Cerezo con y sin Pokédex, Pueblo Caoba con y sin el Team Rocket) y la 5.ª planta de Trigal según el día.' : ' Si una ciudad tiene varias tiendas (por ejemplo, las plantas del centro comercial), se numeran en el orden en que están en el juego.'}</p>
 </div>
 {/if}
 {/if}
@@ -112,6 +118,8 @@
   .filas, .tiendas { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
   .filas li { display: grid; grid-template-columns: 1fr minmax(130px, 45%); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
   .lug { font-size: 14px; }
+  .precio { grid-column: 1 / -1; justify-self: end; font-size: 13.5px; color: var(--sub); }
+  .precio input { width: 96px; margin-left: 6px; }
   .lug small { color: var(--sub); margin-left: 6px; font-size: 13px; }
   .tiendas li { padding: 8px 0; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -9,6 +9,7 @@ import { leerRegalos4, OV_ELECCION } from './regalos4.js'; // v1.53
 import { leerTutores4, leerTutoresHG, RUTA_TUTORES_HG } from './tutores4.js'; // v1.55; v1.75
 import { leerRegalosHG, OV_HG } from './regalos-hg.js'; // v1.75
 import { leerRegalos5, OV_ELECCION5 } from './regalos5.js'; // v1.86
+import { RUTA_VECINOS5, vecinos5, zonaBosque5 } from './vecinos5.js'; // v1.95
 import { leerObjetos5, atributosObjetos5, OV_TIENDAS5, LUGARES5 } from './objetos5.js'; // v1.86
 import { leerEncuentros5, RUTA_TRATOS5, OV_CAMPO5, N_ENCUENTROS5 } from './encuentros5.js'; // v1.87
 import { leerEncuentrosHG, RUTA_TRATOS_HG, N_ENCUENTROS_HG } from './encuentros-hg.js'; // v1.76
@@ -802,7 +803,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   } catch { avisos.push('No se pudieron leer los entrenadores.'); }
 
   // ---- Pokémon salvajes
-  const zonas = [];
+  const zonas = []; let quien5 = null;
   let salvajes3 = -1;
   try {
     if (F.gen >= 4 && F.encuentros) {
@@ -835,7 +836,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         const metodos = z.metodos.map(m => ({
           clave: m.clave, nombre: m.nombre + (m.temporada != null ? ` (${TEMPORADAS[m.temporada]})` : ''), temporada: m.temporada ?? null, tasa: m.tasa,
           ...(m.nivel_unico ? { nivel_unico: true } : {}), ...(m.sin_nivel ? { sin_nivel: true } : {}), ...(m.grupo_niveles ? { grupo_niveles: m.grupo_niveles } : {}), ...(m.nivel_fijo ? { nivel_fijo: true } : {}), ...(m.condicion ? { condicion: m.condicion } : {}),
-          ranuras: m.ranuras.map(r => ({ especie: r.esp ? (r.forma ? formaDe5.get(`${esp(r.esp)}|${r.forma}`) ?? esp(r.esp) : esp(r.esp)) : null, nivel_min: r.min, nivel_max: r.max, prob: r.prob, crudo: { forma: r.forma } })),
+          ranuras: m.ranuras.map(r => ({ especie: r.esp ? (r.forma ? formaDe5.get(`${esp(r.esp)}|${r.forma}`) ?? esp(r.esp) : esp(r.esp)) : null, nivel_min: r.min, nivel_max: r.max, prob: r.prob, ...(r.quien ? { quien: r.quien } : {}), crudo: { forma: r.forma } })),
         }));
         lista.push({ indice: i, nombre: z.nombre ?? (nombreDe.get(i) || `Zona ${i}`), ...(z.descripcion ? { descripcion: z.descripcion } : {}), temporadas: z.temporadas, metodos });
       };
@@ -847,7 +848,9 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         if (!masivas) avisos.push('No se pudieron leer las apariciones masivas.');
       } catch { avisos.push('No se pudieron leer las apariciones masivas.'); }
       const zona5 = (f, i) => { const z = leerZona5(f), y = masivas?.find(x => x.zona === i); if (y) z.metodos.push({ clave: 'masiva', nombre: 'Aparición masiva', temporada: null, tasa: null, condicion: 'masiva', ranuras: [{ ...y, prob: 40 }] }); return z; };
+      if (fam === 'bw') quien5 = t => entrenadores.find(x => x.indice === t)?.nombre || `la persona n.º ${t}`;
       encs.forEach((f, i) => poner(F.gen === 5 ? zona5(f, i) : leerZona4(f, fam, enjambresHG?.get(i)), i));
+      if (fam === 'bw' && /^IRA/.test(rom.codigo)) try { const v = vecinos5(narc(await rom.archivo(RUTA_VECINOS5))); if (!v) throw 0; const z = zonaBosque5(v, quien5); poner(z, z.indice); } catch { avisos.push('No se pudieron leer los Pokémon del Bosque Blanco.'); } // v1.95
       if (fam === 'hgss') try { // v1.74
         for (const z of leerSueltosHG({ safari: narc(await rom.archivo(RUTAS_HG.safari)), arboles: narc(await rom.archivo(RUTAS_HG.arboles)), concurso: await rom.archivo(RUTAS_HG.concurso) }, mapasHG)) poner(z, z.indice);
       } catch { avisos.push('No se pudieron leer la Zona Safari, los árboles ni el Concurso de Captura de Bichos.'); }
@@ -962,7 +965,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   }
   if (fam === 'bw') try { // v1.86
     const o = (await rom.overlays()).find(x => x.id === OV_TIENDAS5);
-    const r = leerObjetos5({ scr: narc(await rom.archivo(F.guiones)), ev: narc(await rom.archivo(F.eventos)), cab: narc(await rom.archivo(F.mapas))[0], ov: { d: await rom.overlay(o), ram: o.ram }, a9: await rom.arm9(), base9: 0x2004000 }, { objeto: obj, lugares: textosGen5(txt[LUGARES5]) });
+    const r = leerObjetos5({ scr: narc(await rom.archivo(F.guiones)), ev: narc(await rom.archivo(F.eventos)), cab: narc(await rom.archivo(F.mapas))[0], ov: { d: await rom.overlay(o), ram: o.ram }, a9: await rom.arm9(), base9: 0x2004000, vec: narc(await rom.archivo(RUTA_VECINOS5)) }, { objeto: obj, lugares: textosGen5(txt[LUGARES5]), blanco: /^IRA/.test(rom.codigo), quien: quien5 });
     if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa; if (r.tiendas.length) tiendas = r.tiendas; avisos.push(...r.avisos);
   } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
   if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) {

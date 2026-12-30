@@ -25,6 +25,7 @@
     safari: 'Los diez salen con la misma probabilidad.',
     bloques: 'Aparecen al poner bloques suficientes de los que les gustan. Cada uno ocupa el sitio de uno de los diez de siempre.',
     concurso: 'Los días de concurso, solo en el Parque Nacional.',
+    vecinos: 'En el Bosque Blanco viven a la vez como mucho diez de estas treinta personas y cada una trae su Pokémon: solo salen los de quienes viven ahora allí. Al empezar la partida hay diez al azar; las demás llegan por el Entralink y se van si no hablas con ellas. El porcentaje es para comparar: es el que tendría si vivieran las treinta.',
     arbol: 'Salen al usar Golpe Cabeza contra un árbol.',
     gba: 'Solo con ese juego en la ranura de GBA de la consola o del emulador y la Pokédex Nacional. Sustituyen a las ranuras 9 y 10 de «Hierba» y usan sus niveles.',
   };
@@ -112,6 +113,7 @@
         {:else}
           <span class="nv"><span class="et">Nivel</span><Paso bind:valor={filas[met][j].min} etiqueta="Nivel mínimo de la ranura {j + 1}" /><span class="et">a</span><Paso bind:valor={filas[met][j].max} etiqueta="Nivel máximo de la ranura {j + 1}" /></span>
         {/if}
+        {#if r.quien}<small class="quien">Con {r.quien}</small>{/if}
         {#if a}<small class="antes">{a}</small>{/if}
       </div>
     {/each}
@@ -136,6 +138,7 @@
   .esp { min-width: 0; }
   .nv { display: inline-flex; align-items: center; gap: 6px; }
   .et { font-size: 13px; color: var(--sub); }
+  .quien { grid-column: 2 / -1; color: var(--sub); font-size: 13px; }
   .antes { grid-column: 2 / -1; color: var(--warn); font-size: 13px; }
   .acciones button { display: inline-flex; align-items: center; gap: 6px; }
   @media (max-width: 640px) { .ranura { grid-template-columns: 44px 1fr; } .nv { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-end; } }

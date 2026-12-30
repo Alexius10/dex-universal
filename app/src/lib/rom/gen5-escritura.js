@@ -8,6 +8,7 @@ import { escribirMasiva } from './masiva5.js';
 import { escribirRegalos5 } from './regalos5.js'; // v1.86
 import { abrirTextos5, anchos5 } from './textos5.js'; // v1.86
 import { dibujarEleccion5, RUTA_ELECCION5, RUTA_SPRITES5 } from './eleccion5.js'; // v1.86
+import { RUTA_VECINOS5, escribirBosque5 } from './vecinos5.js'; // v1.95
 import { escribirObjetos5 } from './objetos5.js'; // v1.86
 import { escribirMT5 } from './mt5.js'; // v1.86
 import { narc } from './nds.js';
@@ -366,7 +367,7 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- Pokémon salvajes
   const bZon = new Map((base.zonas ?? []).map(z => [z.id, z]));
-  let encs = null, z3 = null, sueltos = null, sueltosHG = null;
+  let encs = null, z3 = null, sueltos = null, sueltosHG = null, vec5 = null;
   const escritos3 = new Map();
   const espDe = new Map(editado.especies.map(e => [e.id, e]));
   for (const z of editado.zonas ?? []) {
@@ -406,6 +407,7 @@ export function escribirGen5(buffer, base, editado) {
       if (F.gen < 4 || !F.encuentros) throw new Error('los Pokémon salvajes de este juego todavía no se escriben');
       if (o.indice >= SUELTOS4 && sinnoh) { sueltos ??= A.lista(RUTA_SUELTOS4); escribirSueltos4(sueltos, o.indice, metodos, esPerla(base.manifiesto.codigo_juego)); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.56
       if (o.indice >= SUELTOS4 && hgss) { sueltosHG ??= { safari: A.lista(RUTAS_HG.safari), arboles: A.lista(RUTAS_HG.arboles), concurso: A.leer(RUTAS_HG.concurso), tocado: new Set() }; escribirSueltosHG(sueltosHG, o.indice, metodos); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.74
+      if (o.indice >= SUELTOS4 && base.manifiesto.juego_base === 'bw') { vec5 ??= A.lista(RUTA_VECINOS5); escribirBosque5(vec5, metodos); cambios.push(`${z.nombre}: Pokémon salvajes`); continue; } // v1.95
       const ms = metodos.findIndex(m => m.clave === 'masiva'); // v1.85
       if (ms >= 0 && !igual(z.metodos[ms], o.metodos[ms])) { const r = metodos[ms].ranuras[0]; if (!r.esp) throw new Error('la aparición masiva necesita un Pokémon'); escribirMasiva(A.codigo(), A.lista(F.mapas)[0], { ...r, zona: o.indice }); }
       encs ??= A.lista(F.encuentros);
@@ -413,6 +415,7 @@ export function escribirGen5(buffer, base, editado) {
       cambios.push(`${z.nombre}: Pokémon salvajes`);
     } catch (err) { noAplicados.push(`${z.nombre}: ${err.message}.`); }
   }
+  if (vec5) A.guardar(RUTA_VECINOS5, vec5);
   if (encs) A.guardar(F.encuentros, encs);
   if (sueltos) A.guardar(RUTA_SUELTOS4, sueltos);
   if (sueltosHG) for (const k of sueltosHG.tocado) (k === 'concurso' ? A.escribir : A.guardar)(RUTAS_HG[k], sueltosHG[k]);
@@ -611,8 +614,9 @@ export function escribirGen5(buffer, base, editado) {
   // ---- Objetos del suelo, tiendas y MT de Negro y Blanco (v1.86)
   if (bw && !(igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) && igual(editado.tiendas ?? [], base.tiendas ?? []))) {
     try {
-      const scr = A.lista(F.guiones), r = escribirObjetos5({ C: A.codigo(), scr, ev: narc(A.leer(F.eventos)), cab: narc(A.leer(F.mapas))[0] }, base, editado, { ixObj: id => iObj.get(id) });
+      const scr = A.lista(F.guiones), vec = A.lista(RUTA_VECINOS5), r = escribirObjetos5({ C: A.codigo(), scr, vec, ev: narc(A.leer(F.eventos)), cab: narc(A.leer(F.mapas))[0] }, base, editado, { ixObj: id => iObj.get(id) });
       if (r.guiones) A.guardar(F.guiones, scr);
+      if (r.vecinos) A.guardar(RUTA_VECINOS5, vec);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Objetos y tiendas: ${err.message}.`); }
   }
