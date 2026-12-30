@@ -150,7 +150,7 @@
       await crearHack(idNuevo, n, idBase);
       nombre = '';
       // v0.72: primeros pasos tras crear un hack de Cristal (Jugar ya / Crear con detalle)
-      bienvenida = ['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt', 'dp', 'hgss'].includes(base.manifiesto.juego_base) ? idNuevo : null; // v1.29: también Rojo Fuego / Verde Hoja
+      bienvenida = ['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt', 'dp', 'hgss', 'bw'].includes(base.manifiesto.juego_base) ? idNuevo : null; // v1.29: también Rojo Fuego / Verde Hoja
     } catch (e) { error = e.message; }
     paso = '';
   }
@@ -448,7 +448,7 @@
     ...((ix.p.frente ?? []).length ? [['rs', 'dp'].includes(hack.base.manifiesto.juego_base) ? { k: 'frente', t: 'Torre Batalla', d: 'Los Pokémon de sus rivales', c: nSec('frente') } : { k: 'frente', t: 'Frente Batalla', d: ['pt', 'hgss'].includes(hack.base.manifiesto.juego_base) ? 'Rivales, alquiler, Sala y Ases' : 'Rivales, alquiler y Ases', c: nSec('frente') }] : []),
   ] : []);
   const herramientas = $derived(hack ? [
-    ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt', 'dp', 'hgss'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' }] : []),
+    ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt', 'dp', 'hgss', 'bw'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'rapido', t: 'Hack rápido', d: 'Lo principal en una pantalla: aleatorio, dificultad y mejoras' }] : []),
     ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt', 'dp', 'hgss', 'bw'].includes(hack.base.manifiesto.juego_base) && ents.length ? [{ k: 'jefes', t: 'Resumen de jefes', d: 'Equipos de líderes, rival y Alto Mando, en orden' }] : []),
     ...((ix.p.zonas ?? []).length || (ix.p.entrenadores ?? []).length ? [{ k: 'guia', t: 'Guía de partida', d: 'Qué hay en cada sitio: Pokémon, entrenadores, objetos y tiendas' }] : []),
     ...((ix.p.zonas ?? []).length ? [{ k: 'dex', t: 'Pokédex del hack', d: 'Qué Pokémon se pueden conseguir y dónde' }] : []),

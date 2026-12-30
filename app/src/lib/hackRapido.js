@@ -8,7 +8,7 @@ import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspeci
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarHabilidades } from './aleatorio.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
 import { aplicarDificultad, PERFILES, hashTexto } from './dificultad.js';
-import { datosRepelente, datosBotiquin, datosRepelente3, MEJORAS_PT, MEJORAS_HG, OBJ_EVENTO, CON_IVEV } from './mejoras.js';
+import { datosRepelente, datosBotiquin, datosRepelente3, MEJORAS_PT, MEJORAS_HG, MEJORAS_BW, OBJ_EVENTO, CON_IVEV } from './mejoras.js';
 import { sinIntercambio } from './evoluciones.js';
 
 /**
@@ -95,7 +95,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   const mj = o.mejoras ?? {};
   // v1.25: Rojo Fuego / Verde Hoja: las mejoras van en reglas.parches_gba
   const jb = base.manifiesto?.juego_base;
-  if (['frlg', 'e', 'rs', 'pt', 'dp', 'hgss'].includes(jb)) { // v1.33: también Esmeralda; v1.37: Rubí/Zafiro; v1.59: Platino; v1.81: HeartGold y SoulSilver
+  if (['frlg', 'e', 'rs', 'pt', 'dp', 'hgss', 'bw'].includes(jb)) { // v1.94: Negro y Blanco; v1.33: también Esmeralda; v1.37: Rubí/Zafiro; v1.59: Platino; v1.81: HeartGold y SoulSilver
     const pgAntes = p0.reglas?.parches_gba, pgBase = base.reglas?.parches_gba;
     if (!mj.repelente && pgAntes?.repelente && !pgBase?.repelente) {
       const dr = datosRepelente3(structuredClone(base));
@@ -104,13 +104,14 @@ export function calcularHackRapido(p0, base, fuentes, o) {
         for (const s of ['objetos_mapa', 'tiendas']) { const i = ids(s); p[s] = (p[s] ?? structuredClone(p0[s] ?? [])).map(x => (i.has(x.id) ? structuredClone(original(s, x.id)) : x)); toca.add(s); }
       }
     }
-    const CLAVES = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev'].filter(k => (jb === 'hgss' ? MEJORAS_HG.includes(k) : ['pt', 'dp'].includes(jb) ? MEJORAS_PT.includes(k) : k === 'evonac' ? jb === 'frlg' : k === 'ivev' ? CON_IVEV.includes(jb) : !['vida', 'miel', 'feebas'].includes(k)));
+    const CLAVES = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev', 'sinTriples', 'sinDobles'].filter(k => (jb === 'bw' ? MEJORAS_BW.includes(k) : /^sin/.test(k) ? false : jb === 'hgss' ? MEJORAS_HG.includes(k) : ['pt', 'dp'].includes(jb) ? MEJORAS_PT.includes(k) : k === 'evonac' ? jb === 'frlg' : k === 'ivev' ? CON_IVEV.includes(jb) : !['vida', 'miel', 'feebas'].includes(k)));
     if (CLAVES.some(k => mj[k])) {
       const pg = {};
       for (const k of CLAVES) if (mj[k] && k !== 'repelente') pg[k] = true;
       if (mj.recordador) pg.recordador = typeof pgAntes?.recordador === 'object' ? structuredClone(pgAntes.recordador) : { tipo: 'gratis' }; // v1.29: se conserva el coste
       if (mj.limite) pg.topes = {};
       if (pgAntes?.mochila) pg.mochila = structuredClone(pgAntes.mochila); // v1.61: los objetos elegidos a mano se conservan
+      if (pgAntes?.salvo && (pg.sinTriples || pg.sinDobles)) pg.salvo = structuredClone(pgAntes.salvo); // v1.94: los combates que se dejaron como en el original
       if (mj.repelente) {
         p.objetos_mapa = structuredClone(base.objetos_mapa ?? []); p.tiendas = structuredClone(base.tiendas ?? []);
         const dr = datosRepelente3(p);
@@ -124,7 +125,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
       // lo que la ROM base ya lleva no se puede quitar: se conserva
       for (const [k, v] of Object.entries(pgBase ?? {})) if (v && pg[k] == null) pg[k] = structuredClone(v);
       reglas.parches_gba = pg;
-      resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr en interiores', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Botiquín', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos', mj.tickets && (OBJ_EVENTO.includes(jb) ? 'objetos de evento' : 'tickets de evento'), mj.dobles && 'dobles solo con 2 Pokémon', pg.evonac && 'evolucionar sin la Pokédex Nacional', pg.vida && 'barra de vida rápida', pg.miel && 'árboles de miel sin espera', pg.feebas && 'Feebas en todo su lago', pg.ivev && 'naturaleza, IV y EV a la vista'].filter(Boolean).join(', ')}`);
+      resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr en interiores', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Botiquín', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos', mj.tickets && (OBJ_EVENTO.includes(jb) ? 'objetos de evento' : 'tickets de evento'), mj.dobles && 'dobles solo con 2 Pokémon', pg.evonac && 'evolucionar sin la Pokédex Nacional', pg.vida && 'barra de vida rápida', pg.miel && 'árboles de miel sin espera', pg.feebas && 'Feebas en todo su lago', pg.ivev && (jb === 'bw' ? 'IV y EV a la vista' : 'naturaleza, IV y EV a la vista'), pg.sinTriples && 'triples y rotatorios a individuales', pg.sinDobles && 'dobles a individuales'].filter(Boolean).join(', ')}`);
     } else if (pgAntes && !pgBase) reglas.parches_gba = pgAntes.mochila ? { mochila: structuredClone(pgAntes.mochila) } : null;
     else if (pgBase) reglas.parches_gba = structuredClone(pgBase);
     const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));
