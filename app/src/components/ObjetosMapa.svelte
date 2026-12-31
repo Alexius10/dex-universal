@@ -15,7 +15,8 @@
   const idDe = $derived(new Map(objs.map(o => [o.nombre.toLowerCase(), o.id])));
   const baseSuelo = $derived(new Map((hack.base.objetos_mapa ?? []).map(x => [x.id, x])));
   const baseTiendas = $derived(new Map((hack.base.tiendas ?? []).map(x => [x.id, x])));
-  const esBW = $derived(ix.p.manifiesto?.juego_base === 'bw'); // v1.86
+  const esB2 = $derived(ix.p.manifiesto?.juego_base === 'b2w2'); // v1.97
+  const esBW = $derived(esB2 || ix.p.manifiesto?.juego_base === 'bw'); // v1.86
   const esHG = $derived(ix.p.manifiesto?.juego_base === 'hgss'), esPt = $derived(['pt', 'dp', 'hgss'].includes(ix.p.manifiesto?.juego_base)); // v1.54; v1.66: Diamante y Perla son iguales
   const esCristal = $derived(esGen2(ix.p.manifiesto?.juego_base));
 
@@ -103,7 +104,7 @@
       </li>
     {/each}
   </ul>
-  <p class="nota">Como mucho {esBW ? 24 : MAX_TIENDA} objetos por tienda.{esBW ? ' El primer vendedor vende lo mismo en todas las ciudades y su lista cambia con tus medallas: aquí están las seis listas, cada una entera. Las MT salen siempre al final. El segundo tiene productos propios de cada sitio. Un objeto sin precio se vende gratis y una MT solo se puede comprar una vez. Lo que venden en Ciudad Negra según quién viva allí está en «Objetos del suelo». No se cambian las máquinas de bebidas, el mercadillo ni los premios del Metro Batalla.' : esPt ? ' El primer dependiente vende lo mismo en todas las ciudades y su lista crece con tus medallas (caben 12 objetos por tramo y 63 en total); el segundo tiene productos propios de cada ciudad. Las MT salen siempre al final de la lista. Un objeto sin precio se vende gratis. No se cambian ' + (esHG ? 'los sellos, las máquinas de bebidas, el Pokéathlon, los premios de los Casinos ni los del Frente Batalla.' : 'los sellos, los adornos del Subsuelo, las máquinas de bebidas ni los premios del Frente Batalla.') : esCristal ? ' Algunas tiendas cambian durante la historia (Ciudad Cerezo con y sin Pokédex, Pueblo Caoba con y sin el Team Rocket) y la 5.ª planta de Trigal según el día.' : ' Si una ciudad tiene varias tiendas (por ejemplo, las plantas del centro comercial), se numeran en el orden en que están en el juego.'}</p>
+  <p class="nota">Como mucho {esBW ? 24 : MAX_TIENDA} objetos por tienda.{esBW ? ' El primer vendedor vende lo mismo en todas las ciudades y su lista cambia con tus medallas: aquí están las seis listas, cada una entera. Las MT salen siempre al final. El segundo tiene productos propios de cada sitio. Un objeto sin precio se vende gratis y una MT solo se puede comprar una vez.' + (esB2 ? ' No se cambian las máquinas de bebidas, las tiendas de la Galería Unión ni los premios que se pagan con PB.' : ' Lo que venden en Ciudad Negra según quién viva allí está en «Objetos del suelo». No se cambian las máquinas de bebidas, el mercadillo ni los premios del Metro Batalla.') : esPt ? ' El primer dependiente vende lo mismo en todas las ciudades y su lista crece con tus medallas (caben 12 objetos por tramo y 63 en total); el segundo tiene productos propios de cada ciudad. Las MT salen siempre al final de la lista. Un objeto sin precio se vende gratis. No se cambian ' + (esHG ? 'los sellos, las máquinas de bebidas, el Pokéathlon, los premios de los Casinos ni los del Frente Batalla.' : 'los sellos, los adornos del Subsuelo, las máquinas de bebidas ni los premios del Frente Batalla.') : esCristal ? ' Algunas tiendas cambian durante la historia (Ciudad Cerezo con y sin Pokédex, Pueblo Caoba con y sin el Team Rocket) y la 5.ª planta de Trigal según el día.' : ' Si una ciudad tiene varias tiendas (por ejemplo, las plantas del centro comercial), se numeran en el orden en que están en el juego.'}</p>
 </div>
 {/if}
 {/if}

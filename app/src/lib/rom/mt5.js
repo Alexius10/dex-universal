@@ -3,7 +3,7 @@
 import { u16 } from './nds.js';
 import { abrirTextos5, cerrarTextos5 } from './textos5.js';
 
-const MO = [15, 19, 57, 70, 127, 291], DESC_OBJ = 53, DESC_MOV = 202, DISCO = 397;
+const MO = [15, 19, 57, 70, 127, 291], DISCO = 397;
 const PALETA = { fighting: 398, dragon: 399, water: 400, psychic: 401, normal: 402, poison: 403, ice: 404, grass: 405, fire: 406, dark: 407, steel: 408, electric: 409, ground: 410, ghost: 411, rock: 412, flying: 413, bug: 610 };
 const objetoDe = n => (n <= 92 ? 327 + n : 525 + n); // MT01 = 328 … MT92 = 419, MT93 = 618
 const sitioDe = n => (n <= 92 ? n - 1 : n + 5);
@@ -21,7 +21,8 @@ function dibujos(a) {
   return r.length === 1 ? r[0] : -1;
 }
 /** sis: bancos de textos del sistema { banco, poner }; tipoDe(mov) → tipo en el hack; tipoBase, en la base */
-export function escribirMT5(C, sis, base, editado, { ixMov, tipoDe, tipoBase }) {
+export function escribirMT5(C, sis, base, editado, { ixMov, tipoDe, tipoBase, textos }) {
+  const { descObj: DESC_OBJ, descMov: DESC_MOV } = textos; // 53 y 202; en Negro 2 y Blanco 2, 63 y 402
   const cambios = [], noAplicados = [], a = C.arm9(), o = localizarMT5(a), t0 = dibujos(a), bM = new Map((base.maquinas ?? []).map(m => [m.id, m]));
   if (o < 0) return { cambios, noAplicados: ['MT: no se encontró la tabla en la ROM.'] };
   let obj = null, desc = null; const deMochila = new Map();

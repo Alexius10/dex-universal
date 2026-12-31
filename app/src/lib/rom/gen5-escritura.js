@@ -28,6 +28,9 @@ import { escribirFrente3 } from './frente3.js';
 import { escribirFrente4, RUTAS_FRENTE4 } from './frente4.js'; // v1.62
 import { escribirTorre3 } from './torre3.js';
 import { escribirParches3 } from './parches3.js';
+import { escribirRegalos5B, RUTA_ELECCION5B } from './regalos5b.js'; // v1.97
+import { RUTA_TIENDAS2, RUTA_CUENTAS2 } from './tiendas5b.js';
+import { escribirTutores5 } from './tutores5.js';
 import { escribirParches5, escribirNivel5, RUTA_OBJETOS5, pocosPokemon5, claseCambiada5, hierbaOscura5, combateOriginal5, combateOriginal5B, OV5, OV5B } from './parches5.js'; // v1.88
 import { localizarMochila3, escribirMochila3 } from './mochila3.js';
 import { localizarDobles3, escribirDobles3 } from './dobles3.js';
@@ -100,7 +103,7 @@ export function escribirGen5(buffer, base, editado) {
 
   // ---- v1.12: qué enseña cada MT en 3.ª gen (tabla de 58 u16; las MO no se tocan). La compatibilidad de las especies se
   // escribe con la lista nueva (mismas posiciones de bit)
-  const mtsCambian = (g3 || sinnoh || hgss || bw) && !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
+  const mtsCambian = (g3 || sinnoh || hgss || bw || b2w2) && !igual((editado.maquinas ?? []).map(m => [m.id, m.movimiento]), (base.maquinas ?? []).map(m => [m.id, m.movimiento]));
   const listaMaqE = mtsCambian ? editado.maquinas.map(m => ({ ...m, bit: m.bit ?? base.maquinas.find(x => x.id === m.id)?.bit })) : base.maquinas;
   if (mtsCambian && g3) {
     for (const m of editado.maquinas) {
@@ -499,6 +502,18 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Errantes: ${err.message}.`); }
   }
 
+  if (b2w2 && !igual(editado.regalos ?? [], base.regalos ?? [])) { // v1.97: Negro 2 y Blanco 2
+    try {
+      const scr = A.lista(F.guiones), txt = A.lista(F.historia), sis = narc(A.leer(F.sistema)), espN = new Map(editado.especies.map(e => [e.id, e])); let txtTocado = false, arte = null, sprites = null;
+      const dibujar = (k, e) => { arte ??= A.lista(RUTA_ELECCION5B); sprites ??= narc(A.leer(RUTA_SPRITES5)); dibujarEleccion5(arte, sprites, k, e); };
+      const r = escribirRegalos5B({ C: A.codigo(), scr, dibujar, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, sistema: n => abrirTextos5(sis[n]), ancho: anchos5(narc(A.leer(F.letra))[0]) } }, base.regalos, editado.regalos, { ixEsp: id => iEsp.get(id), tipo: id => iTipo.get(espN.get(id)?.tipos?.[0]) });
+      if (r.guiones) A.guardar(F.guiones, scr);
+      if (arte) A.guardar(RUTA_ELECCION5B, arte);
+      if (txtTocado) A.guardar(F.historia, txt);
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Iniciales y regalos: ${err.message}.`); }
+  }
+
   if (bw && !igual(editado.encuentros ?? [], base.encuentros ?? [])) { // v1.87: Negro y Blanco
     try {
       const scr = A.lista(F.guiones), txt = A.lista(F.historia), tratos = A.lista(RUTA_TRATOS5), ev = A.lista(F.eventos), tabla = A.lista(RUTA_DIBUJOS5), sis = A.lista(F.sistema), espN = new Map(editado.especies.map(e => [e.id, e]));
@@ -624,15 +639,32 @@ export function escribirGen5(buffer, base, editado) {
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
     } catch (err) { noAplicados.push(`Objetos y tiendas: ${err.message}.`); }
   }
-  if (bw) {
+  if (bw || b2w2) {
     try {
       const mE = new Map(editado.movimientos.map(m => [m.id, m.tipo])); let tocado = false;
       if (mtsCambian || (editado.maquinas ?? []).some(m => mE.get(m.movimiento) !== bMov.get(m.movimiento)?.tipo)) {
-        const sis = A.lista(F.sistema), r = escribirMT5(A.codigo(), { banco: n => sis[n], poner: (n, b) => { sis[n] = b; tocado = true; } }, base, editado, { ixMov: id => iMov.get(id), tipoDe: id => mE.get(id), tipoBase: id => bMov.get(id)?.tipo });
+        const sis = A.lista(F.sistema), r = escribirMT5(A.codigo(), { banco: n => sis[n], poner: (n, b) => { sis[n] = b; tocado = true; } }, base, editado, { textos: F.textos, ixMov: id => iMov.get(id), tipoDe: id => mE.get(id), tipoBase: id => bMov.get(id)?.tipo });
         if (tocado) A.guardar(F.sistema, sis);
         cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
       }
     } catch (err) { noAplicados.push(`MT: ${err.message}.`); }
+  }
+
+  if (b2w2) { // v1.97: objetos, tiendas y tutores de Negro 2 y Blanco 2
+    if (!(igual(editado.objetos_mapa ?? [], base.objetos_mapa ?? []) && igual(editado.tiendas ?? [], base.tiendas ?? []))) try {
+      const scr = A.lista(F.guiones), b2 = { listas: A.lista(RUTA_TIENDAS2), cuentas: A.lista(RUTA_CUENTAS2) }, r = escribirObjetos5({ scr, b2, ev: narc(A.leer(F.eventos)), cab: narc(A.leer(F.mapas))[0] }, base, editado, { ixObj: id => iObj.get(id) });
+      if (r.guiones) A.guardar(F.guiones, scr);
+      if (r.tocaTiendas) { A.guardar(RUTA_TIENDAS2, b2.listas); A.guardar(RUTA_CUENTAS2, b2.cuentas); }
+      cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+    } catch (err) { noAplicados.push(`Objetos y tiendas: ${err.message}.`); }
+    try {
+      const tut = e => (e.aprendizaje?.tutor ?? []).join();
+      if ((base.tutores ?? []).length && (!igual(editado.tutores ?? [], base.tutores) || editado.especies.some(e => bEsp.has(e.id) && tut(e) !== tut(bEsp.get(e.id))))) {
+        const r = escribirTutores5(A.codigo(), archivos.personal, base, editado, { ixMov: id => iMov.get(id) });
+        if (r.tocado) A.guardar(F.personal, archivos.personal);
+        cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
+      }
+    } catch (err) { noAplicados.push(`Tutores: ${err.message}.`); }
   }
 
   // ---- MT y tutores de Platino (v1.55); v1.66: MT de Diamante y Perla, que no tienen tutores de los que se pagan con partes

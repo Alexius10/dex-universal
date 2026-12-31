@@ -9,7 +9,8 @@ const NO_ELEGIR = id => /mail$/.test(id) || /^objeto-cristal-/.test(id);
 // v1.86: en Negro y Blanco siguen en la lista objetos de otros juegos que ahí no hacen nada (Bongurís y sus Poké Balls, abonos, pañuelos de
 // concurso, partes de colores). No se reparten; las cartas y las Regalosferas (son de la Misión Altruista) tampoco se cambian
 const NO_BW = new Set(['pass-orb', 'fast-ball', 'level-ball', 'lure-ball', 'heavy-ball', 'love-ball', 'friend-ball', 'moon-ball', 'sport-ball', 'growth-mulch', 'damp-mulch', 'stable-mulch', 'gooey-mulch', 'shoal-salt', 'shoal-shell']);
-const noBW = (p, id) => p.manifiesto?.juego_base === 'bw' && (NO_BW.has(id) || /-(apricorn|scarf|shard)$|^bridge-mail-/.test(id) && id !== 'silk-scarf' && id !== 'choice-scarf');
+// v1.97: en Negro 2 y Blanco 2 las partes de colores sí sirven (pagan a los tutores): tampoco se tocan, para que no falten
+const noBW = (p, id) => ['bw', 'b2w2'].includes(p.manifiesto?.juego_base) && (NO_BW.has(id) || /-(apricorn|scarf|shard)$|^bridge-mail-/.test(id) && id !== 'silk-scarf' && id !== 'choice-scarf');
 
 // Con el Repelente infinito (v0.52) el Repelente es un objeto clave: no se reparte ni se cambia al azar
 const repelenteClave = p => (p.reglas?.parches_cristal?.repelente ? p.indices_juego?.objetos?.[0x14] ?? null : null);

@@ -14,4 +14,4 @@ for q in tec.split(','):
     else: s.k(N[q[0]],int(q[1:] or 1),50)
     s.foto()
 if len(sys.argv)>5: s.e.savestate.save_file(f'{T}/{sys.argv[5]}.st')
-s.lamina(f'{T}/x.png')
+s.lamina(f'{T}/x.png'); s.lamina(f'{T}/x_{nom}.png')

@@ -7,11 +7,14 @@ import { calcularHitos, capsDeRom } from '../nivelmax.js';
 import { leerRegalos3 } from './regalos3.js';
 import { leerRegalos4, OV_ELECCION } from './regalos4.js'; // v1.53
 import { leerTutores4, leerTutoresHG, RUTA_TUTORES_HG } from './tutores4.js'; // v1.55; v1.75
+import { leerTutores5, OV_TUTORES5 } from './tutores5.js'; // v1.97
+import { leerRegalos5B, OV_ELECCION5B, N_REGALOS5B } from './regalos5b.js';
+import { RUTA_TIENDAS2, RUTA_CUENTAS2 } from './tiendas5b.js';
 import { leerRegalosHG, OV_HG } from './regalos-hg.js'; // v1.75
 import { leerRegalos5, OV_ELECCION5 } from './regalos5.js'; // v1.86
 import { RUTA_VECINOS5, vecinos5, zonaBosque5 } from './vecinos5.js'; // v1.95
 import { RUTA_CLAROS5, claros5, lugaresClaros5, zonasClaros5 } from './claros5.js'; // v1.96
-import { leerObjetos5, atributosObjetos5, OV_TIENDAS5, LUGARES5 } from './objetos5.js'; // v1.86
+import { leerObjetos5, atributosObjetos5, OV_TIENDAS5, LUGARES5, LUGARES5B } from './objetos5.js'; // v1.86
 import { leerEncuentros5, RUTA_TRATOS5, OV_CAMPO5, N_ENCUENTROS5 } from './encuentros5.js'; // v1.87
 import { leerEncuentrosHG, RUTA_TRATOS_HG, N_ENCUENTROS_HG } from './encuentros-hg.js'; // v1.76
 import { leerObjetos4, atributosObjetos4 } from './objetos4.js'; // v1.54
@@ -617,6 +620,11 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     if (!tut3) avisos.push('No se encontraron los tutores de movimientos.');
   }
 
+  if (fam === 'b2w2') { // v1.97
+    try { const o = (await rom.overlays()).find(x => x.id === OV_TUTORES5); tut3 = leerTutores5({ d: await rom.overlay(o), ram: o.ram }, { mov }); } catch { tut3 = null; }
+    if (!tut3) avisos.push('No se encontraron los tutores de movimientos.');
+  }
+
   const movsHuevo = i => {
     if (huevos4) return [...new Set((huevos4.get(i) ?? []).map(mov).filter(Boolean))].filter(x => movIds.has(x)).sort();
     const h = huevos[i];
@@ -695,14 +703,14 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         tipos: p[6] === p[7] ? [tipo(p[6])] : [tipo(p[6]), tipo(p[7])],
         stats: { ps: p[0], ataque: p[1], defensa: p[2], at_esp: p[4], def_esp: p[5], velocidad: p[3] },
         habilidades, crecimiento: CRECIMIENTO[p[F.p.crecimiento]] ?? 'medio', ratio_captura: p[8], ratio_hembra: g in GENERO ? GENERO[g] : g / 254, ciclos_huevo: p[F.p.genero + 1], // v1.28: ciclos de huevo (byte siguiente al de sexo en 3.ª a 5.ª gen)
-        evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: tut3 && (f === 0 || conIA4(fam)) ? tut3.deEspecie(n, f).filter(x => movIds.has(x)).sort() : [] },
+        evoluciones, aprendizaje: { nivel, maquinas: [...new Set(maquinas)].filter(x => movIds.has(x)).sort(), huevo: movsHuevo(n), tutor: tut3?.deDatos ? tut3.deDatos(p).filter(x => movIds.has(x)).sort() : tut3 && (f === 0 || conIA4(fam)) ? tut3.deEspecie(n, f).filter(x => movIds.has(x)).sort() : [] },
         indice_juego: n, indice_personal: idx,
       };
       if (!ident.oficial) ent.nuevo_hack = true;
       // v1.06: objetos que lleva en estado salvaje (3.ª gen: común 50 %, raro 5 %; bytes 12-15)
       if (F.gen === 3) { const o1 = u16(p, 12), o2 = u16(p, 14); ent.objetos_salvaje = { comun: o1 ? obj(o1) : null, raro: o2 ? obj(o2) : null }; }
       if (f > 0) Object.assign(ent, { forma_de: ident.id, tipo_forma: 'alternativa', requiere_objeto: null, indice_forma: f });
-      if (!esSinnoh(fam) && !(fam === 'hgss' && tut3) && MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
+      if (!esSinnoh(fam) && !(fam === 'hgss' && tut3) && !tut3?.deDatos && MOV_FORMA[idF] && movIds.has(MOV_FORMA[idF])) ent.aprendizaje.tutor = [MOV_FORMA[idF]];
       especies.push(ent);
       paraSprites.push({ id: idF, nacional: nombres.nacional[ident.id] ?? null, indice: f === 0 ? n : idx, forma: f });
     }
@@ -723,7 +731,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   let attr3 = null; // v1.03: precio y bolsillo de cada objeto en 3.ª gen (para el aleatorio de objetos y el Nuzlocke)
   if (gba) try { attr3 = atributosObjetos3(gba.datos); } catch { attr3 = null; }
   if (conIA4(fam)) try { attr3 = atributosObjetos4(await rom.arm9(), narc(await rom.archivo(fam === 'hgss' ? 'a/0/1/7' : fam === 'dp' ? 'itemtool/itemdata/item_data.narc' : 'itemtool/itemdata/pl_item_data.narc'))); } catch { attr3 = null; } // v1.54
-  if (fam === 'bw') try { attr3 = atributosObjetos5(narc(await rom.archivo('a/0/2/4'))); } catch { attr3 = null; } // v1.86
+  if (es5(fam)) try { attr3 = atributosObjetos5(narc(await rom.archivo('a/0/2/4'))); } catch { attr3 = null; } // v1.86
   for (let n = 1; n < nObj.length; n++) {
     const ident = idObjArr[n];
     if (!ident || !nObj[n] || nObj[n] === '???' || objVistos.has(ident.id)) continue;
@@ -929,6 +937,13 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     if (r.length !== 18) avisos.push('Faltan algunos iniciales o regalos: no están donde se esperaba.');
   } catch { avisos.push('No se pudieron leer los iniciales y regalos.'); }
 
+  if (fam === 'b2w2') try { // v1.97
+    const o = (await rom.overlays()).find(x => x.id === OV_ELECCION5B);
+    const r = leerRegalos5B({ ov: { d: await rom.overlay(o), ram: o.ram }, scr: narc(await rom.archivo(F.guiones)) }, { especie: esp, blanco: esBlanco2(rom.codigo) });
+    if (r.length) regalos = r;
+    if (r.length !== N_REGALOS5B) avisos.push('Faltan algunos iniciales o regalos: no están donde se esperaba.');
+  } catch { avisos.push('No se pudieron leer los iniciales y regalos.'); }
+
   if (fam === 'bw') try { // v1.87
     const o = (await rom.overlays()).find(x => x.id === OV_CAMPO5);
     const r = leerEncuentros5({ ov: { d: await rom.overlay(o), ram: o.ram }, scr: narc(await rom.archivo(F.guiones)), tratos: narc(await rom.archivo(RUTA_TRATOS5)), blanco: esBlanco(rom.codigo) }, esp);
@@ -990,6 +1005,10 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     const r = leerObjetos5({ scr: narc(await rom.archivo(F.guiones)), ev: narc(await rom.archivo(F.eventos)), cab: narc(await rom.archivo(F.mapas))[0], ov: { d: await rom.overlay(o), ram: o.ram }, a9: await rom.arm9(), base9: 0x2004000, vec: narc(await rom.archivo(RUTA_VECINOS5)) }, { objeto: obj, lugares: textosGen5(txt[LUGARES5]), blanco: /^IRA/.test(rom.codigo), quien: quien5 });
     if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa; if (r.tiendas.length) tiendas = r.tiendas; avisos.push(...r.avisos);
   } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
+  if (fam === 'b2w2') try { // v1.97
+    const r = leerObjetos5({ scr: narc(await rom.archivo(F.guiones)), ev: narc(await rom.archivo(F.eventos)), cab: narc(await rom.archivo(F.mapas))[0], b2: { listas: narc(await rom.archivo(RUTA_TIENDAS2)), cuentas: narc(await rom.archivo(RUTA_CUENTAS2)) } }, { objeto: obj, lugares: textosGen5(txt[LUGARES5B]) });
+    if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa; if (r.tiendas.length) tiendas = r.tiendas; avisos.push(...r.avisos);
+  } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
   if (gba && (fam === 'frlg' || fam === 'e' || fam === 'rs')) {
     try { const r = leerObjetos3(gba.datos, { objeto: obj, prefijo: fam === 'e' ? 'em' : fam === 'rs' ? 'rs' : 'fr' }); if (r.objetos_mapa.length) objetos_mapa = r.objetos_mapa; if (r.tiendas.length) tiendas = r.tiendas; avisos.push(...r.avisos); } catch { avisos.push('No se pudieron leer los objetos del suelo ni las tiendas.'); }
   }
@@ -1002,7 +1021,6 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   if (F.gen === 3 && sprites) try { sprites.objetos = extraerIconos3(gba.datos, indices_juego.objetos); } catch { /* sin iconos: se usan los de internet */ }
 
   avisos.push('Naturalezas tomadas del juego oficial (no cambian en los hacks).');
-  if (fam === 'b2w2') avisos.push('Los movimientos de los tutores de Negro 2/Blanco 2 aún no se leen de la ROM.');
   if (F.gen === 4) avisos.push(`4.ª generación: los efectos secundarios de los movimientos se toman del juego oficial${tut3 ? '' : '; los tutores aún no se leen de la ROM'}.`);
   if (F.gen === 3) avisos.push(`3.ª generación: los efectos secundarios y las descripciones de movimientos y habilidades se toman del juego oficial${tut3 || fam === 'rs' ? '' : '; los tutores aún no se leen de la ROM'}.`);
   const nuevos = { especies: especies.filter(e => e.nuevo_hack && !e.forma_de).length, movimientos: movimientos.filter(m => m.nuevo_hack).length, habilidades: habilidades.filter(h => h.nuevo_hack).length };
