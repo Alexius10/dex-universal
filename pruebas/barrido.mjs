@@ -11,8 +11,8 @@ for(let k=+des%+paso;k<esp.length;k+=+paso) for(const modo of ['rota','igual']){
   x.regalos.forEach((g,i)=>{ g.especie=esp[modo==='rota'?(k+i*7)%esp.length:k]; if(!g.huevo&&!g.sin_nivel)g.nivel=g.nivel_comun?n:2+(k+i)%98; });
   (x.encuentros??[]).forEach((g,i)=>{ if(g.tipo==='concurso'||modo==='igual'&&/errante|casino/.test(g.id))return; if(g.especie)g.especie=esp[modo==='rota'?(k+i*7+3)%esp.length:k]; if(g.pide)g.pide=esp[(k+i*5+1)%esp.length]; if(g.nivel>=2)g.nivel=2+(k+(/errante/.test(g.id)?0:i*3))%98; });
   if(modo==='rota'){ (x.objetos_mapa??[]).forEach((o,i)=>{if(!o.fijo)o.objeto=obj[(k+i)%obj.length]}); (x.tiendas??[]).forEach((t,i)=>{if(t.objetos)t.objetos=t.objetos.map((_,j)=>tnd[(k+i*3+j)%tnd.length]).filter((v,q,a)=>a.indexOf(v)===q)}); }
-  let w,l; try{ w=escribir(r,b,x); l=await leer(new Uint8Array(w.rom)); }catch(e){ apunta('EXCEPCIÓN '+e.message.slice(0,150),[esp[k],modo]); continue; }
-  w.rom=null; if(b.manifiesto.juego_base.length<5){await new Promise(r=>setTimeout(r,5));globalThis.gc?.();} const quito=new Set(w.noAplicados.map(t=>t.split(':')[0]));
+  let w,l; try{ w=escribir(r,b,x); if(!(w.rom instanceof Uint8Array))w.rom=new Uint8Array(w.rom); l=await leer(w.rom); }catch(e){ apunta('EXCEPCIÓN '+e.message.slice(0,150),[esp[k],modo]); continue; }
+  w.rom=null; if(b.manifiesto.juego_base.length<5||r.length>4e8){await new Promise(r=>setTimeout(r,5));globalThis.gc?.();} const quito=new Set(w.noAplicados.map(t=>t.split(':')[0]));
   for(const t of w.noAplicados) apunta('NA '+t.replace(/\d+/g,'#').slice(0,130),[esp[k],modo]);
   for(const s of S){ const m=new Map((l[s]??[]).map(e=>[e.id,e])); if((l[s]??[]).length!==(x[s]??[]).length) apunta(s+' cantidad',[esp[k],modo,x[s]?.length,l[s]?.length]);
     for(const e of x[s]??[]){ const y=m.get(e.id); nv++; if(!y){apunta(s+' falta '+e.id,[esp[k],modo]);continue} if(quito.has(e.nombre)||quito.has(e.lugar))continue;

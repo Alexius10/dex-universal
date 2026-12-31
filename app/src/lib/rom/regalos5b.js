@@ -26,7 +26,7 @@ const FOSILES = [[103, 'Aerodactyl', 'Ámbar Viejo'], [101, 'Omanyte', 'Fósil H
 const OTROS = [
   { id: 'magikarp', nombre: 'Magikarp del vendedor (Puente Progreso, 500 $)', g: 526, c: 0x10c, nivel: 6, n: 1, banco: 430, frases: [7, 8, 9, 10] },
   { id: 'deerling', nombre: 'Deerling del laboratorio de la Ruta 6', g: 664, c: 0x10e, nivel: 6, n: 4, banco: 544, frases: [9, 10, 12], ultima: [7], habilidad: 13 },
-  { id: 'zorua', nombre: 'Zorua de N (Ciudad Fayenza)', g: 208, c: 0x2ea, nivel: 4, n: 1, banco: 123, frases: [11, 12, 16, 17, 38], voz: [31], grito: 0xab },
+  { id: 'zorua', nombre: 'Zorua de N (Ciudad Fayenza)', g: 208, c: 0x2ea, nivel: 4, n: 1, banco: 123, frases: [11, 12, 16, 17, 38], voz: [31], grito: [0xab, 5, 6] },
   { id: 'eevee', nombre: 'Eevee de Ciudad Porcelana', g: 988, c: 0x10e, nivel: 6, n: 1, banco: 67, frases: [17, 18, 19, 20, 23] },
   { id: 'gible', nombre: 'Gible variocolor de Pueblo Ocre (del nieto de Mirto)', version: 'n', g: 880, c: 0x10e, nivel: 6, n: 2, cual: 0, banco: 653, frases: [39], nombra: 0 },
   { id: 'dratini', nombre: 'Dratini variocolor de Pueblo Ocre (del nieto de Mirto)', version: 'b', g: 880, c: 0x10e, nivel: 6, n: 2, cual: 1, banco: 653, frases: [40], nombra: 1 },
@@ -51,7 +51,8 @@ export function localizarRegalos5B({ ov, scr }) {
   for (const x of OTROS) {
     const l = dan(x.g, x.c, valida); if (l.length !== x.n) continue;
     const da = (x.cual == null ? l : [l[x.cual]]).map(o => o.a), nom = x.nombra == null ? [] : [nombres(x.g)[x.nombra]], esp = u16(scr[x.g], da[0] + 2);
-    const gri = x.grito ? O(x.g).filter(o => o.c === x.grito && u16(scr[x.g], o.a) === esp).map(o => o.a) : [];
+    // grito: [orden, cuál, cuántos]. v2.01: por su sitio; antes, si el nuevo era uno de los otros que gritan en esa escena (Purrloin, Darmanitan…), al volver a abrir la ROM no aparecía el regalo
+    const G = x.grito ? O(x.g).filter(o => o.c === x.grito[0]).map(o => o.a) : [], gri = x.grito && G.length === x.grito[2] && u16(scr[x.g], G[x.grito[1]]) === esp ? [G[x.grito[1]]] : [];
     if (da.every(a => u16(scr[x.g], a + 2) === esp) && nom.every(o => o != null && u16(scr[x.g], o) === esp) && (!x.grito || gri.length === 1)) r.otros[x.id] = { ...x, da, tambien: [...nom, ...gri] };
   }
   { const l = dan(HUEVO, 0x10f, valida); if (l.length === 1) r.huevo = l[0].a + 2; }

@@ -109,7 +109,9 @@ for q in mano azar; do timeout 580 node --expose-gc --max-old-space-size=3500 b2
 timeout 580 node --expose-gc --max-old-space-size=3500 b2-rapido.mjs $g > out_b2rap_$g.txt 2>&1; echo "b2-rapido $g $?" >> resultados.txt
 timeout 580 node --max-old-space-size=5000 b2-obtener.mjs $g > out_b2obt_$g.txt 2>&1; echo "b2-obtener $g $?" >> resultados.txt
 for q in todo otros exclusivos nombres; do timeout 580 node --expose-gc --max-old-space-size=3500 b2-encuentros.mjs $g $q > out_b2enc_${g}_$q.txt 2>&1; echo "b2-encuentros $g $q $?" >> resultados.txt; done
-timeout 900 node --expose-gc --max-old-space-size=3500 fuzz.mjs $g 2 $((RANDOM)) > out_fuzz_$g.txt 2>&1; echo "fuzz $g $?" >> resultados.txt; done
+timeout 580 node --expose-gc --max-old-space-size=3500 b2-cierre.mjs $g $((RANDOM)) > out_b2cie_$g.txt 2>&1; echo "b2-cierre $g $?" >> resultados.txt
+timeout 1200 node --expose-gc --max-old-space-size=3500 barrido.mjs /home/claude/roms/ds/nb/$g.nds 25 $((RANDOM%25)) > out_barrido_$g.txt 2>&1; echo "barrido $g $?" >> resultados.txt
+for q in 1 2 3; do timeout 900 node --expose-gc --max-old-space-size=3500 fuzz.mjs $g 2 $((RANDOM)) > out_fuzz_$g$q.txt 2>&1; echo "fuzz $g $q $?" >> resultados.txt; done; done
 PYTHONPATH=shim timeout 580 python3 b2-ui.py > out_b2ui.txt 2>&1; echo "b2-ui $?" >> resultados.txt; PYTHONPATH=shim timeout 580 python3 b2-ui2.py > out_b2ui2.txt 2>&1; echo "b2-ui2 $?" >> resultados.txt
 PYTHONPATH=shim timeout 580 python3 b2-ui3.py > out_b2ui3.txt 2>&1; echo "b2-ui3 $?" >> resultados.txt; PYTHONPATH=shim timeout 580 python3 b2-ui4.py > out_b2ui4.txt 2>&1; echo "b2-ui4 $?" >> resultados.txt; for g in negro2 blanco2; do PYTHONPATH=shim timeout 580 python3 b2-metro-ui.py $g > out_b2metui_$g.txt 2>&1; echo "b2-metro-ui $g $?" >> resultados.txt; done; PYTHONPATH=shim timeout 580 python3 b2-rapido-ui.py > out_b2rapui.txt 2>&1; echo "b2-rapido-ui $?" >> resultados.txt
 echo FIN >> resultados.txt

@@ -44,7 +44,7 @@ export function leerPWT5(ar, nombres, { esp, mov, obj }, blanco) {
       const id = `pw-${t}-${k}`; ids.push(id); if (vistos.has(id)) return; vistos.add(id);
       out.push(leer(ar[`m${t}`][k], { id, tipo: 'pwt', grupo: g, lugar: nom, ...(guia && !i ? { estrella: true } : {}), ...(tipo ? { tema: tipo } : {}) }));
     });
-    const e = ids.map(i => out.find(x => x.id === i)); equipos.push({ p: ids, min: new Set(e.map(x => x.especie)).size, quien: `${nom} (${NOM_PWT5.get(g)})` });
+    const e = ids.map(i => out.find(x => x.id === i)); equipos.push({ p: ids, min: t === 0 || g === 'p5' ? 1 : new Set(e.map(x => x.especie)).size, /* v2.01: ahí el juego deja repetir especie */ quien: `${nom} (${NOM_PWT5.get(g)})` });
   }
   for (const [a, b, lugar] of TRAMOS_PRESTAMO) { const ids = []; for (let n = a; n <= b; n++) { out.push(leer(ar.prestados[n], { id: `pr-${n}`, tipo: 'prestado', lugar })); ids.push(`pr-${n}`); } equipos.push({ a: ids, quien: lugar }); }
   const us = new Map();

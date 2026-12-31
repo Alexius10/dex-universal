@@ -834,7 +834,7 @@ function codificarEvo5(v, { iEsp, iObj, iMov }) {
     else if (c.nivel_minimo) { met = 4; param = c.nivel_minimo; }
   } else if (v.metodo === 'intercambio') {
     if (c.objeto_equipado) { met = 6; param = ob(c.objeto_equipado); }
-    else if (c.intercambio_por) { met = 7; param = iEsp.get(c.intercambio_por); }
+    else if (c.intercambio_por) { met = 7; param = (v.a === 'escavalier' && c.intercambio_por === 'shelmet') || (v.a === 'accelgor' && c.intercambio_por === 'karrablast') ? 0 : iEsp.get(c.intercambio_por); } // v2.01
     else met = 5;
   } else if (v.metodo === 'usar_objeto') { met = c.genero === 'macho' ? 17 : c.genero === 'hembra' ? 18 : 8; param = ob(c.objeto); }
   else if (v.metodo === 'muda') { met = 15; param = c.nivel_minimo ?? 20; }

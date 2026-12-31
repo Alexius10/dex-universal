@@ -265,7 +265,7 @@ const GENERO = { 0: 0, 31: 0.125, 63: 0.25, 127: 0.5, 191: 0.75, 225: 0.875, 254
 const MOV_FORMA = { 'rotom-heat': 'overheat', 'rotom-wash': 'hydro-pump', 'rotom-frost': 'blizzard', 'rotom-fan': 'air-slash', 'rotom-mow': 'leaf-storm' };
 const MULT = { 0: 0, 2: 0.5, 4: 1, 8: 2 };
 
-function evolucion(met, param, ids) {
+function evolucion(met, param, ids, a = null) {
   const c = {};
   let metodo = 'subir_nivel';
   switch (met) {
@@ -275,7 +275,7 @@ function evolucion(met, param, ids) {
     case 4: c.nivel_minimo = param; break;
     case 5: metodo = 'intercambio'; break;
     case 6: metodo = 'intercambio'; c.objeto_equipado = ids.obj(param); break;
-    case 7: metodo = 'intercambio'; c.intercambio_por = ids.esp(param); break;
+    case 7: metodo = 'intercambio'; c.intercambio_por = param ? ids.esp(param) : ({ escavalier: 'shelmet', accelgor: 'karrablast' })[a] ?? ids.esp(param); break; // v2.01: el juego lo lleva a 0 (la pareja va en el código)
     case 8: metodo = 'usar_objeto'; c.objeto = ids.obj(param); break;
     case 9: c.nivel_minimo = param; c.ataque_vs_defensa = 'mayor'; break;
     case 10: c.nivel_minimo = param; c.ataque_vs_defensa = 'igual'; break;
@@ -698,7 +698,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         const met = u16(e, o), param = u16(e, o + 2), dest = u16(e, o + 4);
         if (!met || !dest || !idEspArr[dest]) continue;
         // 4.ª gen no tiene "intercambio por otro Pokémon" (7 en 5.ª): sus métodos desde el 7 van uno por detrás
-        evoluciones.push({ a: esp(dest), ...evolucion(F.gen <= 4 && met >= 7 ? met + 1 : met, param, ids) });
+        evoluciones.push({ a: esp(dest), ...evolucion(F.gen <= 4 && met >= 7 ? met + 1 : met, param, ids, esp(dest)) });
       }
       const g = p[F.p.genero];
       const ent = {

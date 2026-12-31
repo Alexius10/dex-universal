@@ -1,5 +1,5 @@
 # anda.py nombre estado pasos [teclas antes]: va y viene; cuenta los salvajes que salen
-import sys; from emu import *; import numpy as np
+import sys,os; from emu import *; import numpy as np
 T='/tmp/nb2'; n,e,m=sys.argv[1:4]; s=E(f'{T}/L_{n}.nds',f'{T}/{e}.st'); c=0
 for q in (sys.argv[4].split(',') if len(sys.argv)>4 else []):
     if q[0]=='w': s.t(int(q[1:]))
@@ -16,3 +16,4 @@ while i<int(m):
         s.t(900); s.foto(); c+=1; print('SALVAJE en paso',i,flush=True); s.toca(128,175,60); s.t(400); s.k('b',4,40); s.t(200)
         if c>=4: break
 print('TOTAL',c,'en',i,flush=True); s.foto(); s.lamina(f'{T}/an_{e}{"r" if len(sys.argv)>4 else ""}.png')
+if os.environ.get('GUARDA'): s.e.savestate.save_file(f"{T}/{os.environ['GUARDA']}.st")
