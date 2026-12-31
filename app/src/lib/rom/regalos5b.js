@@ -8,7 +8,7 @@
 import { buscarTodas } from './buscar.js';
 import { u16, u32 } from './nds.js';
 import { ordenes5, B2W2 } from './guiones5.js';
-import { abrirTextos5, cerrarTextos5, cambiarTrozo5, ajustar5, plano5 } from './textos5.js';
+import { abrirTextos5, cerrarTextos5, cambiarTrozo5, codificar5, ajustar5, plano5 } from './textos5.js';
 
 export const OV_ELECCION5B = 316, RUTA_ELECCION5B = 'a/2/0/2';
 const MAX = 649, BANCO = { especies: 90, tipos: 398, altura: 451, peso: 471 };
@@ -25,7 +25,7 @@ const FOSILES = [[103, 'Aerodactyl', 'Ámbar Viejo'], [101, 'Omanyte', 'Fósil H
 // guion, orden, dónde va el nivel (desde sus datos), cuáles de esas órdenes, y los textos con su nombre escrito
 const OTROS = [
   { id: 'magikarp', nombre: 'Magikarp del vendedor (Puente Progreso, 500 $)', g: 526, c: 0x10c, nivel: 6, n: 1, banco: 430, frases: [7, 8, 9, 10] },
-  { id: 'deerling', nombre: 'Deerling del laboratorio de la Ruta 6', g: 664, c: 0x10e, nivel: 6, n: 4, banco: 544, frases: [9, 10, 12], ultima: [7] },
+  { id: 'deerling', nombre: 'Deerling del laboratorio de la Ruta 6', g: 664, c: 0x10e, nivel: 6, n: 4, banco: 544, frases: [9, 10, 12], ultima: [7], habilidad: 13 },
   { id: 'zorua', nombre: 'Zorua de N (Ciudad Fayenza)', g: 208, c: 0x2ea, nivel: 4, n: 1, banco: 123, frases: [11, 12, 16, 17, 38], grito: 0xab },
   { id: 'eevee', nombre: 'Eevee de Ciudad Porcelana', g: 988, c: 0x10e, nivel: 6, n: 1, banco: 67, frases: [17, 18, 19, 20, 23] },
   { id: 'gible', nombre: 'Gible variocolor de Pueblo Ocre (del nieto de Mirto)', version: 'n', g: 880, c: 0x10e, nivel: 6, n: 2, cual: 0, banco: 653, frases: [39], nombra: 0 },
@@ -73,8 +73,14 @@ export function leerRegalos5B(ctx, { especie, blanco }) {
   return out;
 }
 
-/** C: codigoNDS; scr: guiones (se modifican); textos: { banco, poner, ancho, sistema(n) → líneas }. tipo(id) → número del primer tipo; dibujar(k, especie) */
-export function escribirRegalos5B({ C, scr, textos, dibujar }, base, editado, { ixEsp, tipo }) {
+/** C: codigoNDS; scr: guiones (se modifican); textos: { banco, poner, ancho, sistema(n) → líneas }. tipo(id) → número del primer tipo; dibujar(k, especie); habilidad(id) → [nombre, explicación] de la oculta (o de las normales, si no tiene) */
+/** «Su habilidad es Dicha. Dicen que…»: nombre y explicación de la que llevará el nuevo */
+function lineaHabilidad(c, [nombre, dice], ancho) {
+  const r = cambiarTrozo5(c, /(?<=habilidad es )[^.\u0001]+/u, nombre); if (!r) return null;
+  const { s, pos } = plano5(r), k = s.indexOf('\u0001'); if (k < 0) return null; // la orden de página nueva
+  const n = [...r.slice(0, pos[k + (s[k + 1] === '\n' ? 2 : 1)]), ...codificar5(dice), 0xffff]; n.marca = c.marca; return ajustar5(n, ancho);
+}
+export function escribirRegalos5B({ C, scr, textos, dibujar }, base, editado, { ixEsp, tipo, habilidad }) {
   const cambios = [], noAplicados = []; let guiones = false;
   const bR = new Map((base ?? []).map(x => [x.id, x])), cambia = (editado ?? []).filter(x => { const b = bR.get(x.id); return b && JSON.stringify(b) !== JSON.stringify(x); });
   if (!cambia.length) return { cambios, noAplicados, guiones };
@@ -131,6 +137,7 @@ export function escribirRegalos5B({ C, scr, textos, dibujar }, base, editado, { 
       if (otra) {
         o.da.forEach((a, k) => { w(o.g, a + 2, s); if (o.c === 0x10e) { w(o.g, a + 4, o.id === 'deerling' && s === 585 ? k : 0); w(o.g, a + 10, o.id === 'eevee' && s === 133 ? 0 : 2); } }); // las cuatro formas son de Deerling; sexo, cualquiera
         for (const q of o.tambien) w(o.g, q, s);
+        if (o.habilidad != null) linea(o.banco, o.habilidad, c => lineaHabilidad(c, habilidad(x.especie), textos.ancho), false);
         for (const i of o.ultima ?? []) linea(o.banco, i, c => cambiarTrozo5(c, new RegExp(`${pal(NOM[viejo]).source}(?![^]*${pal(NOM[viejo]).source})`, 'u'), NOM[s]));
         for (const i of o.frases) linea(o.banco, i, c => { let r = null, q = c; for (let v = 0; v < 6 && (q = cambiarTrozo5(q, pal(NOM[viejo]), '\ue000')); v++) r = q; for (let v = 0; r && v < 6; v++) r = cambiarTrozo5(r, /\ue000/u, NOM[s]) ?? r; return r; });
       }

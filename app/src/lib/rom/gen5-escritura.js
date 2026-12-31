@@ -506,7 +506,12 @@ export function escribirGen5(buffer, base, editado) {
     try {
       const scr = A.lista(F.guiones), txt = A.lista(F.historia), sis = narc(A.leer(F.sistema)), espN = new Map(editado.especies.map(e => [e.id, e])); let txtTocado = false, arte = null, sprites = null;
       const dibujar = (k, e) => { arte ??= A.lista(RUTA_ELECCION5B); sprites ??= narc(A.leer(RUTA_SPRITES5)); dibujarEleccion5(arte, sprites, k, e); };
-      const r = escribirRegalos5B({ C: A.codigo(), scr, dibujar, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, sistema: n => abrirTextos5(sis[n]), ancho: anchos5(narc(A.leer(F.letra))[0]) } }, base.regalos, editado.regalos, { ixEsp: id => iEsp.get(id), tipo: id => iTipo.get(espN.get(id)?.tipos?.[0]) });
+      const r = escribirRegalos5B({ C: A.codigo(), scr, dibujar, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, sistema: n => abrirTextos5(sis[n]), ancho: anchos5(narc(A.leer(F.letra))[0]) } }, base.regalos, editado.regalos, { ixEsp: id => iEsp.get(id), tipo: id => iTipo.get(espN.get(id)?.tipos?.[0]),
+        habilidad: id => {
+          const hs = espN.get(id)?.habilidades ?? [], oc = hs.find(h => h.oculta), l = (oc ? [oc] : hs).map(h => editado.habilidades.find(y => y.id === h.id)).filter(Boolean);
+          if (id === 'deerling' && l[0]?.id === 'serene-grace') return [l[0].nombre, 'Dicen que duplica las posibilidades de que se produzcan efectos secundarios al ejecutar un movimiento.']; // la frase original
+          return [l.map(y => y.nombre).join(' o '), l.length === 1 ? (l[0].descripcion || '¡Es muy especial!').replace(/\s*\n\s*/g, ' ') : 'Depende de cada ejemplar.'];
+        } });
       if (r.guiones) A.guardar(F.guiones, scr);
       if (arte) A.guardar(RUTA_ELECCION5B, arte);
       if (txtTocado) A.guardar(F.historia, txt);
