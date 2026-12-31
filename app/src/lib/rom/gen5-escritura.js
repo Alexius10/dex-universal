@@ -37,10 +37,11 @@ import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3, escribirGuarderia3 } from './nivel3.js';
 import { escribirCategorias3, leerCategorias3 } from './categorias3.js';
 import { calcularHitos, hitosParaRom } from '../nivelmax.js';
-import { escribirNombres5 } from './nombres5.js'; // v1.87
+import { escribirNombres5, BANCOS_B2 } from './nombres5.js'; // v1.87
 import { escribirNombres4 } from './nombres4.js';
 import { escribirEncuentros4, especiesErrantes4, distinguirErrantes4, RUTA_TRATOS4 } from './encuentros4.js';
-import { escribirEncuentros5, especiesErrantes5, distinguirErrantes5, RUTA_TRATOS5, RUTA_DIBUJOS5, RUTA_MODELOS5, RUTA_ICONOS5, OV_CAMPO5 } from './encuentros5.js'; // v1.87
+import { escribirEncuentros5, dibujante5, especiesErrantes5, distinguirErrantes5, RUTA_TRATOS5, RUTA_DIBUJOS5, RUTA_MODELOS5, RUTA_ICONOS5, OV_CAMPO5 } from './encuentros5.js'; // v1.87
+import { escribirEncuentros5B, RUTA_TRATOS5B, RUTA_DIBUJOS5B, RUTA_MODELOS5B, ICONO5B, PROPIOS5B, HUECO_ZORUA } from './encuentros5b.js'; // v1.98
 import { escribirEncuentrosHG, especiesErrantesHG, distinguirErrantesHG, RUTA_TRATOS_HG } from './encuentros-hg.js'; // v1.76
 import { escribirEncuentros3, escribirCasino3, escribirIntercambios3 } from './encuentros3.js';
 import { escribirObjetos3 } from './objetos3.js';
@@ -228,7 +229,7 @@ export function escribirGen5(buffer, base, editado) {
     if (hechos.length) { tocado.add('personal'); cambios.push(`${e.nombre}: ${hechos.join(', ')}`); }
     if (e.nombre !== o.nombre) {
       if (g3 && G3.o.nombresEsp >= 0) { try { nombre3(G3.o.nombresEsp, 11, idx(iEsp, e.id, 'El Pokémon'), e.nombre); cambios.push(`${o.nombre} → ${e.nombre}: nombre`); } catch (err) { noAplicados.push(`${e.nombre}: ${err.message}.`); } }
-      else if (sinnoh || hgss || bw) nombresEsp4.push({ n: idx(iEsp, e.id, 'El Pokémon'), antes: o.nombre, nombre: e.nombre }); // v1.58
+      else if (sinnoh || hgss || bw || b2w2) nombresEsp4.push({ n: idx(iEsp, e.id, 'El Pokémon'), antes: o.nombre, nombre: e.nombre }); // v1.58
       else noAplicados.push(`${e.nombre}: el cambio de nombre todavía no se escribe en la ROM.`);
     }
   }
@@ -271,7 +272,7 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); continue; }
     if (!igual(m.efecto ?? null, o.efecto ?? null) && !(g3 && hechos.includes('probabilidad del efecto') && igual({ ...m.efecto, probabilidad: 0 }, { ...o.efecto, probabilidad: 0 }))) noAplicados.push(`${m.nombre}: el efecto secundario todavía no se escribe en la ROM.`);
     if (g3 && m.nombre !== o.nombre && G3.o.nombresMov >= 0) { try { nombre3(G3.o.nombresMov, 13, idx(iMov, m.id, 'El movimiento'), m.nombre); cambios.push(`${o.nombre} → ${m.nombre}: nombre`); } catch (err) { noAplicados.push(`${m.nombre}: ${err.message}.`); } }
-    const nom4 = sinnoh || hgss || bw; // v1.58; v1.76
+    const nom4 = sinnoh || hgss || bw || b2w2; // v1.58; v1.76
     if (nom4 && m.nombre !== o.nombre) nombresMov4.push({ n: idx(iMov, m.id, 'El movimiento'), antes: o.nombre, nombre: m.nombre });
     if ((!g3 && !nom4 && m.nombre !== o.nombre) || m.descripcion !== o.descripcion) noAplicados.push(`${m.nombre}: ${g3 || nom4 ? 'la descripción todavía no se escribe' : 'el nombre y la descripción todavía no se escriben'} en la ROM.`);
     if (hechos.length) { tocado.add('mov'); cambios.push(`${m.nombre}: ${hechos.join(', ')}`); }
@@ -502,11 +503,19 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Errantes: ${err.message}.`); }
   }
 
+  // v1.98: lo que hace falta para cambiar el dibujo de un personaje del mapa en la 5.ª gen.
+  const mapa5 = () => {
+    const RM = b2w2 ? RUTA_MODELOS5B : RUTA_MODELOS5, ev = A.lista(F.eventos), tabla = A.lista(b2w2 ? RUTA_DIBUJOS5B : RUTA_DIBUJOS5); let modelos = null, iconos = null;
+    const icono = n => (iconos ??= narc(A.leer(RUTA_ICONOS5)))[n];
+    return { eventos: { cab: narc(A.leer(F.mapas))[0], lista: ev }, dibujos: { tabla: tabla[0], modelo: n => (modelos ??= A.lista(RM))[n], ponerModelo: (n, b) => { modelos[n] = b; }, icono: n => icono((b2w2 ? ICONO5B : 7) + 2 * n), get paletas() { return icono(0); } },
+      guardar: t => { if (t.eventos) A.guardar(F.eventos, ev); if (t.dibujos) A.guardar(RM, modelos); } };
+  };
   if (b2w2 && !igual(editado.regalos ?? [], base.regalos ?? [])) { // v1.97: Negro 2 y Blanco 2
     try {
       const scr = A.lista(F.guiones), txt = A.lista(F.historia), sis = narc(A.leer(F.sistema)), espN = new Map(editado.especies.map(e => [e.id, e])); let txtTocado = false, arte = null, sprites = null;
       const dibujar = (k, e) => { arte ??= A.lista(RUTA_ELECCION5B); sprites ??= narc(A.leer(RUTA_SPRITES5)); dibujarEleccion5(arte, sprites, k, e); };
-      const r = escribirRegalos5B({ C: A.codigo(), scr, dibujar, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, sistema: n => abrirTextos5(sis[n]), ancho: anchos5(narc(A.leer(F.letra))[0]) } }, base.regalos, editado.regalos, { ixEsp: id => iEsp.get(id), tipo: id => iTipo.get(espN.get(id)?.tipos?.[0]),
+      const enMapa = s => { const M = mapa5(), tocado = {}, D = dibujante5({ C: A.codigo(), ...M, tocado }, PROPIOS5B); D.personaje([104, 1], D.dibujo(s, HUECO_ZORUA, true)); M.guardar(tocado); };
+      const r = escribirRegalos5B({ C: A.codigo(), scr, dibujar, enMapa, textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, sistema: n => abrirTextos5(sis[n]), ancho: anchos5(narc(A.leer(F.letra))[0]) } }, base.regalos, editado.regalos, { ixEsp: id => iEsp.get(id), tipo: id => iTipo.get(espN.get(id)?.tipos?.[0]),
         habilidad: id => {
           const hs = espN.get(id)?.habilidades ?? [], oc = hs.find(h => h.oculta), l = (oc ? [oc] : hs).map(h => editado.habilidades.find(y => y.id === h.id)).filter(Boolean);
           if (id === 'deerling' && l[0]?.id === 'serene-grace') return [l[0].nombre, 'Dicen que duplica las posibilidades de que se produzcan efectos secundarios al ejecutar un movimiento.']; // la frase original
@@ -519,23 +528,22 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Iniciales y regalos: ${err.message}.`); }
   }
 
-  if (bw && !igual(editado.encuentros ?? [], base.encuentros ?? [])) { // v1.87: Negro y Blanco
+  if ((bw || b2w2) && !igual(editado.encuentros ?? [], base.encuentros ?? [])) { // v1.87: Negro y Blanco; v1.98: Negro 2 y Blanco 2
     try {
-      const scr = A.lista(F.guiones), txt = A.lista(F.historia), tratos = A.lista(RUTA_TRATOS5), ev = A.lista(F.eventos), tabla = A.lista(RUTA_DIBUJOS5), sis = A.lista(F.sistema), espN = new Map(editado.especies.map(e => [e.id, e]));
-      let txtTocado = false, sisTocado = false, modelos = null, iconos = null;
-      const r = escribirEncuentros5({ C: A.codigo(), blanco: esBlanco(base.manifiesto.codigo_juego), scr, tratos, eventos: { cab: narc(A.leer(F.mapas))[0], lista: ev },
-        dibujos: { tabla: tabla[0], modelo: n => (modelos ??= A.lista(RUTA_MODELOS5))[n], ponerModelo: (n, b) => { modelos[n] = b; }, icono: n => (iconos ??= narc(A.leer(RUTA_ICONOS5)))[7 + 2 * n], get paletas() { return (iconos ??= narc(A.leer(RUTA_ICONOS5)))[0]; } },
+      const RT = b2w2 ? RUTA_TRATOS5B : RUTA_TRATOS5, M = mapa5();
+      const scr = A.lista(F.guiones), txt = A.lista(F.historia), tratos = A.lista(RT), sis = A.lista(F.sistema), espN = new Map(editado.especies.map(e => [e.id, e]));
+      let txtTocado = false, sisTocado = false;
+      const r = (b2w2 ? escribirEncuentros5B : escribirEncuentros5)({ C: A.codigo(), blanco: (b2w2 ? esBlanco2 : esBlanco)(base.manifiesto.codigo_juego), scr, tratos, eventos: M.eventos, dibujos: M.dibujos,
         textos: { banco: n => txt[n], poner: (n, b) => { txt[n] = b; txtTocado = true; }, sistema: n => abrirTextos5(sis[n]), ponerSistema: (n, b) => { sis[n] = b; sisTocado = true; }, ancho: anchos5(narc(A.leer(F.letra))[0]) } }, base.encuentros, editado.encuentros, {
-        ixEsp: id => iEsp.get(id), sexo: id => { const g = espN.get(id)?.ratio_hembra; return g == null ? 2 : g === 0 ? 0 : g === 1 ? 1 : null; }, dosHab: id => !!espN.get(id)?.habilidades?.[1],
+        ixEsp: id => iEsp.get(id), sexo: id => { const g = espN.get(id)?.ratio_hembra; return g == null ? 2 : g === 0 ? 0 : g === 1 ? 1 : null; }, dosHab: id => !!espN.get(id)?.habilidades?.[1], oculta: id => !!espN.get(id)?.habilidades?.some(h => h.oculta),
       });
       if (r.tocado.guiones) A.guardar(F.guiones, scr);
-      if (r.tocado.tratos) A.guardar(RUTA_TRATOS5, tratos);
-      if (r.tocado.eventos) A.guardar(F.eventos, ev);
-      if (r.tocado.dibujos) A.guardar(RUTA_MODELOS5, modelos);
+      if (r.tocado.tratos) A.guardar(RT, tratos);
+      M.guardar(r.tocado);
       if (sisTocado) A.guardar(F.sistema, sis);
       if (txtTocado) A.guardar(F.historia, txt);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
-    } catch (err) { noAplicados.push(`Combates fijos, errante e intercambios: ${err.message}.`); }
+    } catch (err) { noAplicados.push(`Combates fijos${b2w2 ? '' : ', errante'} e intercambios: ${err.message}.`); }
   }
   if (bw && !(igual(editado.encuentros ?? [], base.encuentros ?? []) && igual(editado.zonas ?? [], base.zonas ?? []))) { // un errante que también sale salvaje o en un combate fijo
     try {
@@ -767,10 +775,10 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Límite de nivel: ${err.message}.`); }
   }
 
-  if (bw && (nombresEsp4.length || nombresMov4.length)) { // v1.87: Negro y Blanco
+  if ((bw || b2w2) && (nombresEsp4.length || nombresMov4.length)) { // v1.87: Negro y Blanco; v1.98: Negro 2 y Blanco 2
     try {
       const sis = A.lista(F.sistema), his = A.lista(F.historia), ancho = anchos5(narc(A.leer(F.letra))[0]); let hayHis = false;
-      const r = escribirNombres5({ ancho, vale: ancho.tiene, sis: { banco: n => sis[n], poner: (n, b) => { sis[n] = b; } }, his: { n: his.length, banco: n => his[n], poner: (n, b) => { his[n] = b; hayHis = true; } } }, nombresEsp4, nombresMov4);
+      const r = escribirNombres5({ ancho, vale: ancho.tiene, sis: { banco: n => sis[n], poner: (n, b) => { sis[n] = b; } }, his: { n: his.length, banco: n => his[n], poner: (n, b) => { his[n] = b; hayHis = true; } } }, nombresEsp4, nombresMov4, b2w2 ? BANCOS_B2 : undefined);
       if (r.cambios.length) A.guardar(F.sistema, sis);
       if (hayHis) A.guardar(F.historia, his);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);

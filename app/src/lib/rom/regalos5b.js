@@ -26,7 +26,7 @@ const FOSILES = [[103, 'Aerodactyl', 'Ámbar Viejo'], [101, 'Omanyte', 'Fósil H
 const OTROS = [
   { id: 'magikarp', nombre: 'Magikarp del vendedor (Puente Progreso, 500 $)', g: 526, c: 0x10c, nivel: 6, n: 1, banco: 430, frases: [7, 8, 9, 10] },
   { id: 'deerling', nombre: 'Deerling del laboratorio de la Ruta 6', g: 664, c: 0x10e, nivel: 6, n: 4, banco: 544, frases: [9, 10, 12], ultima: [7], habilidad: 13 },
-  { id: 'zorua', nombre: 'Zorua de N (Ciudad Fayenza)', g: 208, c: 0x2ea, nivel: 4, n: 1, banco: 123, frases: [11, 12, 16, 17, 38], grito: 0xab },
+  { id: 'zorua', nombre: 'Zorua de N (Ciudad Fayenza)', g: 208, c: 0x2ea, nivel: 4, n: 1, banco: 123, frases: [11, 12, 16, 17, 38], voz: [31], grito: 0xab },
   { id: 'eevee', nombre: 'Eevee de Ciudad Porcelana', g: 988, c: 0x10e, nivel: 6, n: 1, banco: 67, frases: [17, 18, 19, 20, 23] },
   { id: 'gible', nombre: 'Gible variocolor de Pueblo Ocre (del nieto de Mirto)', version: 'n', g: 880, c: 0x10e, nivel: 6, n: 2, cual: 0, banco: 653, frases: [39], nombra: 0 },
   { id: 'dratini', nombre: 'Dratini variocolor de Pueblo Ocre (del nieto de Mirto)', version: 'b', g: 880, c: 0x10e, nivel: 6, n: 2, cual: 1, banco: 653, frases: [40], nombra: 1 },
@@ -80,7 +80,7 @@ function lineaHabilidad(c, [nombre, dice], ancho) {
   const { s, pos } = plano5(r), k = s.indexOf('\u0001'); if (k < 0) return null; // la orden de página nueva
   const n = [...r.slice(0, pos[k + (s[k + 1] === '\n' ? 2 : 1)]), ...codificar5(dice), 0xffff]; n.marca = c.marca; return ajustar5(n, ancho);
 }
-export function escribirRegalos5B({ C, scr, textos, dibujar }, base, editado, { ixEsp, tipo, habilidad }) {
+export function escribirRegalos5B({ C, scr, textos, dibujar, enMapa = () => {} }, base, editado, { ixEsp, tipo, habilidad }) {
   const cambios = [], noAplicados = []; let guiones = false;
   const bR = new Map((base ?? []).map(x => [x.id, x])), cambia = (editado ?? []).filter(x => { const b = bR.get(x.id); return b && JSON.stringify(b) !== JSON.stringify(x); });
   if (!cambia.length) return { cambios, noAplicados, guiones };
@@ -136,9 +136,11 @@ export function escribirRegalos5B({ C, scr, textos, dibujar }, base, editado, { 
       const viejo = u16(scr[o.g], o.da[0] + 2);
       if (otra) {
         o.da.forEach((a, k) => { w(o.g, a + 2, s); if (o.c === 0x10e) { w(o.g, a + 4, o.id === 'deerling' && s === 585 ? k : 0); w(o.g, a + 10, o.id === 'eevee' && s === 133 ? 0 : 2); } }); // las cuatro formas son de Deerling; sexo, cualquiera
+        if (o.id === 'zorua') enMapa(s); // v1.98: su dibujo, al lado de quien lo entrega
         for (const q of o.tambien) w(o.g, q, s);
         if (o.habilidad != null) linea(o.banco, o.habilidad, c => lineaHabilidad(c, habilidad(x.especie), textos.ancho), false);
         for (const i of o.ultima ?? []) linea(o.banco, i, c => cambiarTrozo5(c, new RegExp(`${pal(NOM[viejo]).source}(?![^]*${pal(NOM[viejo]).source})`, 'u'), NOM[s]));
+        for (const i of o.voz ?? []) linea(o.banco, i, c => Object.assign([...codificar5(`¡${NOM[s]} te mira\nfijamente!`), 0xffff], { marca: c.marca })); // v1.98
         for (const i of o.frases) linea(o.banco, i, c => { let r = null, q = c; for (let v = 0; v < 6 && (q = cambiarTrozo5(q, pal(NOM[viejo]), '\ue000')); v++) r = q; for (let v = 0; r && v < 6; v++) r = cambiarTrozo5(r, /\ue000/u, NOM[s]) ?? r; return r; });
       }
       for (const a of o.da) if (x.nivel !== b.nivel) nivelar(x, n => w(o.g, a + o.nivel, n));

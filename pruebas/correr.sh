@@ -105,6 +105,8 @@ PYTHONPATH=shim timeout 580 python3 bw-vecinos-ui.py > out_bwvecui.txt 2>&1; ech
 PYTHONPATH=shim timeout 580 python3 bw-ui.py > out_bwui.txt 2>&1; echo "bw-ui $?" >> resultados.txt
 for g in negro2 blanco2; do timeout 580 node --max-old-space-size=5000 b2-datos.mjs $g > out_b2dat_$g.txt 2>&1; echo "b2-datos $g $?" >> resultados.txt
 timeout 580 node --max-old-space-size=5000 b2-obtener.mjs $g > out_b2obt_$g.txt 2>&1; echo "b2-obtener $g $?" >> resultados.txt
+for q in todo otros exclusivos nombres; do timeout 580 node --expose-gc --max-old-space-size=3500 b2-encuentros.mjs $g $q > out_b2enc_${g}_$q.txt 2>&1; echo "b2-encuentros $g $q $?" >> resultados.txt; done
 timeout 900 node --expose-gc --max-old-space-size=3500 fuzz.mjs $g 2 $((RANDOM)) > out_fuzz_$g.txt 2>&1; echo "fuzz $g $?" >> resultados.txt; done
 PYTHONPATH=shim timeout 580 python3 b2-ui.py > out_b2ui.txt 2>&1; echo "b2-ui $?" >> resultados.txt; PYTHONPATH=shim timeout 580 python3 b2-ui2.py > out_b2ui2.txt 2>&1; echo "b2-ui2 $?" >> resultados.txt
+PYTHONPATH=shim timeout 580 python3 b2-ui3.py > out_b2ui3.txt 2>&1; echo "b2-ui3 $?" >> resultados.txt
 echo FIN >> resultados.txt

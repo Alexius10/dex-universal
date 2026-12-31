@@ -1,0 +1,3 @@
+import {G,guion} from './z.mjs';const M=new Map();
+for(let i=0;i<G.length;i++){let r;try{r=guion(i)}catch{continue}const d=G[i],dv=new DataView(d.buffer,d.byteOffset,d.byteLength),l=r?.l??[];l.forEach((x,k)=>{const f=l[k+1]?.o??d.length;for(let p=x.a,j=0;p+1<f&&j<4;p+=2,j++){const v=dv.getUint16(p,true);const K=x.c.toString(16)+'/'+j;(M.get(K)??M.set(K,new Map()).get(K)).set(v,[...(M.get(K).get(v)??[]),i])}})}
+for(const [K,m] of M){const v=[...m.keys()];const b=v.filter(x=>x>=6&&x<=31).length;if(b>=16&&v.every(x=>x<=40||x>=0x4000))console.log(K,b,[...m].filter(([k])=>k<100).sort((a,b)=>a[0]-b[0]).map(([k,l])=>k+':'+[...new Set(l)].join('+')).join(' '))}

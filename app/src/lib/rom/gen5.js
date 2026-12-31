@@ -16,6 +16,7 @@ import { RUTA_VECINOS5, vecinos5, zonaBosque5 } from './vecinos5.js'; // v1.95
 import { RUTA_CLAROS5, claros5, lugaresClaros5, zonasClaros5 } from './claros5.js'; // v1.96
 import { leerObjetos5, atributosObjetos5, OV_TIENDAS5, LUGARES5, LUGARES5B } from './objetos5.js'; // v1.86
 import { leerEncuentros5, RUTA_TRATOS5, OV_CAMPO5, N_ENCUENTROS5 } from './encuentros5.js'; // v1.87
+import { leerEncuentros5B, nEncuentros5B, RUTA_TRATOS5B } from './encuentros5b.js'; // v1.98
 import { leerEncuentrosHG, RUTA_TRATOS_HG, N_ENCUENTROS_HG } from './encuentros-hg.js'; // v1.76
 import { leerObjetos4, atributosObjetos4 } from './objetos4.js'; // v1.54
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
@@ -105,7 +106,8 @@ const BW = {
   sinUso: new Set([79, 80, 126, 197, 204, 219, 220, 268, 273, 277, 280, 282, 283, 286, 406, 497, 510, 511, 512, 521, 522, 527, 534, 558, 559, 560, 561, 562, 614]),
 };
 // v1.96: Negro 2 y Blanco 2. Mismos entrenadores y mismos números en los dos. El modo Reto lleva registros propios de líderes, Alto Mando y Campeona
-// (764-781). «Rival»: Matís. Aliados: los que luchan a tu lado (Rizzo o Nanci en el Metro, Matís y Cheren). 706-711, 4 y 632 (Bel y Cheren): ningún guion los usa.
+// (764-781). «Rival»: Matís. Aliados: los que luchan a tu lado (Rizzo o Nanci en el Metro, Matís y Cheren). 706-711, 4 y 632 (Bel y Cheren): ningún guion los usa. 699 y 700:
+// Corina, de Pueblo Terracota (v1.98; el 699 salía como «sin usar»): el primero de su equipo lo pone el juego al empezar: el que le diste en el intercambio (encuentros5b.js).
 const B2W2 = {
   rival: new Set([...rangoE(161, 163), ...rangoE(166, 168), ...rangoE(378, 380), ...rangoE(684, 686), ...rangoE(693, 698)]),
   equipos: new Set([344, 345, 346, 347, 348, 358, 497, 498, 499, 583, 584, 687, 688, 689, 704, 813]),
@@ -113,7 +115,7 @@ const B2W2 = {
   aliados: new Set([...rangoE(360, 365), ...rangoE(368, 371), ...rangoE(588, 590), ...rangoE(701, 703), ...rangoE(794, 796)]),
   t0: new Set([154, 156, 157, 764, 765, 766, ...rangoE(161, 163), ...rangoE(166, 168), 357, 592]),
   t2: new Set([5, 6, 140, ...rangoE(143, 146), 456, 494, 495, 496, 536, 582, 591, 687, 688, 689, ...rangoE(693, 698), ...rangoE(777, 785), 813]),
-  sinUso: new Set([581, ...rangoE(616, 620), 660, 661, 699]),
+  sinUso: new Set([581, ...rangoE(616, 620), 660, 661]),
   reto: new Set(rangoE(764, 781)),
 };
 const es5 = fam => fam === 'bw' || fam === 'b2w2';
@@ -949,6 +951,12 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
     const r = leerEncuentros5({ ov: { d: await rom.overlay(o), ram: o.ram }, scr: narc(await rom.archivo(F.guiones)), tratos: narc(await rom.archivo(RUTA_TRATOS5)), blanco: esBlanco(rom.codigo) }, esp);
     if (r.length) encuentros4 = r;
     if (r.length !== N_ENCUENTROS5) avisos.push('Faltan algunos combates fijos o intercambios: no están donde se esperaba.');
+  } catch { avisos.push('No se pudieron leer los combates fijos.'); }
+
+  if (fam === 'b2w2') try { // v1.98
+    const blanco = esBlanco2(rom.codigo), r = leerEncuentros5B({ scr: narc(await rom.archivo(F.guiones)), tratos: narc(await rom.archivo(RUTA_TRATOS5B)), blanco }, esp);
+    if (r.length) encuentros4 = r;
+    if (r.length !== nEncuentros5B(blanco)) avisos.push('Faltan algunos combates fijos o intercambios: no están donde se esperaba.');
   } catch { avisos.push('No se pudieron leer los combates fijos.'); }
 
   if (fam === 'hgss') try { // v1.76

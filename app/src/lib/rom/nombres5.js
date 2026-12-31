@@ -4,7 +4,9 @@
 // Las palabras del chat fácil (bancos 101 a 124) no se tocan: van en orden alfabético.
 import { abrirTextos5, cerrarTextos5, cambiarTrozo5, codificar5, ajustar5, plano5 } from './textos5.js';
 
-const ESP = 70, ESP_MAY = 284, POKEDEX = [235, 236], MOTES = 35, MOV = 203, MOV_MAY = 286, USA = 13, LARGO_ESP = 10, LARGO_MOV = 12, ANCHO_MOV = 72; // el más ancho del original («Fuegosagrado»)
+const BANCOS = { ESP: 70, ESP_MAY: 284, POKEDEX: [235, 236], MOTES: 35, MOV: 203, MOV_MAY: 286, USA: 13 };
+export const BANCOS_B2 = { ESP: 90, ESP_MAY: 486, POKEDEX: [442, 449], MOTES: 37, MOV: 403, MOV_MAY: 488, USA: 16 }; // v1.98: Negro 2 y Blanco 2
+const LARGO_ESP = 10, LARGO_MOV = 12, ANCHO_MOV = 72; // el más ancho del original («Fuegosagrado»)
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Cambia todos los nombres de m (viejo → nuevo) que haya en la línea, a la vez. Un espacio del nombre puede ser un salto de línea. null si no hay ninguno */
 export function renombrar5(c, m, re) {
@@ -16,7 +18,7 @@ export function renombrar5(c, m, re) {
 export const reNombres5 = l => new RegExp(`(?<![\\p{L}])(${[...l].sort((a, b) => b.length - a.length).map(n => esc(n).replaceAll(' ', '[ \\n]')).join('|')})(?![\\p{L}])`, 'u');
 
 /** sis e his: { n, banco, poner } de los textos del sistema y de la historia; vale: letra que el juego sabe dibujar; ancho: su anchura */
-export function escribirNombres5({ sis, his, ancho, vale }, especies, movimientos) {
+export function escribirNombres5({ sis, his, ancho, vale }, especies, movimientos, { ESP, ESP_MAY, POKEDEX, MOTES, MOV, MOV_MAY, USA } = BANCOS) {
   const cambios = [], noAplicados = [], abiertos = new Map(), tocados = new Set();
   const banco = k => { if (!abiertos.has(k)) abiertos.set(k, abrirTextos5(sis.banco(k))); return abiertos.get(k); };
   const poner = (k, i, s) => { const t = banco(k); if (!t[i]) return; const c = [...codificar5(s), 0xffff]; c.marca = t[i].marca; t[i] = c; tocados.add(k); };

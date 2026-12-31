@@ -134,7 +134,7 @@ const PRIMERO = 4096, UNOWN = 201;
 export const dibujoDe5 = s => PRIMERO + s - 1 + Object.entries(SALTOS).reduce((t, [k, n]) => t + (+k <= s ? n : 0), 0);
 // Los de Teselia que ya trae: { Pokémon: dibujo }. De frente: solo tienen esa cara, así que no valen donde se vuelve hacia el jugador
 const PROPIOS = { 494: 125, 504: 128, 517: 126, 518: 127, 548: 129, 570: 195, 572: 130, 638: 115, 639: 116, 640: 117, 647: 122, 648: 123 };
-const DE_FRENTE = { 637: 124, 641: 113, 642: 114, 643: 211, 644: 213, 645: 120, 646: 121 };
+export const DE_FRENTE = { 637: 124, 641: 113, 642: 114, 643: 211, 644: 213, 645: 120, 646: 121 };
 // Paleta de cada icono (arm9), por número de Pokémon desde el 0
 const PALETAS = hex('0011 1111 0000 0000 2222 1111 0011 2222 0000 0022 1100 0022');
 /** El icono de un Pokémon como dibujo del mapa: sobre un archivo de 6 dibujos de 32 × 32 y 16 colores (dos de espaldas, dos de frente, dos de lado) */
@@ -146,6 +146,44 @@ export function dibujoDeIcono5(molde, icono, paletas, pal) {
   return r;
 }
 
+/** Dibujo de un Pokémon en el mapa. dibujos: { tabla, modelo(n), ponerModelo(n, u8), icono(especie), paletas }; eventos: { cab, lista (se modifica) } */
+export function dibujante5({ C, dibujos, eventos, tocado }, propios = PROPIOS, deFrente = DE_FRENTE) {
+  const fila = id => { const n = u32(dibujos.tabla, 0); for (let k = 0; k < n; k++) if (u16(dibujos.tabla, 4 + k * 28) === id) return 4 + k * 28; throw new Error('no se encuentra el dibujo del mapa'); };
+  return {
+    // hueco: el sitio que le toca a ese combate si hay que hacer uno con el icono
+    dibujo(s, hueco, gira) {
+      if (s <= 493) return dibujoDe5(s);
+      if (propios[s] ?? (!gira && deFrente[s])) return propios[s] ?? deFrente[s];
+      const id = dibujoDe5(UNOWN) + 1 + hueco, f = u16(dibujos.tabla, fila(id) + 16), a9 = C.arm9(), p = una(a9, PALETAS); if (p < 0) throw new Error('no se encuentran los colores de los iconos');
+      dibujos.ponerModelo(f, dibujoDeIcono5(dibujos.modelo(f), dibujos.icono(s), dibujos.paletas, a9[p + s] & 15)); tocado.dibujos = true;
+      return id;
+    },
+    personaje([mapa, k], id) {
+      const e = eventos.lista[u16(eventos.cab, mapa * 48 + 22)], o = 8 + e[4] * 20 + k * 36 + 2; if (k >= e[5]) throw new Error('no se encuentra el dibujo del mapa');
+      e[o] = id & 255; e[o + 1] = id >> 8; tocado.eventos = true;
+    },
+  };
+}
+/** Los cambios de las frases se apuntan y se hacen todos a la vez en cerrar(): así vale también que dos Pokémon se cambien el sitio.
+ *  voces: [banco, frase, especie], la del sonido que hace; motes: [línea, especie o texto], el nombre que trae uno de un intercambio */
+export function frases5(textos, NOM) {
+  const pend = new Map(), voces = [], motes = [];
+  return {
+    NOM, voces, motes,
+    cambia(t, de, a) { for (const [b, l] of t ?? []) for (const i of l) { const k = `${b}.${i}`; if (!pend.has(k)) pend.set(k, []); pend.get(k).push([de, a]); } },
+    cerrar(bancoMotes) {
+      const abiertos = new Map(), banco = b => { if (!abiertos.has(b)) abiertos.set(b, abrirTextos5(textos.banco(b))); return abiertos.get(b); };
+      for (const [k, pares] of pend) {
+        const [b, i] = k.split('.').map(Number), t = banco(b), m = new Map(pares), c = t[i]; if (!c) continue;
+        const r = renombrar5(c, m, reNombres5(m.keys())); if (r) t[i] = ajustar5(r, textos.ancho);
+      }
+      for (const [b, i, s] of voces) { const t = banco(b), r = [...codificar5(`¡${NOM[s]} te mira\nfijamente!`), 0xffff]; if (t[i]) { r.marca = t[i].marca; t[i] = r; } }
+      for (const [b, t] of abiertos) textos.poner(b, cerrarTextos5(t));
+      if (motes.length) { const t = textos.sistema(bancoMotes); for (const [i, s] of motes) if (t[i]) { const r = [...codificar5(typeof s === 'string' ? s : NOM[s]), 0xffff]; r.marca = t[i].marca; t[i] = r; } textos.ponerSistema(bancoMotes, cerrarTextos5(t)); }
+    },
+  };
+}
+
 /** dibujos: { tabla (u8, se modifica), modelo(n) → u8, ponerModelo(n, u8), icono(especie) → u8, paletas (u8) }; eventos: { cab, lista (se modifica) } */
 export function escribirEncuentros5({ C, scr, tratos, textos, dibujos, eventos, blanco = false }, base, editado, { ixEsp, sexo = () => null, dosHab = () => true }) {
   const cambios = [], noAplicados = [], tocado = { guiones: false, tratos: false, eventos: false, dibujos: false };
@@ -155,25 +193,9 @@ export function escribirEncuentros5({ C, scr, tratos, textos, dibujos, eventos, 
   const w16 = ([g, o], v) => { scr[g][o] = v & 255; scr[g][o + 1] = v >> 8; tocado.guiones = true; }, w32 = (d, o, v) => { for (let k = 0; k < 4; k++) d[o + k] = (v >>> (8 * k)) & 255; tocado.tratos = true; };
   const num = id => { const s = ixEsp(id); if (!valida(s)) throw new Error(`«${id}» no existe en este juego`); return s; };
   const nivel = x => { if (!(Number.isInteger(x.nivel) && nivelBueno(x.nivel))) throw new Error('el nivel debe estar entre 1 y 100'); return x.nivel; };
-  const NOM = textos.sistema(ESP5).map(c => plano5(c).s);
-
-  // Los nombres de las frases se apuntan y se cambian todos a la vez al final: así vale también que dos se cambien el sitio
-  const pend = new Map(), voces = [], motes = []; // motes: el Pokémon recibido lleva el nombre de su especie
-  const renombrar = (t, de, a) => { for (const [b, l] of t ?? []) for (const i of l) { const k = `${b}.${i}`; if (!pend.has(k)) pend.set(k, []); pend.get(k).push([NOM[de], NOM[a]]); } };
-
-  // Dibujo del mapa. hueco: el sitio que le toca a ese combate si hay que hacer uno con el icono
-  const fila = id => { const n = u32(dibujos.tabla, 0); for (let k = 0; k < n; k++) if (u16(dibujos.tabla, 4 + k * 28) === id) return 4 + k * 28; throw new Error('no se encuentra el dibujo del mapa'); };
-  const dibujo = (s, hueco, gira) => {
-    if (s <= 493) return dibujoDe5(s);
-    if (PROPIOS[s] ?? (!gira && DE_FRENTE[s])) return PROPIOS[s] ?? DE_FRENTE[s];
-    const id = dibujoDe5(UNOWN) + 1 + hueco, f = u16(dibujos.tabla, fila(id) + 16), a9 = C.arm9(), p = una(a9, PALETAS); if (p < 0) throw new Error('no se encuentran los colores de los iconos');
-    dibujos.ponerModelo(f, dibujoDeIcono5(dibujos.modelo(f), dibujos.icono(s), dibujos.paletas, a9[p + s] & 15)); tocado.dibujos = true;
-    return id;
-  };
-  const personaje = ([mapa, k], id) => {
-    const e = eventos.lista[u16(eventos.cab, mapa * 48 + 22)], o = 8 + e[4] * 20 + k * 36 + 2; if (k >= e[5]) throw new Error('no se encuentra el dibujo del mapa');
-    e[o] = id & 255; e[o + 1] = id >> 8; tocado.eventos = true;
-  };
+  const F5 = frases5(textos, textos.sistema(ESP5).map(c => plano5(c).s)), { NOM, voces, motes } = F5;
+  const renombrar = (t, de, a) => F5.cambia(t, NOM[de], NOM[a]);
+  const { dibujo, personaje } = dibujante5({ C, dibujos, eventos, tocado });
 
   // ---- Combates fijos
   for (const x of cambia.filter(y => y.tipo === 'fijo' || y.tipo === 'evento')) try {
@@ -220,14 +242,6 @@ export function escribirEncuentros5({ C, scr, tratos, textos, dibujos, eventos, 
     cambios.push(`Intercambio (${x.lugar}): cambiado`);
   } catch (e) { noAplicados.push(`Intercambio (${x.lugar}): ${e.message}.`); }
 
-  // ---- Frases
-  const abiertos = new Map(), banco = b => { if (!abiertos.has(b)) abiertos.set(b, abrirTextos5(textos.banco(b))); return abiertos.get(b); };
-  for (const [k, pares] of pend) {
-    const [b, i] = k.split('.').map(Number), t = banco(b), m = new Map(pares), c = t[i]; if (!c) continue;
-    const r = renombrar5(c, m, reNombres5(m.keys())); if (r) t[i] = ajustar5(r, textos.ancho);
-  }
-  for (const [b, i, s] of voces) { const t = banco(b), r = [...codificar5(`¡${NOM[s]} te mira\nfijamente!`), 0xffff]; if (t[i]) { r.marca = t[i].marca; t[i] = r; } }
-  for (const [b, t] of abiertos) textos.poner(b, cerrarTextos5(t));
-  if (motes.length) { const t = textos.sistema(MOTES5); for (const [i, s] of motes) if (t[i]) { const r = [...codificar5(NOM[s]), 0xffff]; r.marca = t[i].marca; t[i] = r; } textos.ponerSistema(MOTES5, cerrarTextos5(t)); }
+  F5.cerrar(MOTES5);
   return { cambios, noAplicados, tocado };
 }

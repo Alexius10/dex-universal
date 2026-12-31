@@ -29,6 +29,7 @@
   function ponerObj(k, v) { const t = v.trim(), id = t ? porNomObj.get(t.toLowerCase()) : null; malObj = id === undefined ? `El objeto «${t}» no existe.` : ''; if (!malObj) f.objetos_salvaje[k] = id; }
   function enviar() {
     if (!f.nombre.trim()) return 'El nombre no puede estar vacío.';
+    { const n = f.nombre.trim(); if (n !== e.nombre && (ix.p.especies ?? []).some(x => x.id !== e.id && x.nombre.toLowerCase() === n.toLowerCase())) return `Ya hay un Pokémon que se llama ${n}. Elige otro nombre: al abrir la ROM se confundirían.`; } // v1.98
     if (!t1) return 'Elige al menos un tipo.';
     if (t2 === t1) return 'Los dos tipos no pueden ser iguales.';
     for (const s of ix.reglas.stats) {

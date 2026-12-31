@@ -23,6 +23,7 @@
   function enviar() {
     try {
       if (!f.nombre.trim()) throw new Error('El nombre no puede estar vacío.');
+      { const n = f.nombre.trim(); if (n !== m.nombre && (ix.p.movimientos ?? []).some(x => x.id !== m.id && x.nombre.toLowerCase() === n.toLowerCase())) throw new Error(`Ya hay un movimiento que se llama ${n}. Elige otro nombre: al abrir la ROM se confundirían.`); } // v1.98
       const out = { ...$state.snapshot(f), nombre: f.nombre.trim(),
         categoria: porTipo ? (cat === 'estado' ? 'estado' : null) : (!m.categoria && cat === ix.tipos.get(f.tipo)?.categoria ? null : cat || null),
         potencia: num(f.potencia, 1, 255, 'Potencia'), precision: num(f.precision, 1, 100, 'Precisión'),

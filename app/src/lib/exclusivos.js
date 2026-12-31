@@ -5,6 +5,7 @@ import { claveJuego } from './codigoRapido.js';
 import { HUECOS_DP } from './exclusivosDP.js';
 import { HUECOS_HG } from './exclusivosHG.js'; // v1.76
 import { HUECOS_BW } from './exclusivosBW.js'; // v1.87
+import { HUECOS_B2 } from './exclusivosB2.js'; // v1.98
 
 const PAREJAS = {
   // [Rojo Fuego, Verde Hoja]
@@ -65,6 +66,11 @@ export function otraVersion(manifiesto) {
     return { esta: ['Negro', 'Blanco'][lado], otra: ['Negro', 'Blanco'][1 - lado], ejemplo: 'en la Ruta 5, Gothita y Solosis', conOtra: true, lado, huecos: HUECOS_BW,
       mapa: new Map(['cottonee petilil', 'vullaby rufflet', 'gothita solosis', 'murkrow misdreavus'].map(x => x.split(' ')).map(x => [x[lado], x[1 - lado]])), soloOtra: SOLO_BW[1 - lado], solo: SOLO_BW[lado] };
   }
+  if (manifiesto?.juego_base === 'b2w2') { // v1.98
+    const lado = /^IRD/i.test(manifiesto.codigo_juego ?? '') ? 1 : 0;
+    return { esta: ['Negro 2', 'Blanco 2'][lado], otra: ['Negro 2', 'Blanco 2'][1 - lado], ejemplo: 'en el Bosque Azulejo, Cottonee y Petilil', conOtra: true, lado, huecos: HUECOS_B2,
+      mapa: new Map(['cottonee petilil', 'vullaby rufflet', 'gothita solosis', 'buneary skitty', 'magby elekid', 'spoink numel'].map(x => x.split(' ')).map(x => [x[lado], x[1 - lado]])), soloOtra: SOLO_B2[1 - lado], solo: SOLO_B2[lado] };
+  }
   const base = manifiesto?.juego_base, par = PAREJAS[base];
   if (!par) return null;
   const lado = ['vh', 'zafiro', 'plata'].includes(claveJuego(manifiesto)) ? 1 : 0; // v1.39: Zafiro
@@ -89,7 +95,10 @@ const SOLO_HG = [['spinarak', 'growlithe', 'mantine', 'mankey', 'gligar', 'phanp
 // v1.87: Negro y Blanco. Basculin (sus dos formas), Throh y Sawk salen en los dos: solo cambia cuál es el corriente
 const SOLO_BW = [['cottonee', 'whimsicott', 'vullaby', 'mandibuzz', 'volbeat', 'huntail', 'gothita', 'plusle', 'gothorita', 'gothitelle', 'houndour', 'shroomish', 'kakuna', 'beedrill', 'murkrow', 'honchkrow'],
   ['petilil', 'lilligant', 'rufflet', 'braviary', 'illumise', 'gorebyss', 'solosis', 'minun', 'duosion', 'reuniclus', 'poochyena', 'paras', 'metapod', 'butterfree', 'misdreavus', 'mismagius']];
-/** Diamante, Perla, HeartGold, SoulSilver, Negro y Blanco: solo se tocan los huecos que siguen llevando el Pokémon de su versión */
+// v1.98: Negro 2 y Blanco 2, contando los Claros Ocultos. Heracross y Pinsir, Shelmet y Karrablast, Throh y Sawk… salen en los dos
+const SOLO_B2 = [['cottonee', 'buneary', 'lopunny', 'whimsicott', 'magby', 'spoink', 'grumpig', 'gothita', 'gothorita', 'volbeat', 'huntail', 'plusle', 'gothitelle', 'sudowoodo', 'ariados', 'vullaby', 'beedrill'],
+  ['petilil', 'skitty', 'delcatty', 'lilligant', 'elekid', 'numel', 'camerupt', 'solosis', 'duosion', 'illumise', 'gorebyss', 'minun', 'reuniclus', 'mr-mime', 'ledian', 'rufflet', 'butterfree']];
+/** Diamante, Perla, HeartGold, SoulSilver, Negro, Blanco y sus segundas partes: solo se tocan los huecos que siguen llevando el Pokémon de su versión */
 function ponerPorHueco(zonas, ov, modo) {
   const out = new Map(), deZona = new Map(zonas.map(z => [z.id, z])), cambiables = [], turno = new Map();
   const ver = (h, i) => (out.get(h.zona) ?? deZona.get(h.zona))?.metodos.find(m => m.clave === h.metodo && (h.temporada == null || m.temporada === h.temporada))?.ranuras?.[i];
