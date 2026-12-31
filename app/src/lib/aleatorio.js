@@ -386,14 +386,14 @@ export function azarFrente(p, frente, rnd, { libre = false, torreEquipos = null,
     x.movimientos = [...m, null, null, null, null].slice(0, 4);
     const rol = rolEspecie(e, 15), nat = NAT_ROL[rol];
     x.naturaleza = nat[Math.floor(rnd() * nat.length)];
-    if (x.evs != null) x.evs = EV_ROL[rol] ?? (2 | 16 | 8);
+    if (x.evs || (x.evs === 0 && x.tipo === 'frente')) x.evs = EV_ROL[rol] ?? (2 | 16 | 8); // v2.00: los del Rascacielos Negro van sin esfuerzo y siguen así
   };
   const metro = esMetro(frente);
   const out = frente.map(x0 => {
     const x = structuredClone(x0);
     // v1.62: en Platino, sin repetir Pokémon dentro de cada tramo de la lista (como en el original): la Fábrica saca 6 de un tramo
     const tramo = equiposFrente && x.tipo === 'frente' ? TRAMOS_FRENTE[metro ? 5 : 4].findIndex(t => Number(x.id.slice(3)) <= t) : -1;
-    const grupo = metro && /^as-[23]-/.test(x.id) ? `as-m-${x.id.split('-')[2]}` /* v1.94: los dos Jefes luchan juntos */ : x.tipo === 'as' ? x.id.split('-').slice(0, 3).join('-') : tramo >= 0 ? `tramo-${tramo}` : x.id;
+    const grupo = metro && /^as-[23]-/.test(x.id) ? `as-m-${x.id.split('-')[2]}` /* v1.94: los dos Jefes luchan juntos */ : x.tipo === 'as' ? x.id.split('-').slice(0, 3).join('-') : x.tipo === 'pwt' ? `pw-${x.id.split('-')[1]}-${x.grupo}-${x.lugar}` : x.tipo === 'prestado' ? `${x.lugar}-${Math.floor(Number(x.id.slice(3)) / 175)}` : x.tipo === 'rasca' ? `ra-${Math.floor((Number(x.id.slice(3)) - 1) / 20)}` /* v2.00 */ : tramo >= 0 ? `tramo-${tramo}` : x.id;
     if (!porEquipo.has(grupo)) porEquipo.set(grupo, { esp: new Set(), estado: new Set() });
     const eq = porEquipo.get(grupo);
     let n;
@@ -401,15 +401,18 @@ export function azarFrente(p, frente, rnd, { libre = false, torreEquipos = null,
       const ts = ctx.esp.get(x.especie)?.tipos ?? [], t = ts[Math.floor(rnd() * ts.length)] ?? null;
       if (libre) { const c = ctx.pool.filter(e => !t || e.tipos.includes(t)); n = c.length ? c[Math.floor(rnd() * c.length)].id : x.especie; }
       else n = parecida(ctx, x.especie, rnd, { tipo: t });
+    } else if (x.tema && ctx.pool.filter(e => e.tipos.includes(x.tema) && !eq.esp.has(e.id)).length > 2) { // v2.00: los especialistas del PWT siguen con su tipo
+      if (libre) { const c = ctx.pool.filter(e => e.tipos.includes(x.tema) && !eq.esp.has(e.id)); n = c[Math.floor(rnd() * c.length)].id; }
+      else n = parecida(ctx, x.especie, rnd, { tipo: x.tema, evitar: eq.esp });
     } else if (libre) { const c = ctx.pool.filter(e => !eq.esp.has(e.id)); n = c.length ? c[Math.floor(rnd() * c.length)].id : x.especie; }
     else n = parecida(ctx, x.especie, rnd, { evitar: eq.esp });
     eq.esp.add(n); x.especie = n;
     const e = ctx.esp.get(n);
-    const m = movimientosJefe(e, 100, movs, { modo: 'logicos', mt: true }, rnd, [], tramo >= 0 ? new Set() : eq.estado);
+    const m = movimientosJefe(e, 100, movs, { modo: 'logicos', mt: true }, rnd, [], tramo >= 0 || x.tipo === 'prestado' || x.tipo === 'rasca' ? new Set() : eq.estado);
     x.movimientos = [...m, null, null, null, null].slice(0, 4);
     const rol = rolEspecie(e, 15), nat = NAT_ROL[rol];
     x.naturaleza = nat[Math.floor(rnd() * nat.length)];
-    if (x.evs != null) x.evs = EV_ROL[rol] ?? (2 | 16 | 8);
+    if (x.evs || (x.evs === 0 && x.tipo === 'frente')) x.evs = EV_ROL[rol] ?? (2 | 16 | 8); // v2.00: los del Rascacielos Negro van sin esfuerzo y siguen así
     return x;
   });
   // v1.40: Torre Batalla. Cada entrenador tiene que poder formar un equipo de 3 sin especie ni objeto repetidos dentro

@@ -1,4 +1,5 @@
 <script>
+  import { NOM_PWT5 } from '../lib/rom/pwt5.js'; // v2.00
   import { esGen2 } from '../lib/rom/familia2.js';
   import { confirmar as preguntar, avisar } from '../lib/dialogo.svelte.js';
   // Pantalla de Cambios (v0.43): todo lo que el hack cambia respecto al juego base, por secciones,
@@ -98,7 +99,7 @@
     if (s === 'objetos_mapa') return `${x.lugar}${x.oculto ? ' (oculto)' : ''}`;
     if (s === 'entrenadores') return `${x.nombre}${x.indice != null ? ` n.º ${x.indice}` : ''}`;
     if (s === 'encuentros') return x.lugar ? x.lugar[0].toUpperCase() + x.lugar.slice(1) : x.id;
-    if (s === 'frente') return x.tipo === 'as' ? x.lugar : x.tipo === 'sala' ? `Sala Batalla, n.º ${x.id.slice(3)}` : ['dp', 'bw'].includes(hack.base.manifiesto.juego_base) ? `Rivales y acompañantes, n.º ${x.id.slice(3)}` : ['pt', 'hgss'].includes(hack.base.manifiesto.juego_base) ? `Rivales y alquiler, n.º ${x.id.slice(3)}` : x.tipo === 'torre' ? `Nivel ${x.id.slice(2).split('-')[0]}, n.º ${Number(x.id.split('-')[1]) + 1}` : `Rivales y alquiler, n.º ${Number(x.id.slice(3)) + 1}`;
+    if (s === 'frente') return x.tipo === 'pwt' ? `PWT: ${x.lugar} (${NOM_PWT5.get(x.grupo)})` : x.tipo === 'prestado' || x.tipo === 'rasca' ? `${x.lugar}, n.º ${x.id.slice(3)}` : x.tipo === 'as' ? x.lugar : x.tipo === 'sala' ? `Sala Batalla, n.º ${x.id.slice(3)}` : ['dp', 'bw', 'b2w2'].includes(hack.base.manifiesto.juego_base) ? `Rivales y acompañantes, n.º ${x.id.slice(3)}` : ['pt', 'hgss'].includes(hack.base.manifiesto.juego_base) ? `Rivales y alquiler, n.º ${x.id.slice(3)}` : x.tipo === 'torre' ? `Nivel ${x.id.slice(2).split('-')[0]}, n.º ${Number(x.id.split('-')[1]) + 1}` : `Rivales y alquiler, n.º ${Number(x.id.slice(3)) + 1}`;
     return x.nombre ?? x.id;
   }
 

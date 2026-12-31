@@ -1,0 +1,1 @@
+import {zonas,G,lug} from './z.mjs'; for(const a of process.argv.slice(2)){const z=zonas[a];console.log(a,lug[z.w[13]&1023],'guion',z.w[3],'ini',z.w[4],'eventos',z.w[11],'texto',z.w[5],'w',z.w.join(' '))}

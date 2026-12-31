@@ -4,15 +4,19 @@
 // · pl_btdtr.narc: entrenadores (clase, cuántos, lista de n.º de Pokémon). 0-299 rivales, 300-304 acompañantes, 305-314 Ases.
 // · pl_bsdpm.narc: los 477 rivales de la Sala Batalla, uno a uno. El overlay 104 (80 en HeartGold y SoulSilver) repite su especie y sus tipos en dos tablas.
 // En el juego, los Ases comparten Pokémon con rivales corrientes: al escribir se les da copia propia (n.º 951 en adelante).
+import { pwtViable5, escribirPWT5, esPWT5 } from './pwt5.js'; // v2.00
 const u16 = (d, o) => d[o] | (d[o + 1] << 8), p16 = v => [v & 255, (v >> 8) & 255];
 // v1.69: Diamante y Perla solo tienen la Torre Batalla, con archivos de la misma forma: 950 Pokémon, 300 rivales, 5 acompañantes y Jericor
 export const RUTAS_FRENTE4 = { pt: { mons: 'battle/b_pl_tower/pl_btdpm.narc', ent: 'battle/b_pl_tower/pl_btdtr.narc', sala: 'battle/b_pl_stage/pl_bsdpm.narc' }, dp: { mons: 'battle/b_tower/btdpm.narc', ent: 'battle/b_tower/btdtr.narc' },
   // v1.83: HeartGold y SoulSilver llevan los tres archivos de Platino, byte a byte, y el mismo código en otro overlay
   hgss: { mons: 'a/2/0/3', ent: 'a/2/0/2', sala: 'a/2/0/4' },
   // v1.94: Metro Batalla de Negro y Blanco: misma forma, con 988 Pokémon y los Jefes Metro como Ases. (a/1/6/8 y a/1/6/9 son los de Platino, que ya nadie usa)
-  bw: { mons: 'a/2/1/4', ent: 'a/2/1/5' } };
+  bw: { mons: 'a/2/1/4', ent: 'a/2/1/5' },
+  // v2.00: Negro 2 y Blanco 2 llevan los mismos dos archivos, byte a byte. Lo demás (PWT…), en pwt5.js
+  b2w2: { mons: 'a/2/1/1', ent: 'a/2/1/2' } };
+export const conMetro = juego => juego === 'bw' || juego === 'b2w2';
 /** Cómo se llama en cada juego */
-export const nombreFrente = juego => juego === 'bw' ? 'Metro Batalla' : ['rs', 'dp'].includes(juego) ? 'Torre Batalla' : 'Frente Batalla';
+export const nombreFrente = juego => juego === 'b2w2' ? 'Metro Batalla y PWT' : juego === 'bw' ? 'Metro Batalla' : ['rs', 'dp'].includes(juego) ? 'Torre Batalla' : 'Frente Batalla';
 export const monsFrente = juego => `Pokémon ${['rs', 'dp'].includes(juego) ? 'de la' : 'del'} ${nombreFrente(juego)}`;
 const N = 950, N5 = 988, N_SALA = 477, OVS = { pt: 104, hgss: 80 };
 export const NATURALEZAS4 = ['hardy', 'lonely', 'brave', 'adamant', 'naughty', 'bold', 'docile', 'relaxed', 'impish', 'lax', 'timid', 'hasty', 'serious', 'jolly', 'naive', 'modest', 'mild', 'quiet', 'bashful', 'rash', 'calm', 'gentle', 'sassy', 'careful', 'quirky'];
@@ -67,11 +71,12 @@ const suma = (l, clave, n) => { const m = new Map(); for (const x of l) m.set(cl
 export function frenteViable4(frente, equipos, tiposDe) {
   const malos = [], F = new Map(frente.filter(x => x.tipo === 'frente').map(x => [Number(x.id.slice(3)), x]));
   if (F.size === N5) { // v1.94: el Metro deja repetir objeto si no hay más remedio (pone otro); la especie, nunca
-    for (const [n, ...l] of equipos ?? []) { const c = l.map(k => F.get(k)).filter(Boolean); if (new Set(c.map(x => x.especie)).size < MIN_METRO) malos.push({ que: 'equipo', n, ids: c.map(x => x.id), texto: `${n} ${n === 1 ? 'rival tendría' : 'rivales tendrían'} menos de ${MIN_METRO} Pokémon distintos en su lista` }); }
+    for (const q of equipos ?? []) { if (!Array.isArray(q)) continue; const [n, ...l] = q, c = l.map(k => F.get(k)).filter(Boolean); if (new Set(c.map(x => x.especie)).size < MIN_METRO) malos.push({ que: 'equipo', n, ids: c.map(x => x.id), texto: `${n} ${n === 1 ? 'rival tendría' : 'rivales tendrían'} menos de ${MIN_METRO} Pokémon distintos en su lista` }); }
     for (const s of [0, 1]) for (const [g, quien] of [[[0], `Fero (${ASES5[0][4][s]})`], [[1], `Caril (${ASES5[1][4][s]})`], [[2, 3], `Fero y Caril (${ASES5[2][4][s]})`]]) {
       const c = frente.filter(x => g.some(f => x.id.startsWith(`as-${f}-${s}-`)));
       if (new Set(c.map(x => x.especie)).size < c.length) malos.push({ que: 'as', ids: c.map(x => x.id), texto: `${quien} ${g.length > 1 ? 'llevarían' : 'llevaría'} dos Pokémon iguales` });
     }
+    malos.push(...pwtViable5(frente, equipos)); // v2.00
     return malos;
   }
   if (F.size && equipos) {
@@ -131,18 +136,19 @@ function arreglarSorteo(d, poner) {
 
 /** ar: { mons, ent, sala } (listas que se modifican), C: código (o función que lo da), ix: { esp, mov, obj, tipo } */
 export function escribirFrente4(ar, C, base, editado, ix) {
-  const cambios = [], no = [], toca = { mons: false, ent: false, sala: false }, metro = base.manifiesto.juego_base === 'bw', ASES = metro ? ASES5 : ASES4, N_ = metro ? N5 : N, F_ = metro ? 'Metro Batalla' : ar.sala ? 'Frente Batalla' : 'Torre Batalla';
+  const cambios = [], no = [], toca = { mons: false, ent: false, sala: false }, metro = conMetro(base.manifiesto.juego_base), ASES = metro ? ASES5 : ASES4, N_ = metro ? N5 : N, F_ = metro ? 'Metro Batalla' : ar.sala ? 'Frente Batalla' : 'Torre Batalla';
   const B = new Map((base.frente ?? []).map(x => [x.id, x])), J = JSON.stringify;
-  const ed = (editado.frente ?? []).filter(x => B.has(x.id) && J(x) !== J(B.get(x.id)));
+  const edT = (editado.frente ?? []).filter(x => B.has(x.id) && J(x) !== J(B.get(x.id))), ed = edT.filter(x => !esPWT5(x)), edP = edT.filter(esPWT5);
   const eB = new Map(base.especies.map(e => [e.id, e])), eN = new Map(editado.especies.map(e => [e.id, e]));
   const tN = x => eN.get(x.especie)?.tipos ?? [], tiposCambian = (base.frente ?? []).some(x => x.tipo === 'sala') && editado.especies.some(e => eB.has(e.id) && J(e.tipos) !== J(eB.get(e.id).tipos));
-  if (!ed.length && !tiposCambian) return { cambios, noAplicados: no, toca };
-  if (ed.length) {
+  if (!edT.length && !tiposCambian) return { cambios, noAplicados: no, toca };
+  if (edT.length) {
     const mira = (f, t) => frenteViable4(f, base.manifiesto.lectura?.equiposFrente, ed.some(x => x.tipo === 'sala') ? t : null);
     const ya = new Set(mira(base.frente, x => eB.get(x.especie)?.tipos ?? []).map(m => m.texto)); // v1.83: lo que ya traía la ROM no impide arreglarla
     const malos = mira(editado.frente, tN).filter(m => !ya.has(m.texto));
     if (malos.length) return { cambios, noAplicados: [`${F_}: no se escribe. ${colgaria(malos)}`], toca };
   }
+  if (edP.length) { const r = escribirPWT5(ar, edP, ix, F_); cambios.push(...r.cambios); no.push(...r.noAplicados); for (const k of r.toca) toca[k] = true; } // v2.00
   const antesSala = (ar.sala ?? []).slice(); // para encontrar las tablas del código tal como están en la ROM
   const bytes = (x, d0) => {
     const sp = ix.esp(x.especie), ms = x.movimientos.filter(Boolean).slice(0, 4).map(m => ix.mov(m)), it = x.objeto ? ix.obj(x.objeto) : 0, nat = NATURALEZAS4.indexOf(x.naturaleza);

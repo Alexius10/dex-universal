@@ -187,7 +187,7 @@ export function choquesConReceta(hijo, antes, despues) {
       const c = f.filter(k => !igual.includes(k));
       if (c.length) { (out.campos[s] ??= {})[e.id] = c; n++; }
     }
-    if (n) { out.n += n; out.lista.push(`${s === 'frente' ? nombreFrente(esMetro(antes.frente) ? 'bw' : (antes.frente ?? []).some(x => x.tipo === 'torre') ? 'rs' : null) : NOMBRE_SEC[s]}: ${n}`); }
+    if (n) { out.n += n; out.lista.push(`${s === 'frente' ? nombreFrente((antes.frente ?? []).some(x => x.tipo === 'pwt') ? 'b2w2' : esMetro(antes.frente) ? 'bw' : (antes.frente ?? []).some(x => x.tipo === 'torre') ? 'rs' : null) : NOMBRE_SEC[s]}: ${n}`); }
   }
   return out;
 }

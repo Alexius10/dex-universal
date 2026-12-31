@@ -1,0 +1,18 @@
+// v2.00: Hack rápido en Negro 2 y Blanco 2. uso: node --expose-gc b2-rapido.mjs negro2|blanco2 [salida.nds]
+import fs from 'node:fs'; import { leer, escribir, rom, cuenta, L } from './base.mjs'; const { ok, fin } = cuenta(), g = process.argv[2] ?? 'negro2', r = rom(`ds/nb/${g}.nds`), b = await leer(r), J = JSON.stringify;
+const { calcularHackRapido, recetaDeRapido } = await import(L + 'hackRapido.js'), { calcularReceta } = await import(L + 'receta.js'), { crearCodigo, leerCodigo, claveJuego } = await import(L + 'codigoRapido.js'), { verificarRom } = await import(L + 'verificarRom.js'), { MEJORAS_B2 } = await import(L + 'mejoras.js');
+const TODAS = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev', 'sinTriples', 'sinDobles', 'reto', 'claves'], mejoras = Object.fromEntries(TODAS.map(m => [m, MEJORAS_B2.includes(m)]));
+const k = claveJuego(b.manifiesto); ok(k === g, 'clave ' + k);
+const BASE = { regMov: false, regEsp: false, salv: true, ent: true, reg: true, movs: true, evo: true, hab: true, habCada: true, suelo: true, variedad: true, semilla: 4242, mejoras };
+for (const [nombre, o] of [['todo, difícil', { ...BASE, perfil: 'dificil' }], ['todo al azar, muy difícil, sin quitar los dobles', { ...BASE, perfil: 'muy_dificil', libre: true, sueloLibre: true, semilla: 99, mejoras: { ...mejoras, sinDobles: false } }], ['solo mejoras, normal', { evo: false, perfil: 'normal', semilla: 7, mejoras: { ...mejoras, sinTriples: false, reto: false } }]]) {
+  const cod = crearCodigo(k, o), d = leerCodigo(cod); ok(cod.startsWith(g === 'negro2' ? 'FR1-G-' : 'FR1-W-') && d.juego === k && MEJORAS_B2.every(m => !!d.o.mejoras[m] === !!o.mejoras[m]) && !d.o.mejoras.miel && !d.o.mejoras.feebas && !d.o.mejoras.tickets && !d.o.mejoras.dobles && !d.o.mejoras.correr, `${nombre}: código ${cod}`);
+  const h = calcularHackRapido(b, b, null, o), pg = h.reglas.parches_gba; ok(MEJORAS_B2.every(m => !!pg[m] === !!o.mejoras[m]) && Object.keys(pg).every(m => MEJORAS_B2.includes(m) || m === 'topes'), `${nombre}: mejoras ${Object.keys(pg)}`); console.log(h.resumen.join(' | '));
+  const via = q => calcularReceta(b, recetaDeRapido(q), null, b.reglas).R, R0 = via(o); ok(J(R0) === J(via({ ...d.o, semilla: d.o.semilla })), nombre + ': el código da el mismo hack');
+  for (const [n, R] of [['directo', { ...b, ...h.porSeccion, reglas: { ...b.reglas, ...h.reglas } }], ['por receta, como la app', { ...R0, ...Object.fromEntries(['tiendas'].filter(s => h.porSeccion[s]).map(s => [s, h.porSeccion[s]])), reglas: { ...b.reglas, ...h.reglas } }]]) {
+    const w = escribir(r, b, R); const nueva = new Uint8Array(w.rom); w.rom = null; globalThis.gc?.(); const l = await leer(nueva), v = verificarRom(b, R, l); ok(!w.noAplicados.length, `${nombre}, ${n}: escrito ${w.noAplicados.slice(0, 3)}`); ok(!v.mal.length && !v.extra.length, `${nombre}, ${n}: releído ${v.bien}/${v.total} ${J(v.mal.concat(v.extra).slice(0, 3))}`);
+    if (process.argv[3] && n !== 'directo') fs.writeFileSync(process.argv[3].replace('.nds', `_${o.semilla}.nds`), nueva);
+  }
+}
+const p0 = structuredClone(b); p0.reglas = { ...b.reglas, parches_gba: { sinDobles: true, salvo: [b.entrenadores.find(t => t.combate === 'doble').id], mochila: [{ objeto: 'potion', n: 3 }], recordador: { tipo: 'dinero', cantidad: 300 } } };
+const c = calcularHackRapido(p0, b, null, { perfil: 'normal', semilla: 1, mejoras: { sinDobles: true, recordador: true } }).reglas.parches_gba; ok(c.salvo?.length === 1 && c.mochila?.length === 1 && c.recordador.cantidad === 300, 'conserva lo elegido a mano ' + J(c));
+fin();

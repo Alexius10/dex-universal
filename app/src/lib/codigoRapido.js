@@ -20,10 +20,12 @@ const MEJORAS4 = ['evonac', 'vida', 'miel', 'feebas', 'ivev'], B4 = CASILLAS.len
 const EXTRA3 = ['variedad', 'habCada', 'suelo', 'sueloLibre'], B5 = B4 + MEJORAS4.length;
 // v1.94: Negro y Blanco no tienen estas mejoras y su sitio lo ocupan las suyas (no caben más casillas)
 const PROPIAS = { negro: { miel: 'sinTriples', feebas: 'sinDobles' } }; PROPIAS.blanco = PROPIAS.negro;
-const JUEGOS = { cristal: 'C', oro: 'O', plata: 'P', frlg: 'R', vh: 'V', e: 'E', rubi: 'U', zafiro: 'Z', pt: 'T', diamante: 'D', perla: 'L', heartgold: 'H', soulsilver: 'S', negro: 'N', blanco: 'B' }; // v1.81: HeartGold y SoulSilver aparte (salvajes distintos) // v1.37: Rubí y Zafiro aparte (salvajes distintos) // v1.30: Esmeralda // v1.04: Rojo Fuego; v1.08: Verde Hoja aparte (salvajes distintos)
+// v2.00: Negro 2 y Blanco 2 no tienen objetos de evento ni «dobles solo con 2 Pokémon»: ahí van el modo Reto y el Sistema Clave
+PROPIAS.negro2 = PROPIAS.blanco2 = { ...PROPIAS.negro, tickets: 'reto', dobles: 'claves' };
+const JUEGOS = { cristal: 'C', oro: 'O', plata: 'P', frlg: 'R', vh: 'V', e: 'E', rubi: 'U', zafiro: 'Z', pt: 'T', diamante: 'D', perla: 'L', heartgold: 'H', soulsilver: 'S', negro: 'N', blanco: 'B', negro2: 'G', blanco2: 'W' }; // v1.81: HeartGold y SoulSilver aparte (salvajes distintos) // v1.37: Rubí y Zafiro aparte (salvajes distintos) // v1.30: Esmeralda // v1.04: Rojo Fuego; v1.08: Verde Hoja aparte (salvajes distintos)
 /** Clave del juego para el código: Verde Hoja (código de juego BPG) se distingue de Rojo Fuego */
 // v1.49: Oro y Plata aparte (salvajes distintos)
-export const claveJuego = m => m?.juego_base === 'bw' ? (/^IRA/i.test(m?.codigo_juego ?? '') || /^rom-ira/i.test(m?.id ?? '') ? 'blanco' : 'negro') : m?.juego_base === 'hgss' ? (/^IPG/i.test(m?.codigo_juego ?? '') || /^rom-ipg/i.test(m?.id ?? '') ? 'soulsilver' : 'heartgold') : m?.juego_base === 'dp' ? (/^APA/i.test(m?.codigo_juego ?? '') || /^rom-apa/i.test(m?.id ?? '') ? 'perla' : 'diamante') : m?.juego_base === 'oro-plata' ? (/^AAX/i.test(m?.codigo_juego ?? '') ? 'plata' : 'oro') : m?.juego_base === 'rs' ? (/^AXP/i.test(m?.codigo_juego ?? '') || /^rom-axp/i.test(m?.id ?? '') ? 'zafiro' : 'rubi') : (m?.juego_base === 'frlg' && (/^BPG/i.test(m?.codigo_juego ?? '') || /^rom-bpg/i.test(m?.id ?? '') || m?.id === 'rom-2ca11d59') ? 'vh' : m?.juego_base);
+export const claveJuego = m => m?.juego_base === 'b2w2' ? (/^IRD/i.test(m?.codigo_juego ?? '') || /^rom-ird/i.test(m?.id ?? '') ? 'blanco2' : 'negro2') : m?.juego_base === 'bw' ? (/^IRA/i.test(m?.codigo_juego ?? '') || /^rom-ira/i.test(m?.id ?? '') ? 'blanco' : 'negro') : m?.juego_base === 'hgss' ? (/^IPG/i.test(m?.codigo_juego ?? '') || /^rom-ipg/i.test(m?.id ?? '') ? 'soulsilver' : 'heartgold') : m?.juego_base === 'dp' ? (/^APA/i.test(m?.codigo_juego ?? '') || /^rom-apa/i.test(m?.id ?? '') ? 'perla' : 'diamante') : m?.juego_base === 'oro-plata' ? (/^AAX/i.test(m?.codigo_juego ?? '') ? 'plata' : 'oro') : m?.juego_base === 'rs' ? (/^AXP/i.test(m?.codigo_juego ?? '') || /^rom-axp/i.test(m?.id ?? '') ? 'zafiro' : 'rubi') : (m?.juego_base === 'frlg' && (/^BPG/i.test(m?.codigo_juego ?? '') || /^rom-bpg/i.test(m?.id ?? '') || m?.id === 'rom-2ca11d59') ? 'vh' : m?.juego_base);
 
 const b64 = t => btoa(unescape(encodeURIComponent(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const deb64 = t => decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/'))));
@@ -54,7 +56,7 @@ export function crearCodigo(juego, o, propio = null) {
   EXTRA.forEach((k, i) => { if (o[k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + i); });
   MEJORAS2.forEach((k, i) => { if (o.mejoras?.[k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + i); });
   EXTRA2.forEach((k, i) => { if (o[k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + i); });
-  MEJORAS3.forEach((k, i) => { if (o.mejoras?.[k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + EXTRA2.length + i); });
+  MEJORAS3.forEach((k, i) => { if (o.mejoras?.[PROPIAS[juego]?.[k] ?? k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + EXTRA2.length + i); });
   MEJORAS4.forEach((k, i) => { if (o.mejoras?.[PROPIAS[juego]?.[k] ?? k]) bits |= 1 << (B4 + i); });
   EXTRA3.forEach((k, i) => { if (o[k]) bits |= 1 << (B5 + i); });
   const pf = o.perfil?.startsWith('propio:') ? 3 : PERFILES.indexOf(o.perfil);
@@ -86,7 +88,7 @@ export function leerCodigo(texto) {
   EXTRA.forEach((k, i) => { o[k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + i))); });
   MEJORAS2.forEach((k, i) => { o.mejoras[k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + i))); });
   EXTRA2.forEach((k, i) => { o[k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + i))); });
-  MEJORAS3.forEach((k, i) => { o.mejoras[k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + EXTRA2.length + i))); });
+  MEJORAS3.forEach((k, i) => { o.mejoras[PROPIAS[juego]?.[k] ?? k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + EXTRA2.length + i))); });
   MEJORAS4.forEach((k, i) => { o.mejoras[PROPIAS[juego]?.[k] ?? k] = !!(bits & (1 << (B4 + i))); });
   EXTRA3.forEach((k, i) => { o[k] = !!(bits & (1 << (B5 + i))); });
   let propio = null;

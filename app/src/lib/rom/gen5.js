@@ -21,7 +21,8 @@ import { leerEncuentrosHG, RUTA_TRATOS_HG, N_ENCUENTROS_HG } from './encuentros-
 import { leerObjetos4, atributosObjetos4 } from './objetos4.js'; // v1.54
 import { localizarTutores3, leerTutores3 } from './tutores3.js';
 import { leerFrente3 } from './frente3.js';
-import { leerFrente4, RUTAS_FRENTE4 } from './frente4.js'; // v1.62
+import { leerFrente4, RUTAS_FRENTE4, conMetro } from './frente4.js'; // v1.62
+import { leerPWT5, RUTAS_PWT5, BANCO_PWT5 } from './pwt5.js'; // v2.00
 import { leerTorre3 } from './torre3.js';
 import { leerParches3 } from './parches3.js';
 import { leerParches4, JUEGO4 } from './parches4.js'; // v1.59
@@ -987,10 +988,15 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
   if (RUTAS_FRENTE4[fam]) { // v1.83: también HeartGold y SoulSilver
     try {
       const R4 = RUTAS_FRENTE4[fam], [mons, ent, sala] = await Promise.all([R4.mons, R4.ent, R4.sala].map(async r => r && narc(await rom.archivo(r))));
-      const r = leerFrente4({ mons, ent, sala }, { esp, mov, obj }, fam === 'bw');
+      const r = leerFrente4({ mons, ent, sala }, { esp, mov, obj }, conMetro(fam));
       if (r) { frente = r.lista; equiposFrente = r.equipos; objetosFrente = objetos.filter(o => o.bolsillo && o.bolsillo !== 'clave' && !/^(tm|hm)\d/.test(o.id) && !/-mail$|^data-card/.test(o.id)).map(o => o.id); }
-    } catch { avisos.push(`No se pudieron leer los Pokémon ${fam === 'dp' ? 'de la Torre' : fam === 'bw' ? 'del Metro' : 'del Frente'} Batalla.`); }
+    } catch { avisos.push(`No se pudieron leer los Pokémon ${fam === 'dp' ? 'de la Torre' : conMetro(fam) ? 'del Metro' : 'del Frente'} Batalla.`); }
   }
+  if (fam === 'b2w2' && frente) try { // v2.00: PWT, Pokémon prestados y Rascacielos Negro o Cavernogal Blanco
+    const ar = {}; for (const [k, r] of Object.entries(RUTAS_PWT5)) ar[k] = narc(await rom.archivo(r));
+    const r = leerPWT5(ar, decod(txt[BANCO_PWT5]), { esp, mov, obj }, esBlanco2(rom.codigo)); if (!r) throw 0;
+    frente = [...frente, ...r.lista]; equiposFrente = [...equiposFrente, ...r.equipos];
+  } catch { avisos.push('No se pudieron leer los Pokémon del PWT.'); }
   // v1.40: Torre Batalla de Rubí y Zafiro (va en la misma sección `frente`, con tipo 'torre')
   if (gba && fam === 'rs') {
     try { const r = leerTorre3(gba.datos, { especie: esp, mov, obj }, nEsp.length, nMov.length); if (r) { frente = r.lista; objetosFrente = r.objetosFrente; torreEquipos = r.torreEquipos; } } catch { avisos.push('No se pudieron leer los Pokémon de la Torre Batalla.'); }

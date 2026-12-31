@@ -25,7 +25,8 @@ import { escribirParches4, escribirNivel4, taparExperiencia4, sinBucleTrofeo, si
 import { codigoNDS } from './codigo-nds.js';
 import { localizarTutores3, escribirTutores3 } from './tutores3.js';
 import { escribirFrente3 } from './frente3.js';
-import { escribirFrente4, RUTAS_FRENTE4 } from './frente4.js'; // v1.62
+import { escribirFrente4, RUTAS_FRENTE4, conMetro } from './frente4.js'; // v1.62
+import { RUTAS_PWT5 } from './pwt5.js'; // v2.00
 import { escribirTorre3 } from './torre3.js';
 import { escribirParches3 } from './parches3.js';
 import { escribirRegalos5B, RUTA_ELECCION5B } from './regalos5b.js'; // v1.97
@@ -634,13 +635,13 @@ export function escribirGen5(buffer, base, editado) {
   }
 
   // ---- Frente Batalla de Platino (v1.62), HeartGold y SoulSilver (v1.83)
-  if ((sinnoh || hgss || base.manifiesto.juego_base === 'bw') && (base.frente ?? []).length && (!igual(editado.frente, base.frente) || editado.especies.some(e => bEsp.has(e.id) && !igual(e.tipos, bEsp.get(e.id).tipos)))) {
+  if ((sinnoh || hgss || bw || b2w2) && (base.frente ?? []).length && (!igual(editado.frente, base.frente) || editado.especies.some(e => bEsp.has(e.id) && !igual(e.tipos, bEsp.get(e.id).tipos)))) {
     try {
-      const R4 = RUTAS_FRENTE4[base.manifiesto.juego_base], ar = Object.fromEntries(Object.entries(R4).map(([k, r]) => [k, A.lista(r)]));
+      const R4 = { ...RUTAS_FRENTE4[base.manifiesto.juego_base], ...(b2w2 ? RUTAS_PWT5 : {}) }, ar = Object.fromEntries(Object.entries(R4).map(([k, r]) => [k, A.lista(r)]));
       const r = escribirFrente4(ar, () => A.codigo(), base, editado, { esp: id => iEsp.get(id), mov: id => iMov.get(id), obj: id => iObj.get(id), tipo: id => iTipo.get(id) });
       for (const k of Object.keys(ar)) if (r.toca[k]) A.guardar(R4[k], ar[k]);
       cambios.push(...r.cambios); noAplicados.push(...r.noAplicados);
-    } catch (err) { noAplicados.push(`${base.manifiesto.juego_base === 'bw' ? 'Metro' : 'Frente'} Batalla: ${err.message}.`); }
+    } catch (err) { noAplicados.push(`${conMetro(base.manifiesto.juego_base) ? 'Metro' : 'Frente'} Batalla: ${err.message}.`); }
   }
 
   // ---- Objetos del suelo, tiendas y MT de Negro y Blanco (v1.86)
