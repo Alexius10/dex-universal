@@ -12,6 +12,8 @@ export function resumenHack(hack, reglas) {
   if (pg.botiquin) mejoras.push('Botiquín');
   if (pg.caramelo) mejoras.push('Caramelo Raro infinito');
   if (pg.recordador) mejoras.push('Recordador de movimientos');
+  if (pg.reto) mejoras.push('Modo Reto desde el principio'); // v1.99
+  if (pg.claves) mejoras.push('Sistema Clave abierto');
   if (pg.sinTriples) mejoras.push('Triples y rotatorios a individuales');
   if (pg.sinDobles) mejoras.push('Dobles a individuales');
   if (pg.limite) mejoras.push('Límite de nivel');

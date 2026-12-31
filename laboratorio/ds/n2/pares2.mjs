@@ -1,0 +1,4 @@
+import {EV} from './evs.mjs'; import {zonas,lug} from './z.mjs'; const {u16}=await import('/home/claude/dex-universal/app/src/lib/rom/nds.js');
+const D=[[0,-1],[0,1],[-1,0],[1,0]];
+for(let z=0;z<zonas.length;z++){const e=EV[zonas[z].w[11]];if(!e||e.length<8)continue;const f=e[4],n=e[5];const T=[];for(let i=0;i<n;i++){const o=8+f*20+i*36,g=u16(e,o+10);if(g>=3000&&g<5000)T.push({g,w:[...Array(18)].map((_,k)=>u16(e,o+2*k))})}
+ for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++){const a=T[i].w,b=T[j].w;const ve=q=>{const r=new Set(),[dx,dy]=D[q[6]]??[0,0];for(let k=1;k<=q[7];k++)r.add((q[14]+dx*k)+','+(q[15]+dy*k));return r};if(!(a[7]>0&&a[7]<12&&b[7]<12))continue;const A=ve(a),c=[...ve(b)].filter(x=>A.has(x));if(c.length&&T[i].g!==T[j].g)console.log(z,lug[zonas[z].b[26]],a[5],[a[14],a[15],a[6],a[7]].join(),b[5],[b[14],b[15],b[6],b[7]].join(),'cel',c.join(' '))}}

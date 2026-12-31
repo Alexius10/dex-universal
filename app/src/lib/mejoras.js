@@ -48,6 +48,8 @@ export const MEJORAS_PT = ['limite', 'caramelo', 'repelente', 'mt', 'texto', 'ob
 export const MEJORAS_HG = ['limite', 'repelente', 'botiquin', 'recordador', 'caramelo', 'mt', 'texto', 'obediencia', 'mo', 'tickets', 'dobles', 'vida', 'ivev'];
 /** v1.88: Negro y Blanco (las MT ya no se gastan y ya se corre en interiores) */
 export const MEJORAS_BW = ['limite', 'repelente', 'botiquin', 'recordador', 'tickets', 'sinTriples', 'sinDobles', 'caramelo', 'texto', 'obediencia', 'mo', 'ivev'];
+/** v1.99: Negro 2 y Blanco 2: las de Negro y Blanco menos los objetos de evento (no tienen ninguno), y las suyas: el modo Reto y el Sistema Clave */
+export const MEJORAS_B2 = ['limite', 'reto', 'claves', 'repelente', 'botiquin', 'recordador', 'sinTriples', 'sinDobles', 'caramelo', 'texto', 'obediencia', 'mo', 'ivev'];
 /** v1.90 y v1.91: el combate que tendrá un entrenador en la ROM. Con «Triples y rotatorios a individuales» o «Dobles a individuales», los que el juego trae de
  *  esa clase son individuales, salvo los que el usuario ponga a mano (los que deja como en el original van en «salvo»). Si la ROM base ya la lleva, está decidido */
 export const reglaCombate = c => ({ doble: 'sinDobles', triple: 'sinTriples', rotatorio: 'sinTriples' })[c];
@@ -57,7 +59,7 @@ export function alDia(p) { const pg = p?.reglas?.parches_gba; if (pg?.individual
 export const conCombateReal = (ents, baseEnt, reglas, reglasBase) => { const B = new Map((baseEnt ?? []).map(t => [t.id, t])); return (ents ?? []).map(t => { const c = combateReal(t, B.get(t.id), reglas?.parches_gba, reglasBase?.parches_gba); return c === t.combate ? t : { ...t, combate: c }; }); };
 export function datosRepelente3(p) {
   const OBJ = p.indices_juego?.objetos ?? {};
-  const pt = ['pt', 'dp', 'hgss', 'bw'].includes(p.manifiesto?.juego_base), rep = OBJ[pt ? 79 : 0x56], sup = OBJ[pt ? 76 : 0x53]; // v1.59: Platino
+  const pt = ['pt', 'dp', 'hgss', 'bw', 'b2w2'].includes(p.manifiesto?.juego_base), rep = OBJ[pt ? 79 : 0x56], sup = OBJ[pt ? 76 : 0x53]; // v1.59: Platino
   if (!rep || !sup) return null;
   const obj = (p.objetos_mapa ?? []).filter(o => o.objeto === rep).map(o => ({ ...structuredClone(o), objeto: sup }));
   const tie = (p.tiendas ?? []).filter(t => t.objetos.includes(rep)).map(t => ({ ...structuredClone(t), objetos: t.objetos.filter(x => x !== rep) }));

@@ -229,7 +229,7 @@
   const usadoEnt = $derived(espacioEnt ? ents.reduce((s, t) => s + tamEntrenador2(t), 0) : 0);
   const nombreEsp = id => ix.especies.get(id)?.nombre ?? id;
   const ents = $derived(ix.p.entrenadores ?? []);
-  const esBW = $derived(hack?.base.manifiesto.juego_base === 'bw'), pgBase = $derived(hack?.base.reglas?.parches_gba); // v1.90
+  const esBW = $derived(['bw', 'b2w2'].includes(hack?.base.manifiesto.juego_base)), esB2 = $derived(hack?.base.manifiesto.juego_base === 'b2w2'), pgBase = $derived(hack?.base.reglas?.parches_gba); // v1.90
   const real = t => combateReal(t, baseEnt.get(t.id), ix.reglas.parches_gba, pgBase);
   const cuenta = $derived(Object.fromEntries(TODOS.map(([k]) => [k, ents.filter(t => real(t) === k).length])));
   const baseEnt = $derived(new Map((hack?.base.entrenadores ?? []).map(t => [t.id, t])));
@@ -459,7 +459,7 @@
     ...((sinCombate && espacioEnt) || ['frlg', 'e', 'rs', 'pt', 'dp', 'hgss', 'bw', 'b2w2'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'dificultad', t: 'Dificultad', d: 'Entrenadores con más nivel y jefes más fuertes' }] : []),
     ...((ix.p.objetos_mapa ?? []).length ? [{ k: 'nuzlocke', t: 'Nuzlocke', d: 'Sin Revivir, Poké Balls pronto y sin intercambios' }] : []),
     { k: 'evoluciones', t: 'Evoluciones', d: 'Cómo evoluciona cada uno; quita las de intercambio' },
-    ...(['frlg', 'e', 'rs', 'pt', 'dp', 'hgss', 'bw'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = nMejoras3(ix.reglas.parches_gba); return n ? `${n} activada${n === 1 ? '' : 's'}` : hack.base.manifiesto.juego_base === 'bw' ? 'Texto rápido, MO sin enseñarlas, Repelente infinito…' : hack.base.manifiesto.juego_base === 'hgss' ? 'Texto rápido, MT reutilizables, MO sin enseñarlas…' : ['pt', 'dp'].includes(hack.base.manifiesto.juego_base) ? 'Texto rápido, MT reutilizables, Repelente infinito…' : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: nMejoras3(ix.reglas.parches_gba) }] : []), // v1.33: Esmeralda; topes/final no cuentan
+    ...(['frlg', 'e', 'rs', 'pt', 'dp', 'hgss', 'bw', 'b2w2'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'mejoras3', t: 'Mejoras del juego', d: (() => { const n = nMejoras3(ix.reglas.parches_gba); return n ? `${n} activada${n === 1 ? '' : 's'}` : esB2 ? 'Límite de nivel, modo Reto desde el principio, Repelente infinito…' : esBW ? 'Texto rápido, MO sin enseñarlas, Repelente infinito…' : hack.base.manifiesto.juego_base === 'hgss' ? 'Texto rápido, MT reutilizables, MO sin enseñarlas…' : ['pt', 'dp'].includes(hack.base.manifiesto.juego_base) ? 'Texto rápido, MT reutilizables, Repelente infinito…' : 'Tickets de evento, texto rápido, MT reutilizables…'; })(), c: nMejoras3(ix.reglas.parches_gba) }] : []), // v1.33: Esmeralda; topes/final no cuentan
     ...(es2 && ents.length ? [{ k: 'nivel', t: 'Mejoras del juego', d: (() => { const pc = ix.reglas.parches_cristal ?? {}; const n = [pc.limite, pc.caramelo, pc.repelente, pc.correr, pc.mt, pc.texto, pc.obediencia, pc.botiquin, pc.mo, pc.gsball, pc.recordador].filter(Boolean).length; return n ? `${n} activada${n === 1 ? '' : 's'}` : 'Límite de nivel, Caramelo Raro, Repelente, correr, MT…'; })() }] : []),
     ...(['cristal', 'oro-plata', 'frlg', 'e', 'rs', 'pt', 'dp', 'hgss', 'bw', 'b2w2'].includes(hack.base.manifiesto.juego_base) ? [{ k: 'sustituir', t: 'Sustituir', d: 'Cambia un Pokémon o un movimiento por otro en todo el juego' }] : []),
   ] : []);
@@ -655,15 +655,15 @@
           <button disabled={guardandoEnt || (!cuenta.triple && !cuenta.rotatorio && !!ix.reglas.parches_gba?.sinTriples)} onclick={() => pasar(['triple', 'rotatorio'], 'sinTriples')}>Triples y rotatorios a individuales</button>
           <button disabled={guardandoEnt || (!cuenta.doble && !!ix.reglas.parches_gba?.sinDobles)} onclick={() => pasar(['doble'], 'sinDobles')}>Dobles a individuales</button>
         </div>
-        <p class="nota">Solo combates contra entrenadores: la hierba oscura no cambia. «Dobles» incluye los combates con Cheren de compañero. Las dos se quitan en Mejoras del juego.</p>{/if}
+        <p class="nota">Solo combates contra entrenadores: la hierba oscura no cambia. «Dobles» incluye los combates con {esB2 ? '' : 'Cheren de '}compañero. Las dos se quitan en Mejoras del juego.</p>{/if}
       <details class="mas-info ops" open={soloEsp || verSinUso}>
-        <summary>{sinCombate || hack.base.manifiesto.juego_base === 'bw' ? 'Filtros' : 'Filtros y combates dobles'}</summary>
+        <summary>{sinCombate || esBW ? 'Filtros' : 'Filtros y combates dobles'}</summary>
         <div>
         <label class="chk"><input type="checkbox" bind:checked={soloEsp} /> {sinCombate ? 'Solo con cambios' : 'Solo combates no individuales o con cambios'}</label>
         {#if nSinUso}<label class="chk"><input type="checkbox" bind:checked={verSinUso} /> Mostrar los {nSinUso} registros sin usar <small class="sub">(el juego no los usa; ninguna herramienta los cambia)</small></label>{/if}
         {#if !sinCombate}
         <div class="acciones">
-          {#if hack.base.manifiesto.juego_base !== 'bw'}<button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => real(t) !== 'individual'), 'individual')}>Hacer todos individuales</button>{/if}
+          {#if !esBW}<button disabled={guardandoEnt || cuenta.individual === ents.length} onclick={() => cambiarCombate(ents.filter(t => real(t) !== 'individual'), 'individual')}>Hacer todos individuales</button>{/if}
           {#if GBA.includes(hack.base.manifiesto.juego_base)}<button disabled={guardandoEnt || !paraDobles.length} onclick={() => cambiarCombate(paraDobles, 'doble')}>Hacer dobles los de 2 o más Pokémon</button>{/if}
         </div>
         {#if GBA.includes(hack.base.manifiesto.juego_base)}<p class="nota">Dobles: el entrenador saca dos Pokémon a la vez. Ej.: Brock con Geodude y Onix juntos. Necesitas llevar al menos dos Pokémon: con uno solo, el juego muestra un segundo Pokémon tuyo que no existe{['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base) ? ' (se arregla con la mejora «Combates dobles solo con 2 Pokémon»)' : ''}. Por eso el primer combate contra el rival no cambia.</p>{/if}
@@ -700,7 +700,7 @@
       {/if}
       </div>
       {#if listaEnt.length > 150}<p class="nota">Se muestran 150 de {listaEnt.length}; usa el buscador.</p>{/if}
-      {#if !sinCombate && hack.base.manifiesto.juego_base !== 'bw'}<p class="nota">Los combates en pareja que el juego prepara con dos entrenadores distintos (o con un compañero tuyo) se deciden en los eventos del juego, no aquí.</p><details class="mas-info"><summary>Más información</summary><p>Si dejas uno de esos entrenadores en individual, el juego podría seguir planteándolo como doble.</p></details>{/if}
+      {#if !sinCombate && !esBW}<p class="nota">Los combates en pareja que el juego prepara con dos entrenadores distintos (o con un compañero tuyo) se deciden en los eventos del juego, no aquí.</p><details class="mas-info"><summary>Más información</summary><p>Si dejas uno de esos entrenadores en individual, el juego podría seguir planteándolo como doble.</p></details>{/if}
     {/if}
 
       {:else if seccion === 'salvajes'}

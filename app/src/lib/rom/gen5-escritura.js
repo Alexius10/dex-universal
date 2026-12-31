@@ -31,7 +31,7 @@ import { escribirParches3 } from './parches3.js';
 import { escribirRegalos5B, RUTA_ELECCION5B } from './regalos5b.js'; // v1.97
 import { RUTA_TIENDAS2, RUTA_CUENTAS2 } from './tiendas5b.js';
 import { escribirTutores5 } from './tutores5.js';
-import { escribirParches5, escribirNivel5, RUTA_OBJETOS5, pocosPokemon5, claseCambiada5, hierbaOscura5, combateOriginal5, combateOriginal5B, OV5, OV5B } from './parches5.js'; // v1.88
+import { escribirParches5, escribirNivel5, RUTA_OBJETOS5, pocosPokemon5, claseCambiada5, hierbaOscura5, combateOriginal5, combateOriginal5B, OV5, OV5B, BW, B2 } from './parches5.js'; // v1.88
 import { localizarMochila3, escribirMochila3 } from './mochila3.js';
 import { localizarDobles3, escribirDobles3 } from './dobles3.js';
 import { escribirNivel3, leerNivel3, escribirGuarderia3 } from './nivel3.js';
@@ -731,11 +731,11 @@ export function escribirGen5(buffer, base, editado) {
   if (bw && base.reglas?.parches_gba?.sinDobles && base.reglas.parches_gba.sinTriples) { // v1.91
     try { if (hierbaOscura5(A.codigo())) cambios.push('Hierba oscura: vuelve a sacar dos salvajes, como en el original'); } catch (err) { noAplicados.push(`Hierba oscura: ${err.message}.`); }
   }
-  // ---- Mejoras del juego de Negro y Blanco (v1.88)
-  if (bw && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
+  // ---- Mejoras del juego de Negro y Blanco (v1.88) y de Negro 2 y Blanco 2 (v1.99)
+  if ((bw || b2w2) && !igual(editado.reglas?.parches_gba ?? {}, base.reglas?.parches_gba ?? {})) {
     try {
       const sis = A.lista(F.sistema), datos = A.lista(RUTA_OBJETOS5); let scr5 = null, his5 = null;
-      const r = escribirParches5({ C: A.codigo(), textos: { banco: n => sis[n], poner: (n, b) => { sis[n] = b; } }, datos, ixDe: id => iObj.get(id), nombreDe: id => base.objetos.find(o => o.id === id)?.nombre ?? id, guiones: { lista: () => scr5 ?? A.lista(F.guiones), poner: l => { scr5 = l; } }, historia: { banco: n => (his5 ?? A.lista(F.historia))[n], poner: (n, b) => { his5 ??= A.lista(F.historia); his5[n] = b; } } }, editado.reglas?.parches_gba, base.reglas?.parches_gba);
+      const r = escribirParches5({ C: A.codigo(), textos: { banco: n => sis[n], poner: (n, b) => { sis[n] = b; } }, datos, ixDe: id => iObj.get(id), nombreDe: id => base.objetos.find(o => o.id === id)?.nombre ?? id, guiones: { lista: () => scr5 ?? A.lista(F.guiones), poner: l => { scr5 = l; } }, historia: { banco: n => (his5 ?? A.lista(F.historia))[n], poner: (n, b) => { his5 ??= A.lista(F.historia); his5[n] = b; } } }, editado.reglas?.parches_gba, base.reglas?.parches_gba, bw ? BW : B2);
       if (scr5) A.guardar(F.guiones, scr5);
       if (his5) A.guardar(F.historia, his5);
       if (r.tocaTextos) A.guardar(F.sistema, sis);
@@ -744,11 +744,11 @@ export function escribirGen5(buffer, base, editado) {
     } catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }
   }
 
-  if (bw && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) { // v1.89; siempre que esté activo: sus topes dependen de los equipos
+  if ((bw || b2w2) && (editado.reglas?.parches_gba?.limite || base.reglas?.parches_gba?.limite)) { // v1.89; siempre que esté activo: sus topes dependen de los equipos
     if (base.reglas?.parches_gba?.limite && !editado.reglas?.parches_gba?.limite) noAplicados.push('Límite de nivel: la ROM base ya lo lleva y no se puede quitar; se mantiene.');
     else try {
-      const r = calcularHitos(editado, editado.reglas?.parches_gba ?? {}, 'bw');
-      if (escribirNivel5(A.codigo(), hitosParaRom(r.hitos, r.final.tope), r.final.tope)) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);
+      const r = calcularHitos(editado, editado.reglas?.parches_gba ?? {}, base.manifiesto.juego_base);
+      if (escribirNivel5(A.codigo(), hitosParaRom(r.hitos, r.final.tope), r.final.tope, bw ? BW : B2)) cambios.push(`Límite de nivel: ${r.hitos.length} hitos (de nivel ${r.hitos[0].tope} a ${r.hitos.at(-1).tope}; después, ${r.final.tope})`);
     } catch (err) { noAplicados.push(`Límite de nivel: ${err.message}.`); }
   }
 

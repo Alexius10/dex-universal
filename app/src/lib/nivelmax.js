@@ -191,6 +191,17 @@ export const HITOS_BW = blanco => [
   MB(5, 24), NB('n-electrorroca', 'N en la Cueva Electrorroca', 218), MB(6, 25), RB('cheren-tuerca', 'Cheren en el Monte Tuerca', 539), MB(7, 131), RB('bel-r8', 'Bel en la Ruta 8', 494), MB(8, blanco ? 132 : 133), RB('cheren-r10', 'Cheren en la Ruta 10', 588),
   { id: 'am', tipo: 2, nombre: 'Alto Mando (los cuatro, en el orden que quieras)', ents: entG(228, 229, 230, 231) }, NB('n-palacio', 'N en su palacio', blanco ? 586 : 587), NB('ghechis', 'Ghechis', 232),
 ];
+/** v1.99: Negro 2 y Blanco 2. Fuera: el rival de Ciudad Engobe (si pierdes, la historia sigue), los combates que te puedes saltar y todo lo de después de la Liga.
+ *  En el modo Reto, los líderes, el Alto Mando y la Campeona son registros aparte: valen los dos para dar por ganado el combate; el tope sale del que toque. En Reto
+ *  el juego sube además a cada entrenador lo que diga el sitio (de 1 a 5 niveles; «mas») */
+const JB = (id, nombre, mas, ents, reto) => ({ id, tipo: 0, nombre, ents: entG(...ents, ...(reto ?? [])), niv: entG(...ents), nivReto: entG(...(reto ?? ents)), mas });
+const MB2 = (k, mas, n) => ({ ...JB(`med${k}`, `${k}.ª medalla`, mas, [n], [763 + k]), tipo: 1, numero: k });
+export const HITOS_B2W2 = () => [
+  JB('rival-rancho', 'Rival en el Rancho Ocre', 1, [166, 167, 168]), MB2(1, 1, 156), MB2(2, 1, 157), MB2(3, 2, 154), JB('acromo-r4', 'Acromo en la Ruta 4', 2, [358]), MB2(4, 2, 153), JB('ruga', 'Ruga en Ciudad Fayenza', 3, [346]), MB2(5, 3, 158), MB2(6, 3, 155),
+  JB('rival-arenisca', 'Rival en Pueblo Arenisca', 4, [378, 379, 380]), JB('menek-ladrillo', 'Menek en Pueblo Ladrillo', 4, [704]), MB2(7, 4, 159), JB('plasma-caolin', 'Equipo Plasma en Ciudad Caolín', 4, [584]), MB2(8, 4, 160),
+  JB('acromo-fragata', 'Acromo en la Fragata Plasma', 4, [344]), JB('ghechis', 'Ghechis en el Boquete Gigante', 4, [345]), JB('rival-victoria', 'Rival en la Calle Victoria', 4, [684, 685, 686]),
+  { ...JB('am', 'Alto Mando (los cuatro, en el orden que quieras)', 4, [38, 39, 40, 41], [772, 773, 774, 775]), tipo: 2, ents: entG(38, 39, 40, 41), otros: entG(772, 773, 774, 775) }, JB('campeona', 'Campeona', 4, [341], [776]),
+];
 /** v1.33: hitos para la tabla de la ROM (3.ª gen): cada entrada admite 3 entrenadores. Un hito con más (el rival de
  *  Esmeralda: Aura y Bruno) se parte en dos entradas seguidas: la segunda lleva el tope del hito siguiente, así que ganar
  *  a cualquiera de los dos deja el tope del siguiente hito (la rutina toma el tope de la entrada siguiente a la última ganada). */
@@ -198,7 +209,7 @@ export function hitosParaRom(hitos, final) {
   const out = [];
   hitos.forEach((h, k) => {
     const idx = h.tipo === 0 ? h.ents.map(id => Number(id.replace('entrenador-', ''))) : [];
-    if (h.tipo === 2) { const l = h.ents.map(id => Number(id.replace('entrenador-', ''))); out.push({ tipo: 2, tope: h.tope, indices: [l[0], l.length] }); return; } // v1.89: hay que ganar a todos (números seguidos)
+    if (h.tipo === 2) { const l = h.ents.map(id => Number(id.replace('entrenador-', ''))); out.push({ tipo: 2, tope: h.tope, indices: [l[0], l.length, ...(h.otros ? [Number(h.otros[0].replace('entrenador-', ''))] : [])] }); return; } // v1.89: hay que ganar a todos (números seguidos)
     if (idx.length <= 3) { out.push({ tipo: h.tipo, numero: h.numero, tope: h.tope, indices: idx }); return; }
     const sig = hitos[k + 1]?.tope ?? final;
     out.push({ tipo: 0, tope: h.tope, indices: idx.slice(0, 3) }, { tipo: 0, tope: sig, indices: idx.slice(3, 6) });
@@ -221,7 +232,7 @@ const maxNv = t => Math.max(0, ...(t?.equipo ?? []).map(m => m.nivel ?? 0));
  * cfg = { topes: {id: n}, final: n|null } (reglas.parches_cristal). Devuelve { hitos: [...], final: {auto, tope, quien} }.
  */
 export function calcularHitos(p, cfg = {}, juego = 'cristal') {
-  const LISTA = juego === 'hgss' ? HITOS_HG : juego === 'pt' ? HITOS_PT : juego === 'dp' ? HITOS_DP : juego === 'bw' ? HITOS_BW(/^IRA/.test(p.manifiesto?.codigo_juego ?? '')) : juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : hitosGen2(p.manifiesto?.juego_base), FIN = ['frlg', 'e', 'rs', 'pt', 'dp', 'bw'].includes(juego) ? [] : juego === 'hgss' ? FINAL_HG : FINAL;
+  const LISTA = juego === 'hgss' ? HITOS_HG : juego === 'pt' ? HITOS_PT : juego === 'dp' ? HITOS_DP : juego === 'b2w2' ? HITOS_B2W2() : juego === 'bw' ? HITOS_BW(/^IRA/.test(p.manifiesto?.codigo_juego ?? '')) : juego === 'frlg' ? HITOS_FRLG : juego === 'e' ? HITOS_E : juego === 'rs' ? HITOS_RS(/^AXP/.test(p.manifiesto?.codigo_juego ?? '')) : hitosGen2(p.manifiesto?.juego_base), FIN = ['frlg', 'e', 'rs', 'pt', 'dp', 'bw', 'b2w2'].includes(juego) ? [] : juego === 'hgss' ? FINAL_HG : FINAL;
   const E = new Map((p.entrenadores ?? []).map(t => [t.id, t]));
   const nombreDe = ids => [...new Set(ids.map(id => E.get(id)?.nombre).filter(Boolean))].map(n => n.replace(/ n\.º.*$/, '')).join(' / ');
   // Grupos: el n-ésimo de cada grupo es el n-ésimo combate más flojo
@@ -231,7 +242,8 @@ export function calcularHitos(p, cfg = {}, juego = 'cristal') {
   const hitos = LISTA.map(h => {
     let ids = h.ents ?? [];
     if (h.grupo) { const k = usados[h.grupo] = (usados[h.grupo] ?? 0) + 1; const x = ordenGrupo[h.grupo][k - 1]; ids = x ? [x.id] : []; }
-    const nv = Math.max(0, ...ids.map(id => maxNv(E.get(id))));
+    if (h.niv) ids = cfg.reto ? h.nivReto : h.niv; // v1.99
+    const suyo = Math.max(0, ...ids.map(id => maxNv(E.get(id)))), nv = suyo && Math.min(100, suyo + (cfg.reto && h.mas ? h.mas : 0));
     const auto = Math.max(previo, nv || previo);
     const manual = cfg.topes?.[h.id];
     const tope = Number.isInteger(manual) ? manual : auto;
