@@ -4,6 +4,7 @@
   import { datosRepelente, esRuta29, datosBotiquin } from '../lib/mejoras.js';
   // Herramienta Mejoras del juego (Cristal): límite de nivel y Caramelo Raro infinito (v0.51), Repelente infinito (v0.52).
   import Icono from './Icono.svelte';
+  import Variocolor from './Variocolor.svelte';
   import { calcularHitos } from '../lib/nivelmax.js';
   let { ix, ed, hack } = $props();
 
@@ -27,7 +28,8 @@
     if (!nuevo.mo) delete nuevo.mo;
     if (!nuevo.gsball) delete nuevo.gsball;
     if (!nuevo.recordador) delete nuevo.recordador;
-    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !nuevo.obediencia && !nuevo.botiquin && !nuevo.mo && !nuevo.gsball && !nuevo.recordador && !Object.keys(nuevo.topes).length && nuevo.final == null;
+    if (!nuevo.variocolor) delete nuevo.variocolor; // v2.03
+    const vacio = !nuevo.limite && !nuevo.caramelo && !nuevo.repelente && !nuevo.correr && !nuevo.mt && !nuevo.texto && !nuevo.obediencia && !nuevo.botiquin && !nuevo.mo && !nuevo.gsball && !nuevo.recordador && !nuevo.variocolor && !Object.keys(nuevo.topes).length && nuevo.final == null;
     try { await ed.reglaYDatos('parches_cristal', vacio ? null : nuevo, datos, restaurar); return true; } catch (e) { error = e.message; return false; }
   }
 
@@ -150,6 +152,7 @@
     <span><b>Celebi (GS Ball)</b><small>{enBase.gsball ? 'La ROM base ya lo lleva.' : 'La GS Ball, que en este cartucho solo daba un evento ya imposible, está en la mochila desde el principio. Cuando César te haga las Poké Balls, enséñasela: se la queda un día y, al devolvértela, puedes ir con ella al santuario del Encinar a por Celebi (nivel 30).'}</small></span></label>
   {/if}
 </div>
+<Variocolor valor={cfg.variocolor} juego={hack.base.manifiesto.juego_base} cambiar={v => poner({ variocolor: v })} />
 {#if cfg.caramelo && !cfg.limite}<p class="aviso-c"><Icono n="aviso" tam={16} />Sin el límite, el Caramelo Raro infinito permite subir a nivel 100 desde el principio.</p>{/if}
 
 {#if cfg.limite}

@@ -10,6 +10,7 @@ import { blThumb, aOffset9, abrirTextos4, cerrarTextos4 } from './codigo-nds.js'
 import { darAlEmpezar4, leerMochila4 } from './mochila4.js';
 import { tablaObjetos4 } from './objetos4.js';
 import { localizarMT4 } from './tutores4.js';
+import { COD_VARIO4, P_VARIO, enPlantilla, topeVario, deTopeVario, textoVario } from './variocolor.js'; // v2.03
 
 // v1.61:
 // - Botiquín y Recordador: dos objetos clave nuevos (113 y 114, que el juego no usa). Usarlos lanza un guion propio (scr_seq 397, que
@@ -113,6 +114,7 @@ export function leerParches4({ a9, ov5, ov6, ov16, ov84, propios, juego = 'pt' }
   si('feebas', () => { const o = sitio(ov6.d, 'feebas'); return o >= 0 && ov6.d[o] === 0x92; });
   si('ivev', () => { const o = sitio(a9, juego === 'hgss' ? 'ivTeclaHG' : 'ivTecla'); return o >= 0 && propio(destino(a9, o, 0x2000000)); });
   try { const n = leerNivel4({ a9, ov16 }); if (n) { r.limite = true; r.leidos = n; } } catch { /* no se reconoce */ }
+  const vc = topeVario4(a9); if (vc) { const n = deTopeVario(u32(a9, vc)); if (n) r.variocolor = n; } // v2.03
   const m = leerMarca(propios);
   if (m?.que & 1) r.botiquin = true;
   if (m?.que & 2) r.recordador = m.tipo === 1 ? { tipo: 'dinero', cantidad: m.valor } : m.tipo === 2 ? { tipo: 'objeto', objetoIdx: m.valor } : { tipo: 'gratis' };
@@ -121,6 +123,25 @@ export function leerParches4({ a9, ov5, ov6, ov16, ov84, propios, juego = 'pt' }
     if (l.length) r.mochilaIdx = l.map(([, ix, n]) => [ix, n]);
   } catch { /* no se reconoce */ }
   return Object.keys(r).length ? r : null;
+}
+
+// ---- v2.03: variocolor. Al crear un Pokémon sin dueño, «n.º = 0» pasa a la rutina propia
+const sitioVario = a => { const o = unico(a, P_VARIO.vario4); return o < 0 ? -1 : o + 4; };
+/** Dónde guarda la ROM la probabilidad (posición en el arm9), o null */
+function topeVario4(a) {
+  try { const o = sitioVario(a), g = o < 0 ? 0 : destino(a, o, 0x2000000), p = propio(g) ? aOffset9(a, g) : null; if (p == null) return null; return aOffset9(a, destino(a, p + 6, g - p)) + enPlantilla(COD_VARIO4, 'tope'); } catch { return null; }
+}
+function escribirVario4(C, n) {
+  const a = C.arm9(), B = C.base9, t = le32(topeVario(n)), ya = topeVario4(a), no = () => { throw new Error('no se reconoce cómo crea el juego los Pokémon'); };
+  if (ya != null) { C.poner(null, B + ya, t); return; }
+  const o = sitioVario(a), p = sitio(a, 'partida'), ent = entrenador4(a, p, B); if (o < 0 || p < 0 || ent < 0 || u16(a, o) !== 0x2000 || u16(a, o + 2) !== 0x900f || u16(a, o - 0x74) !== 0xb5f0) no();
+  const f = C.reservar(montar(COD_VARIO4, { partida: B + p, entrenador: B + ent, tope: topeVario(n) }));
+  C.poner(null, B + o, blThumb(B + o, C.reservar(montar('08b5 281c 11a9 {f} 08bd', { f })))); // push {r3,lr}; movs r0,r5 (el Pokémon); add r1,sp,#0x44 (su n.º); pop {r3,pc}
+}
+/** SaveData_GetTrainerInfo: los datos del jugador dentro de la partida */
+function entrenador4(a, p, B) {
+  let ent = -1; for (let i = 0; i + 12 <= a.length; i += 2) if (u16(a, i) === 0xb508 && u16(a, i + 2) === 0x2101 && u16(a, i + 8) === 0x1d00 && u16(a, i + 10) === 0xbd08) { let v; try { v = destino(a, i + 4, B); } catch { continue; } if (v === B + p + 0x18) { if (ent >= 0) return -1; ent = i; } }
+  return ent;
 }
 
 // ---- Límite de nivel: tabla { primer tope, cuántos, … { tipo, tope siguiente, 3 números } }
@@ -426,6 +447,10 @@ export function escribirParches4({ C, textos, datos, guion, ixDe, nombreDe }, qu
     C.poner(null, B + pg, blThumb(B + pg, refs.pinta)); C.poner(null, B + te, blThumb(B + te, f1)); C.poner(null, B + le, blThumb(B + le, f2));
     textos.poner(jg(C).textos.datos, cerrarTextos4(t)); tocaTextos = true;
   });
+  // v2.03: probabilidad de variocolor; se puede cambiar o quitar después
+  if ((q.variocolor ?? null) !== (b.variocolor ?? null)) try {
+    escribirVario4(C, q.variocolor); cambios.push(q.variocolor ? `Variocolor: ${textoVario(q.variocolor)}` : 'Variocolor: vuelve la probabilidad del juego');
+  } catch (e) { noAplicados.push(`Probabilidad de variocolor: ${e.message}.`); }
   // ---- Botiquín y Recordador
   if (q.botiquin || b.botiquin || q.recordador || b.recordador) try {
     const m0 = leerMarca(guion.leer()), que = (q.botiquin || b.botiquin ? 1 : 0) | (q.recordador || b.recordador ? 2 : 0), c = q.recordador ?? b.recordador;

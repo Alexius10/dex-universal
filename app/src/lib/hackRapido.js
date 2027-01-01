@@ -4,6 +4,7 @@
 //  2 Aleatorio (salvajes, entrenadores, iniciales y regalos, movimientos que aprenden) y evolución sin intercambio (v0.75)
 //  3 Dificultad (perfil), sobre los equipos del paso 2 o los del original
 //  4 Mejoras del juego (Cristal) y su colocación del Repelente
+import { textoVario } from './rom/variocolor.js';
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarHabilidades } from './aleatorio.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
@@ -108,8 +109,9 @@ export function calcularHackRapido(p0, base, fuentes, o) {
       }
     }
     const CLAVES = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev', 'sinTriples', 'sinDobles', 'reto', 'claves'].filter(k => (jb === 'bw' ? MEJORAS_BW.includes(k) : jb === 'b2w2' ? MEJORAS_B2.includes(k) : /^sin|^reto$|^claves$/.test(k) ? false : jb === 'hgss' ? MEJORAS_HG.includes(k) : ['pt', 'dp'].includes(jb) ? MEJORAS_PT.includes(k) : k === 'evonac' ? jb === 'frlg' : k === 'ivev' ? CON_IVEV.includes(jb) : !['vida', 'miel', 'feebas'].includes(k)));
-    if (CLAVES.some(k => mj[k])) {
+    if (CLAVES.some(k => mj[k]) || o.variocolor) {
       const pg = {};
+      if (o.variocolor) pg.variocolor = o.variocolor; // v2.03
       for (const k of CLAVES) if (mj[k] && k !== 'repelente') pg[k] = true;
       if (mj.recordador) pg.recordador = typeof pgAntes?.recordador === 'object' ? structuredClone(pgAntes.recordador) : { tipo: 'gratis' }; // v1.29: se conserva el coste
       if (mj.limite) pg.topes = {};
@@ -128,7 +130,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
       // lo que la ROM base ya lleva no se puede quitar: se conserva
       for (const [k, v] of Object.entries(pgBase ?? {})) if (v && pg[k] == null) pg[k] = structuredClone(v);
       reglas.parches_gba = pg;
-      resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', pg.reto && 'modo Reto desde el principio', pg.claves && 'Sistema Clave abierto', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr en interiores', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Botiquín', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos', mj.tickets && (OBJ_EVENTO.includes(jb) ? 'objetos de evento' : 'tickets de evento'), mj.dobles && 'dobles solo con 2 Pokémon', pg.evonac && 'evolucionar sin la Pokédex Nacional', pg.vida && 'barra de vida rápida', pg.miel && 'árboles de miel sin espera', pg.feebas && 'Feebas en todo su lago', pg.ivev && (['bw', 'b2w2'].includes(jb) ? 'IV y EV a la vista' : 'naturaleza, IV y EV a la vista'), pg.sinTriples && 'triples y rotatorios a individuales', pg.sinDobles && 'dobles a individuales'].filter(Boolean).join(', ')}`);
+      resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', pg.reto && 'modo Reto desde el principio', pg.claves && 'Sistema Clave abierto', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr en interiores', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Botiquín', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos', mj.tickets && (OBJ_EVENTO.includes(jb) ? 'objetos de evento' : 'tickets de evento'), mj.dobles && 'dobles solo con 2 Pokémon', pg.evonac && 'evolucionar sin la Pokédex Nacional', pg.vida && 'barra de vida rápida', pg.miel && 'árboles de miel sin espera', pg.feebas && 'Feebas en todo su lago', pg.ivev && (['bw', 'b2w2'].includes(jb) ? 'IV y EV a la vista' : 'naturaleza, IV y EV a la vista'), pg.sinTriples && 'triples y rotatorios a individuales', pg.sinDobles && 'dobles a individuales', o.variocolor && `variocolor, ${textoVario(o.variocolor)}`].filter(Boolean).join(', ')}`);
     } else if (pgAntes && !pgBase) reglas.parches_gba = pgAntes.mochila ? { mochila: structuredClone(pgAntes.mochila) } : null;
     else if (pgBase) reglas.parches_gba = structuredClone(pgBase);
     const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));
@@ -153,8 +155,8 @@ export function calcularHackRapido(p0, base, fuentes, o) {
       toca.add('objetos_mapa'); toca.add('objetos');
     }
   }
-  const quitarMejoras = !Object.values(mj).some(Boolean) && !!p0.reglas?.parches_cristal && !base.reglas?.parches_cristal;
-  if (Object.values(mj).some(Boolean)) {
+  const quitarMejoras = !Object.values(mj).some(Boolean) && !o.variocolor && !!p0.reglas?.parches_cristal && !base.reglas?.parches_cristal;
+  if (Object.values(mj).some(Boolean) || o.variocolor) {
     const pc = { limite: !!mj.limite, caramelo: !!mj.caramelo, topes: {} };
     if (mj.repelente) {
       p.objetos_mapa = structuredClone(base.objetos_mapa ?? []); p.tiendas = structuredClone(base.tiendas ?? []);
@@ -184,9 +186,10 @@ export function calcularHackRapido(p0, base, fuentes, o) {
         toca.add('objetos_mapa'); toca.add('objetos');
       }
     }
+    if (o.variocolor) pc.variocolor = o.variocolor; // v2.03
     if (p0.reglas?.parches_cristal?.gsball) pc.gsball = true; // no es opción del Hack rápido: se conserva
     reglas.parches_cristal = pc;
-    resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr con B', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Centro Pokémon portátil', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos'].filter(Boolean).join(', ')}`);
+    resumen.push(`Mejoras del juego: ${[mj.limite && 'límite de nivel', mj.caramelo && 'Caramelo Raro infinito', mj.repelente && 'Repelente infinito', mj.correr && 'correr con B', mj.mt && 'MT reutilizables', mj.texto && 'texto rápido', mj.obediencia && 'obediencia total', mj.botiquin && 'Centro Pokémon portátil', mj.mo && 'MO sin enseñarlas', mj.recordador && 'recordador de movimientos', o.variocolor && `variocolor, ${textoVario(o.variocolor)}`].filter(Boolean).join(', ')}`);
   }
   if (quitarMejoras) reglas.parches_cristal = null;
   const porSeccion = Object.fromEntries([...toca].map(s => [s, p[s]]));

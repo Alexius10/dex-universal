@@ -3,6 +3,7 @@
 // (Bulbasaur, Destructor, la lista de MT…). Los datos de evolución y movimientos por nivel van en un bloque por especie
 // apuntado por una tabla de punteros de 16 bits dentro de su banco de 16 KB.
 
+import { localizarVario2, leerVario2, escribirVario2, textoVario } from './variocolor.js';
 import { buscarFirma as buscar } from './buscar.js';
 import { leerSalvajes2, escribirSalvajes2, localizar2, nombresLugares } from './salvajes2.js';
 import { leerObjetos2, escribirObjetos2, atributosObjetos2 } from './objetos2.js';
@@ -245,11 +246,12 @@ export function leerGB(g, d, { mapa, nombres, oficial, id, nombre }) {
     const nm = leerNivelMax2(d), locN = localizarNivelMax2(d), car = carameloInfinito2(d, locN), rep = leerRepelente2(d), cor = leerCorrer2(d), mt = leerMT2(d), tx = leerTexto2(d), ob = leerObediencia2(d), bt = leerBotiquin2(d), mo = leerMO2(d);
     const gs = !!localizarMochila2(d)?.clave.ya.includes(0x73); // v0.89: GS Ball en la mochila al empezar
     const rc = leerRecordador2(d); // v0.97
-    if (nm || car || rep || cor || mt || tx || ob || bt || mo || gs || rc) {
+    const vc = leerVario2(d); // v2.03
+    if (nm || car || rep || cor || mt || tx || ob || bt || mo || gs || rc || vc) {
       const topes = {};
       for (const h of nm?.hitos ?? []) { const x = hitoDeRom(h, familiaGB(g).fam); if (x) topes[x.id] = h.tope; }
-      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}), ...(tx ? { texto: true } : {}), ...(ob ? { obediencia: true } : {}), ...(bt ? { botiquin: true } : {}), ...(mo ? { mo: true } : {}), ...(gs ? { gsball: true } : {}), ...(rc ? { recordador: rc } : {}) };
-      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables', tx && 'el texto rápido por defecto', ob && 'la obediencia total', bt && 'el Botiquín (Centro Pokémon portátil)', mo && 'las MO sin enseñarlas', gs && 'la GS Ball en la mochila (Celebi)', rc && 'el recordador de movimientos'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
+      reglas.parches_cristal = { limite: !!nm, caramelo: car, topes, ...(nm ? { final: nm.final } : {}), ...(rep ? { repelente: true } : {}), ...(cor ? { correr: true } : {}), ...(mt ? { mt: true } : {}), ...(tx ? { texto: true } : {}), ...(ob ? { obediencia: true } : {}), ...(bt ? { botiquin: true } : {}), ...(mo ? { mo: true } : {}), ...(gs ? { gsball: true } : {}), ...(rc ? { recordador: rc } : {}), ...(vc ? { variocolor: vc } : {}) };
+      avisos.push(`Esta ROM ya lleva ${[nm && 'el límite de nivel', car && 'el Caramelo Raro infinito', rep && 'el Repelente infinito', cor && 'correr con B', mt && 'las MT reutilizables', tx && 'el texto rápido por defecto', ob && 'la obediencia total', bt && 'el Botiquín (Centro Pokémon portátil)', mo && 'las MO sin enseñarlas', gs && 'la GS Ball en la mochila (Celebi)', rc && 'el recordador de movimientos', vc && 'otra probabilidad de variocolor'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
     }
   }
   if (divEsp) {
@@ -746,6 +748,12 @@ export function escribirGB(buffer, base, editado) {
         else if (!l) noAplicados.push(`${nombre}: no se reconoce el código del juego (¿no es una copia limpia?).`);
         else if (!leer(d)) { escribir(d, l, poner, reservar); cambios.push(texto); }
       } else if (pb?.[clave] && pc && !pc[clave]) noAplicados.push(`${nombre}: la ROM base ya lo lleva y no se puede quitar; se mantiene.`);
+    }
+    // v2.03: probabilidad de variocolor; esta sí se puede cambiar o quitar después
+    if ((pc?.variocolor ?? null) !== (pb?.variocolor ?? null)) {
+      const l = esGen2(familiaGB(g).fam) ? localizarVario2(d) : null;
+      if (!l) noAplicados.push('Probabilidad de variocolor: no se reconoce el código del juego (¿no es una copia limpia?).');
+      else try { escribirVario2(d, l, pc?.variocolor, poner, reservar); cambios.push(pc?.variocolor ? `Variocolor: ${textoVario(pc.variocolor)}` : 'Variocolor: vuelve la probabilidad del juego'); } catch (e) { noAplicados.push(`Probabilidad de variocolor: ${e.message}.`); }
     }
     if (pc && (pc.limite || pc.caramelo || (pb && (pb.limite || pb.caramelo)))) {
       if (!esGen2(familiaGB(g).fam)) noAplicados.push('Límite de nivel y Caramelo Raro infinito: solo en Cristal, Oro y Plata.');

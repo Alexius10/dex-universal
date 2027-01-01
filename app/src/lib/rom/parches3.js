@@ -10,6 +10,7 @@ import { leerNivel3 } from './nivel3.js';
 import { leerDobles3, escribirDobles3 } from './dobles3.js';
 import { leerRecordador3, escribirRecordador3, RECORDADOR } from './recordador3.js';
 import { leerIvEv3, escribirIvEv3 } from './ivev3.js'; // v1.70
+import { leerVario3, escribirVario3, textoVario } from './variocolor.js'; // v2.03
 import { leerTutoresReut3, escribirTutoresReut3 } from './tutoresReut3.js';
 
 // Misti-ticket (Roca Ombligo: Lugia y Ho-Oh) y Ori-ticket (Isla Origen: Deoxys), con las banderas que pone el
@@ -138,6 +139,7 @@ export function leerParches3(d, tablaObjetos = -1) {
   const ob = obediencia3(d); if (ob >= 0 && d[ob] === 0x00 && d[ob + 1] === 0x20 && d[ob + 2] === 0x70 && d[ob + 3] === 0x47) r.obediencia = true;
   if (evonac3(d)?.hecho) r.evonac = true;
   if (leerIvEv3(d)) r.ivev = true;
+  const vc = leerVario3(d); if (vc) r.variocolor = vc; // v2.03
   const m = leerMochila3(d);
   const jT = juegoDeTabla(d, tablaObjetos), TK = jT === 'e' ? TICKETS_E : jT === 'rs' ? TICKETS_RS : TICKETS_FR;
   const ca = caramelo3(d); if (ca >= 0 && u16(d, ca) === 0x46c0) r.caramelo = true;
@@ -226,6 +228,9 @@ export function escribirParches3(d, poner, reservar, regla, reglaBase, tablaObje
   if (cambia('ivev')) {
     if (!regla?.ivev) throw new Error('la naturaleza, los IV y los EV a la vista no se pueden quitar de una ROM que ya los tiene');
     escribirIvEv3(d, poner, reservar); hechos.push('Naturaleza, IV y EV a la vista');
+  }
+  if ((regla?.variocolor ?? null) !== (reglaBase?.variocolor ?? null)) { // v2.03: se puede cambiar y quitar
+    escribirVario3(d, regla?.variocolor, poner, reservar); hechos.push(regla?.variocolor ? `Variocolor: ${textoVario(regla.variocolor)}` : 'Variocolor: vuelve la probabilidad del juego');
   }
   if (!hechos.length) hechos.push('Mejoras del juego quitadas');
   return hechos;

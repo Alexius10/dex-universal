@@ -5,6 +5,7 @@
   import { confirmar } from '../lib/dialogo.svelte.js';
   import ElegirObjeto from './ElegirObjeto.svelte';
   import Objeto from './Objeto.svelte';
+  import Variocolor from './Variocolor.svelte';
   import { calcularHitos } from '../lib/nivelmax.js';
   let { ix, ed, hack } = $props();
   const cfg = $derived(ix.reglas.parches_gba ?? {});
@@ -136,6 +137,7 @@
     </div>
   {/if}
 {/each}
+<Variocolor valor={cfg.variocolor} juego={hack.base.manifiesto.juego_base} cambiar={v => poner({ variocolor: v ?? false })} />
 {#if cfg.limite}
   <h3>Topes del límite de nivel</h3>
   <p class="nota">Tus Pokémon no pueden pasar del tope del siguiente combate importante: dejan de ganar experiencia, el Caramelo Raro no hace efecto y la Guardería no los sube.</p>

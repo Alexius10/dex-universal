@@ -9,11 +9,12 @@
   import { PERFILES } from '../lib/dificultad.js';
   import { MEJORAS_PT, MEJORAS_HG, MEJORAS_BW, MEJORAS_B2, CON_IVEV } from '../lib/mejoras.js'; // v1.59
   import { propios, propioDe, describir, guardarPropio } from '../lib/perfilesPropios.svelte.js';
+  import Variocolor from './Variocolor.svelte'; // v2.03
   import { crearCodigo, leerCodigo, claveJuego } from '../lib/codigoRapido.js';
   let { ix, ed, hack, importados, irA } = $props();
 
   const es2 = esGen2(hack.base.manifiesto.juego_base), esFRLG = ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base), esE = ['e', 'rs'].includes(hack.base.manifiesto.juego_base), esRS = hack.base.manifiesto.juego_base === 'rs', esDP = hack.base.manifiesto.juego_base === 'dp', esHG = hack.base.manifiesto.juego_base === 'hgss', esB2 = hack.base.manifiesto.juego_base === 'b2w2', esBW = esB2 || hack.base.manifiesto.juego_base === 'bw', esPt = esDP || esHG || hack.base.manifiesto.juego_base === 'pt'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
-  let o = $state({ regMov: true, regEsp: true, salv: false, variedad: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, habCada: true, suelo: false, sueloLibre: false, tiendas: false, tiendasLibre: false, tiendasTodo: false, mts: false, mtsLibre: false, legMen: false, legMay: false, legSin: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev', 'sinTriples', 'sinDobles', 'reto', 'claves'].map(k => [k, k === 'sinDobles' || k === 'reto' ? false : esB2 ? MEJORAS_B2.includes(k) : esBW ? MEJORAS_BW.includes(k) : k === 'sinTriples' || k === 'claves' ? false : esHG ? MEJORAS_HG.includes(k) : esPt ? MEJORAS_PT.includes(k) : k === 'evonac' ? esFRLG && !esE : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : ['vida', 'miel', 'feebas'].includes(k) ? false : ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
+  let o = $state({ variocolor: null, regMov: true, regEsp: true, salv: false, variedad: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, habCada: true, suelo: false, sueloLibre: false, tiendas: false, tiendasLibre: false, tiendasTodo: false, mts: false, mtsLibre: false, legMen: false, legMay: false, legSin: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev', 'sinTriples', 'sinDobles', 'reto', 'claves'].map(k => [k, k === 'sinDobles' || k === 'reto' ? false : esB2 ? MEJORAS_B2.includes(k) : esBW ? MEJORAS_BW.includes(k) : k === 'sinTriples' || k === 'claves' ? false : esHG ? MEJORAS_HG.includes(k) : esPt ? MEJORAS_PT.includes(k) : k === 'evonac' ? esFRLG && !esE : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : ['vida', 'miel', 'feebas'].includes(k) ? false : ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
   let propioCodigo = $state(null), textoCodigo = $state(''), errCodigo = $state(''), codigo = $state(hack.hijo.fragua?.codigoRapido ?? ''), copiado = $state(false);
@@ -152,6 +153,7 @@
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.botiquin} /><span>Centro Pokémon portátil<small class="exp">Un objeto que cura a todo el equipo fuera de combate, sin gastarse.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.recordador} /><span>Recordador de movimientos<small class="exp">Un objeto para volver a enseñar movimientos que ya podría saber por nivel. Gratis.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.mo} /><span>MO sin enseñarlas<small class="exp">Corte, Surf, Fuerza… se usan si algún Pokémon del equipo puede aprenderlas, aunque no las sepa. Vuelo y Destello, no.</small></span></label>
+    <Variocolor corto valor={o.variocolor} juego={hack.base.manifiesto.juego_base} cambiar={v => (o.variocolor = v)} />
   </fieldset>
 {:else if esFRLG}
   <fieldset class="hr-paso">
@@ -174,6 +176,7 @@
     {#if !esE}
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.evonac} /><span>Evolucionar sin la Pokédex Nacional<small class="exp">Los Pokémon de Johto y Hoenn evolucionan cuando les toca, sin esperar a pasarte la Liga.</small></span></label>
     {/if}
+    <Variocolor corto valor={o.variocolor} juego={hack.base.manifiesto.juego_base} cambiar={v => (o.variocolor = v)} />
   </fieldset>
 {:else if esPt}
   <fieldset class="hr-paso">
@@ -197,6 +200,7 @@
     {#if !esHG}
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.feebas} /><span>Feebas en todo su lago<small class="exp">Pica en cualquier casilla de su lago del Monte Corona, no solo en cuatro.</small></span></label>
     {/if}
+    <Variocolor corto valor={o.variocolor} juego={hack.base.manifiesto.juego_base} cambiar={v => (o.variocolor = v)} />
   </fieldset>
 {:else if esBW}
   <fieldset class="hr-paso">
@@ -218,6 +222,7 @@
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.texto} /><span>Texto rápido por defecto<small class="exp">Las partidas nuevas empiezan con el texto en Rápido.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.obediencia} /><span>Obediencia total<small class="exp">Los Pokémon intercambiados te obedecen aunque te falten medallas.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.ivev} /><span>IV y EV a la vista<small class="exp">En los datos del Pokémon, con el botón SELECT.</small></span></label>
+    <Variocolor corto valor={o.variocolor} juego={hack.base.manifiesto.juego_base} cambiar={v => (o.variocolor = v)} />
   </fieldset>
 {/if}
 

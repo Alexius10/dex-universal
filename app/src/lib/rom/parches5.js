@@ -11,6 +11,7 @@ import { u16, u32 } from './nds.js';
 import { w16 } from './nds-escritura.js';
 import { ordenes5, B2W2 } from './guiones5.js';
 import { blThumb, aOffset9 } from './codigo-nds.js';
+import { COD_VARIO5, P_VARIO, enPlantilla, topeVario, deTopeVario, textoVario } from './variocolor.js'; // v2.03
 import { abrirTextos5, cerrarTextos5, codificar5 } from './textos5.js';
 
 export const HECHAS_BW = ['texto', 'obediencia', 'caramelo', 'repelente', 'mo', 'mochila', 'botiquin', 'recordador', 'ivev', 'tickets', 'sinTriples', 'sinDobles'];
@@ -274,11 +275,34 @@ const FRASES_EVENTOS5 = [
   [417, [6], 'el Pokémon que llevabas.', 'los Pokémon que llevabas.'], [408, [13], 'Las Poké Balls que encierran a Tornadus\ny Thundurus se agitan con fuerza.', '¡Algo se agita con fuerza en tus\nPoké Balls!'],
 ];
 
+// ---- v2.03: variocolor. Dos puertas: la función que inventa el número de un Pokémon (salvajes, combates fijos, regalos especiales y, en Negro 2 y
+// Blanco 2, Huevos) y la creación con número al azar (regalos). En Negro y Blanco el Huevo inventa el suyo aparte. Los que el juego marca como
+// «nunca variocolor» (modo 0: Victini, Reshiram, Zekrom…) se quedan así
+const ENTRA5 = '079a 201c 311c {vario} f8bd'; // ldr r2,[sp,#0x1c] (modo); número; n.º del jugador; y sale por la función original
+/** Dónde guarda la ROM la probabilidad (posición en el arm9), o null */
+function topeVario5(a, B) {
+  try { const o = unico(a, P_VARIO.vario5) + 18, g = o < 18 ? 0 : destino(a, o, B), p = propio(g) ? aOffset9(a, g, B) : null; return p == null ? null : aOffset9(a, destino(a, p + 6, g - p), B) + enPlantilla(COD_VARIO5, 'tope'); } catch { return null; }
+}
+function escribirVario5(C, n, J) {
+  const a = C.arm9(), B = C.base9, ya = topeVario5(a, B), no = () => { throw new Error('no se reconoce cómo crea el juego los Pokémon'); };
+  if (ya != null) { C.poner(null, B + ya, le32(topeVario(n))); return; }
+  const o = unico(a, P_VARIO.vario5) + 18, z = unico(a, P_VARIO.azar5) + 6; if (o < 18 || z < 6 || u16(a, o) !== 0x1c20 || u16(a, o + 2) !== 0xbdf8 || u16(a, o - 2) !== 0x4044) no();
+  const c = J === BW ? C.overlay(J.ov.campo) : null, h = c ? unico(c.d, P_VARIO.huevo5) : 0, usos = []; if (h < 0) no();
+  if (c) { for (let i = 0; i + 4 <= c.d.length; i += 2) if (u16(c.d, i) >> 11 === 0x1e && u16(c.d, i + 2) >> 11 === 0x1f && destino(c.d, i, 0) === h) usos.push(i); if (usos.length !== 1) no(); }
+  const azar = destino(a, z, B), vario = C.reservar(montar(COD_VARIO5, { tope: topeVario(n) })), f = C.reservar(montar(ENTRA5, { vario }));
+  // push {r3,lr}; número al azar; con dueño conocido (r4 = 0; r5, su n.º): r1 = r5; r2 = 2; vario; pop {r3,pc}
+  const g = C.reservar(montar('08b5 {azar} 002c 03d1 291c 0222 {vario} 08bd', { azar, vario }));
+  // el Huevo: lo que hacía el juego y, después, su número (+0x34) con el del dueño (+0x30)
+  const e = c && C.reservar(montar('10b5 0c1c {huevo} 606b 216b 0222 {vario} 6063 10bd', { huevo: c.ram + h, vario }));
+  C.poner(null, B + o, blThumb(B + o, f)); C.poner(null, B + z, blThumb(B + z, g)); if (c) C.poner(J.ov.campo, c.ram + usos[0], blThumb(c.ram + usos[0], e));
+}
+
 // ---- Lectura
 /** ctx: { a9, ram9, ov: { mapa, mochila, objetos, combate } } con { d, ram }. Lo que ya lleva la ROM; null si nada */
 export function leerParches5({ a9, ram9, ov, guiones }, J = BW) {
   const r = {}, si = (k, f) => { try { if (f()) r[k] = true; } catch { /* no se reconoce: no está */ } };
   si('texto', () => { const o = sitio5(a9, 'texto', J); return o >= 0 && a9[o] === 2; });
+  const vc = topeVario5(a9, ram9); if (vc != null) { const n = deTopeVario(u32(a9, vc)); if (n) r.variocolor = n; } // v2.03
   si('obediencia', () => { const o = sitio5(ov.combate.d, 'obediencia', J); return o >= 0 && ov.combate.d[o + 1] === 0xe0; });
 { // v1.91; un hack de la v1.90 (hierba oscura cambiada) lleva las dos
     const c = ov.campo.d, v = sitio5(c, 'dosVen', J), h = J === BW && hierbaV190(c); r.sinDobles = v >= 0 && c[v + 1] === 0xe0; r.sinTriples = hayMarca(a9) || (h && r.sinDobles);
@@ -369,6 +393,10 @@ export function escribirParches5({ C, textos, historia, datos, ixDe, nombreDe, g
     const p = m.ram + o; C.poner(OV5.mapa, p + 12, [0xc0, 0x46, 0xc0, 0x46]);
     C.poner(OV5.mapa, p + 0x26, [0x30, 0x1c, 0x39, 0x1c, ...blThumb(p + 0x2a, quien), 0x00, 0x99, 0x08, 0x80, 0x11, 0xe0]);
   });
+  // v2.03: probabilidad de variocolor; se puede cambiar o quitar después
+  if ((q.variocolor ?? null) !== (b.variocolor ?? null)) try {
+    escribirVario5(C, q.variocolor, J); cambios.push(q.variocolor ? `Variocolor: ${textoVario(q.variocolor)}` : 'Variocolor: vuelve la probabilidad del juego');
+  } catch (e) { noAplicados.push(`Probabilidad de variocolor: ${e.message}.`); }
   hacer('reto', () => C.poner(null, B + busca(C.arm9(), 'reto', J), [2]));
   hacer('claves', () => C.poner(null, B + busca(C.arm9(), 'claves', J), [1]));
   hacer('sinTriples', () => { if (!hayMarca(C.arm9())) C.reservar(MARCA_TR); });

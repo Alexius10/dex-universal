@@ -1,5 +1,6 @@
 // Resumen corto del hack para el inicio y la pantalla Generar (v0.72)
 import { OBJ_EVENTO } from './mejoras.js';
+import { textoVario } from './rom/variocolor.js';
 const MEJ = [['limite', 'Límite de nivel'], ['caramelo', 'Caramelo Raro infinito'], ['repelente', 'Repelente infinito'], ['correr', 'Correr con B'], ['mt', 'MT reutilizables'], ['texto', 'Texto rápido'], ['obediencia', 'Obediencia total'], ['botiquin', 'Botiquín'], ['mo', 'MO sin enseñarlas'], ['gsball', 'Celebi (GS Ball)'], ['recordador', 'Recordador de movimientos']];
 const PERF = { normal: 'Normal', dificil: 'Difícil', muy_dificil: 'Muy difícil', personal: 'Personalizada' };
 
@@ -26,6 +27,7 @@ export function resumenHack(hack, reglas) {
   if (pg.tutores) mejoras.push('Tutores reutilizables');
   for (const [k, t] of [['evonac', 'Evolucionar sin la Pokédex Nacional'], ['vida', 'Barra de vida rápida'], ['miel', 'Árboles de miel sin espera'], ['feebas', 'Feebas en todo su lago'], ['ivev', 'Naturaleza, IV y EV a la vista']]) if (pg[k]) mejoras.push(t); // v1.64
   if (pg.mochila?.length) mejoras.push('Objetos en la mochila al empezar'); // v1.61
+  if (pc.variocolor || pg.variocolor) mejoras.push(`Variocolor: ${textoVario(pc.variocolor ?? pg.variocolor)}`); // v2.03
   const nMejoras = mejoras.length; // las de «Mejoras del juego» (la IA y las curas van en Dificultad)
   if (jc.ia) mejoras.push('IA de los jefes');
   if (jc.curas) mejoras.push('Más curas de los jefes');

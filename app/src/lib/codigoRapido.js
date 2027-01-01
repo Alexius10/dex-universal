@@ -1,4 +1,5 @@
 import { sanearCfg } from './perfilCfg.js';
+import { VARIOS } from './rom/variocolor.js';
 // Código del Hack rápido (v0.77): texto corto con las opciones y la semilla para volver a crear el mismo hack.
 // Formato: FR1-<juego>-<casillas en base 36>-<perfil>-<semilla en base 36>[-<perfil propio en base64url>]-<control>
 // El mismo código con la misma versión de Fragua y la misma ROM base da el mismo hack (la Regulación actual depende de
@@ -24,6 +25,8 @@ const PROPIAS = { negro: { miel: 'sinTriples', feebas: 'sinDobles' } }; PROPIAS.
 PROPIAS.negro2 = PROPIAS.blanco2 = { ...PROPIAS.negro, tickets: 'reto', dobles: 'claves' };
 // v2.02: opciones nuevas por encima del bit 31 (las operaciones de bits de JavaScript no pasan de 32: van aparte, multiplicando)
 const EXTRA4 = ['tiendas', 'tiendasLibre', 'tiendasTodo', 'legMen', 'legMay', 'legSin', 'mts', 'mtsLibre'], ALTO = 2 ** 31;
+// v2.03: la probabilidad de variocolor, cuatro bits detrás: 0, la del juego; 1 a 13, su sitio en la lista
+const VARIO = 2 ** EXTRA4.length;
 const JUEGOS = { cristal: 'C', oro: 'O', plata: 'P', frlg: 'R', vh: 'V', e: 'E', rubi: 'U', zafiro: 'Z', pt: 'T', diamante: 'D', perla: 'L', heartgold: 'H', soulsilver: 'S', negro: 'N', blanco: 'B', negro2: 'G', blanco2: 'W' }; // v1.81: HeartGold y SoulSilver aparte (salvajes distintos) // v1.37: Rubí y Zafiro aparte (salvajes distintos) // v1.30: Esmeralda // v1.04: Rojo Fuego; v1.08: Verde Hoja aparte (salvajes distintos)
 /** Clave del juego para el código: Verde Hoja (código de juego BPG) se distingue de Rojo Fuego */
 // v1.49: Oro y Plata aparte (salvajes distintos)
@@ -62,6 +65,7 @@ export function crearCodigo(juego, o, propio = null) {
   MEJORAS4.forEach((k, i) => { if (o.mejoras?.[PROPIAS[juego]?.[k] ?? k]) bits |= 1 << (B4 + i); });
   EXTRA3.forEach((k, i) => { if (o[k]) bits |= 1 << (B5 + i); });
   let altos = 0; EXTRA4.forEach((k, i) => { if (o[k]) altos += 2 ** i; });
+  altos += (VARIOS.indexOf(o.variocolor) + 1) * VARIO;
   const pf = o.perfil?.startsWith('propio:') ? 3 : PERFILES.indexOf(o.perfil);
   if (pf < 0) throw new Error('Perfil de dificultad desconocido.');
   const partes = ['FR1', j, ((bits >>> 0) + altos * ALTO).toString(36), String(pf), (o.semilla >>> 0).toString(36)];
@@ -95,6 +99,7 @@ export function leerCodigo(texto) {
   MEJORAS4.forEach((k, i) => { o.mejoras[PROPIAS[juego]?.[k] ?? k] = !!(bits & (1 << (B4 + i))); });
   EXTRA3.forEach((k, i) => { o[k] = !!(bits & (1 << (B5 + i))); });
   EXTRA4.forEach((k, i) => { o[k] = Math.floor(altos / 2 ** i) % 2 === 1; });
+  { const v = VARIOS[Math.floor(altos / VARIO) % 16 - 1]; if (v) o.variocolor = v; else o.variocolor = null; }
   let propio = null;
   if (pf === 3) {
     try { const t = p.slice(5, -1).join('-'); const x = t.startsWith('P') ? leerPropioCorto(t) : JSON.parse(deb64(t)); propio = { nombre: String(x.n).slice(0, 30), cfg: x.c }; }
