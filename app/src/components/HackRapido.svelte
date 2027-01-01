@@ -7,14 +7,14 @@
   import { cargarFuentes } from '../lib/actualizar.js';
   import { calcularHackRapido, recetaDeRapido } from '../lib/hackRapido.js';
   import { PERFILES } from '../lib/dificultad.js';
-  import { MEJORAS_PT, MEJORAS_HG, MEJORAS_BW, MEJORAS_B2, CON_IVEV } from '../lib/mejoras.js'; // v1.59
+  import { MEJORAS } from '../lib/mejoras.js'; // v1.59
   import { propios, propioDe, describir, guardarPropio } from '../lib/perfilesPropios.svelte.js';
   import Variocolor from './Variocolor.svelte'; // v2.03
   import { crearCodigo, leerCodigo, claveJuego } from '../lib/codigoRapido.js';
   let { ix, ed, hack, importados, irA } = $props();
 
   const es2 = esGen2(hack.base.manifiesto.juego_base), esFRLG = ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base), esE = ['e', 'rs'].includes(hack.base.manifiesto.juego_base), esRS = hack.base.manifiesto.juego_base === 'rs', esDP = hack.base.manifiesto.juego_base === 'dp', esHG = hack.base.manifiesto.juego_base === 'hgss', esB2 = hack.base.manifiesto.juego_base === 'b2w2', esBW = esB2 || hack.base.manifiesto.juego_base === 'bw', esPt = esDP || esHG || hack.base.manifiesto.juego_base === 'pt'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
-  let o = $state({ variocolor: null, regMov: true, regEsp: true, salv: false, variedad: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, habCada: true, suelo: false, sueloLibre: false, tiendas: false, tiendasLibre: false, tiendasTodo: false, mts: false, mtsLibre: false, legMen: false, legMay: false, legSin: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev', 'sinTriples', 'sinDobles', 'reto', 'claves'].map(k => [k, k === 'sinDobles' || k === 'reto' ? false : esB2 ? MEJORAS_B2.includes(k) : esBW ? MEJORAS_BW.includes(k) : k === 'sinTriples' || k === 'claves' ? false : esHG ? MEJORAS_HG.includes(k) : esPt ? MEJORAS_PT.includes(k) : k === 'evonac' ? esFRLG && !esE : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : ['vida', 'miel', 'feebas'].includes(k) ? false : ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
+  let o = $state({ variocolor: null, regMov: true, regEsp: true, salv: false, variedad: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, habCada: true, suelo: false, sueloLibre: false, tiendas: false, tiendasLibre: false, tiendasTodo: false, mts: false, mtsLibre: false, legMen: false, legMay: false, legSin: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev', 'sinTriples', 'sinDobles', 'reto', 'claves'].map(k => [k, k === 'sinDobles' || k === 'reto' ? false : MEJORAS[hack.base.manifiesto.juego_base]?.includes(k) ?? (es2 && !['tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev', 'sinTriples', 'claves'].includes(k))])) });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
   let propioCodigo = $state(null), textoCodigo = $state(''), errCodigo = $state(''), codigo = $state(hack.hijo.fragua?.codigoRapido ?? ''), copiado = $state(false);
@@ -170,7 +170,7 @@
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.texto} /><span>Texto rápido por defecto<small class="exp">Las partidas nuevas empiezan con el texto en Rápido.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.obediencia} /><span>Obediencia total<small class="exp">Los Pokémon intercambiados te obedecen aunque te falten medallas.</small></span></label>
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.dobles} /><span>Combates dobles solo con 2 Pokémon<small class="exp">Con un solo Pokémon que pueda luchar, el combate doble pasa a individual.</small></span></label>
-    {#if CON_IVEV.includes(hack.base.manifiesto.juego_base)}
+    {#if MEJORAS[hack.base.manifiesto.juego_base].includes('ivev')}
     <label class="chk ex"><input type="checkbox" bind:checked={o.mejoras.ivev} /><span>Naturaleza, IV y EV a la vista<small class="exp">En los datos del Pokémon: en rojo lo que sube su naturaleza, en azul lo que baja, y con A sus IV y sus EV.</small></span></label>
     {/if}
     {#if !esE}

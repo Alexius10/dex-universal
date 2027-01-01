@@ -121,4 +121,7 @@ for j in cristal esmeralda negro; do PYTHONPATH=shim timeout 400 python3 ui203.p
 # v2.03: el código que queda en la ROM, ejecutado miles de veces
 for f in "cr/Pokemon - Edicion Cristal (Spain).gbc" gs/oro.gbc; do node --expose-gc vario203.mjs "$f" 8 /tmp/_v2.gbc > /dev/null 2>&1; timeout 500 python3 vario2sim.py /tmp/_v2.gbc 8 20000 > out_vario2.txt 2>&1; echo "vario2sim $(basename "$f" | tr ' ' '_') $?" >> resultados.txt; done
 for q in "fr/pkrofu.gba frlab2" "vh vhhab" "em/ind-pes.gba emruta101" "rs/rubi.gba rsruta101" "rs/zafiro.gba zafcamion"; do set -- $q; node --expose-gc --max-old-space-size=3500 vario203.mjs $1 16 /tmp/_v3.gba > /dev/null 2>&1; timeout 500 python3 vario3uni.py /tmp/_v3.gba ../laboratorio/gba/$2.st 16 > out_vario3.txt 2>&1; echo "vario3uni $2 $?" >> resultados.txt; done
+# v2.04: que ningún juego enseñe opciones de otro
+for g in am cr or pl rf vh es ru za pt di pe hg ss ng bl n2 b2; do timeout 300 python3 mezcla204.py $g > out_mezcla_$g.txt 2>&1; echo "mezcla204 $g $?" >> resultados.txt; done
+for f in em/ind-pes.gba fr/pkrofu.gba vh rs/rubi.gba rs/zafiro.gba; do node --expose-gc suyas204.mjs $f > out_suyas.txt 2>&1; echo "suyas204 $(basename $f) $?" >> resultados.txt; done
 echo FIN >> resultados.txt

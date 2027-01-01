@@ -50,6 +50,20 @@ export const MEJORAS_HG = ['limite', 'repelente', 'botiquin', 'recordador', 'car
 export const MEJORAS_BW = ['limite', 'repelente', 'botiquin', 'recordador', 'tickets', 'sinTriples', 'sinDobles', 'caramelo', 'texto', 'obediencia', 'mo', 'ivev'];
 /** v1.99: Negro 2 y Blanco 2: las de Negro y Blanco menos los objetos de evento (no tienen ninguno), y las suyas: el modo Reto y el Sistema Clave */
 export const MEJORAS_B2 = ['limite', 'reto', 'claves', 'repelente', 'botiquin', 'recordador', 'sinTriples', 'sinDobles', 'caramelo', 'texto', 'obediencia', 'mo', 'ivev'];
+const GBA = ['limite', 'tickets', 'repelente', 'botiquin', 'caramelo', 'recordador', 'dobles', 'mo', 'correr', 'texto', 'mt', 'obediencia', 'ivev'];
+/** v2.04: las mejoras de cada juego, una a una. Lo que no está en su lista no se ofrece ni se escribe (antes, en los de GBA se enseñaba todo lo que no
+ *  estuviera en una lista de exclusiones, y se colaron las de Negro y Blanco) */
+export const MEJORAS = { frlg: [...GBA, 'evonac'], e: [...GBA, 'tutores'], rs: GBA, pt: MEJORAS_PT, dp: MEJORAS_PT, hgss: MEJORAS_HG, bw: MEJORAS_BW, b2w2: MEJORAS_B2 };
+const ACOMPAÑAN = ['topes', 'final', 'mochila', 'variocolor'];
+/** Quita de un hack las mejoras que no son de su juego. Devuelve el mismo objeto si no hay ninguna */
+export function soloSuyas(p, juego) {
+  const pg = p?.reglas?.parches_gba, l = MEJORAS[juego]; if (!pg || !l) return p;
+  const vale = k => l.includes(k) || ACOMPAÑAN.includes(k) || (k === 'salvo' && l.includes('sinDobles'));
+  if (Object.keys(pg).every(vale)) return p;
+  const q = Object.fromEntries(Object.entries(pg).filter(([k]) => vale(k))), reglas = { ...p.reglas };
+  if (Object.keys(q).length) reglas.parches_gba = q; else delete reglas.parches_gba;
+  return { ...p, reglas };
+}
 /** v1.90 y v1.91: el combate que tendrá un entrenador en la ROM. Con «Triples y rotatorios a individuales» o «Dobles a individuales», los que el juego trae de
  *  esa clase son individuales, salvo los que el usuario ponga a mano (los que deja como en el original van en «salvo»). Si la ROM base ya la lleva, está decidido */
 export const reglaCombate = c => ({ doble: 'sinDobles', triple: 'sinTriples', rotatorio: 'sinTriples' })[c];

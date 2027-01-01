@@ -1,4 +1,5 @@
 <script>
+  import { soloSuyas } from './lib/mejoras.js';
   import Avisos from './components/Avisos.svelte'; // v1.45
   import { grupo } from './lib/autoguardar.svelte.js'; // v1.47
   import { contexto, fallo } from './lib/informe.js';
@@ -84,7 +85,7 @@
       ix = await conReferencia(conJuegos(indexar(p))); actual = id; pila = []; revision++;
       pasado = []; futuro = [];
       const imp = importados.find(x => x.manifiesto.id === id);
-      if (imp?.manifiesto.extiende) { edHijo = imp; edBase = await cargarResuelto(imp.manifiesto.extiende, importados); edCapa = await capaDe(edBase, imp, importados); }
+      if (imp?.manifiesto.extiende) { const b = await cargarResuelto(imp.manifiesto.extiende, importados), h = soloSuyas(imp, b.manifiesto.juego_base); edHijo = h; edBase = b; edCapa = await capaDe(b, h, importados); } // v2.04: sin mejoras de otro juego
       else { edHijo = null; edBase = null; edCapa = null; }
       // Sprites: los del juego leído de una ROM (también para sus copias editables)
       let sid = id;
@@ -171,6 +172,7 @@
   // vuelven a crear con lo nuevo. Los guardados automáticos de un mismo editor se juntan en un paso de deshacer (grupo.clave).
   let revision = $state(0), ultClave = null, porFuera = false;
   async function aplicar(nuevo, { historial = true } = {}) {
+    nuevo = soloSuyas(nuevo, edBase?.manifiesto.juego_base);
     const id = nuevo.manifiesto.id, clave = historial ? grupo.clave : null, previo = edHijo;
     if (historial && edHijo && edHijo.manifiesto.id === id) { if (!clave || clave !== ultClave) pasado = [...pasado.slice(-39), edHijo]; futuro = []; }
     ultClave = clave; if (!clave) porFuera = true;

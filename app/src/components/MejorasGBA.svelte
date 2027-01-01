@@ -1,7 +1,7 @@
 <script>
   // v1.14: mejoras del juego de Rojo Fuego / Verde Hoja (regla parches_gba); v1.33: también Esmeralda.
   import { repelentesDelSuelo } from '../lib/objetosAzar.js';
-  import { datosRepelente3, MEJORAS_PT, MEJORAS_HG, MEJORAS_BW, MEJORAS_B2, CON_IVEV } from '../lib/mejoras.js';
+  import { datosRepelente3, MEJORAS } from '../lib/mejoras.js';
   import { confirmar } from '../lib/dialogo.svelte.js';
   import ElegirObjeto from './ElegirObjeto.svelte';
   import Objeto from './Objeto.svelte';
@@ -23,7 +23,7 @@
   const esDP = $derived(hack.base.manifiesto.juego_base === 'dp'), esPt = $derived(hack.base.manifiesto.juego_base === 'pt' || hack.base.manifiesto.juego_base === 'dp'); // v1.59: Platino; v1.69: Diamante y Perla llevan las mismas
   const esHG = $derived(hack.base.manifiesto.juego_base === 'hgss'); // v1.77
   const esB2 = $derived(hack.base.manifiesto.juego_base === 'b2w2'), esBW = $derived(esB2 || hack.base.manifiesto.juego_base === 'bw'); // v1.88; v1.99: Negro 2 y Blanco 2
-  const tiene = k => (esB2 ? MEJORAS_B2.includes(k) : esBW ? MEJORAS_BW.includes(k) : esHG ? MEJORAS_HG.includes(k) : esPt ? MEJORAS_PT.includes(k) : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : !['vida', 'miel', 'feebas'].includes(k));
+  const tiene = k => !!MEJORAS[hack.base.manifiesto.juego_base]?.includes(k); // v2.04
   // v1.23: límite de nivel (mismos dos modos que en Cristal: automático o personalizado)
   const esRS = $derived(hack.base.manifiesto.juego_base === 'rs'); // v1.37: Rubí/Zafiro
   const esE = $derived(hack.base.manifiesto.juego_base === 'e' || esRS); // en casi todo, Rubí/Zafiro va como Esmeralda

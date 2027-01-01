@@ -1,5 +1,5 @@
 import { calcularReceta, recetaVacia, necesitaFuentes, ajusteCategoria } from './receta.js';
-import { alDia } from './mejoras.js';
+import { alDia, soloSuyas } from './mejoras.js';
 import { cargarFuentes } from './actualizar.js';
 // Carga, herencia y validación de paquetes (formato v0.4)
 
@@ -104,7 +104,7 @@ export function resolver(base, hijo) {
   // El hijo hereda del base los datos de lectura (juego base, índices internos, juego de referencia)
   const heredado = {};
   for (const k of ['comparar_con', 'juego_base', 'lectura', 'codigo_juego']) if (base.manifiesto?.[k] !== undefined) heredado[k] = base.manifiesto[k];
-  const out = { manifiesto: { ...heredado, ...hijo.manifiesto }, reglas: combinar(base.reglas, hijo.reglas) };
+  const out = { manifiesto: { ...heredado, ...hijo.manifiesto }, reglas: combinar(base.reglas, soloSuyas(hijo, base.manifiesto?.juego_base).reglas) }; // v2.04
   for (const k of ['indices_juego']) if (base[k] !== undefined) out[k] = hijo[k] ?? base[k];
   const tabla = combinar(base.tabla_tipos, hijo.tabla_tipos);
   out.tabla_tipos = {};

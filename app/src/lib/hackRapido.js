@@ -9,7 +9,7 @@ import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspeci
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarHabilidades } from './aleatorio.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
 import { GRUPOS_LEG, aplicarDificultad, PERFILES, hashTexto } from './dificultad.js';
-import { datosRepelente, datosBotiquin, datosRepelente3, MEJORAS_PT, MEJORAS_HG, MEJORAS_BW, MEJORAS_B2, OBJ_EVENTO, CON_IVEV } from './mejoras.js';
+import { datosRepelente, datosBotiquin, datosRepelente3, MEJORAS, OBJ_EVENTO } from './mejoras.js';
 import { sinIntercambio } from './evoluciones.js';
 
 /**
@@ -108,7 +108,7 @@ export function calcularHackRapido(p0, base, fuentes, o) {
         for (const s of ['objetos_mapa', 'tiendas']) { const i = ids(s); p[s] = (p[s] ?? structuredClone(p0[s] ?? [])).map(x => (i.has(x.id) ? structuredClone(original(s, x.id)) : x)); toca.add(s); }
       }
     }
-    const CLAVES = ['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev', 'sinTriples', 'sinDobles', 'reto', 'claves'].filter(k => (jb === 'bw' ? MEJORAS_BW.includes(k) : jb === 'b2w2' ? MEJORAS_B2.includes(k) : /^sin|^reto$|^claves$/.test(k) ? false : jb === 'hgss' ? MEJORAS_HG.includes(k) : ['pt', 'dp'].includes(jb) ? MEJORAS_PT.includes(k) : k === 'evonac' ? jb === 'frlg' : k === 'ivev' ? CON_IVEV.includes(jb) : !['vida', 'miel', 'feebas'].includes(k)));
+    const CLAVES = MEJORAS[jb].filter(k => k !== 'tutores'); // v2.04; los tutores reutilizables no están en el Hack rápido
     if (CLAVES.some(k => mj[k]) || o.variocolor) {
       const pg = {};
       if (o.variocolor) pg.variocolor = o.variocolor; // v2.03
