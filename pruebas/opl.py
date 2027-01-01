@@ -23,7 +23,7 @@ with sync_playwright() as p:
         ir('Hack rápido')
         for t in ('Entrenadores','Iniciales y regalos','Movimientos que aprenden'):
             g.locator(f'fieldset label.chk:has-text("{t}") input').first.check()
-        ok('mejoras en el Hack rápido',g.locator('text=5. Mejoras del juego').count()==1 and g.locator('text=Celebi').count()==0)
+        ok('mejoras en el Hack rápido',g.locator('text=5. Mejoras del juego').count()==1 and g.locator('.hr-paso:has(legend:has-text("5.")) >> text=Celebi').count()==0)
         g.click('button:has-text("Aplicar todo")'); g.wait_for_selector('.hecho',timeout=60000); print(g.locator('.hecho').inner_text().replace('\n',' | ')); cod=g.locator('.cod-fila code').inner_text(); ok('código propio de la versión',cod.startswith(f'FR1-{let}-'),cod)
         g.click('.hecho button:has-text("Generar la ROM")'); g.wait_for_timeout(500); g.locator('button:has-text("Generar ROM y parche")').last.click(); g.wait_for_selector('a[download]',timeout=90000)
         t=g.locator('main').inner_text(); ok('nada sin aplicar','No se ha' not in t and 'no se aplic' not in t.lower(),[l for l in t.split('\n') if 'no se' in l.lower()][:4])

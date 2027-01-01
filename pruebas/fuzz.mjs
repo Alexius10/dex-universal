@@ -50,7 +50,7 @@ function cambios(b,rnd,g){
   }
   return {R,receta,reglas,den};
 }
-const [,,cual='todos',n='10',ini='1']=process.argv; const hu=[]; let mal=0; const vistos=new Map();
+const [,,cual='todos',n='10',ini='1']=process.argv; const sinSitio=(w,t)=>w.noAplicados.some(a=>{const m=a.match(/^(.+): no queda espacio libre en el banco/);return m&&t.startsWith('Pokémon: '+m[1]+' (')});/* v2.02: Amarillo: la app lo avisa y ese Pokémon se queda como estaba */ const hu=[]; let mal=0; const vistos=new Map();
 for(const g of cual==='todos'?Object.keys(ROMS).filter(x=>!/2$/.test(x)):cual.split(',')){
   const r0=new Uint8Array(fs.readFileSync('/home/claude/roms/'+ROMS[g])), b0=await leer(r0); hu.push(g+' lectura '+crypto.createHash('md5').update(JSON.stringify(b0)).digest('hex'));
   let na=0,c=0,nv=0;
@@ -58,13 +58,13 @@ for(const g of cual==='todos'?Object.keys(ROMS).filter(x=>!/2$/.test(x)):cual.sp
     for(const vuelta of [1,2]){ globalThis.gc?.(); const rnd=gen(s*10+vuelta); let x,w,l;
       try{ x=cambios(b,rnd,g); w=escribir(r,b,x.R); if(!(w.rom instanceof Uint8Array))w.rom=new Uint8Array(w.rom); globalThis.gc?.(); l=await leer(w.rom); avisosHack(l,b); }catch(e){mal++;console.log('EXCEPCIÓN',g,s,vuelta,e.stack.split('\n').slice(0,4).join(' | '));break}
       if(HUELLA)fs.appendFileSync(HUELLA,`${g} ${s} ${vuelta} ${createHash('sha1').update(w.rom).digest('hex')} ${createHash('sha1').update(JSON.stringify([w.cambios,w.noAplicados])).digest('hex')}\n`);
-      na+=w.noAplicados.length; c++; if(verificarRom){const f=verificarRom(b,{...b,...x.R,reglas:x.reglas},l);nv+=f.total;for(const [q,z] of [['VERIF mal',f.mal],['VERIF extra',f.extra]])for(const t of z){const cl=g+' '+q+' '+t.replace(/^([^:]*): .*(\(.*\))$/,'$1 $2');const k=vistos.get(cl)??{n:0,ej:[s,vuelta,t,w.noAplicados.slice(0,3)]};k.n++;vistos.set(cl,k)}}
+      na+=w.noAplicados.length; c++; if(verificarRom){const f=verificarRom(b,{...b,...x.R,reglas:x.reglas},l);nv+=f.total;for(const [q,z] of [['VERIF mal',f.mal],['VERIF extra',f.extra]])for(const t of z){if(sinSitio(w,t))continue;const cl=g+' '+q+' '+t.replace(/^([^:]*): .*(\(.*\))$/,'$1 $2');const k=vistos.get(cl)??{n:0,ej:[s,vuelta,t,w.noAplicados.slice(0,3)]};k.n++;vistos.set(cl,k)}}
       if(['pt','dp'].includes(b.manifiesto.juego_base))for(const z of x.R.zonas??[])z.metodos=sinRepetidos4(z.metodos);/* v1.76: la misma regla exacta que usa el lector */
       if(w.noAplicados.some(t=>/^(Frente|Metro) Batalla: no se escribe\. .*se quedaría colgado buscando\.$/.test(t))){ /* protección: tiene que quedar el Frente de partida, sin tocar */
         if(JSON.stringify(l.frente)!==JSON.stringify(b.frente)){mal++;console.log('FRENTE A MEDIAS',g,s,vuelta)} x.R.frente=structuredClone(b.frente); for(const k of [...vistos.keys()])if(/VERIF mal (Frente|Metro) Batalla/.test(k)&&vistos.get(k).ej[0]===s&&vistos.get(k).ej[1]===vuelta)vistos.delete(k); }
       const d=comparar({...x.R,entrenadores:real(x.R.entrenadores,b.entrenadores,x.R.reglas,b.reglas)},l), txt=w.noAplicados.join('\n');
       const v=validar(l); if(v.errores.length){mal++;console.log('VALIDAR',g,s,vuelta,v.errores.slice(0,3))}
-      for(const q of d){if(q[2]==='categoria'&&q[3]==='"estado"')continue;if(q[0]==='tiendas'&&/^(fr|em|rs)/.test(q[1])&&(q[2]==='falta'||q[2]==='nombre'))continue;/* 3.ª gen: una tienda que crece cambia de sitio y de id; en las demás sí cuenta (v1.75) */const clave=g+' '+q[0]+'.'+q[2];const k=vistos.get(clave)??{n:0,ej:null};k.n++;k.ej??=[s,vuelta,...q,'| no aplicados:',w.noAplicados.slice(0,3)];vistos.set(clave,k)}
+      for(const q of d){if(q[0]==='especies'&&sinSitio(w,'Pokémon: '+(x.R.especies.find(e=>e.id===q[1])?.nombre??'')+' ('))continue;if(q[2]==='categoria'&&q[3]==='"estado"')continue;if(q[0]==='tiendas'&&/^(fr|em|rs)/.test(q[1])&&(q[2]==='falta'||q[2]==='nombre'))continue;/* 3.ª gen: una tienda que crece cambia de sitio y de id; en las demás sí cuenta (v1.75) */const clave=g+' '+q[0]+'.'+q[2];const k=vistos.get(clave)??{n:0,ej:null};k.n++;k.ej??=[s,vuelta,...q,'| no aplicados:',w.noAplicados.slice(0,3)];vistos.set(clave,k)}
       for(const t of w.noAplicados){const clave=g+' NA '+t.replace(/\d+/g,'#').replace(/^[^:]{0,25}: movimientos por/,'X: movimientos por').replace(/«[^»]*»/g,'«»').slice(0,110);const k=vistos.get(clave)??{n:0,ej:[s,vuelta,t]};k.n++;vistos.set(clave,k)}
       const pk=k=>{const y={...(k??{})};delete y.topes;delete y.final;return JSON.stringify(Object.keys(y).filter(z=>y[z]).sort().map(z=>[z,y[z]]))}; for(const k of ['parches_gba','parches_cristal']){const A=x.reglas[k],B=l.reglas[k];if(pk(A)!==pk(B)&&vuelta===1){const cl=g+' reglas '+k;const q=vistos.get(cl)??{n:0,ej:[s,pk(A),pk(B),w.noAplicados.slice(0,3)]};q.n++;vistos.set(cl,q)}}
       if((x.reglas.categoria_dano??'')!==(l.reglas.categoria_dano??'')&&vuelta===1)console.log('DIVISIÓN',g,s,x.reglas.categoria_dano,l.reglas.categoria_dano,w.noAplicados.slice(0,2));
