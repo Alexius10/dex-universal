@@ -50,6 +50,8 @@ export function cifrar(plano) {
   return out;
 }
 
+/** Letra para el juego: los signos de macho y hembra tienen los suyos */
+export const aJuego = ch => (ch === '♂' ? 0x246d : ch === '♀' ? 0x246e : ch.charCodeAt(0));
 export function textoUTF16(b, o, max) {
   let s = '';
   for (let i = 0; i < max; i++) {
@@ -74,7 +76,7 @@ export function leerCampos(d) {
     ppMas: [0, 1, 2, 3].map(i => d[0x34 + i]), iv, huevo: !!(ivw & 0x40000000), conMote: !!(ivw & 0x80000000),
     fateful: !!(d[0x40] & 1), hembra: !!(d[0x40] & 2), sinGenero: !!(d[0x40] & 4), forma: d[0x40] >> 3,
     naturaleza: d[0x41], habOculta: !!(d[0x42] & 1), mote: textoUTF16(d, 0x48, 11), entrenador: textoUTF16(d, 0x68, 8),
-    ball: d[0x83], nivelEncuentro: d[0x84] & 0x7f,
+    ball: d[0x83], nivelEncuentro: d[0x84] & 0x7f, chicaEO: !!(d[0x84] & 0x80), pokerus: d[0x82],
     variocolor: ((tid ^ sid ^ (pid >>> 16) ^ (pid & 0xffff)) >>> 0) < 8,
     sumaOk: sumaPK(d) === rd16(d, 6),
   };
@@ -150,8 +152,17 @@ export function aplicarCambios(plano, c) {
     wr32(d, 0x38, w >>> 0);
   }
   if (c.mote != null) {
-    const t = [...c.mote].slice(0, 10).map(ch => ch === '♂' ? 0x246d : ch === '♀' ? 0x246e : ch.charCodeAt(0));
+    const t = [...c.mote].slice(0, 10).map(aJuego);
     for (let i = 0; i < 11; i++) wr16(d, 0x48 + i * 2, i < t.length ? t[i] : 0xffff);
+  }
+  // v2.06
+  if (c.ball != null) d[0x83] = c.ball;
+  if (c.amistad != null) d[0x14] = c.amistad;
+  if (c.ppMas) c.ppMas.forEach((v, i) => { d[0x34 + i] = v; });
+  if (c.pokerus != null) d[0x82] = c.pokerus;
+  if (c.eo) {
+    wr16(d, 0x0c, c.eo.tid); wr16(d, 0x0e, c.eo.sid); d[0x84] = (d[0x84] & 0x7f) | (c.eo.chica ? 0x80 : 0);
+    if (c.eo.nombre !== textoUTF16(d, 0x68, 8)) { const t = [...c.eo.nombre].slice(0, 7).map(aJuego); for (let i = 0; i < 8; i++) wr16(d, 0x68 + i * 2, t[i] ?? 0xffff); }
   }
   if (d.length > 136) {
     if (c.nivel != null) d[0x8c] = c.nivel;
@@ -222,4 +233,22 @@ export function plantillaNueva(tmpl, nivel) {
   cero(0x0a, 0x0c); d[0x14] = 70; d[0x16] = 0; cero(0x18, 0x28); cero(0x34, 0x38); cero(0x3c, 0x40); d[0x42] = 0;
   cero(0x60, 0x68); cero(0x78, 0x7b); cero(0x7e, 0x80); d[0x82] = 0; d[0x83] = 4; d[0x84] = (d[0x84] & 0x80) | (nivel & 0x7f);
   return d;
+}
+
+// ---------- v2.06
+/** Índice de las formas que se guardan en la partida (para los datos oficiales; los leídos de una ROM ya lo traen). Las que solo existen en combate no están */
+const FORMAS5 = { 'deoxys-attack': 1, 'deoxys-defense': 2, 'deoxys-speed': 3, 'wormadam-sandy': 1, 'wormadam-trash': 2, 'rotom-heat': 1, 'rotom-wash': 2, 'rotom-frost': 3, 'rotom-fan': 4, 'rotom-mow': 5, 'giratina-origin': 1,
+  'shaymin-sky': 1, 'basculin-blue-striped': 1, 'tornadus-therian': 1, 'thundurus-therian': 1, 'landorus-therian': 1, 'kyurem-white': 1, 'kyurem-black': 2, 'keldeo-resolute': 1 };
+export const indiceForma = e => e.indice_forma ?? (e.forma_de ? FORMAS5[e.id] : undefined) ?? 0;
+/** Lee un archivo .pk5 (136 bytes de caja o 220 de equipo), sin cifrar como los de PKHeX o cifrado (.ek5). Devuelve los 136 bytes sin cifrar */
+export function leerArchivoPK5(b) {
+  const NO = () => { throw new Error('no es un Pokémon de Negro, Blanco, Negro 2 o Blanco 2 (archivo .pk5)'); };
+  if (b.length !== 136 && b.length !== 220) NO();
+  for (const d of [new Uint8Array(b), descifrar(new Uint8Array(b))]) { const e = rd16(d, 0x08), v = d[0x5f]; if (sumaPK(d) === rd16(d, 6) && !rd16(d, 4) && e >= 1 && e <= 649 && d[0x41] < 25 && v >= 1 && v <= 23) return d.slice(0, 136); }
+  return NO();
+}
+/** De caja (136) a equipo (220): nivel, PS y estadísticas calculados; el resto, como lo deja el juego */
+export function completarPK5(d, e) {
+  const c = leerCampos(d), nivel = c.huevo ? 1 : nivelDeExp(e.crecimiento, c.exp), st = calcularStats(e.stats, c.iv, c.ev, nivel, c.naturaleza), o = new Uint8Array(220);
+  o.set(d.subarray(0, 136)); return aplicarCambios(o, { nivel, stats: st, ps: st.ps });
 }

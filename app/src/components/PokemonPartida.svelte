@@ -5,7 +5,7 @@
   import { calcularStats, nivelDeExp, efectoNaturaleza } from '../lib/sav/pk5.js';
   import { aprendizajeDe } from '../lib/datos.js';
   import EditorPk from './EditorPk.svelte';
-  let { ix, mapa, pk, abrir, especieDe, editar } = $props();
+  let { ix, mapa, pk, sav = null, abrir, especieDe, editar } = $props();
   let editando = $state(false), verHuevo = $state(false); // v2.05: lo que lleva un Huevo no se enseña si no se pide
   const e = $derived(especieDe(pk));
   const nivel = $derived(pk.nivel ?? (e ? nivelDeExp(e.crecimiento, pk.exp) : null));
@@ -39,7 +39,7 @@
     {:else}<p class="error">La especie {pk.especie}{pk.forma ? ` (forma ${pk.forma})` : ''} no está en los datos del juego cargado.</p>{/if}
     {#if e && !pk.huevo}
       <div class="edbar"><button class="peq" onclick={() => (editando = !editando)}>{editando ? 'Cerrar editor' : 'Editar'}</button></div>
-      {#if editando}{#key pk.pid + '-' + pk.exp}<EditorPk {ix} {mapa} {pk} {e} guardar={c => { editar(pk, e, c); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
+      {#if editando}{#key pk.pid + '-' + pk.exp}<EditorPk {ix} {mapa} {pk} {e} {sav} guardar={c => { editar(pk, e, c); editando = false; }} cerrar={() => (editando = false)} />{/key}{/if}
     {/if}
     {#if !pk.sumaOk}<p class="error">La suma de control de este Pokémon no coincide: los datos pueden estar dañados.</p>{/if}
   </header>
@@ -50,6 +50,7 @@
     <div><h3>Habilidad</h3><p>{nombreDe(ix.habilidades, habId)}{#if pk.habOculta}{' '}<em>(oculta)</em>{/if}</p>
       {#if !habOk}<p class="nota aviso">Esta especie no tiene esa habilidad en los datos del juego cargado.</p>{/if}</div>
     <div><h3>Objeto</h3><p>{pk.objeto ? nombreDe(ix.objetos, objId) : 'Ninguno'}</p></div>
+    <div><h3>Poké Ball</h3><p>{nombreDe(ix.objetos, mapa.objetos[pk.ball === 25 ? 576 : pk.ball]) ?? '—'}{pk.pokerus ? (pk.pokerus & 15 ? ' · con Pokérus' : ' · Pokérus superado') : ''}</p></div>
     <div><h3>Entrenador original</h3><p>{pk.entrenador} <small class="sub">(ID {pk.tid})</small></p></div>
     <div><h3>Amistad</h3><p>{pk.amistad}</p></div>
   </section>

@@ -22,7 +22,7 @@
   import Paquetes from './components/Paquetes.svelte';
   import Partida from './components/Partida.svelte';
   import PokemonPartida from './components/PokemonPartida.svelte';
-  import { leerSavBW, escribirPokemon, plano, escribirMochila, escribirDinero, huecosCaja, anadirAlEquipo, cajasVacias, datosEntrenador, escribirCajas, vaciarCajaHuevos } from './lib/sav/bw.js';
+  import { leerSavBW, escribirPokemon, plano, escribirMochila, escribirDinero, huecosCaja, anadirAlEquipo, cajasVacias, datosEntrenador, escribirCajas, vaciarCajaHuevos, moverPk, soltarPk, dejarPk, nombrarCaja, FORMATOS } from './lib/sav/bw.js';
   import { sortearHuevos, huevoPK5 } from './lib/sav/huevos.js';
   import Mochila from './components/Mochila.svelte';
   import CrearHack from './components/CrearHack.svelte';
@@ -32,7 +32,7 @@
   import { confirmar } from './lib/dialogo.svelte.js';
   import { choquesConReceta, quitarChoques } from './lib/receta.js';
   import { tiendasConRepelente } from './lib/objetosAzar.js';
-  import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, generarPID, aplicarIdentidad, plantillaNueva } from './lib/sav/pk5.js';
+  import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, generarPID, aplicarIdentidad, plantillaNueva, indiceForma, leerArchivoPK5, leerCampos, completarPK5 } from './lib/sav/pk5.js';
 
   // v0.73: 5 pestañas; «Datos» agrupa Movimientos y Tipos. Ajustes se abre desde la cabecera
   const VISTAS = [['hack', 'Hack'], ['partida', 'Partida'], ['pokedex', 'Pokédex'], ['datos', 'Datos'], ['juegos', 'Juegos']];
@@ -343,6 +343,38 @@
   const cargarNombres = async () => (nombresCache ??= await (await fetch('mapas/nombres.json')).json());
   // Índices internos del juego activo: los del paquete leído de la ROM o, si no, los originales de Gen 5
   const mapaJuego = $derived(mapa && ix?.p.indices_juego ? { ...mapa, ...ix.p.indices_juego, naturalezas: mapa.naturalezas, tipos: mapa.tipos } : mapa);
+  // v2.06: la especie (y forma) de un Pokémon de la partida en los datos cargados
+  const numJuego = e => e.indice_juego ?? e.numero;
+  const especieSav = pk => (pk.forma && ix.p.especies.find(e => numJuego(e) === pk.especie && e.forma_de && indiceForma(e) === pk.forma)) || ix.p.especies.find(e => numJuego(e) === pk.especie && !e.forma_de);
+  const juegoSav = () => ix.p.manifiesto.juego_base ?? Object.values(FORMATOS).find(f => f.oficial === ix.p.manifiesto.id)?.clave ?? null;
+  /** Abre una partida; si los datos puestos son de otro juego, cambia a los oficiales del suyo. Devuelve el aviso, si lo hay */
+  async function abrirSav(buf, archivo) {
+    const r = leerSavBW(buf), f = FORMATOS[r.juego]; let aviso = '';
+    if (juegoSav() !== r.juego) { await elegir(f.oficial); if (error) throw new Error(error); aviso = `La partida es de ${f.nombre}: se ha cambiado a los datos oficiales de ese juego. Si juegas un hack, carga su ROM.`; }
+    sav = { ...r, archivo, buf, original: buf, cambios: 0, historia: [] };
+    return aviso;
+  }
+  const completar = d => { const e = especieSav(leerCampos(d)); if (!e) throw new Error('Ese Pokémon no está en los datos del juego cargado.'); return completarPK5(d, e); };
+  // Organizar equipo y cajas
+  const organizar = {
+    mover: (de, a) => { const r = moverPk(sav.buf, de, a, completar); if (r.buf !== sav.buf) aplicarSav(r.buf); },
+    soltar: l => { aplicarSav(soltarPk(sav.buf, l)); },
+    duplicar: (l, caja) => { aplicarSav(dejarPk(sav.buf, plano(sav.buf, l), l.tipo === 'caja' ? l.caja : caja).buf); },
+    nombrar: (caja, n) => { aplicarSav(nombrarCaja(sav.buf, caja, n)); },
+    guardar: (pk, nombre) => bajar(plano(sav.buf, pk.lugar).slice(0, 136), `${nombre.replace(/[^\p{L}\p{N} ._-]/gu, '') || 'Pokemon'}.pk5`),
+    async meter(archivos, caja) {
+      let buf = sav.buf, n = 0; const mal = [], max = sav.maxObjeto;
+      for (const a of archivos) try {
+        let d = leerArchivoPK5(new Uint8Array(await a.arrayBuffer())); const c = leerCampos(d), e = especieSav(c);
+        if (!e || (c.forma && !e.forma_de && ix.p.especies.some(x => x.forma_de === e.id && indiceForma(x)))) throw new Error('esa especie o forma no existe en este juego');
+        if (c.movimientos.some(m => m && !mapaJuego.movimientos[m]) || !mapaJuego.habilidades[c.habilidad]) throw new Error('lleva un movimiento o una habilidad que no existe en este juego');
+        if (c.objeto > max || (c.objeto >= 137 && c.objeto <= 148)) d = aplicarCambios(d, { objeto: 0 }); // no existe aquí, o es una carta (su texto no viaja con él)
+        buf = dejarPk(buf, d, caja).buf; n++;
+      } catch (e) { mal.push(`${a.name}: ${e.message}`); }
+      if (n) aplicarSav(buf);
+      if (mal.length) throw new Error(`${n ? `${n} dentro. ` : ''}No se ha podido meter: ${mal.join('; ')}.`);
+    },
+  };
   function editarPk(pk, e, c) {
     const eN = c.especie ?? e;
     const nivelAntes = pk.nivel ?? nivelDeExp(e.crecimiento, pk.exp), nivel = c.nivel;
@@ -359,9 +391,10 @@
     const bitActual = (pk.pid >>> 16) & 1;
     const bit = bitHab == null || bitHab < 0 ? bitActual : bitHab;
     const generoActual = pk.sinGenero ? null : pk.hembra ? 'hembra' : 'macho';
-    const cambiaPID = variocolor !== pk.variocolor || bit !== bitActual || genero !== generoActual || generoDePID(pk.pid, umbral) !== genero;
-    const pid = cambiaPID ? generarPID({ tid: pk.tid, sid: pk.sid, variocolor, umbral, genero, bitHab: bit }) : pk.pid;
-    pl = aplicarIdentidad(pl, { pid, especie: eN.indice_juego ?? eN.numero, forma: eN.indice_forma ?? 0, genero });
+    const ids = c.eo ?? pk, yaBrilla = ((ids.tid ^ ids.sid ^ (pk.pid >>> 16) ^ (pk.pid & 0xffff)) >>> 0) < 8; // v2.06: al cambiar de entrenador original sigue siendo (o no) variocolor
+    const cambiaPID = variocolor !== yaBrilla || bit !== bitActual || genero !== generoActual || generoDePID(pk.pid, umbral) !== genero;
+    const pid = cambiaPID ? generarPID({ tid: ids.tid, sid: ids.sid, variocolor, umbral, genero, bitHab: bit }) : pk.pid;
+    pl = aplicarIdentidad(pl, { pid, especie: eN.indice_juego ?? eN.numero, forma: eN.forma_de ? indiceForma(eN) : eN.id === especieSav(pk)?.id ? pk.forma : 0, genero });
     const nuevoBuf = escribirPokemon(sav.buf, pk.lugar, aplicarCambios(pl, cambios));
     const nuevo = aplicarSav(nuevoBuf);
     const lista = pk.lugar.tipo === 'equipo' ? nuevo.equipo : nuevo.cajas[pk.lugar.caja].pokemon;
@@ -387,7 +420,7 @@
       const umbral = umbralGenero(e.ratio_hembra);
       const pid = generarPID({ tid, sid, variocolor, umbral, genero, bitHab: 0 });
       let d = plantillaNueva(plano(sav.buf, tmpl.lugar), nivel);
-      d = aplicarIdentidad(d, { pid, especie: e.indice_juego ?? e.numero, forma: e.indice_forma ?? 0, genero });
+      d = aplicarIdentidad(d, { pid, especie: e.indice_juego ?? e.numero, forma: indiceForma(e), genero });
       const cambios = { exp: expParaNivel(e.crecimiento, nivel), naturaleza, iv: ivs, ev: ev0, movimientos: movs, pp, mote: e.nombre, conMote: false,
         objeto: 0, habilidad: h ? invHab.get(h.id) ?? 0 : 0, habOculta: false };
       let nuevoBuf, lugar;
@@ -410,14 +443,14 @@
   }
   // v2.05: «Llenar cajas de huevos»
   async function llenarHuevos({ cajas, ...o }) {
-    const base = await cargarOficial('negro-blanco'), ent = datosEntrenador(sav.buf), vacias = cajasVacias(sav.buf).slice(0, cajas);
+    const base = await cargarOficial(FORMATOS[sav.juego].oficial), ent = datosEntrenador(sav.buf), vacias = cajasVacias(sav.buf).slice(0, cajas);
     const h = sortearHuevos({ p: ix.p, base, mapa: mapaJuego, cajas: vacias.length, ...o });
     aplicarSav(escribirCajas(sav.buf, vacias.map((caja, i) => ({ caja, pk: h[i].map(x => huevoPK5(x, ent)) }))));
     return vacias;
   }
   const vaciarHuevos = caja => { aplicarSav(vaciarCajaHuevos(sav.buf, caja)); };
   function aplicarSav(nuevoBuf) {
-    const nuevo = { ...leerSavBW(nuevoBuf), archivo: sav.archivo, buf: nuevoBuf, original: sav.original, cambios: sav.cambios + 1 };
+    const nuevo = { ...leerSavBW(nuevoBuf), archivo: sav.archivo, buf: nuevoBuf, original: sav.original, cambios: sav.cambios + 1, historia: [...(sav.historia ?? []).slice(-29), sav.buf] };
     sav = nuevo;
     pila = pila.map(x => (x.tipo === 'mochila' ? { ...x, mochila: nuevo.mochila } : x));
     return nuevo;
@@ -425,13 +458,22 @@
   const editarMochila = bols => { try { aplicarSav(escribirMochila(sav.buf, bols)); } catch (e) { error = e.message; } };
   const editarDinero = n => { try { aplicarSav(escribirDinero(sav.buf, n)); } catch (e) { error = e.message; } };
   function descargarSav() {
+    bajar(sav.buf, sav.archivo.replace(/\.(sav|dsv|bin)$/i, '') + '-editado.sav');
+  }
+  function bajar(datos, nombre) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([sav.buf], { type: 'application/octet-stream' }));
-    a.download = sav.archivo.replace(/\.(sav|dsv|bin)$/i, '') + '-editado.sav';
+    a.href = URL.createObjectURL(new Blob([datos], { type: 'application/octet-stream' }));
+    a.download = nombre;
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   }
+  /** v2.06: quita el último cambio */
+  function deshacerSav() {
+    const h = sav.historia ?? []; if (!h.length) return; const buf = h.at(-1);
+    sav = { ...leerSavBW(buf), archivo: sav.archivo, buf, original: sav.original, cambios: sav.cambios - 1, historia: h.slice(0, -1) };
+    pila = pila.filter(x => x.tipo !== 'pk' && x.tipo !== 'mochila');
+  }
   function descartarCambios() {
-    sav = { ...leerSavBW(sav.original), archivo: sav.archivo, buf: sav.original, original: sav.original, cambios: 0 };
+    sav = { ...leerSavBW(sav.original), archivo: sav.archivo, buf: sav.original, original: sav.original, cambios: 0, historia: [] };
     pila = pila.filter(x => x.tipo !== 'pk');
   }
   async function guardarPaqueteRom(p, { sinElegir = false } = {}) {
@@ -567,14 +609,14 @@
       <button class="volver" onclick={volver}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>Volver</button>
       {#if detalle.tipo === 'especie' && ix.especies.has(detalle.id)}<Especie {ix} id={detalle.id} {abrir} {ed} />
       {:else if detalle.tipo === 'movimiento' && ix.movimientos.has(detalle.id)}<Movimiento {ix} id={detalle.id} {abrir} {ed} />
-      {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} mapa={mapaJuego} mochila={sav.mochila} guardar={editarMochila} />{/key}
-      {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} mapa={mapaJuego} pk={detalle.pk} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
+      {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} mapa={mapaJuego} mochila={sav.mochila} maxObjeto={sav.maxObjeto} guardar={editarMochila} />{/key}
+      {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} mapa={mapaJuego} pk={detalle.pk} {sav} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
       {:else}<p class="sub">No existe en el juego activo.</p>{/if}
       </div>{/key}
     {:else}{#key vista}<div class="entra">
     {#if vista === 'hack'}<CrearHack abrirFicha={(t, id) => { irVista(t === 'especie' ? 'pokedex' : 'movimientos'); abrir(t, id); }} {ix} {ed} {hack} {hacks} {importados} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
     {:else if vista === 'partida'}
-      {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={cargarMapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} {llenarHuevos} {vaciarHuevos} usarJuego={elegir} abrirMochila={() => apilar({ tipo: 'mochila' })} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
+      {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={cargarMapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} {llenarHuevos} {vaciarHuevos} usarJuego={elegir} {abrirSav} {especieSav} {organizar} {deshacerSav} compatible={sav ? juegoSav() === sav.juego : true} abrirMochila={() => apilar({ tipo: 'mochila' })} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
     {:else if vista === 'ajustes'}<Ajustes bind:tema />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />

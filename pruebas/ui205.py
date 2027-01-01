@@ -7,7 +7,7 @@ def ok(c,t):
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); errs=[]; pg=b.new_context(viewport={'width':360,'height':1500},accept_downloads=True).new_page(); pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.goto(URL+'/#partida'); pg.wait_for_selector('.archivo'); pg.wait_for_timeout(1500)
-    if not ROM: pg.click('button:has-text("Cambiar a Negro y Blanco")'); pg.wait_for_selector('label:has-text("Cargar partida")')
+    pg.wait_for_selector('label:has-text("Cargar partida")')
     if ROM: pg.set_input_files('.archivo input[type=file] >> nth=0',ROM); pg.wait_for_selector('button:has-text("Leer datos")'); pg.click('button:has-text("Leer datos")'); pg.wait_for_selector('.archivo.hecho',timeout=180000); pg.wait_for_timeout(1500)
     pg.screenshot(path='/tmp/hu/u0.png')
     pg.set_input_files('label:has-text("Cargar partida") input',SAV); pg.wait_for_selector('.tarjeta-ent'); antes=pg.locator('.cab-cajas option').all_inner_texts()

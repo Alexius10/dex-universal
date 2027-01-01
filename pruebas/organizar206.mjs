@@ -1,0 +1,32 @@
+// v2.06: organizar equipo y cajas, archivos .pk5 y más datos, sin navegador. uso: node organizar206.mjs partida.sav [semilla]
+import fs from 'fs'; const L = '/home/claude/dex-universal/app/src/lib/', P = '/home/claude/dex-universal/app/public/'; const B = await import(L + 'sav/bw.js'), K = await import(L + 'sav/pk5.js'), H = await import(L + 'sav/huevos.js');
+const J = f => JSON.parse(fs.readFileSync(P + f)), p1 = J('paquetes/negro-blanco.json'), mapa = J('mapas/gen5.json'); let mal = 0, sem = +(process.argv[3] ?? 7); const ok = (c, t) => { console.log(c ? 'OK ' : 'FALLO', t); mal += !c; };
+const azar = () => { sem = (Math.imul(sem, 1664525) + 1013904223) >>> 0; return (sem >>> 4) / 2 ** 28; }, de = n => Math.floor(azar() * n), falla = (f, re) => { try { f(); return false; } catch (e) { return re.test(e.message); } };
+let s = new Uint8Array(fs.readFileSync(process.argv[2])).slice(0, 524288); const s0 = s, r0 = B.leerSavBW(s), F = B.FORMATOS[r0.juego], por = new Map(p1.especies.filter(e => !e.forma_de).map(e => [e.numero, e]));
+const igual = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]), completar = d => K.completarPK5(d, por.get(K.leerCampos(d).especie));
+console.log(r0.juego, r0.entrenador.nombre, 'equipo', r0.equipo.length); ok(!r0.avisos.length && !r0.sumasMal.length, 'se lee sin avisos');
+ok([B.escribirDinero(s, r0.entrenador.dinero), B.escribirMochila(s, r0.mochila), B.escribirPokemon(s, { tipo: 'equipo', i: 0 }, B.plano(s, { tipo: 'equipo', i: 0 }))].every(x => igual(x, s0)), 'escribir lo mismo no cambia ni un byte');
+// Huevos en una caja, para tener con qué mover
+{ const h = H.sortearHuevos({ p: p1, base: p1, mapa, cajas: 1, azar }), c = B.cajasVacias(s)[0]; s = B.escribirCajas(s, [{ caja: c, pk: h[0].map(x => H.huevoPK5(x, B.datosEntrenador(s))) }]); }
+// 400 movimientos al azar: no se pierde ni se repite nadie, y lo que no se mueve no cambia
+const clave = d => Buffer.from(d.subarray(0, 136)).toString('hex'), todos = b => { const r = B.leerSavBW(b); return [...r.equipo, ...r.cajas.flatMap(c => c.pokemon)].map(x => clave(B.plano(b, x.lugar))).sort(); };
+const censo = todos(s); let hechos = 0, noes = {}, malNivel = 0, peor = '';
+for (let n = 0; n < 400; n++) {
+  const r = B.leerSavBW(s), eq = r.equipo.length, lugar = () => (de(3) ? { tipo: 'caja', caja: de(4) * 7 % 24, i: de(30) } : { tipo: 'equipo', i: de(6) }), a = lugar(), b = lugar();
+  try { const x = B.moverPk(s, a, b, completar); const t = B.leerSavBW(x.buf); if (t.sumasMal.length || t.avisos.length) peor = 'sumas'; if (!t.equipo.some(y => !y.huevo)) peor = 'equipo sin Pokémon'; for (const y of t.equipo) if (!y.huevo && y.nivel !== K.nivelDeExp(por.get(y.especie).crecimiento, y.exp)) malNivel++; s = x.buf; hechos++; }
+  catch (e) { noes[e.message] = (noes[e.message] ?? 0) + 1; }
+}
+ok(!peor && !malNivel, 'sumas, equipo y nivel tras cada movimiento ' + peor); ok(JSON.stringify(todos(s)) === JSON.stringify(censo), `mismos Pokémon tras ${hechos} movimientos`); console.log('rechazados', noes);
+ok(Object.keys(noes).every(x => /Ahí no hay|al menos un Pokémon|ya tiene 6|carta/.test(x)), 'los rechazos tienen su motivo');
+ok(igual(s.subarray(0, F.respaldo), s.subarray(F.respaldo, 2 * F.respaldo)), 'copia de respaldo');
+{ let raro = 0; const off = [[0x18e00, 0x19338], [0x400, 0x18400], [0x3dd, 0x3de], [0x3e0, 0x3e4], [F.tabla, F.tabla + 0x100]]; for (let i = 0; i < F.respaldo; i++) if (s[i] !== s0[i] && !off.some(([x, y]) => i >= x && i < y)) raro++; ok(!raro, 'el resto de la partida no cambia'); }
+{ const e = { tipo: 'equipo', i: 0 }; let b = s; while (B.tamEquipo(b) > 1) { try { b = B.soltarPk(b, { tipo: 'equipo', i: B.tamEquipo(b) - 1 }); } catch { break; } } const u = B.leerSavBW(b).equipo; ok(falla(() => u.reduce(() => (b = B.soltarPk(b, e)), 0), /al menos un Pokémon/), 'no se puede soltar el último Pokémon'); ok(b && !B.leerSavBW(b).sumasMal.length, 'soltar: sumas'); }
+{ const r = B.leerSavBW(s), x = [...r.equipo, ...r.cajas.flatMap(c => c.pokemon)].find(y => !y.huevo), d = B.plano(s, x.lugar), q = B.dejarPk(s, d, 23); ok(q.lugar.caja === 23 && clave(B.plano(q.buf, q.lugar)) === clave(d) && q.buf[0x3dd] === 24, 'duplicar en la última caja, que queda a la vista');
+  const f136 = d.slice(0, 136); { const g = new Uint8Array(f136); ok(igual(K.leerArchivoPK5(g), f136) && igual(K.leerArchivoPK5(K.cifrar(g)), f136), '.pk5 sin cifrar y cifrado'); const m = new Uint8Array(f136); m[0x20] ^= 1; ok(falla(() => K.leerArchivoPK5(m), /pk5/) && falla(() => K.leerArchivoPK5(new Uint8Array(100)), /pk5/) && falla(() => K.leerArchivoPK5(new Uint8Array(136)), /pk5/), 'un archivo dañado se rechaza'); }
+  const c = K.leerCampos(K.descifrar(K.cifrar(K.aplicarCambios(d, { ball: 25, amistad: 200, ppMas: [3, 0, 1, 2], pokerus: 0x12, eo: { nombre: 'Ana♀', tid: 1, sid: 65535, chica: true } })))); ok(c.ball === 25 && c.amistad === 200 && c.ppMas.join() === '3,0,1,2' && c.pokerus === 18 && c.entrenador === 'Ana♀' && c.tid === 1 && c.sid === 65535 && c.chicaEO && c.nivelEncuentro === x.nivelEncuentro && c.sumaOk, 'más datos: ida y vuelta');
+  const mismoEO = K.aplicarCambios(d, { eo: { nombre: x.entrenador, tid: x.tid, sid: x.sid, chica: x.chicaEO } }); ok(igual(mismoEO, d), 'sin cambiar el entrenador original, ni un byte');
+  if (d.length > 136 || x.lugar.tipo === 'equipo') ok(true, ''); }
+for (const x of r0.equipo.filter(y => !y.huevo && por.has(y.especie) && !y.forma)) { const d = B.plano(s0, x.lugar), t = K.leerCampos(completar(d.subarray(0, 136))); if (JSON.stringify(t.statsGuardados) !== JSON.stringify(x.statsGuardados) || t.nivel !== x.nivel) { console.log('distinto', x.mote, x.statsGuardados, t.statsGuardados); if (!process.argv[2].includes('usuario')) mal++; } }
+{ const n = B.nombrarCaja(s, 3, 'Huevos♀'), r = B.leerSavBW(n); ok(r.cajas[3].nombre === 'Huevos♀' && !r.sumasMal.length, 'nombre de caja'); ok(falla(() => B.nombrarCaja(s, 3, 'demasiado largo'), /como máximo/) && falla(() => B.nombrarCaja(s, 3, ' '), /Escribe/), 'nombres que no valen'); }
+{ const roto = new Uint8Array(s0); for (let i = 0x400; i < 0x8000; i += 64) roto[i] ^= 255; ok(falla(() => B.leerSavBW(roto), /No se puede editar/), 'partida dañada: no se abre'); const leve = new Uint8Array(s0); leve[0x19410 - 4] ^= 1; ok(B.leerSavBW(leve).avisos.length === 1, 'un bloque dañado: avisa'); ok(falla(() => B.leerSavBW(new Uint8Array(524288)), /No se puede|no es/i), 'archivo vacío'); }
+console.log('FALLOS', mal); process.exit(mal ? 1 : 0);

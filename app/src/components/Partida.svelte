@@ -1,5 +1,5 @@
 <script module>
-  let ultimaCaja = 0; // v2.05: al volver de la ficha de un Pokémon se sigue en la misma caja
+  let organizandoAntes = false, ultimaCaja = 0; // v2.05: al volver de la ficha de un Pokémon se sigue en la misma caja
 </script>
 <script>
   import { comprobarRom } from '../lib/rom/comprobar.js'; // v1.45
@@ -7,30 +7,22 @@
   import Sprite from './Sprite.svelte';
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
-  import { leerSavBW } from '../lib/sav/bw.js';
+  import OrganizarPk from './OrganizarPk.svelte'; // v2.06
+  import { FORMATOS, DINERO_MAX } from '../lib/sav/bw.js';
   import { nivelDeExp } from '../lib/sav/pk5.js';
   import { colorTipo } from '../lib/ui.js';
   import CrearPk from './CrearPk.svelte';
   import HuevosCajas from './HuevosCajas.svelte'; // v2.05
-  let { ix, mapa, sav = $bindable(null), abrirPk, abrirMochila, editarDinero, crearPokemon, llenarHuevos, vaciarHuevos, usarJuego, guardarPaqueteRom, cargarOficial, cargarNombres, mapaBase, descargarSav, descartarCambios } = $props();
+  let { ix, mapa, sav = $bindable(null), abrirPk, abrirMochila, editarDinero, crearPokemon, llenarHuevos, vaciarHuevos, usarJuego, abrirSav, especieSav, organizar, deshacerSav, compatible, guardarPaqueteRom, cargarOficial, cargarNombres, mapaBase, descargarSav, descartarCambios } = $props();
 
   let avisosRom = $state([]), archivoRom = $state(null), nombreRom = $state(''), leyendoRom = $state(false), msgRom = $state(''), errRom = $state('');
-  let errSav = $state(''), caja = $state(sav ? ultimaCaja : 0), creando = $state(false), conHuevos = $state(false), msgHuevos = $state('');
+  let errSav = $state(''), avisoSav = $state(''), organizando = $state(organizandoAntes && !!sav), caja = $state(sav ? ultimaCaja : 0), creando = $state(false), conHuevos = $state(false), msgHuevos = $state('');
   let editandoDinero = $state(false), dineroTxt = $state(''), errDinero = $state('');
 
   const esGen5 = $derived(ix.reglas.motor === 'gen5');
-  // El editor de partidas solo está hecho para Negro/Blanco; Negro 2/Blanco 2 de momento solo lee datos
-  const juegoBase = $derived(ix.p.manifiesto.juego_base ?? (esGen5 ? 'bw' : null));
-  const savCompatible = $derived(juegoBase === 'bw');
   const deRom = $derived(ix.p.manifiesto.autor === 'Extraído de la ROM del usuario');
 
-  const especieDe = pk => {
-    if (pk.forma) {
-      const f = ix.p.especies.find(e => (e.indice_juego ?? e.numero) === pk.especie && e.indice_forma === pk.forma);
-      if (f) return f;
-    }
-    return ix.p.especies.find(e => (e.indice_juego ?? e.numero) === pk.especie && !e.forma_de);
-  };
+  const especieDe = pk => especieSav(pk);
   const resumen = pk => {
     const e = especieDe(pk);
     return { e, nombre: pk.mote || e?.nombre || `N.º ${pk.especie}`, nivel: pk.nivel ?? (e ? nivelDeExp(e.crecimiento, pk.exp) : '?') };
@@ -60,19 +52,18 @@
     errSav = '';
     if (!f) return;
     try {
-      const buf = new Uint8Array(await f.arrayBuffer());
-      sav = { ...leerSavBW(buf), archivo: f.name, buf, original: buf, cambios: 0 };
+      avisoSav = await abrirSav(new Uint8Array(await f.arrayBuffer()), f.name); msgHuevos = ''; organizando = false;
       caja = Math.max(0, sav.cajas.findIndex(c => c.pokemon.length));
     } catch (e) { errSav = e.message; }
   }
   function aplicarDinero(ev) {
     ev.preventDefault(); errDinero = '';
     const n = Number(dineroTxt);
-    if (!Number.isInteger(n) || n < 0 || n > 999999) return (errDinero = 'Entre 0 y 999.999.');
+    if (!Number.isInteger(n) || n < 0 || n > DINERO_MAX) return (errDinero = 'Entre 0 y 9.999.999.');
     editarDinero(n); editandoDinero = false;
   }
   async function huevos(o) { const v = await llenarHuevos(o); conHuevos = false; caja = v[0]; msgHuevos = `${v.length * 30} Huevos en ${v.length === 1 ? 'una caja' : `${v.length} cajas`}. Descarga la partida para usarla en el juego.`; }
-  $effect(() => { ultimaCaja = caja; });
+  $effect(() => { ultimaCaja = caja; organizandoAntes = organizando; });
   const cajaSel = $derived(sav?.cajas[caja]);
   const pokemonDeCaja = $derived(cajaSel ? [...cajaSel.pokemon].sort((a, b) => a.lugar.i - b.lugar.i) : []);
 </script>
@@ -106,23 +97,24 @@
     {#if !deRom && !archivoRom}<p class="sub">Opcional, pero recomendado si juegas un hack: la app usa sus estadísticas, movimientos y evoluciones.</p>{/if}
   </div>
   <div class="archivo" class:hecho={!!sav}>
-    <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : savCompatible ? 'Archivo .sav de Negro / Blanco' : 'Aún no disponible para este juego'}</small></div>
+    <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : 'Archivo .sav de Negro, Blanco, Negro 2 o Blanco 2'}</small></div>
       {#if sav}<label class="boton-archivo mini">Cambiar<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}</div>
-    {#if !sav && savCompatible}<label class="boton-archivo">Cargar partida (.sav)<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}
-    {#if !savCompatible && juegoBase && juegoBase !== 'bw'}<p class="sub">El editor de partidas de este juego llegará cuando tengamos una partida real para probarlo. Mientras, puedes consultar sus datos y modificar la ROM en «Crear hack».</p>{/if}
-    {#if !savCompatible && !sav}<button onclick={() => usarJuego('negro-blanco')}>Cambiar a Negro y Blanco</button>{/if}
+    {#if !sav}<label class="boton-archivo">Cargar partida (.sav)<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}
+    {#if avisoSav}<p class="nota aviso">{avisoSav}</p>{/if}
     {#if errSav}<p class="error">{errSav}</p>{/if}
   </div>
 </section>
-{#if !esGen5}<p class="nota aviso">El juego activo no es de 5.ª generación. Carga tu ROM o cambia a Negro y Blanco para abrir una partida.</p>{/if}
 <p class="privacidad">Tus archivos se procesan solo en este dispositivo. Al guardar se descarga un archivo nuevo; el original no se toca.</p>
 
-{#if sav}
+{#if sav && !compatible}
+  <section class="vacio-partida"><h2>Partida de otro juego</h2><p class="sub">La partida abierta es de {FORMATOS[sav.juego].nombre} y los datos elegidos son de otro juego. Tus cambios siguen ahí.</p>
+    <button class="prim" onclick={() => usarJuego(FORMATOS[sav.juego].oficial)}>Volver a {FORMATOS[sav.juego].nombre}</button></section>
+{:else if sav}
   <!-- Entrenador -->
   <section class="entrenador tarjeta-ent">
     <div>
       <h1>{sav.entrenador.nombre}</h1>
-      <p class="sub">ID {sav.entrenador.tid} · {sav.entrenador.medallas} medallas</p>
+      <p class="sub">{FORMATOS[sav.juego].nombre} · ID {sav.entrenador.tid} · {sav.entrenador.medallas} medallas</p>
     </div>
     <button class="dinero" onclick={() => { editandoDinero = !editandoDinero; dineroTxt = String(sav.entrenador.dinero); errDinero = ''; }} title="Cambiar dinero">
       {sav.entrenador.dinero.toLocaleString('es')} ₽ <span class="lapiz">✎</span>
@@ -139,13 +131,15 @@
 
   <div class="acciones">
     <button onclick={abrirMochila}>Mochila</button>
-    <button onclick={() => { creando = !creando; conHuevos = false; }}>{creando ? 'Cancelar' : 'Crear Pokémon'}</button>
-    <button onclick={() => { conHuevos = !conHuevos; creando = false; msgHuevos = ''; }}>{conHuevos ? 'Cancelar' : 'Llenar cajas de huevos'}</button>
+    <button onclick={() => { creando = !creando; conHuevos = false; organizando = false; }}>{creando ? 'Cancelar' : 'Crear Pokémon'}</button>
+    <button onclick={() => { conHuevos = !conHuevos; creando = false; organizando = false; msgHuevos = ''; }}>{conHuevos ? 'Cancelar' : 'Llenar cajas de huevos'}</button>
+    <button aria-pressed={organizando} onclick={() => { organizando = !organizando; creando = false; conHuevos = false; }}>{organizando ? 'Ver en lista' : 'Organizar'}</button>
   </div>
   {#if creando}{#key sav.cambios}<CrearPk {ix} {mapa} {sav} crear={o => { const pk = crearPokemon(o); if (pk) { creando = false; abrirPk(pk, especieDe); } }} cerrar={() => (creando = false)} />{/key}{/if}
   {#if conHuevos}<HuevosCajas {ix} {sav} llenar={huevos} cerrar={() => (conHuevos = false)} />{/if}
   {#if msgHuevos && sav.cambios}<p class="msg" role="status">{msgHuevos}</p>{/if}
 
+  {#if organizando}<OrganizarPk {sav} bind:caja {resumen} hacer={organizar} abrir={pk => abrirPk(pk, especieDe)} />{:else}
   <h2>Equipo</h2>
   <div class="rejilla equipo">{#each sav.equipo as pk}{@render tarjeta(pk)}{/each}</div>
 
@@ -159,11 +153,13 @@
     {#if pokemonDeCaja.every(x => x.huevo)}<button class="peq" onclick={() => { vaciarHuevos(caja); msgHuevos = ''; }}>Vaciar esta caja de Huevos</button>{/if}
     <div class="rejilla">{#each pokemonDeCaja as pk}{@render tarjeta(pk)}{/each}</div>
   {:else}<p class="sub">Esta caja está vacía.</p>{/if}
+  {/if}
 
   {#if sav.cambios}
     <div class="barra-cambios" role="status">
       <span><b>{sav.cambios}</b> {sav.cambios === 1 ? 'cambio' : 'cambios'}{sav.sumasMal.length ? ' · error en sumas' : ''}</span>
-      <button onclick={descartarCambios}>Descartar</button>
+      <button onclick={deshacerSav}>Deshacer</button>
+      <button onclick={() => { descartarCambios(); msgHuevos = ''; }}>Descartar todo</button>
       <button class="prim" onclick={descargarSav}>Descargar .sav</button>
     </div>
   {/if}
@@ -172,10 +168,11 @@
     <h2>Qué puedes hacer</h2>
     <ul>
       <li>Ver tu equipo y tus cajas con los datos reales de tu hack.</li>
-      <li>Editar nivel, naturaleza, habilidad, objeto, movimientos, IV, EV, mote, especie y variocolor.</li>
+      <li>Editar nivel, naturaleza, habilidad, objeto, movimientos, IV, EV, mote, especie, variocolor, Poké Ball, amistad y entrenador original.</li>
+      <li>Mover, duplicar y soltar Pokémon entre equipo y cajas, y guardarlos en un archivo para meterlos en otra partida.</li>
       <li>Crear Pokémon, editar la mochila y el dinero.</li>
       <li>Llenar de Huevos al azar las cajas vacías.</li>
     </ul>
-    <p class="sub">Lectura de datos: Pokémon Negro / Blanco, Negro 2 / Blanco 2 y sus hacks. Edición de partidas: Negro / Blanco y sus hacks (si no cambian el formato de la partida).</p>
+    <p class="sub">Lectura de datos: Pokémon Negro / Blanco, Negro 2 / Blanco 2 y sus hacks. Edición de partidas: los mismos juegos y sus hacks (si no cambian el formato de la partida).</p>
   </section>
 {/if}

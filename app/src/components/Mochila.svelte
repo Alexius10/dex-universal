@@ -2,19 +2,19 @@
   import Objeto from './Objeto.svelte'; // v1.48
   import ElegirObjeto from './ElegirObjeto.svelte'; // v1.48
   import { untrack } from 'svelte';
-  let { ix, mapa, mochila, guardar } = $props();
+  let { ix, mapa, mochila, maxObjeto = 638, guardar } = $props();
   const nombreObj = ind => ix.objetos.get(mapa.objetos[ind])?.nombre ?? `Objeto ${ind}`;
   let bols = $state(structuredClone(untrack(() => $state.snapshot(mochila))));
   let pestana = $state('objetos'), nuevo = $state(''), nuevoN = $state(1), error = $state(''), sucio = $state(false);
   const b = $derived(bols.find(x => x.id === pestana));
   const inv = new Map(Object.entries(mapa.objetos).map(([k, v]) => [v, Number(k)]));
-  const opciones = $derived([...ix.objetos.values()].filter(o => inv.has(o.id) && mapa.bolsillos[inv.get(o.id)] === pestana).sort((a, c) => a.nombre.localeCompare(c.nombre, 'es')));
+  const opciones = $derived([...ix.objetos.values()].filter(o => inv.has(o.id) && inv.get(o.id) <= maxObjeto && mapa.bolsillos[inv.get(o.id)] === pestana).sort((a, c) => a.nombre.localeCompare(c.nombre, 'es')));
   const porNombre = new Map([...ix.objetos.values()].map(o => [o.nombre.toLowerCase(), o]));
 
   function anadir() {
     error = '';
     const o = porNombre.get(nuevo.trim().toLowerCase());
-    if (!o || !inv.has(o.id)) return (error = `"${nuevo}" no es un objeto de este juego.`);
+    if (!o || !inv.has(o.id) || inv.get(o.id) > maxObjeto) return (error = `"${nuevo}" no es un objeto de este juego.`);
     const ind = inv.get(o.id);
     if (mapa.bolsillos[ind] !== pestana) return (error = `${o.nombre} va en otro bolsillo.`);
     const n = Number(nuevoN);
