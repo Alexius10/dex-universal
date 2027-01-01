@@ -425,7 +425,7 @@
   let bienvenida = $state(null);
   $effect(() => { const id = hackId; seccion = secDelHistorial(); let u = null; try { u = id ? localStorage.getItem(`fragua-ultima-${id}`) : null; } catch {} ultima = u; });
   // Avisos antes de generar (v0.50): en Generar y, desde v0.72, en el inicio del hack
-  const avisos = $derived(hack && (seccion === 'generar' || !seccion) ? avisosHack(ix.p, hack.base) : []);
+  const avisos = $derived(hack && (seccion === 'generar' || !seccion) ? avisosHack({ ...ix.p, receta: hack.hijo.receta }, hack.base) : []);
   const resumen = $derived(hack ? resumenHack(hack, ix.reglas) : null);
   const limpia = $derived(esLimpia(hack?.base.manifiesto.lectura?.crc32));
   const nCambios = $derived(hack ? contarCambios(hack.hijo) : 0);

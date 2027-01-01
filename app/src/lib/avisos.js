@@ -1,7 +1,7 @@
 // Avisos antes de generar (v0.50): cosas que probablemente no quieres en el hack. No impiden generar.
 import { esGen2 } from './rom/familia2.js';
 import { obtenibles, viaPrincipal } from './obtenibles.js';
-import { LEGENDARIOS, esJefe } from './dificultad.js';
+import { LEGENDARIOS, entraLeg, esJefe } from './dificultad.js';
 
 const maxNv = t => Math.max(0, ...(t.equipo ?? []).map(m => m.nivel));
 
@@ -29,7 +29,8 @@ export function avisosHack(p, base) {
   }
   // 2) Legendarios como salvajes normales (LEGENDARIOS va por número de Pokédex)
   const num = new Map(p.especies.map(e => [e.id, e.numero]));
-  const esLeg = id => LEGENDARIOS.has(num.get(id));
+  const gr = p.receta?.aleatorio?.leg ?? []; // v2.02: los grupos elegidos en el aleatorio no se avisan
+  const esLeg = id => LEGENDARIOS.has(num.get(id)) && !(gr.length && entraLeg(num.get(id), gr));
   const legZ = new Map();
   for (const z of p.zonas ?? []) for (const m of z.metodos ?? []) for (const r of m.ranuras ?? []) if (esLeg(r.especie)) { if (!legZ.has(r.especie)) legZ.set(r.especie, new Set()); legZ.get(r.especie).add(z.nombre); }
   const legBase = new Set(); for (const z of base.zonas ?? []) for (const m of z.metodos ?? []) for (const r of m.ranuras ?? []) if (esLeg(r.especie)) legBase.add(r.especie);

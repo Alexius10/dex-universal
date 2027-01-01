@@ -8,7 +8,7 @@
 //   Si también cambian los iniciales, el rival lleva la línea del inicial nuevo que corresponda.
 // Todo parte de los datos originales y usa una semilla: con la misma semilla sale lo mismo.
 import { esGen2 } from './rom/familia2.js';
-import { LEGENDARIOS, mejoresMovimientos, movimientosJefe, movsDe } from './dificultad.js';
+import { LEGENDARIOS, entraLeg, mejoresMovimientos, movimientosJefe, movsDe } from './dificultad.js';
 import { rolEspecie } from './aleatorioMovs.js';
 import { torreViable, ventana as ventanaTorre } from './rom/torre3.js';
 import { frenteViable4, esMetro, TRAMOS_FRENTE } from './rom/frente4.js';
@@ -21,11 +21,12 @@ export function generador(semilla) {
 
 const total = e => Object.values(e?.stats ?? {}).reduce((s, x) => s + x, 0);
 
-function preparar(p) {
+// leg (v2.02): grupos de legendarios que pueden salir ('men', 'may', 'sin'); sin él, ninguno
+function preparar(p, leg = null) {
   const esp = new Map(p.especies.map(e => [e.id, e]));
   // v0.81: en Cristal, Unown nunca sale al azar: como inicial o regalo cuelga el juego al enseñarlo, y salvaje fuera de las Ruinas Alfa no aparece hasta descifrar letras
   const fuera = esGen2(p.manifiesto?.juego_base) || p.manifiesto?.juego_base === 'hgss' ? new Set(['unown']) /* v1.74: en HeartGold y SoulSilver tampoco sale hasta resolver un rompecabezas de las ruinas */ : new Set();
-  const pool = p.especies.filter(e => !e.forma_de && !LEGENDARIOS.has(e.numero) && total(e) > 0 && !fuera.has(e.id));
+  const pool = p.especies.filter(e => !e.forma_de && entraLeg(e.numero, leg) && total(e) > 0 && !fuera.has(e.id));
   return { esp, pool };
 }
 /** Otra especie de fuerza parecida (y del tipo dado, si se pide y es posible) */
@@ -56,9 +57,9 @@ function linea(ctx, id) {
  *  misma nueva), 'global' (cada especie pasa a la misma nueva en todo el juego, sin repetir destino mientras se pueda) o
  *  'hueco' (cada hueco por su cuenta, sin repetir especie dentro del mismo método). Siempre con fuerza parecida.
  *  Los huecos de día/noche compartidos se igualan. */
-export function azarSalvajes(p, zonas, rnd, { modo = 'zona', variedad = false } = {}) {
-  if (variedad && modo === 'zona') return igualarPesca(azarVariado(p, zonas, rnd));
-  const ctx = preparar(p);
+export function azarSalvajes(p, zonas, rnd, { modo = 'zona', variedad = false, leg = null } = {}) {
+  if (variedad && modo === 'zona') return igualarPesca(azarVariado(p, zonas, rnd, leg));
+  const ctx = preparar(p, leg);
   const global = new Map(), destinos = new Set();
   const out = zonas.map(z => {
     const mapa = new Map();
@@ -79,8 +80,8 @@ export function azarSalvajes(p, zonas, rnd, { modo = 'zona', variedad = false } 
  *  los que menos zonas llevan ya. Se reparte de menos a más nivel (orden aproximado de la partida): primero la hierba y las cuevas; luego agua, pesca,
  *  enjambres y demás. En una misma zona no se repite mientras queden candidatos. Solo con «Por zona»: en «Igual en todo el juego» ya no se
  *  repite, y en «Cada aparición por separado» cada zona gasta tantos que no se nota. */
-function azarVariado(p, zonas, rnd) {
-  const ctx = preparar(p), usos = new Map(), out = structuredClone(zonas), mapas = out.map(() => new Map()), enZona = out.map(() => new Set());
+function azarVariado(p, zonas, rnd, leg) {
+  const ctx = preparar(p, leg), usos = new Map(), out = structuredClone(zonas), mapas = out.map(() => new Map()), enZona = out.map(() => new Set());
   const suelo = m => !m.condicion && m.hueco_hora == null && !/surf|agua|cana|pesca|radar|roca|cabez|arbol|miel|enjambre/.test(m.clave);
   const media = ms => { const n = ms.flatMap(m => m.ranuras).filter(r => r.especie).map(r => ((r.nivel_min ?? r.nivel_max ?? 0) + (r.nivel_max ?? r.nivel_min ?? 0)) / 2); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : 999; };
   const elegir = (id, k) => {
@@ -119,8 +120,8 @@ const JEFE_TIPO = /^(Líder|Alto Mando|Campeón|Campeona)\b/;
 /** Entrenadores; `iniciales`: Map especie original -> especie nueva (si también se cambian) */
 // v0.93: `libre` (petición del usuario): todo al azar, también los jefes (sin mantener su tipo); sigue sin repetir y
 // con fuerza parecida
-export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null, libre = false } = {}) {
-  const ctx = preparar(p);
+export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null, libre = false, leg = null } = {}) {
+  const ctx = preparar(p, leg);
   const movs = movsDe(p);
   const porNombre = new Map();
   // Línea de cada inicial original -> inicial nuevo
@@ -163,8 +164,8 @@ export function azarEntrenadores(p, entrenadores, rnd, { iniciales = null, libre
  *  defecto: fuerza parecida), 'tres_fases' (Pokémon básicos que evolucionan dos veces), 'trio' (uno de Planta, uno de
  *  Fuego y uno de Agua, en el hueco del inicial de ese tipo; básicos que evolucionan dos veces si los hay) o 'libre'
  *  (cualquiera, sin legendarios). Los demás regalos, siempre por fuerza parecida. */
-export function azarRegalos(p, regalos, rnd, { modoIni = 'parecida' } = {}) {
-  const ctx = preparar(p);
+export function azarRegalos(p, regalos, rnd, { modoIni = 'parecida', leg = null } = {}) {
+  const ctx = preparar(p, leg);
   const usados = new Set();
   const previas = new Set(p.especies.flatMap(e => (e.evoluciones ?? []).map(x => x.a)));
   const fases = id => { let n = 1, cola = [[id, 1]]; while (cola.length) { const [x, k] = cola.pop(); n = Math.max(n, k); for (const v of ctx.esp.get(x)?.evoluciones ?? []) if (ctx.esp.has(v.a) && k < 4) cola.push([v.a, k + 1]); } return n; };
@@ -211,18 +212,22 @@ export function rivalConIniciales(p, entrenadores, iniciales) {
 /** v0.90: combates fijos, errantes, premios del Casino e intercambios con personajes (el Concurso no). Decisión del usuario:
  *  los legendarios se cambian entre ellos (sin repetir); el resto, por uno de fuerza parecida. En los intercambios, lo que
  *  piden sale de los Pokémon que se pueden conseguir (conseguible(id)), para que el intercambio sea posible. */
-export function azarEncuentros(p, encuentros, rnd, { conseguible = null } = {}) {
-  const ctx = preparar(p);
-  const leg = p.especies.filter(e => !e.forma_de && LEGENDARIOS.has(e.numero)).map(e => e.id);
+// v2.02: grupos = los legendarios que pueden salir (en los sitios de legendario, los de esos grupos; sin grupos, cualquiera); fijos = 'normal': en los
+// sitios de legendario, un Pokémon que no lo sea
+export function azarEncuentros(p, encuentros, rnd, { conseguible = null, leg: grupos = null, fijos = null } = {}) {
+  const ctx = preparar(p, grupos), sinLeg = fijos === 'normal' ? preparar(p) : null;
+  const leg = p.especies.filter(e => !e.forma_de && LEGENDARIOS.has(e.numero) && (!grupos?.length || entraLeg(e.numero, grupos))).map(e => e.id);
   const libres = [...leg];
   const usados = new Set();
   return (encuentros ?? []).map(x0 => {
     const x = structuredClone(x0);
     if (x.tipo === 'concurso') return x;
     if (x.legendario || LEGENDARIOS.has(ctx.esp.get(x.especie)?.numero)) {
+      if (sinLeg) { x.especie = parecida(sinLeg, x.especie, rnd, { evitar: usados }); usados.add(x.especie); return x; }
+      if (!libres.length && grupos?.length) libres.push(...leg); // con pocos grupos puede haber más sitios que legendarios: se repiten
       const c = libres.filter(id => id !== x.especie);
       const id = (c.length ? c : libres)[Math.floor(rnd() * (c.length || libres.length))];
-      if (id) { libres.splice(libres.indexOf(id), 1); x.especie = id; }
+      if (id) { libres.splice(libres.indexOf(id), 1); x.especie = id; if (grupos?.length) usados.add(id); }
       return x;
     }
     if (x.tipo === 'intercambio') {
@@ -269,7 +274,7 @@ export function cubrirTodos(p, zonas, faltan, rnd) {
 }
 const barajarA = (a, rnd) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /** Especies del grupo de azar (sin legendarios ni, en Cristal, Unown) */
-export const especiesAzar = p => preparar(p).pool.map(e => e.id);
+export const especiesAzar = (p, leg = null) => preparar(p, leg).pool.map(e => e.id);
 
 /** v0.95 (decisión del usuario: arreglo automático). MO necesarias para avanzar en Cristal y nivel aproximado al que hacen
  *  falta (el de los salvajes que hay a esa altura del juego). Si no hay ningún Pokémon que la aprenda entre los salvajes
@@ -372,8 +377,8 @@ export function azarObjetosSalvaje(p, rnd) {
 // MT y tutores incluidos). Naturaleza y reparto de esfuerzo según sea físico o especial; el objeto se conserva.
 const NAT_ROL = { fisico: ['adamant', 'jolly'], especial: ['modest', 'timid'], mixto: ['hardy', 'naive', 'hasty'] };
 const EV_ROL = { fisico: 2 | 8, especial: 16 | 8 }; // bits: PS 1, Ataque 2, Defensa 4, Velocidad 8, At. Esp. 16, Def. Esp. 32
-export function azarFrente(p, frente, rnd, { libre = false, torreEquipos = null, equiposFrente = null } = {}) {
-  const ctx = preparar(p), movs = movsDe(p);
+export function azarFrente(p, frente, rnd, { libre = false, torreEquipos = null, equiposFrente = null, leg = null } = {}) {
+  const ctx = preparar(p, leg), movs = movsDe(p);
   const porEquipo = new Map();
   const nuevoMon = (x, evitar) => {
     let n;

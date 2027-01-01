@@ -7,7 +7,7 @@
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarHabilidades } from './aleatorio.js';
 import { azarAprendizaje } from './aleatorioMovs.js';
-import { aplicarDificultad, PERFILES, hashTexto } from './dificultad.js';
+import { GRUPOS_LEG, aplicarDificultad, PERFILES, hashTexto } from './dificultad.js';
 import { datosRepelente, datosBotiquin, datosRepelente3, MEJORAS_PT, MEJORAS_HG, MEJORAS_BW, MEJORAS_B2, OBJ_EVENTO, CON_IVEV } from './mejoras.js';
 import { sinIntercambio } from './evoluciones.js';
 
@@ -44,23 +44,26 @@ export function calcularHackRapido(p0, base, fuentes, o) {
     }
   }
   // 2 Aleatorio (misma semilla y mismo orden que la herramienta Aleatorio)
-  const rnd = generador(o.semilla);
+  const rnd = generador(o.semilla), leg = legDeRapido(o);
   let entrenadores = structuredClone(base.entrenadores ?? []);
   if (o.reg && (base.regalos ?? []).length) {
-    const r = azarRegalos(p, base.regalos, rnd);
+    const r = azarRegalos(p, base.regalos, rnd, { leg });
     const iniciales = new Map(base.regalos.map((x, i) => [x, r[i]]).filter(([x]) => x.inicial).map(([x, n]) => [x.especie, n.especie]));
     p.regalos = r; toca.add('regalos');
     if (!o.ent) { entrenadores = entrenadores.map(t => rivalConIniciales(p, [t], iniciales)[0] ?? t); }
     o._iniciales = iniciales;
     resumen.push('Aleatorio: iniciales y regalos');
   }
-  if (o.salv && (base.zonas ?? []).length) { p.zonas = azarSalvajes(p, base.zonas, rnd, { variedad: !!o.variedad }); toca.add('zonas'); resumen.push('Aleatorio: Pokémon salvajes'); }
-  if (o.ent && entrenadores.length) { entrenadores = azarEntrenadores(p, base.entrenadores, rnd, { iniciales: o._iniciales ?? null, libre: !!o.libre }); resumen.push(o.libre ? 'Aleatorio: entrenadores (todo al azar)' : 'Aleatorio: entrenadores'); }
+  if (o.salv && (base.zonas ?? []).length) { p.zonas = azarSalvajes(p, base.zonas, rnd, { variedad: !!o.variedad, leg }); toca.add('zonas'); resumen.push('Aleatorio: Pokémon salvajes'); }
+  if (o.ent && entrenadores.length) { entrenadores = azarEntrenadores(p, base.entrenadores, rnd, { iniciales: o._iniciales ?? null, libre: !!o.libre, leg }); resumen.push(o.libre ? 'Aleatorio: entrenadores (todo al azar)' : 'Aleatorio: entrenadores'); }
   if (o.hab && (base.habilidades ?? []).length) { // v1.06
     const r = azarHabilidades(p, generador((o.semilla ^ 0x4ab1) >>> 0), { fijas: !!o.habFijas, cada: !!o.habCada });
     p.especies = r.especies; toca.add('especies'); resumen.push(o.habCada ? 'Aleatorio: habilidades (cambian al evolucionar)' : 'Aleatorio: habilidades');
   }
   if (o.suelo && (base.objetos_mapa ?? []).length) resumen.push(`Aleatorio: objetos del suelo${o.sueloLibre ? ' (cualquiera)' : ''}`); // v1.80: los pone la receta
+  if (o.tiendas && (base.tiendas ?? []).length) resumen.push(`Aleatorio: tiendas${o.tiendasLibre ? ' (cualquiera)' : ''}`); // v2.02: las pone la receta, como las MT
+  if (o.mts && (base.maquinas ?? []).length) resumen.push(`Aleatorio: qué enseña cada MT${o.mtsLibre ? ' (cualquier movimiento)' : ''}`);
+  if (leg) resumen.push(`Legendarios al azar: ${leg.map(k => GRUPOS_LEG[k].nombre.toLowerCase()).join(', ')}`);
   if (o.movs) {
     const r = azarAprendizaje(p, { modo: 'estadisticas' }, generador(o.semilla ^ 0x5eed));
     const m = new Map(r.map(e => [e.id, e]));
@@ -190,13 +193,16 @@ export function calcularHackRapido(p0, base, fuentes, o) {
   return { porSeccion, reglas, fragua: { dificultad: toca.has('entrenadores') ? memoria ?? {} : undefined, difCfg: pf && (pf.porcentaje || pf.jefes) ? { porcentaje: pf.porcentaje, evolucionar: pf.evolucionar ?? true, modo: pf.modo ?? 'tramos', perfil: o.perfil, nombre: pr?.nombre, semilla: o.semilla, jefes: typeof pf.jefes === 'object' ? pf.jefes : null } : undefined }, resumen };
 }
 
+/** v2.02: grupos de legendarios marcados (o null) */
+export function legDeRapido(o) { const l = [['men', o.legMen], ['may', o.legMay], ['sin', o.legSin]].filter(x => x[1]).map(x => x[0]); return l.length && (o.salv || o.ent || o.reg) ? l : null; }
+
 /** v0.83: las opciones del Hack rápido como receta completa (lo que no se marca queda fuera de la receta). */
 export function recetaDeRapido(o) {
   const pr = o.perfil?.startsWith('propio:') ? o.perfilCfg : null;
   const pf = pr ? { nombre: pr.nombre, porcentaje: pr.cfg.porcentaje, evolucionar: pr.cfg.evolucionar, modo: pr.cfg.modo, jefes: pr.cfg.modo === 'tramos' ? pr.cfg.jefes : null } : PERFILES[o.perfil];
   const r = {
     regulacion: o.regMov || o.regEsp ? { movs: o.regMov ? { campos: null } : null, esp: o.regEsp ? { campos: null } : null } : null,
-    aleatorio: o.salv || o.ent || o.reg || o.movs || o.hab || o.suelo ? { salv: !!o.salv, ...(o.salv && o.variedad ? { variedad: true } : {}), ent: !!o.ent, ...(o.ent && o.libre ? { libre: true } : {}), reg: !!o.reg, movs: !!o.movs, ...(o.hab ? { hab: true, ...(o.habFijas ? { habFijas: true } : {}), ...(o.habCada ? { habCada: true } : {}) } : {}), ...(o.suelo ? { suelo: o.sueloLibre ? 'libre' : 'parecido' } : {}), mo: { modo: 'estadisticas' }, semilla: o.semilla } : null,
+    aleatorio: o.salv || o.ent || o.reg || o.movs || o.hab || o.suelo || o.tiendas || o.mts ? { salv: !!o.salv, ...(o.salv && o.variedad ? { variedad: true } : {}), ent: !!o.ent, ...(o.ent && o.libre ? { libre: true } : {}), reg: !!o.reg, movs: !!o.movs, ...(o.hab ? { hab: true, ...(o.habFijas ? { habFijas: true } : {}), ...(o.habCada ? { habCada: true } : {}) } : {}), ...(o.suelo ? { suelo: o.sueloLibre ? 'libre' : 'parecido' } : {}), ...(o.tiendas ? { tiendas: o.tiendasLibre ? 'libre' : 'parecido', ...(o.tiendasTodo ? { tiendasTodo: true } : {}) } : {}), ...(o.mts ? { mts: o.mtsLibre ? 'libre' : true } : {}), ...(legDeRapido(o) ? { leg: legDeRapido(o) } : {}), mo: { modo: 'estadisticas' }, semilla: o.semilla } : null,
     evo: o.evo ? true : null,
     dificultad: null,
   };

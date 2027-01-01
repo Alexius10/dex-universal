@@ -11,6 +11,15 @@ import { categoriaEfectiva, rolEspecie } from './aleatorioMovs.js';
 // Legendarios y singulares (n.º nacional): no se dan como Pokémon extra
 export const LEGENDARIOS = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386,
   480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648, 649]);
+// v2.02 (petición del usuario, 01-01-2027): los mismos, en tres grupos, para elegir cuáles entran en el aleatorio. Arceus va con los singulares (su
+// clasificación oficial; lo decidió él)
+export const GRUPOS_LEG = {
+  men: { nombre: 'Legendarios menores', ids: new Set([144, 145, 146, 243, 244, 245, 377, 378, 379, 380, 381, 480, 481, 482, 485, 486, 488, 638, 639, 640, 641, 642, 645]) },
+  may: { nombre: 'Legendarios mayores', ids: new Set([150, 249, 250, 382, 383, 384, 483, 484, 487, 643, 644, 646]) },
+  sin: { nombre: 'Singulares', ids: new Set([151, 251, 385, 386, 489, 490, 491, 492, 493, 494, 647, 648, 649]) },
+};
+/** ¿Puede salir esta especie (n.º nacional) con los grupos elegidos? Sin grupos, ningún legendario */
+export const entraLeg = (numero, grupos) => !LEGENDARIOS.has(numero) || (grupos ?? []).some(g => GRUPOS_LEG[g]?.ids.has(numero));
 // Movimientos que no se eligen para los jefes: se debilitan, dependen de otro estado o fallan solos
 const EVITAR = new Set(['self-destruct', 'explosion', 'dream-eater', 'focus-punch', 'snore', 'sleep-talk', 'last-resort', 'belch', 'synchronoise', 'false-swipe']);
 

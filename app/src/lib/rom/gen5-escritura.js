@@ -28,7 +28,7 @@ import { escribirFrente3 } from './frente3.js';
 import { escribirFrente4, RUTAS_FRENTE4, conMetro } from './frente4.js'; // v1.62
 import { RUTAS_PWT5 } from './pwt5.js'; // v2.00
 import { escribirTorre3 } from './torre3.js';
-import { escribirParches3 } from './parches3.js';
+import { escribirParches3, obedecenSinEvento3 } from './parches3.js';
 import { escribirRegalos5B, RUTA_ELECCION5B } from './regalos5b.js'; // v1.97
 import { RUTA_TIENDAS2, RUTA_CUENTAS2 } from './tiendas5b.js';
 import { escribirTutores5 } from './tutores5.js';
@@ -575,6 +575,12 @@ export function escribirGen5(buffer, base, editado) {
   if (g3 && conMejoras3) { try { if (localizarDobles3(A.datos)?.antigua) { escribirDobles3(A.datos, A.poner, A.reservar); cambios.push('Combates dobles solo con 2 Pokémon: arreglado el parche de versiones anteriores de Fragua'); } } catch (err) { noAplicados.push(`Combates dobles: ${err.message}.`); } }
   // v1.41: la mochila al empezar de Esmeralda (v1.33-v1.37) vaciaba el PC sin argumentos: se arregla en cualquier hack que la lleve
   if (g3 && conMejoras3) { try { const m = localizarMochila3(A.datos); if (m?.reparar) { escribirMochila3(A.datos, A.poner, A.reservar, m.objetos, m.banderas); cambios.push('Objetos al empezar: arreglado el parche de versiones anteriores de Fragua (la Poción del PC)'); } } catch (err) { noAplicados.push(`Objetos al empezar: ${err.message}.`); } }
+  // v2.02: Mew y Deoxys fuera de su evento desobedecerían (en Rubí y Zafiro el juego no lo mira)
+  if (g3 && ['frlg', 'e'].includes(jg3)) {
+    const raro = x => x === 'mew' || x === 'deoxys';
+    if ((editado.zonas ?? []).some(z => z.metodos.some(m => m.ranuras.some(r => raro(r.especie)))) || (editado.regalos ?? []).some(x => raro(x.especie)) || (editado.encuentros ?? []).some(x => x.tipo !== 'evento' && raro(x.especie)))
+      if (obedecenSinEvento3(A.datos, A.poner)) cambios.push('Mew y Deoxys obedecen aunque no vengan de su evento');
+  }
   if (g3 && conMejoras3 && !igual(sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba))) {
     try { cambios.push(...escribirParches3(A.datos, A.poner, A.reservar, sinLimite(editado.reglas?.parches_gba), sinLimite(base.reglas?.parches_gba), G3.o.objetos, id => iObj.get(id) ?? null)); }
     catch (err) { noAplicados.push(`Mejoras del juego: ${err.message}.`); }

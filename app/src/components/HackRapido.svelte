@@ -1,4 +1,5 @@
 <script>
+  import { GRUPOS_LEG, LEGENDARIOS } from '../lib/dificultad.js'; // v2.02
   import { esGen2 } from '../lib/rom/familia2.js';
   import { avisar } from '../lib/dialogo.svelte.js';
   // Hack rápido (v0.62): elegir en una pantalla y aplicar todo de una vez. Rellena la receta del hack entera (v0.83).
@@ -12,7 +13,7 @@
   let { ix, ed, hack, importados, irA } = $props();
 
   const es2 = esGen2(hack.base.manifiesto.juego_base), esFRLG = ['frlg', 'e', 'rs'].includes(hack.base.manifiesto.juego_base), esE = ['e', 'rs'].includes(hack.base.manifiesto.juego_base), esRS = hack.base.manifiesto.juego_base === 'rs', esDP = hack.base.manifiesto.juego_base === 'dp', esHG = hack.base.manifiesto.juego_base === 'hgss', esB2 = hack.base.manifiesto.juego_base === 'b2w2', esBW = esB2 || hack.base.manifiesto.juego_base === 'bw', esPt = esDP || esHG || hack.base.manifiesto.juego_base === 'pt'; // v1.33: Esmeralda con las mejoras de Rojo Fuego
-  let o = $state({ regMov: true, regEsp: true, salv: false, variedad: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, habCada: true, suelo: false, sueloLibre: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev', 'sinTriples', 'sinDobles', 'reto', 'claves'].map(k => [k, k === 'sinDobles' || k === 'reto' ? false : esB2 ? MEJORAS_B2.includes(k) : esBW ? MEJORAS_BW.includes(k) : k === 'sinTriples' || k === 'claves' ? false : esHG ? MEJORAS_HG.includes(k) : esPt ? MEJORAS_PT.includes(k) : k === 'evonac' ? esFRLG && !esE : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : ['vida', 'miel', 'feebas'].includes(k) ? false : ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
+  let o = $state({ regMov: true, regEsp: true, salv: false, variedad: false, ent: false, libre: false, reg: false, movs: false, hab: false, habFijas: false, habCada: true, suelo: false, sueloLibre: false, tiendas: false, tiendasLibre: false, tiendasTodo: false, mts: false, mtsLibre: false, legMen: false, legMay: false, legSin: false, evo: true, perfil: 'dificil', semilla: Math.floor(Math.random() * 1e6), mejoras: Object.fromEntries(['limite', 'caramelo', 'repelente', 'correr', 'mt', 'texto', 'obediencia', 'botiquin', 'mo', 'recordador', 'tickets', 'dobles', 'evonac', 'vida', 'miel', 'feebas', 'ivev', 'sinTriples', 'sinDobles', 'reto', 'claves'].map(k => [k, k === 'sinDobles' || k === 'reto' ? false : esB2 ? MEJORAS_B2.includes(k) : esBW ? MEJORAS_BW.includes(k) : k === 'sinTriples' || k === 'claves' ? false : esHG ? MEJORAS_HG.includes(k) : esPt ? MEJORAS_PT.includes(k) : k === 'evonac' ? esFRLG && !esE : k === 'ivev' ? CON_IVEV.includes(hack.base.manifiesto.juego_base) : ['vida', 'miel', 'feebas'].includes(k) ? false : ['tickets', 'dobles'].includes(k) ? esFRLG : es2 || esFRLG])) });
   let ocupado = $state(false), error = $state(''), hecho = $state(null);
   // v0.77: código del Hack rápido. Un perfil propio que llega en un código se usa sin guardarlo (se puede guardar)
   let propioCodigo = $state(null), textoCodigo = $state(''), errCodigo = $state(''), codigo = $state(hack.hijo.fragua?.codigoRapido ?? ''), copiado = $state(false);
@@ -34,6 +35,8 @@
     catch (e) { error = e.message; }
   }
   async function copiar() { try { await navigator.clipboard.writeText(codigo); copiado = true; setTimeout(() => (copiado = false), 2000); } catch { copiado = false; } }
+  const CAMPO_LEG = { men: 'legMen', may: 'legMay', sin: 'legSin' }, conLeg = (hack.base.especies ?? []).some(e => LEGENDARIOS.has(e.numero));
+  const ejemplosLeg = k => { const l = (hack.base.especies ?? []).filter(e => !e.forma_de && GRUPOS_LEG[k].ids.has(e.numero)).map(e => e.nombre); return l.length > 6 ? `${l.slice(0, 6).join(', ')}…` : l.join(', '); };
   const hay = s => (hack.base[s] ?? []).length > 0;
 
   async function aplicar() {
@@ -52,6 +55,7 @@
       const receta = recetaDeRapido({ ...$state.snapshot(o), semilla: sem, perfilCfg: pr ? $state.snapshot(pr) : null });
       const datos = Object.fromEntries(['objetos_mapa', 'tiendas', 'objetos'].filter(s => r.porSeccion[s]).map(s => [s, r.porSeccion[s]]));
       if (o.suelo && datos.objetos_mapa) { const b = new Map(hack.base.objetos_mapa.map(x => [x.id, x.objeto])); datos.objetos_mapa = datos.objetos_mapa.filter(x => b.get(x.id) === 'repel' && x.objeto === 'super-repel'); } // v1.80: lo demás lo pone la receta
+      if (o.tiendas) delete datos.tiendas; // v2.02: las pone la receta, ya sin Repelente
       await ed.copia('Antes del hack rápido');
       await ed.fijarReceta(receta, { reglas: { ...r.reglas, jefes_cristal: null }, datos, fragua: { dificultad: null, difCfg: null, codigoRapido: cod || null } });
       codigo = cod;
@@ -97,10 +101,21 @@
         <label class="chk ex"><input type="radio" name="hr-modo-suelo" checked={o.sueloLibre} onchange={() => (o.sueloLibre = true)} /><span>Cualquiera<small class="exp">Para bien y para mal. Ej.: en la primera ruta puede haber un Caramelo Raro y en la última cueva, una Poción.</small></span></label>
       </div>{/if}
     {/if}
+  {#if hay('tiendas')}<label class="chk ex"><input type="checkbox" bind:checked={o.tiendas} /><span>Tiendas<small class="exp">Lo que venden cambia por otros objetos. Las MT, las bayas y las cartas se quedan.</small></span></label>
+    {#if o.tiendas}<div class="modo-ent" role="radiogroup" aria-label="Cómo cambian las tiendas">
+      <label class="chk ex"><input type="radio" name="hr-modo-tie" checked={!o.tiendasLibre} onchange={() => (o.tiendasLibre = false)} /><span>De valor parecido<small class="exp">Cada objeto por otro que cuesta entre la mitad y el doble.</small></span></label>
+      <label class="chk ex"><input type="radio" name="hr-modo-tie" checked={o.tiendasLibre} onchange={() => (o.tiendasLibre = true)} /><span>Cualquiera<small class="exp">Para bien y para mal.</small></span></label>
+      <label class="chk ex"><input type="checkbox" checked={!o.tiendasTodo} onchange={e => (o.tiendasTodo = !e.currentTarget.checked)} /><span>Conservar lo básico<small class="exp">Poké Balls, pociones y piedras evolutivas siguen donde estaban.</small></span></label>
+    </div>{/if}{/if}
+  {#if hay('maquinas')}<label class="chk ex"><input type="checkbox" bind:checked={o.mts} /><span>Qué enseña cada MT<small class="exp">Cada MT enseña otro movimiento: una de ataque, otro ataque; una de estado, otro de estado. Las MO no cambian.</small></span></label>{#if o.mts}<label class="chk ex sub-chk"><input type="checkbox" bind:checked={o.mtsLibre} /><span>Cualquier movimiento<small class="exp">Mezcla ataque y estado, y entran también los fulminantes y los raros.</small></span></label>{/if}{/if}
   {#if (hack.base.habilidades ?? []).length}<label class="chk ex"><input type="checkbox" bind:checked={o.hab} /><span>Habilidades<small class="exp">Cada Pokémon recibe habilidades nuevas al azar. Al evolucionar:</small></span></label>{#if o.hab}<div class="modo-ent" role="radiogroup" aria-label="Qué pasa con la habilidad al evolucionar">
         <label class="chk ex"><input type="radio" name="hr-modo-hab" checked={o.habCada} onchange={() => (o.habCada = true)} /><span>Cambia al evolucionar<small class="exp">Cada Pokémon tiene las suyas. Ej.: Charmander con Levitación, Charmeleon con Intimidación y Charizard con otra.</small></span></label>
         <label class="chk ex"><input type="radio" name="hr-modo-hab" checked={!o.habCada} onchange={() => (o.habCada = false)} /><span>Se conserva al evolucionar<small class="exp">Toda la familia tiene las mismas. Ej.: Charmander, Charmeleon y Charizard con Levitación.</small></span></label>
       </div><label class="chk ex sub-chk"><input type="checkbox" bind:checked={o.habFijas} /><span>Respetar Superguarda y Pereza<small class="exp">Shedinja y Slaking conservan la suya y no se reparten a otros. Sin marcar, todo es al azar: un Slaking sin Pereza es muy fuerte y un Shedinja sin Superguarda cae de un golpe.</small></span></label>{/if}{/if}
+  {#if conLeg && (o.salv || o.ent || o.reg)}<fieldset class="leg-grupos"><legend>Legendarios</legend>
+      <p class="nota">Cuáles pueden salir en lo que has marcado arriba. Sin marcar ninguno, no sale ninguno.</p>
+      {#each Object.entries(GRUPOS_LEG) as [k, g] (k)}{@const ej = ejemplosLeg(k)}{#if ej}<label class="chk ex"><input type="checkbox" bind:checked={o[CAMPO_LEG[k]]} /><span>{g.nombre}<small class="exp">{ej}</small></span></label>{/if}{/each}
+      <p class="nota">Salen en lugar de Pokémon de fuerza parecida, así que casi siempre tarde en la partida.</p></fieldset>{/if}
   <label class="chk ex"><input type="checkbox" bind:checked={o.movs} /><span>Movimientos que aprenden<small class="exp">Al subir de nivel aprenden otros movimientos: físicos si atacan más con Ataque, especiales si atacan más con Ataque Especial.</small></span></label>
 </fieldset>
 
@@ -234,6 +249,8 @@
   .hr-paso legend { font-weight: 700; padding: 0 4px; }
   .chk { align-items: flex-start; line-height: 1.35; min-height: 36px; }
   .chk input { margin-top: 3px; flex: none; accent-color: var(--red); width: 18px; height: 18px; }
+  .leg-grupos { border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px 10px; margin: 6px 0; display: grid; gap: 4px; min-width: 0; }
+  .leg-grupos legend { font-weight: 700; padding: 0 4px; }
   .perfiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0; }
   .perfiles button { padding: 10px 4px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font-weight: 700; font-size: 13.5px; cursor: pointer; color: var(--ink); }
   .perfiles button.on { border-color: var(--red); background: var(--hundido); box-shadow: inset 0 0 0 1px var(--red); }

@@ -92,7 +92,9 @@ function barajar(a, rnd) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { 
  *  { maquinas, especies } (especies: solo las que cambian, con su lista de MT nueva). */
 // MT que también se usan fuera de combate (romper rocas, árboles, atraer salvajes): no cambian
 const CAMPO = new Set(['rock-smash', 'headbutt', 'sweet-scent']);
-export function azarMT(p, rnd) {
+// v2.02 (petición del usuario): con libre = true, cualquier movimiento: no importa si la MT era de ataque o de estado, y entran también los fulminantes,
+// los de los tutores y los raros (Metrónomo, Salpicadura…). Siguen fuera Forcejeo, las MO y los que sirven fuera de combate
+export function azarMT(p, rnd, { libre = false } = {}) {
   const tms = (p.maquinas ?? []).filter(m => /^tm/.test(m.id) && m.movimiento);
   const hms = new Set((p.maquinas ?? []).filter(m => !/^tm/.test(m.id)).map(m => m.movimiento));
   const viejos = new Set(tms.map(m => m.movimiento));
@@ -101,12 +103,13 @@ export function azarMT(p, rnd) {
   const dano = m => (m?.potencia ?? 0) > 1;
   // los de tutor (en Cristal, Lanzallamas, Rayo y Rayo Hielo) tampoco: comparten la compatibilidad de otra forma
   const tutor = new Set((p.especies ?? []).flatMap(e => e.aprendizaje?.tutor ?? []));
-  const pool = [...movs.values()].filter(m => !NO.has(m.id) && !CAMPO.has(m.id) && !hms.has(m.id) && !tutor.has(m.id) && !FULMINANTES.has(m.id) && m.tipo);
+  const gen2 = ['cristal', 'oro-plata'].includes(p.manifiesto?.juego_base); // allí MT y tutor comparten la tabla de quién lo aprende
+  const pool = [...movs.values()].filter(m => !CAMPO.has(m.id) && !hms.has(m.id) && m.tipo && (libre ? m.id !== 'struggle' && !(gen2 && tutor.has(m.id)) : !NO.has(m.id) && !tutor.has(m.id) && !FULMINANTES.has(m.id)));
   const usados = new Set();
   const nuevas = (p.maquinas ?? []).map(m => {
     if (!/^tm/.test(m.id) || !m.movimiento || CAMPO.has(m.movimiento)) return m;
     const quiere = dano(movs.get(m.movimiento));
-    const c = pool.filter(x => dano(x) === quiere && !usados.has(x.id));
+    const c = pool.filter(x => (libre || dano(x) === quiere) && !usados.has(x.id));
     if (!c.length) return m;
     const x = c[Math.floor(rnd() * c.length)];
     usados.add(x.id);

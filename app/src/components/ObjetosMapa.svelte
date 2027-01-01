@@ -61,7 +61,7 @@
 
 {#if parte !== 'nuzlocke'}<p class="sub">{suelo.length} objetos en los mapas ({suelo.filter(x => x.oculto).length} ocultos) · {tiendas.length} tiendas</p>{/if}
 
-{#if irAzar}<p class="nota">¿Objetos del suelo al azar? Están en <button class="enlace" onclick={irAzar}>Aleatorio</button>, junto a lo demás.</p>{/if}
+{#if irAzar}<p class="nota">¿Objetos del suelo o tiendas al azar? Están en <button class="enlace" onclick={irAzar}>Aleatorio</button>, junto a lo demás.</p>{/if}
 {#if error}<p class="error">{error}</p>{/if}
 {#if parte !== 'nuzlocke'}
 

@@ -6,7 +6,7 @@
 //
 // receta = {
 //   regulacion: { movs: { campos: [...] } | null, esp: { campos: [...], soloAnadir } | null } | null,
-//   aleatorio: { salv, modoSalv ('zona'|'global'|'hueco'), todos, ent, libre (jefes sin mantener su tipo), reg, modoIni ('parecida'|'tres_fases'|'trio'|'libre'), mts (qué enseña cada MT), enc, movs, mo: { modo, umbral, pctStab, pctEstado, progresiva, stab1, sinFulminantes, mt }, semilla } | null,
+//   aleatorio: { salv, modoSalv ('zona'|'global'|'hueco'), todos, ent, libre (jefes sin mantener su tipo), reg, modoIni ('parecida'|'tres_fases'|'trio'|'libre'), mts (qué enseña cada MT; 'libre': cualquier movimiento), tiendas ('parecido'|'libre'), tiendasTodo (sin conservar lo básico), leg (grupos de legendarios), legFijos ('normal'), enc, movs, mo: { modo, umbral, pctStab, pctEstado, progresiva, stab1, sinFulminantes, mt }, semilla } | null,
 //   evo: true (propuesta automática) | { auto, cambios: [{ de, k, a, modo, nivel, piedra }] } | undefined,
 //   dificultad: { porcentaje, evolucionar, modo: 'tramos'|'sencillo'|'no', perfil, nombre, semilla, jefes } | null,
 // }
@@ -16,7 +16,7 @@ import { esGen2 } from './rom/familia2.js';
 import { proponerMovimientos, aplicarMovimiento, proponerEspecies, aplicarEspecie, CAMPOS_MOV, CAMPOS_ESP } from './actualizar.js';
 import { amigosTrato5 } from './tratos5.js'; // v1.87
 import { generador, azarSalvajes, azarEntrenadores, azarRegalos, rivalConIniciales, azarEncuentros, cubrirTodos, especiesAzar, asegurarMO, MO_NECESARIAS, azarHabilidades, azarObjetosSalvaje, azarFrente } from './aleatorio.js';
-import { azarSueloReceta } from './objetosAzar.js'; // v1.80
+import { azarSueloReceta, azarTiendas } from './objetosAzar.js'; // v1.80
 import { obtenibles, viaPrincipal } from './obtenibles.js';
 import { azarAprendizaje, azarMT, azarTutores } from './aleatorioMovs.js';
 import { aplicarDificultad, ajustarAFisicoEspecial, DIVISION_DE_SERIE } from './dificultad.js';
@@ -71,43 +71,45 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
     // v0.91: con v = 2 cada parte tiene su propia semilla (a.semillas[parte] o la general mezclada), para poder volver a
     // sortear solo una parte. Sin v (hacks anteriores y Hack rápido), lo de siempre: una sola secuencia para regalos,
     // salvajes y entrenadores. Combates fijos y aprendizaje ya iban aparte y salen igual en los dos modos.
-    const MEZCLA = { reg: 0x1e6a, salv: 0x5a17, ent: 0xe7e5, enc: 0xe4c0, movs: 0x5eed, mts: 0x3a7c, hab: 0x4ab1, objs: 0x0b1e, tut: 0x7e70, fre: 0xf4e7, suelo: 0x5e10 };
+    const MEZCLA = { reg: 0x1e6a, salv: 0x5a17, ent: 0xe7e5, enc: 0xe4c0, movs: 0x5eed, mts: 0x3a7c, hab: 0x4ab1, objs: 0x0b1e, tut: 0x7e70, fre: 0xf4e7, suelo: 0x5e10, tiendas: 0x71e4 };
     const sem = k => (a.semillas?.[k] ?? ((a.semilla ?? 0) ^ MEZCLA[k])) >>> 0;
     const gen = k => (a.v === 2 ? generador(sem(k)) : rnd);
+    const leg = a.leg?.length ? a.leg : null; // v2.02: grupos de legendarios que pueden salir
     let v = V();
     let iniciales = null;
     if (a.reg && (R.regalos ?? []).length) {
-      const nuevos = azarRegalos(v, R.regalos, gen('reg'), { modoIni: a.modoIni ?? 'parecida' });
+      const nuevos = azarRegalos(v, R.regalos, gen('reg'), { modoIni: a.modoIni ?? 'parecida', leg });
       iniciales = new Map(R.regalos.map((x, i) => [x, nuevos[i]]).filter(([x]) => x.inicial).map(([x, n]) => [x.especie, n.especie]));
       R.regalos = nuevos; hecho.regalos = nuevos.length;
       if (!a.ent) R.entrenadores = R.entrenadores.map(t => rivalConIniciales(v, [t], iniciales)[0] ?? t);
     }
-    if (a.salv && (R.zonas ?? []).length) { R.zonas = azarSalvajes(v, R.zonas, gen('salv'), { modo: a.modoSalv ?? 'zona', variedad: !!a.variedad }); hecho.zonas = R.zonas.length; }
-    if (a.ent && (R.entrenadores ?? []).length) { R.entrenadores = azarEntrenadores(v, R.entrenadores, gen('ent'), { iniciales, libre: !!a.libre }); hecho.entrenadores = R.entrenadores.filter(t => !t.sin_uso).length; }
+    if (a.salv && (R.zonas ?? []).length) { R.zonas = azarSalvajes(v, R.zonas, gen('salv'), { modo: a.modoSalv ?? 'zona', variedad: !!a.variedad, leg }); hecho.zonas = R.zonas.length; }
+    if (a.ent && (R.entrenadores ?? []).length) { R.entrenadores = azarEntrenadores(v, R.entrenadores, gen('ent'), { iniciales, libre: !!a.libre, leg }); hecho.entrenadores = R.entrenadores.filter(t => !t.sin_uso).length; }
     // v0.90: combates fijos, errantes, Casino e intercambios (con su propia semilla derivada, para no cambiar lo demás)
     if (a.enc && (R.encuentros ?? []).length) {
       v = V(); const ob = obtenibles(v, { seguro: true }), ok = id => { const v = ob.get(id); return !!v && !['intercambio', 'evento', 'sin_datos'].includes(viaPrincipal(v)); };
-      R.encuentros = azarEncuentros(v, R.encuentros, generador(sem('enc')), { conseguible: ok });
+      R.encuentros = azarEncuentros(v, R.encuentros, generador(sem('enc')), { conseguible: ok, leg, fijos: a.legFijos ?? null });
       hecho.encuentros = R.encuentros.filter(x => x.tipo !== 'concurso').length;
       { const m = new Map(amigosTrato5(V(), R.encuentros, R.entrenadores).map(t => [t.id, t])); if (m.size) R.entrenadores = R.entrenadores.map(t => m.get(t.id) ?? t); } // v1.87
     }
     // v1.35: Frente Batalla de Esmeralda
-    if (a.fre && (R.frente ?? []).length) { R.frente = azarFrente(V(), R.frente, generador(sem('fre')), { libre: a.fre === 'libre', torreEquipos: base.manifiesto?.lectura?.torreEquipos ?? null, equiposFrente: base.manifiesto?.lectura?.equiposFrente ?? null }); hecho.frente = R.frente.length; }
+    if (a.fre && (R.frente ?? []).length) { R.frente = azarFrente(V(), R.frente, generador(sem('fre')), { libre: a.fre === 'libre', torreEquipos: base.manifiesto?.lectura?.torreEquipos ?? null, equiposFrente: base.manifiesto?.lectura?.equiposFrente ?? null, leg }); hecho.frente = R.frente.length; }
     // v0.95: «Que se puedan conseguir todos»: los que no salen por ningún sitio entran en huecos de salvaje
     if (a.salv && a.todos && (R.zonas ?? []).length) {
       v = V();
       const ob = obtenibles(v, { seguro: true }), OK = new Set(['salvaje', 'regalo', 'otro', 'evolucion', 'cria']);
       const previas = new Set(v.especies.flatMap(e => (e.evoluciones ?? []).map(x => x.a)));
-      const faltan = especiesAzar(v).filter(id => { const x = ob.get(id); return x && !OK.has(viaPrincipal(x)) && !previas.has(id); });
+      const faltan = especiesAzar(v, leg).filter(id => { const x = ob.get(id); return x && !OK.has(viaPrincipal(x)) && !previas.has(id); });
       const c = cubrirTodos(v, R.zonas, faltan, generador(sem('salv') ^ 0x7070));
       R.zonas = c.zonas; hecho.cubiertos = c.puestas.length; if (c.sinSitio.length) hecho.sinSitio = c.sinSitio;
     }
     if (a.hab) { const x = azarHabilidades(V(), generador(sem('hab')), { fijas: !!a.habFijas, cada: !!a.habCada }), xm = new Map(x.especies.map(z => [z.id, z])); R.especies = R.especies.map(e => { const y = xm.get(e.id); return y && y.habilidades !== e.habilidades ? { ...e, habilidades: y.habilidades } : e; }); hecho.habilidades = x.n; } // v1.06
     if (a.objs) { const x = azarObjetosSalvaje(V(), generador(sem('objs'))), xm = new Map(x.especies.map(z => [z.id, z])); R.especies = R.especies.map(e => { const y = xm.get(e.id); return y && y.objetos_salvaje !== e.objetos_salvaje ? { ...e, objetos_salvaje: y.objetos_salvaje } : e; }); hecho.objetos_salvaje = x.n; } // v1.06
     if (a.suelo && (R.objetos_mapa ?? []).length) { const antes = R.objetos_mapa; R.objetos_mapa = azarSueloReceta(V(), antes, generador(sem('suelo')), { libre: a.suelo === 'libre', sinRevivir: !!a.sinRevivir }); hecho.suelo = R.objetos_mapa.filter((x, i) => x !== antes[i]).length; } // v1.80
+    if (a.tiendas && (R.tiendas ?? []).length) { const antes = R.tiendas; R.tiendas = azarTiendas(V(), antes, generador(sem('tiendas')), { libre: a.tiendas === 'libre', basicos: !a.tiendasTodo, sinRevivir: !!a.sinRevivir }); hecho.tiendas = R.tiendas.filter((t, i) => t !== antes[i]).length; } // v2.02
     // v0.96: qué enseña cada MT (antes del aprendizaje aleatorio, que usa la lista de MT)
     if (a.mts && (R.maquinas ?? []).length) {
-      const x = azarMT(V(), generador(sem('mts')));
+      const x = azarMT(V(), generador(sem('mts')), { libre: a.mts === 'libre' });
       R.maquinas = x.maquinas;
       const m = new Map(x.especies.map(e => [e.id, e.aprendizaje.maquinas]));
       R.especies = R.especies.map(e => (m.has(e.id) ? { ...e, aprendizaje: { ...(e.aprendizaje ?? {}), maquinas: m.get(e.id) } } : e));
@@ -166,7 +168,7 @@ export function calcularReceta(base, receta, fuentes, reglas = {}, vista = null)
   return { R, resumen };
 }
 
-const NOMBRE_SEC = { especies: 'Pokémon', movimientos: 'Movimientos', entrenadores: 'Entrenadores', zonas: 'Pokémon salvajes', regalos: 'Iniciales y regalos', encuentros: 'Combates fijos y premios', frente: 'Frente Batalla', objetos_mapa: 'Objetos del suelo' };
+const NOMBRE_SEC = { especies: 'Pokémon', movimientos: 'Movimientos', entrenadores: 'Entrenadores', zonas: 'Pokémon salvajes', regalos: 'Iniciales y regalos', encuentros: 'Combates fijos y premios', frente: 'Frente Batalla', objetos_mapa: 'Objetos del suelo', tiendas: 'Tiendas' };
 /** Cambios a mano (hijo[s]) en campos que cambian al pasar de la capa «antes» a «despues». */
 export function choquesConReceta(hijo, antes, despues) {
   const out = { n: 0, lista: [], campos: {}, sobran: {} };

@@ -114,6 +114,13 @@ function evonac3(d) {
   return { sitios: s.map(x => x[0]), hecho: h[0] };
 }
 
+// v2.02: en Rojo Fuego, Verde Hoja y Esmeralda, Mew y Deoxys no obedecen si no llevan la marca de su evento (IsBattlerModernFatefulEncounter). Si el hack
+// los pone en otro sitio, los dos saltos que llevan a mirar la marca se anulan y la función dice siempre que sí
+const P_EVENTO3 = [0x88, 0x42, 0x0f, 0xd0, null, null, null, null, null, null, null, null, 0x00, 0x22, null, null, null, null, 0x97, 0x28, 0x06, 0xd0, 0x01, 0x20];
+export function obedecenSinEvento3(d, poner) {
+  const l = buscar(d, P_EVENTO3, 0, 0x200000); if (l.length !== 1) return false;
+  poner(l[0] + 2, [0xc0, 0x46]); poner(l[0] + 20, [0xc0, 0x46]); return true;
+}
 /** Regla a partir de la ROM (hack hecho por Fragua) o null */
 export function leerParches3(d, tablaObjetos = -1) {
   const r = {};

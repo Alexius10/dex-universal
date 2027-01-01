@@ -29,6 +29,7 @@
   import { pantalla } from './lib/pantalla.svelte.js';
   import { confirmar } from './lib/dialogo.svelte.js';
   import { choquesConReceta, quitarChoques } from './lib/receta.js';
+  import { tiendasConRepelente } from './lib/objetosAzar.js';
   import { aplicarCambios, expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, generarPID, aplicarIdentidad, plantillaNueva } from './lib/sav/pk5.js';
 
   // v0.73: 5 pestañas; «Datos» agrupa Movimientos y Tipos. Ajustes se abre desde la cabecera
@@ -225,9 +226,13 @@
       if (fragua) { h.fragua = { ...(h.fragua ?? {}) }; for (const [k, v] of Object.entries(fragua)) { if (v == null) delete h.fragua[k]; else h.fragua[k] = v; } if (!Object.keys(h.fragua).length) delete h.fragua; }
       const nueva = await capaDe(edBase, h, importados);
       for (const [s, lista] of Object.entries(datos)) for (const ent of lista) h = fijarEntidad(h, nueva, s, ent);
+      // v2.02: tiendas al azar con el Repelente infinito: las listas que puso la mejora se quitan antes de buscar choques y, si hacen falta, vuelven después
+      const tr = Object.hasOwn(cambios, 'aleatorio') && ((h.reglas?.parches_gba?.repelente && !edBase.reglas?.parches_gba?.repelente) || (h.reglas?.parches_cristal?.repelente && !edBase.reglas?.parches_cristal?.repelente)) ? tiendasConRepelente(edBase, nueva, h, !!h.receta?.aleatorio?.tiendas) : null;
+      for (const id of tr?.quitar ?? []) h = restaurarEntidad(h, 'tiendas', id);
       const choques = choquesConReceta(h, edCapa, nueva);
       h = quitarChoques(h, choques, 'sobran');
       if (choques.n && preguntar && await confirmar({ titulo: '¿Quitar los cambios a mano que tapan la receta?', texto: `Hay ${choques.n === 1 ? 'un cambio a mano' : `${choques.n} cambios a mano`} en lo mismo que cambia ahora la receta. Los cambios a mano mandan siempre: si los dejas, ahí no se verá la receta.`, lista: choques.lista, si: 'Quitarlos', no: 'Dejarlos' })) h = quitarChoques(h, choques);
+      for (const t of tr ? tiendasConRepelente(edBase, nueva, h, !!h.receta?.aleatorio?.tiendas).poner : []) h = fijarEntidad(h, nueva, 'tiendas', t);
       return aplicar(h);
     },
     // Regla + cambios de datos en un solo paso de deshacer (v0.52: Repelente infinito coloca y retira objetos)

@@ -80,6 +80,41 @@ export function azarSueloReceta(p, suelo, rnd, { libre = false, sinRevivir = fal
     return n === x.objeto ? x : { ...x, objeto: n };
   });
 }
+// v2.02 (petición del usuario, 01-01-2027): tiendas al azar. Con basicos = true se quedan en su sitio las Poké Balls, las pociones y las piedras evolutivas
+export const BASICOS = new Set(['poke-ball', 'great-ball', 'ultra-ball', 'potion', 'super-potion', 'hyper-potion', 'max-potion', 'full-restore', 'fire-stone', 'water-stone', 'thunder-stone', 'leaf-stone', 'moon-stone', 'sun-stone', 'shiny-stone', 'dusk-stone', 'dawn-stone']);
+/** Cada objeto de una tienda por otro (de valor parecido o cualquiera), sin repetir en la misma tienda. No cambian las MT, las bayas ni las cartas. Las
+ *  listas de una misma tienda (por medallas, antes y después de un suceso) usan el mismo cambio. El Repelente nunca se pone y siempre se cambia: con el
+ *  Repelente infinito es un objeto clave. */
+export function azarTiendas(p, tiendas, rnd, { libre = false, basicos = true, sinRevivir = false } = {}) {
+  const O = new Map((p.objetos ?? []).map(o => [o.id, o])), normal = o => !!o && (o.bolsillo === 'objetos' || o.bolsillo === 'balls') && o.precio > 0 && !noBW(p, o.id) && !NO_ELEGIR(o.id) && !/^objeto-/.test(o.id);
+  const queda = id => !normal(O.get(id)) || (basicos && BASICOS.has(id)), pool = (p.objetos ?? []).filter(o => normal(o) && o.id !== 'repel' && o.id !== 'odd-keystone' && !(sinRevivir && REVIVIR.has(o.id)));
+  const grupo = t => t.nombre.replace(/,? (\(.*\)|(desde el principio|sin medallas|con \d.*))$/, ''), G = new Map();
+  for (const t of tiendas) { const g = G.get(grupo(t)) ?? G.set(grupo(t), { mapa: new Map(), usados: new Set() }).get(grupo(t)); for (const id of t.objetos) if (queda(id)) g.usados.add(id); }
+  return tiendas.map(t => {
+    const { mapa, usados } = G.get(grupo(t)), aqui = new Set(t.objetos.filter(queda));
+    const objetos = t.objetos.map(id => {
+      if (queda(id)) return id;
+      let n = mapa.get(id);
+      if (!n || aqui.has(n)) {
+        let l = pool.filter(o => o.id !== id && !usados.has(o.id)); if (!l.length) l = pool.filter(o => o.id !== id && !aqui.has(o.id)); if (!l.length) return id;
+        n = libre ? l[Math.floor(rnd() * l.length)].id : parecido(p, id, l, rnd); if (!mapa.has(id)) mapa.set(id, n);
+      }
+      usados.add(n); aqui.add(n); return n;
+    });
+    return objetos.join() === t.objetos.join() ? t : { ...t, objetos };
+  });
+}
+/** v2.02: con el Repelente infinito, las tiendas no lo venden. Se ajusta al cambiar la receta: con las tiendas al azar ya no sale ninguno y sobran las
+ *  listas «sin Repelente» que puso la mejora (taparían el azar); sin ellas, hay que volver a quitarlo. Devuelve { poner: [tiendas], quitar: [ids] } */
+export function tiendasConRepelente(base, capa, hijo, alAzar) {
+  const B = new Map((base.tiendas ?? []).map(t => [t.id, t])), H = new Map((hijo.tiendas ?? []).map(t => [t.id, t])), poner = [], quitar = [], sin = l => l.filter(x => x !== 'repel');
+  for (const t of capa.tiendas ?? []) {
+    const b = B.get(t.id), h = H.get(t.id); if (!b?.objetos.includes('repel')) continue;
+    if (alAzar) { if (h?.objetos && h.objetos.join() === sin(b.objetos).join()) quitar.push(t.id); }
+    else if (!h?.objetos && t.objetos.includes('repel')) poner.push({ ...structuredClone(t), objetos: sin(t.objetos) });
+  }
+  return { poner, quitar };
+}
 /** Los Repelentes del suelo del juego original como Superrepelente: para activar el Repelente infinito con el suelo al azar */
 export function repelentesDelSuelo(original, sup) {
   return (original ?? []).filter(x => x.objeto === 'repel').map(x => ({ ...structuredClone(x), objeto: sup }));

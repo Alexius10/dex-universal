@@ -22,6 +22,8 @@ const EXTRA3 = ['variedad', 'habCada', 'suelo', 'sueloLibre'], B5 = B4 + MEJORAS
 const PROPIAS = { negro: { miel: 'sinTriples', feebas: 'sinDobles' } }; PROPIAS.blanco = PROPIAS.negro;
 // v2.00: Negro 2 y Blanco 2 no tienen objetos de evento ni «dobles solo con 2 Pokémon»: ahí van el modo Reto y el Sistema Clave
 PROPIAS.negro2 = PROPIAS.blanco2 = { ...PROPIAS.negro, tickets: 'reto', dobles: 'claves' };
+// v2.02: opciones nuevas por encima del bit 31 (las operaciones de bits de JavaScript no pasan de 32: van aparte, multiplicando)
+const EXTRA4 = ['tiendas', 'tiendasLibre', 'tiendasTodo', 'legMen', 'legMay', 'legSin', 'mts', 'mtsLibre'], ALTO = 2 ** 31;
 const JUEGOS = { cristal: 'C', oro: 'O', plata: 'P', frlg: 'R', vh: 'V', e: 'E', rubi: 'U', zafiro: 'Z', pt: 'T', diamante: 'D', perla: 'L', heartgold: 'H', soulsilver: 'S', negro: 'N', blanco: 'B', negro2: 'G', blanco2: 'W' }; // v1.81: HeartGold y SoulSilver aparte (salvajes distintos) // v1.37: Rubí y Zafiro aparte (salvajes distintos) // v1.30: Esmeralda // v1.04: Rojo Fuego; v1.08: Verde Hoja aparte (salvajes distintos)
 /** Clave del juego para el código: Verde Hoja (código de juego BPG) se distingue de Rojo Fuego */
 // v1.49: Oro y Plata aparte (salvajes distintos)
@@ -59,9 +61,10 @@ export function crearCodigo(juego, o, propio = null) {
   MEJORAS3.forEach((k, i) => { if (o.mejoras?.[PROPIAS[juego]?.[k] ?? k]) bits |= 1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + EXTRA2.length + i); });
   MEJORAS4.forEach((k, i) => { if (o.mejoras?.[PROPIAS[juego]?.[k] ?? k]) bits |= 1 << (B4 + i); });
   EXTRA3.forEach((k, i) => { if (o[k]) bits |= 1 << (B5 + i); });
+  let altos = 0; EXTRA4.forEach((k, i) => { if (o[k]) altos += 2 ** i; });
   const pf = o.perfil?.startsWith('propio:') ? 3 : PERFILES.indexOf(o.perfil);
   if (pf < 0) throw new Error('Perfil de dificultad desconocido.');
-  const partes = ['FR1', j, bits.toString(36), String(pf), (o.semilla >>> 0).toString(36)];
+  const partes = ['FR1', j, ((bits >>> 0) + altos * ALTO).toString(36), String(pf), (o.semilla >>> 0).toString(36)];
   if (pf === 3) {
     if (!propio) throw new Error('Ese perfil ya no existe.');
     partes.push(propioCorto(propio));
@@ -80,8 +83,8 @@ export function leerCodigo(texto) {
   if (control(cuerpo) !== ctl.toLowerCase()) throw new Error('El código está incompleto o tiene algún carácter cambiado.');
   const juego = Object.keys(JUEGOS).find(k => JUEGOS[k] === p[1].toUpperCase());
   if (!juego) throw new Error('El código es de un juego que esta versión no conoce.');
-  const bits = parseInt(p[2], 36), pf = Number(p[3]), semilla = parseInt(p[4], 36);
-  if (!Number.isFinite(bits) || !(pf >= 0 && pf <= 3) || !Number.isFinite(semilla)) throw new Error('El código tiene un formato que no se entiende.');
+  const todo = parseInt(p[2], 36), bits = todo % ALTO, altos = Math.floor(todo / ALTO), pf = Number(p[3]), semilla = parseInt(p[4], 36);
+  if (!Number.isFinite(todo) || todo >= ALTO * 2 ** 20 || !(pf >= 0 && pf <= 3) || !Number.isFinite(semilla)) throw new Error('El código tiene un formato que no se entiende.');
   const o = { perfil: PERFILES[pf], semilla, mejoras: {} };
   CASILLAS.forEach((k, i) => { o[k] = !!(bits & (1 << i)); });
   MEJORAS.forEach((k, i) => { o.mejoras[k] = !!(bits & (1 << (CASILLAS.length + i))); });
@@ -91,6 +94,7 @@ export function leerCodigo(texto) {
   MEJORAS3.forEach((k, i) => { o.mejoras[PROPIAS[juego]?.[k] ?? k] = !!(bits & (1 << (CASILLAS.length + MEJORAS.length + EXTRA.length + MEJORAS2.length + EXTRA2.length + i))); });
   MEJORAS4.forEach((k, i) => { o.mejoras[PROPIAS[juego]?.[k] ?? k] = !!(bits & (1 << (B4 + i))); });
   EXTRA3.forEach((k, i) => { o[k] = !!(bits & (1 << (B5 + i))); });
+  EXTRA4.forEach((k, i) => { o[k] = Math.floor(altos / 2 ** i) % 2 === 1; });
   let propio = null;
   if (pf === 3) {
     try { const t = p.slice(5, -1).join('-'); const x = t.startsWith('P') ? leerPropioCorto(t) : JSON.parse(deb64(t)); propio = { nombre: String(x.n).slice(0, 30), cfg: x.c }; }
