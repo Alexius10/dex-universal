@@ -6,7 +6,7 @@
   import { aprendizajeDe } from '../lib/datos.js';
   import EditorPk from './EditorPk.svelte';
   let { ix, mapa, pk, abrir, especieDe, editar } = $props();
-  let editando = $state(false);
+  let editando = $state(false), verHuevo = $state(false); // v2.05: lo que lleva un Huevo no se enseña si no se pide
   const e = $derived(especieDe(pk));
   const nivel = $derived(pk.nivel ?? (e ? nivelDeExp(e.crecimiento, pk.exp) : null));
   const natId = $derived(mapa.naturalezas[pk.naturaleza]);
@@ -23,6 +23,11 @@
 </script>
 
 <article class="ficha">
+{#if pk.huevo && !verHuevo}
+  <header><span class="num">{pk.lugar.tipo === 'equipo' ? `Equipo · ${pk.lugar.i + 1}` : `Caja ${pk.lugar.caja + 1} · ${pk.lugar.i + 1}`}</span><h1>Huevo</h1>
+    <p class="sub">{pk.amistad <= 1 ? 'Eclosiona en 256 pasos como mucho.' : `Eclosiona en unos ${(pk.amistad * 256).toLocaleString('es')} pasos.`}</p>
+    <div class="edbar"><button class="peq" onclick={() => (verHuevo = true)}>Ver lo que lleva</button></div></header>
+{:else}
   <header>
     {#if e && !pk.huevo}<span class="sprite-cab"><Sprite id={e.id} numero={e.numero} variocolor={pk.variocolor} tam={120} alt={e.nombre} animado /><i class="plataforma" aria-hidden="true"></i></span>{/if}
     <span class="num">{pk.lugar.tipo === 'equipo' ? `Equipo · ${pk.lugar.i + 1}` : `Caja ${pk.lugar.caja + 1} · ${pk.lugar.i + 1}`}</span>
@@ -84,4 +89,5 @@
       {:else}<p class="nota aviso">Las estadísticas calculadas no coinciden con las de la partida: probablemente los datos cargados no son de la ROM con la que se jugó. Carga esa ROM en Partida.</p>{/if}
     {/if}
   </section>
+{/if}
 </article>

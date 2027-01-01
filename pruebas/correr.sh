@@ -124,4 +124,8 @@ for q in "fr/pkrofu.gba frlab2" "vh vhhab" "em/ind-pes.gba emruta101" "rs/rubi.g
 # v2.04: que ningún juego enseñe opciones de otro
 for g in am cr or pl rf vh es ru za pt di pe hg ss ng bl n2 b2; do timeout 300 python3 mezcla204.py $g > out_mezcla_$g.txt 2>&1; echo "mezcla204 $g $?" >> resultados.txt; done
 for f in em/ind-pes.gba fr/pkrofu.gba vh rs/rubi.gba rs/zafiro.gba; do node --expose-gc suyas204.mjs $f > out_suyas.txt 2>&1; echo "suyas204 $(basename $f) $?" >> resultados.txt; done
+# v2.05: llenar cajas de Huevos (las partidas están fuera del repositorio)
+for g in negro blanco negro-usuario; do node huevos205.mjs /home/claude/partidas/$g.sav $RANDOM > out_hue_$g.txt 2>&1; echo "huevos205 $g $?" >> resultados.txt; done
+PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/negro-usuario.sav /tmp/_u205.sav > out_ui205.txt 2>&1; echo "ui205 oficial $?" >> resultados.txt
+PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/negro.sav /tmp/_u205.sav /home/claude/roms/ds/nb/negro.nds > out_ui205r.txt 2>&1; echo "ui205 rom $?" >> resultados.txt
 echo FIN >> resultados.txt

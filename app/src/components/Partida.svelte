@@ -1,3 +1,6 @@
+<script module>
+  let ultimaCaja = 0; // v2.05: al volver de la ficha de un Pokémon se sigue en la misma caja
+</script>
 <script>
   import { comprobarRom } from '../lib/rom/comprobar.js'; // v1.45
   import { guardarSprites } from '../lib/sprites.svelte.js';
@@ -8,10 +11,11 @@
   import { nivelDeExp } from '../lib/sav/pk5.js';
   import { colorTipo } from '../lib/ui.js';
   import CrearPk from './CrearPk.svelte';
-  let { ix, mapa, sav = $bindable(null), abrirPk, abrirMochila, editarDinero, crearPokemon, guardarPaqueteRom, cargarOficial, cargarNombres, mapaBase, descargarSav, descartarCambios } = $props();
+  import HuevosCajas from './HuevosCajas.svelte'; // v2.05
+  let { ix, mapa, sav = $bindable(null), abrirPk, abrirMochila, editarDinero, crearPokemon, llenarHuevos, vaciarHuevos, usarJuego, guardarPaqueteRom, cargarOficial, cargarNombres, mapaBase, descargarSav, descartarCambios } = $props();
 
   let avisosRom = $state([]), archivoRom = $state(null), nombreRom = $state(''), leyendoRom = $state(false), msgRom = $state(''), errRom = $state('');
-  let errSav = $state(''), caja = $state(0), creando = $state(false);
+  let errSav = $state(''), caja = $state(sav ? ultimaCaja : 0), creando = $state(false), conHuevos = $state(false), msgHuevos = $state('');
   let editandoDinero = $state(false), dineroTxt = $state(''), errDinero = $state('');
 
   const esGen5 = $derived(ix.reglas.motor === 'gen5');
@@ -67,18 +71,20 @@
     if (!Number.isInteger(n) || n < 0 || n > 999999) return (errDinero = 'Entre 0 y 999.999.');
     editarDinero(n); editandoDinero = false;
   }
+  async function huevos(o) { const v = await llenarHuevos(o); conHuevos = false; caja = v[0]; msgHuevos = `${v.length * 30} Huevos en ${v.length === 1 ? 'una caja' : `${v.length} cajas`}. Descarga la partida para usarla en el juego.`; }
+  $effect(() => { ultimaCaja = caja; });
   const cajaSel = $derived(sav?.cajas[caja]);
   const pokemonDeCaja = $derived(cajaSel ? [...cajaSel.pokemon].sort((a, b) => a.lugar.i - b.lugar.i) : []);
 </script>
 
 {#snippet tarjeta(pk)}
-  {@const r = resumen(pk)}
+  {@const r = pk.huevo ? { e: null, nombre: 'Huevo', nivel: 1 } : resumen(pk)}
   <button class="pkcard" onclick={() => abrirPk(pk, especieDe)} style:--c1={colorTipo(r.e?.tipos[0])} style:--c2={colorTipo(r.e?.tipos[1] ?? r.e?.tipos[0])}>
     <span class="pkfranja"></span>
     {#if r.e && !pk.huevo}<span class="pkspr"><Sprite id={r.e.id} numero={r.e.numero} variocolor={pk.variocolor} tam={56} /></span>{/if}
-    <span class="pknom">{r.nombre}{#if pk.variocolor}<span class="estrella" title="Variocolor">★</span>{/if}</span>
-    <span class="pkesp">{r.e?.nombre ?? '¿?'}{pk.huevo ? ' · huevo' : ''}</span>
-    <span class="pknv">Nv. {r.nivel}</span>
+    <span class="pknom">{r.nombre}{#if pk.variocolor && !pk.huevo}<span class="estrella" title="Variocolor">★</span>{/if}</span>
+    <span class="pkesp">{pk.huevo ? 'Sin eclosionar' : r.e?.nombre ?? '¿?'}</span>
+    {#if !pk.huevo}<span class="pknv">Nv. {r.nivel}</span>{/if}
   </button>
 {/snippet}
 
@@ -104,10 +110,11 @@
       {#if sav}<label class="boton-archivo mini">Cambiar<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}</div>
     {#if !sav && savCompatible}<label class="boton-archivo">Cargar partida (.sav)<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}
     {#if !savCompatible && juegoBase && juegoBase !== 'bw'}<p class="sub">El editor de partidas de este juego llegará cuando tengamos una partida real para probarlo. Mientras, puedes consultar sus datos y modificar la ROM en «Crear hack».</p>{/if}
+    {#if !savCompatible && !sav}<button onclick={() => usarJuego('negro-blanco')}>Cambiar a Negro y Blanco</button>{/if}
     {#if errSav}<p class="error">{errSav}</p>{/if}
   </div>
 </section>
-{#if !esGen5}<p class="nota aviso">El juego activo no es de 5.ª generación. Carga tu ROM o elige Negro y Blanco en Juegos.</p>{/if}
+{#if !esGen5}<p class="nota aviso">El juego activo no es de 5.ª generación. Carga tu ROM o cambia a Negro y Blanco para abrir una partida.</p>{/if}
 <p class="privacidad">Tus archivos se procesan solo en este dispositivo. Al guardar se descarga un archivo nuevo; el original no se toca.</p>
 
 {#if sav}
@@ -132,9 +139,12 @@
 
   <div class="acciones">
     <button onclick={abrirMochila}>Mochila</button>
-    <button onclick={() => (creando = !creando)}>{creando ? 'Cancelar' : 'Crear Pokémon'}</button>
+    <button onclick={() => { creando = !creando; conHuevos = false; }}>{creando ? 'Cancelar' : 'Crear Pokémon'}</button>
+    <button onclick={() => { conHuevos = !conHuevos; creando = false; msgHuevos = ''; }}>{conHuevos ? 'Cancelar' : 'Llenar cajas de huevos'}</button>
   </div>
   {#if creando}{#key sav.cambios}<CrearPk {ix} {mapa} {sav} crear={o => { const pk = crearPokemon(o); if (pk) { creando = false; abrirPk(pk, especieDe); } }} cerrar={() => (creando = false)} />{/key}{/if}
+  {#if conHuevos}<HuevosCajas {ix} {sav} llenar={huevos} cerrar={() => (conHuevos = false)} />{/if}
+  {#if msgHuevos && sav.cambios}<p class="msg" role="status">{msgHuevos}</p>{/if}
 
   <h2>Equipo</h2>
   <div class="rejilla equipo">{#each sav.equipo as pk}{@render tarjeta(pk)}{/each}</div>
@@ -146,6 +156,7 @@
     </select>
   </div>
   {#if pokemonDeCaja.length}
+    {#if pokemonDeCaja.every(x => x.huevo)}<button class="peq" onclick={() => { vaciarHuevos(caja); msgHuevos = ''; }}>Vaciar esta caja de Huevos</button>{/if}
     <div class="rejilla">{#each pokemonDeCaja as pk}{@render tarjeta(pk)}{/each}</div>
   {:else}<p class="sub">Esta caja está vacía.</p>{/if}
 
@@ -163,6 +174,7 @@
       <li>Ver tu equipo y tus cajas con los datos reales de tu hack.</li>
       <li>Editar nivel, naturaleza, habilidad, objeto, movimientos, IV, EV, mote, especie y variocolor.</li>
       <li>Crear Pokémon, editar la mochila y el dinero.</li>
+      <li>Llenar de Huevos al azar las cajas vacías.</li>
     </ul>
     <p class="sub">Lectura de datos: Pokémon Negro / Blanco, Negro 2 / Blanco 2 y sus hacks. Edición de partidas: Negro / Blanco y sus hacks (si no cambian el formato de la partida).</p>
   </section>

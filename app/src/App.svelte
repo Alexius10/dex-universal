@@ -22,7 +22,8 @@
   import Paquetes from './components/Paquetes.svelte';
   import Partida from './components/Partida.svelte';
   import PokemonPartida from './components/PokemonPartida.svelte';
-  import { leerSavBW, escribirPokemon, plano, escribirMochila, escribirDinero, huecosCaja, anadirAlEquipo } from './lib/sav/bw.js';
+  import { leerSavBW, escribirPokemon, plano, escribirMochila, escribirDinero, huecosCaja, anadirAlEquipo, cajasVacias, datosEntrenador, escribirCajas, vaciarCajaHuevos } from './lib/sav/bw.js';
+  import { sortearHuevos, huevoPK5 } from './lib/sav/huevos.js';
   import Mochila from './components/Mochila.svelte';
   import CrearHack from './components/CrearHack.svelte';
   import Dialogos from './components/Dialogos.svelte';
@@ -407,6 +408,14 @@
       return pk;
     } catch (x) { error = x.message; return null; }
   }
+  // v2.05: «Llenar cajas de huevos»
+  async function llenarHuevos({ cajas, ...o }) {
+    const base = await cargarOficial('negro-blanco'), ent = datosEntrenador(sav.buf), vacias = cajasVacias(sav.buf).slice(0, cajas);
+    const h = sortearHuevos({ p: ix.p, base, mapa: mapaJuego, cajas: vacias.length, ...o });
+    aplicarSav(escribirCajas(sav.buf, vacias.map((caja, i) => ({ caja, pk: h[i].map(x => huevoPK5(x, ent)) }))));
+    return vacias;
+  }
+  const vaciarHuevos = caja => { aplicarSav(vaciarCajaHuevos(sav.buf, caja)); };
   function aplicarSav(nuevoBuf) {
     const nuevo = { ...leerSavBW(nuevoBuf), archivo: sav.archivo, buf: nuevoBuf, original: sav.original, cambios: sav.cambios + 1 };
     sav = nuevo;
@@ -565,7 +574,7 @@
     {:else}{#key vista}<div class="entra">
     {#if vista === 'hack'}<CrearHack abrirFicha={(t, id) => { irVista(t === 'especie' ? 'pokedex' : 'movimientos'); abrir(t, id); }} {ix} {ed} {hack} {hacks} {importados} mapaBase={cargarMapa} {cargarNombres} {cargarOficial} {guardarPaqueteRom} {crearHack} {elegir} {irVista} bind:romSesion />
     {:else if vista === 'partida'}
-      {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={cargarMapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} abrirMochila={() => apilar({ tipo: 'mochila' })} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
+      {#if mapa}<Partida {ix} mapa={mapaJuego} mapaBase={cargarMapa} bind:sav {abrirPk} {guardarPaqueteRom} {cargarOficial} {cargarNombres} {descargarSav} {descartarCambios} {crearPokemon} {llenarHuevos} {vaciarHuevos} usarJuego={elegir} abrirMochila={() => apilar({ tipo: 'mochila' })} {editarDinero} />{:else}<p class="error">No se pudieron cargar los datos internos del editor. Recarga la página.</p>{/if}
     {:else if vista === 'pokedex'}<Pokedex {ix} {abrir} {ed} bind:filtro={fPoke} />
     {:else if vista === 'ajustes'}<Ajustes bind:tema />
     {:else if vista === 'movimientos'}<Movimientos {ix} {abrir} {ed} bind:filtro={fMov} />

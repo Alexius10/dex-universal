@@ -1,7 +1,7 @@
 // Partidas de Pokémon Negro/Blanco (.sav de 512 KB)
 import { descifrar, cifrar, leerCampos, textoUTF16, rd16, rd32, wr16 } from './pk5.js';
 
-const EQUIPO = 0x18e00, CAJAS = 0x400, ENTRENADOR = 0x19400, DINERO = 0x21200;
+const EQUIPO = 0x18e00, CAJAS = 0x400, ENTRENADOR = 0x19400, DINERO = 0x21200, CAJAS_VISIBLES = 0x3dd;
 
 export function crc16(d, off, len) {
   let c = 0xffff;
@@ -167,4 +167,30 @@ export function anadirAlEquipo(buf, plano220) {
   actualizarBloque(s, 26);
   s.copyWithin(RESPALDO, 0, RESPALDO);
   return { buf: s, lugar: { tipo: 'equipo', i: n } };
+}
+
+// ---------- v2.05: llenar cajas de Huevos
+export const cajasVacias = s => Array.from({ length: 24 }, (_, b) => b).filter(b => huecosCaja(s, b).length === 30);
+/** Datos del entrenador que van en los Pokémon que recibe */
+export const datosEntrenador = s => ({ tid: rd16(s, ENTRENADOR + 0x14), sid: rd16(s, ENTRENADOR + 0x16), idioma: s[ENTRENADOR + 0x1e], version: s[ENTRENADOR + 0x1f], chica: !!(s[ENTRENADOR + 0x21] & 1), nombreCrudo: s.slice(ENTRENADOR + 4, ENTRENADOR + 0x14) });
+/** Vacía una caja que solo tiene Huevos (para volver a llenarla) */
+export function vaciarCajaHuevos(buf, caja) {
+  const s = new Uint8Array(buf), hueco = cifrar(new Uint8Array(136)), libres = new Set(huecosCaja(s, caja));
+  for (let k = 0; k < 30; k++) if (!libres.has(k) && !leerCampos(plano(s, { tipo: 'caja', caja, i: k })).huevo) throw new Error('En esa caja hay Pokémon que no son Huevos.');
+  for (let k = 0; k < 30; k++) s.set(hueco, CAJAS + caja * 0x1000 + k * 136);
+  actualizarBloque(s, 1 + caja); s.copyWithin(RESPALDO, 0, RESPALDO);
+  return s;
+}
+/** Escribe cajas enteras: [{ caja, pk: [30 Pokémon descifrados] }]. Solo en cajas vacías. El PC enseña 8, 16 o 24 cajas: si se usa una que aún no se ve, se abre su grupo */
+export function escribirCajas(buf, lista) {
+  const s = new Uint8Array(buf), vacias = new Set(cajasVacias(s));
+  for (const { caja, pk } of lista) {
+    if (!vacias.delete(caja)) throw new Error(`La caja ${caja + 1} no está vacía.`);
+    pk.forEach((d, i) => s.set(cifrar(d).subarray(0, 136), CAJAS + caja * 0x1000 + i * 136));
+    actualizarBloque(s, 1 + caja);
+  }
+  const ver = Math.min(24, Math.ceil((Math.max(-1, ...lista.map(x => x.caja)) + 1) / 8) * 8);
+  if (s[CAJAS_VISIBLES] < ver) { s[CAJAS_VISIBLES] = ver; actualizarBloque(s, 0); }
+  s.copyWithin(RESPALDO, 0, RESPALDO);
+  return s;
 }
