@@ -11,7 +11,7 @@ with sync_playwright() as p:
             pg=b.new_context(viewport={'width':360,'height':1500},accept_downloads=True).new_page(); pg.on('pageerror',lambda e:errs.append(str(e)))
             pg.goto(URL+'/#hack'); pg.wait_for_selector('.hack'); pg.uncheck('.guardar input'); pg.set_input_files('.hack input[type=file]','/home/claude/roms/'+rom); pg.wait_for_selector('.b-op',timeout=90000); return pg
         pg=abre(); ok(pg.locator('.b-op:has-text("Jugar ya")').count()==1,otro+': «Jugar ya» al crear el hack'); pg.click('.b-op:has-text("Jugar ya")'); pg.wait_for_selector('.hr-paso'); txt=lambda:pg.locator('section.hack').inner_text(); s=txt()
-        m=[x.split('\n')[0] for x in pg.locator('.hr-paso:has(legend:has-text("5.")) label').all_inner_texts()]; print(m); ok(len(m)==13 and not any('miel' in x or 'Feebas' in x or 'Correr' in x for x in m),'las 13 mejoras')
+        m=[x.split('\n')[0] for x in pg.locator('.hr-paso:has(legend:has-text("5.")) label.chk').all_inner_texts()]; print(m); ok(len(m)==13 and not any('miel' in x or 'Feebas' in x or 'Correr' in x for x in m),'las 13 mejoras')
         ok('Misticristal' in s and 'Torbellino' in s and 'con X sus IV' in s and 'Flauta Azur' not in s and 'Despejar' not in s,'textos propios'); ok(pg.evaluate("document.documentElement.scrollWidth<=innerWidth"),'cabe a 360 px')
         ok(all(pg.locator('.hr-paso:has(legend:has-text("5.")) input').nth(i).is_checked() for i in range(13)),'todas marcadas de serie')
         for t in ('Movimientos','Pokémon salvajes'): l=pg.locator(f'.hr-paso label.chk:has-text("{t}") input'); l.count() and l.first.check()
