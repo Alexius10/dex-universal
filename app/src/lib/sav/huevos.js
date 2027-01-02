@@ -19,9 +19,9 @@ const alReves = o => new Map(Object.entries(o).map(([k, v]) => [v, Number(k)]));
 
 /**
  * Lista de cajas; cada caja, una lista de 30 Huevos { especie, forma, habilidad, habOculta, bitHab, naturaleza, genero, iv, movimientos, pp, variocolor }.
- * hab: 'azar' (cualquiera del juego) o 'propia' (una de las suyas). vario: un variocolor, y solo uno, en cada caja.
+ * hab: 'azar' (cualquiera del juego), 'propia' (una de las suyas) o, v2.08, 'ausente' (Ausente hasta que evolucionen; con finalPropia, los que no evolucionan llevan una de las suyas). vario: un variocolor, y solo uno, en cada caja.
  */
-export function sortearHuevos({ p, base, mapa, cajas, porCaja = 30, leg = [], evolucionados = false, hab = 'azar', vario = true, azar = Math.random }) {
+export function sortearHuevos({ p, base, mapa, cajas, porCaja = 30, leg = [], evolucionados = false, hab = 'azar', finalPropia = false, vario = true, azar = Math.random }) {
   const pool = especiesHuevo(p, base, { leg, evolucionados }); if (!pool.length) throw new Error('No hay ningún Pokémon que pueda salir con lo que has marcado.');
   const de = n => Math.floor(azar() * n), movs = alReves(mapa.movimientos), habs = alReves(mapa.habilidades), ppDe = new Map(p.movimientos.map(m => [m.id, m.pp ?? 0]));
   const todas = p.habilidades.map(h => habs.get(h.id)).filter(Boolean);
@@ -35,9 +35,9 @@ export function sortearHuevos({ p, base, mapa, cajas, porCaja = 30, leg = [], ev
       if (!nv1.length) { const x = (e.aprendizaje?.nivel ?? []).find(m => movs.has(m[1])); if (x) nv1.push(x[1]); } // un hack puede no darle ninguno al nivel 1
       const mv = nv1.slice(-4), umbral = umbralGenero(e.ratio_hembra);
       const genero = umbral === 255 ? null : umbral === 254 ? 'hembra' : umbral === 0 ? 'macho' : de(256) < umbral ? 'hembra' : 'macho';
-      const suyas = (e.habilidades ?? []).filter(h => habs.has(h.id)), normales = suyas.filter(h => !h.oculta), s = hab === 'propia' || !todas.length ? suyas[de(suyas.length)] : null;
+      const suyas = (e.habilidades ?? []).filter(h => habs.has(h.id)), normales = suyas.filter(h => !h.oculta), ausente = hab === 'ausente' && !(finalPropia && !e.evoluciones?.length) ? habs.get('truant') : 0, s = !ausente && (hab !== 'azar' || !todas.length) ? suyas[de(suyas.length)] : null;
       return { especie: e.indice_juego ?? e.numero, id: e.id, forma: ASPECTOS[e.numero] ? de(ASPECTOS[e.numero]) : 0, umbral, genero, naturaleza: de(25), iv: Array.from({ length: IV }, () => de(32)),
-        habilidad: s ? habs.get(s.id) : todas.length ? todas[de(todas.length)] : 0, habOculta: !!s?.oculta, bitHab: s && !s.oculta ? Math.max(0, normales.indexOf(s)) & 1 : de(2),
+        habilidad: ausente || (s ? habs.get(s.id) : todas.length ? todas[de(todas.length)] : 0), habOculta: !!s?.oculta, bitHab: s && !s.oculta ? Math.max(0, normales.indexOf(s)) & 1 : de(2),
         movimientos: mv.map(id => movs.get(id)), pp: mv.map(id => ppDe.get(id) ?? 0), variocolor: i === brillo };
     });
   });
