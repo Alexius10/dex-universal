@@ -76,7 +76,7 @@ export function leerCampos(d) {
     ppMas: [0, 1, 2, 3].map(i => d[0x34 + i]), iv, huevo: !!(ivw & 0x40000000), conMote: !!(ivw & 0x80000000),
     fateful: !!(d[0x40] & 1), hembra: !!(d[0x40] & 2), sinGenero: !!(d[0x40] & 4), forma: d[0x40] >> 3,
     naturaleza: d[0x41], habOculta: !!(d[0x42] & 1), mote: textoUTF16(d, 0x48, 11), entrenador: textoUTF16(d, 0x68, 8),
-    ball: d[0x83], nivelEncuentro: d[0x84] & 0x7f, chicaEO: !!(d[0x84] & 0x80), pokerus: d[0x82],
+    ball: d[0x83], version: d[0x5f], nivelEncuentro: d[0x84] & 0x7f, chicaEO: !!(d[0x84] & 0x80), pokerus: d[0x82],
     variocolor: ((tid ^ sid ^ (pid >>> 16) ^ (pid & 0xffff)) >>> 0) < 8,
     sumaOk: sumaPK(d) === rd16(d, 6),
   };
@@ -256,3 +256,5 @@ export function completarPK5(d, e) {
   const c = leerCampos(d), nivel = c.huevo ? 1 : nivelDeExp(e.crecimiento, c.exp), st = calcularStats(e.stats, c.iv, c.ev, nivel, c.naturaleza), o = new Uint8Array(220);
   o.set(d.subarray(0, 136)); return aplicarCambios(o, { nivel, stats: st, ps: st.ps });
 }
+/** Nombre de la Ball de un Pokémon. Las de bonguri (17 a 24) y la Ensueño Ball (25) no llevan el mismo número que su objeto */
+export const nombreBall = (b, nombre) => nombre(b === 25 ? 576 : b > 16 ? b + 475 : b) ?? (b > 16 && b < 25 ? 'Ball de HeartGold y SoulSilver' : '—');

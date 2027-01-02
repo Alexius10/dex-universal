@@ -23,13 +23,13 @@ const visto = new WeakMap();
 function familia(buf) {
   let F = visto.get(buf); if (F) return F;
   F = g4.reconoce4(buf) ? FAMILIA[4] : buf.length >= 0x80000 && g5.formatoDe(buf) ? FAMILIA[5] : null;
-  if (!F) throw new Error('Este archivo no es una partida de Diamante, Perla, Platino, Negro, Blanco, Negro 2 o Blanco 2, o está dañado. No se puede editar con seguridad.');
+  if (!F) throw new Error('Este archivo no es una partida de Diamante, Perla, Platino, HeartGold, SoulSilver, Negro, Blanco, Negro 2 o Blanco 2, o está dañado. No se puede editar con seguridad.');
   visto.set(buf, F); return F;
 }
 /** Todo lo de la partida más lo que necesita la pantalla: gen, tope de dinero, Balls… */
 export function leerPartida(buf) {
   const s = buf instanceof Uint8Array ? buf : new Uint8Array(buf), F = familia(s), { gen, dineroMax, habHuevo, pasosHuevo, balls, pk } = F;
-  return { sinObjetos: [], nombreEspecie: pk.nombreEspecie, ...F.m.leerSav(s), gen, dineroMax, habHuevo, pasosHuevo, balls, ext: pk.ext, natEnPID: pk.natEnPID };
+  return { sinObjetos: [], balls, nombreEspecie: pk.nombreEspecie, ...F.m.leerSav(s), gen, dineroMax, habHuevo, pasosHuevo, ext: pk.ext, natEnPID: pk.natEnPID };
 }
 export const pkDe = buf => familia(buf).pk;
 const reparte = q => (buf, ...a) => familia(buf).m[q](buf, ...a);

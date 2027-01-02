@@ -125,7 +125,7 @@ for q in "fr/pkrofu.gba frlab2" "vh vhhab" "em/ind-pes.gba emruta101" "rs/rubi.g
 for g in am cr or pl rf vh es ru za pt di pe hg ss ng bl n2 b2; do timeout 300 python3 mezcla204.py $g > out_mezcla_$g.txt 2>&1; echo "mezcla204 $g $?" >> resultados.txt; done
 for f in em/ind-pes.gba fr/pkrofu.gba vh rs/rubi.gba rs/zafiro.gba; do node --expose-gc suyas204.mjs $f > out_suyas.txt 2>&1; echo "suyas204 $(basename $f) $?" >> resultados.txt; done
 # v2.05: llenar cajas de Huevos (las partidas están fuera del repositorio)
-for g in negro blanco negro-usuario negro2 blanco2 platino-usuario diamante perla; do node organizar206.mjs /home/claude/partidas/$g.sav $RANDOM > out_org_$g.txt 2>&1; echo "organizar206 $g $?" >> resultados.txt; node huevos205.mjs /home/claude/partidas/$g.sav $RANDOM > out_hue_$g.txt 2>&1; echo "huevos205 $g $?" >> resultados.txt; done
+for g in negro blanco negro-usuario negro2 blanco2 platino-usuario diamante perla heartgold soulsilver; do node organizar206.mjs /home/claude/partidas/$g.sav $RANDOM > out_org_$g.txt 2>&1; echo "organizar206 $g $?" >> resultados.txt; node huevos205.mjs /home/claude/partidas/$g.sav $RANDOM > out_hue_$g.txt 2>&1; echo "huevos205 $g $?" >> resultados.txt; done
 PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/negro-usuario.sav /tmp/_u205.sav > out_ui205.txt 2>&1; echo "ui205 oficial $?" >> resultados.txt
 PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/negro.sav /tmp/_u205.sav /home/claude/roms/ds/nb/negro.nds > out_ui205r.txt 2>&1; echo "ui205 rom $?" >> resultados.txt
 # v2.06: editor de partidas en Negro 2 y Blanco 2, organizar, y datos oficiales frente a las ROM
@@ -139,3 +139,8 @@ PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/platino-usuar
 PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/perla.sav /tmp/_u205.sav > out_ui205pe.txt 2>&1; echo "ui205 perla $?" >> resultados.txt
 for g in fr/pkrofu.gba vh; do timeout 300 node ekans207.mjs $g > out_ekans.txt 2>&1; echo "ekans207 $g $?" >> resultados.txt; done
 echo FIN >> resultados.txt
+for g in heartgold soulsilver; do node hgss209.mjs /home/claude/partidas/$g.sav $RANDOM > out_hgss209_$g.txt 2>&1; echo "hgss209 $g $?" >> resultados.txt; done
+PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/heartgold.sav /tmp/_u205.sav /home/claude/roms/ds/hgss.nds > out_ui205hg.txt 2>&1; echo "ui205 rom heartgold $?" >> resultados.txt
+PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/soulsilver.sav /tmp/_u205.sav > out_ui205ss.txt 2>&1; echo "ui205 soulsilver $?" >> resultados.txt
+for q in "heartgold platino-usuario" "soulsilver negro"; do set -- $q; PYTHONPATH=shim timeout 400 python3 ui206.py /home/claude/partidas/$1.sav /tmp/_u206.sav /home/claude/partidas/$2.sav > out_ui206_$1.txt 2>&1; echo "ui206 $1 $?" >> resultados.txt; done
+PYTHONPATH=shim timeout 300 python3 ui209.py /home/claude/partidas/soulsilver.sav /tmp/_u209.sav /home/claude/partidas/platino-usuario.sav > out_ui209.txt 2>&1; echo "ui209 $?" >> resultados.txt

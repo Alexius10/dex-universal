@@ -13,13 +13,19 @@ export function ponerTexto4(d, o, s, max) {
   for (let i = 0; i <= max; i++) wr16(d, o + i * 2, c[i] ?? 0xffff);
 }
 export const naturaleza4 = pid => pid % 25;
+/** De HeartGold o SoulSilver: guardan la Ball también en 0x86, y las suyas (17 a 24) solo ahí */
+const deJohto = d => d[0x5f] === 7 || d[0x5f] === 8;
 export function leerCampos4(d) {
   const c = leerCampos(d);
-  return { ...c, naturaleza: naturaleza4(c.pid), habOculta: false, mote: texto4(d, 0x48, 11), entrenador: texto4(d, 0x68, 8) };
+  return { ...c, ball: deJohto(d) && d[0x86] ? d[0x86] : c.ball, naturaleza: naturaleza4(c.pid), habOculta: false, mote: texto4(d, 0x48, 11), entrenador: texto4(d, 0x68, 8) };
 }
 /** Como en 5.ª; la naturaleza no: va en el número de personalidad (generarPID4) */
-export function aplicarCambios4(plano, { mote, naturaleza, habOculta, eo, ...c }) {
+export function aplicarCambios4(plano, { mote, naturaleza, habOculta, eo, ball, ...c }) {
   const d = aplicarCambios(plano, c);
+  if (ball != null && ball !== leerCampos4(d).ball) {
+    if (ball > 16 && !deJohto(d)) throw new Error('Esa Ball solo la puede llevar un Pokémon conseguido en HeartGold o SoulSilver.');
+    d[0x83] = ball > 16 ? 4 : ball; if (deJohto(d)) d[0x86] = ball;
+  }
   if (eo) { wr16(d, 0x0c, eo.tid); wr16(d, 0x0e, eo.sid); d[0x84] = (d[0x84] & 0x7f) | (eo.chica ? 0x80 : 0); if (eo.nombre !== texto4(d, 0x68, 8)) ponerTexto4(d, 0x68, eo.nombre, 7); }
   if (mote != null && mote !== texto4(d, 0x48, 11)) ponerTexto4(d, 0x48, mote, 10);
   return d;
@@ -45,7 +51,7 @@ export function aplicarIdentidad4(plano, x) { return aplicarIdentidad(plano, x);
 /** Pokémon nuevo a partir de uno del jugador: conserva entrenador, idioma, juego y lugar de captura */
 export function plantillaNueva4(tmpl, nivel) {
   const d = new Uint8Array(136); d.set(tmpl.subarray(0, 136)); const cero = (a, b) => d.fill(0, a, b);
-  cero(0x0a, 0x0c); d[0x14] = 70; d[0x16] = 0; cero(0x18, 0x28); cero(0x34, 0x38); cero(0x3c, 0x40); cero(0x41, 0x46); cero(0x60, 0x68); cero(0x78, 0x7b); cero(0x7e, 0x80); d[0x82] = 0; d[0x83] = 4; d[0x84] = (d[0x84] & 0x80) | (nivel & 0x7f); cero(0x86, 0x88);
+  cero(0x0a, 0x0c); d[0x14] = 70; d[0x16] = 0; cero(0x18, 0x28); cero(0x34, 0x38); cero(0x3c, 0x40); cero(0x41, 0x46); cero(0x60, 0x68); cero(0x78, 0x7b); cero(0x7e, 0x80); d[0x82] = 0; d[0x83] = 4; d[0x84] = (d[0x84] & 0x80) | (nivel & 0x7f); cero(0x86, 0x88); if (deJohto(d)) d[0x86] = 4;
   return d;
 }
 /** De caja a equipo. Detrás de las estadísticas van la carta (vacía, como la deja el juego) y la cápsula de sellos */
@@ -71,9 +77,9 @@ export function huevoPK4(h, ent, fecha = new Date()) {
   h.movimientos.forEach((m, i) => { wr16(d, 0x28 + i * 2, m); d[0x30 + i] = h.pp[i]; });
   let w = 0; h.iv.forEach((v, i) => { w |= v << (5 * i); }); wr32(d, 0x38, (w | 0x40000000) >>> 0);
   d[0x40] = (h.genero === 'hembra' ? 2 : 0) | (h.genero == null ? 4 : 0) | (h.forma << 3);
-  if (ent.version > 11) wr16(d, 0x44, LUGAR_GUARDERIA4); ponerTexto4(d, 0x48, MOTE4[ent.idioma] ?? 'Huevo', 10);
+  if (ent.version !== 10 && ent.version !== 11) wr16(d, 0x44, LUGAR_GUARDERIA4); ponerTexto4(d, 0x48, MOTE4[ent.idioma] ?? 'Huevo', 10);
   d[0x5f] = ent.version; d.set(ent.nombreCrudo.subarray(0, 16), 0x68);
   d[0x78] = Math.max(0, Math.min(99, fecha.getFullYear() - 2000)); d[0x79] = fecha.getMonth() + 1; d[0x7a] = fecha.getDate();
-  wr16(d, 0x7e, LUGAR_GUARDERIA4); d[0x83] = 4; d[0x84] = ent.chica ? 0x80 : 0;
+  wr16(d, 0x7e, LUGAR_GUARDERIA4); d[0x83] = 4; d[0x84] = ent.chica ? 0x80 : 0; if (deJohto(d)) d[0x86] = 4;
   return d;
 }

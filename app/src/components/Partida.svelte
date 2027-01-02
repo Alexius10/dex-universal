@@ -97,7 +97,7 @@
     {#if !deRom && !archivoRom}<p class="sub">Opcional, pero recomendado si juegas un hack: la app usa sus estadísticas, movimientos y evoluciones.</p>{/if}
   </div>
   <div class="archivo" class:hecho={!!sav}>
-    <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : 'Archivo .sav de Diamante, Perla, Platino, Negro, Blanco, Negro 2 o Blanco 2'}</small></div>
+    <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : 'Archivo .sav de un juego de DS'}</small></div>
       {#if sav}<label class="boton-archivo mini">Cambiar<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}</div>
     {#if !sav}<label class="boton-archivo">Cargar partida (.sav)<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}
     {#if avisoSav}<p class="nota aviso">{avisoSav}</p>{/if}
@@ -173,6 +173,6 @@
       <li>Crear Pokémon, editar la mochila y el dinero.</li>
       <li>Llenar de Huevos al azar las cajas vacías.</li>
     </ul>
-    <p class="sub">Juegos: Diamante, Perla, Platino, Negro, Blanco, Negro 2 y Blanco 2, y sus hacks si no cambian el formato de la partida. Los demás irán llegando.</p>
+    <p class="sub">Juegos: Diamante, Perla, Platino, HeartGold, SoulSilver, Negro, Blanco, Negro 2 y Blanco 2, y sus hacks si no cambian el formato de la partida. Los demás irán llegando.</p>
   </section>
 {/if}

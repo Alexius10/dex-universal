@@ -2,7 +2,7 @@
   import Sprite from './Sprite.svelte';
   import TipoBadge from './TipoBadge.svelte';
   import { STAT_NOMBRE, nombreDe } from '../lib/ui.js';
-  import { calcularStats, nivelDeExp, efectoNaturaleza } from '../lib/sav/pk5.js';
+  import { calcularStats, nivelDeExp, efectoNaturaleza, nombreBall } from '../lib/sav/pk5.js';
   import { aprendizajeDe } from '../lib/datos.js';
   import EditorPk from './EditorPk.svelte';
   let { ix, mapa, pk, sav = null, abrir, especieDe, editar } = $props();
@@ -50,7 +50,7 @@
     <div><h3>Habilidad</h3><p>{nombreDe(ix.habilidades, habId)}{#if pk.habOculta}{' '}<em>(oculta)</em>{/if}</p>
       {#if !habOk}<p class="nota aviso">Esta especie no tiene esa habilidad en los datos del juego cargado.</p>{/if}</div>
     <div><h3>Objeto</h3><p>{pk.objeto ? nombreDe(ix.objetos, objId) : 'Ninguno'}</p></div>
-    <div><h3>Poké Ball</h3><p>{nombreDe(ix.objetos, mapa.objetos[pk.ball === 25 ? 576 : pk.ball]) ?? '—'}{pk.pokerus ? (pk.pokerus & 15 ? ' · con Pokérus' : ' · Pokérus superado') : ''}</p></div>
+    <div><h3>Poké Ball</h3><p>{nombreBall(pk.ball, n => ix.objetos.get(mapa.objetos[n])?.nombre)}{pk.pokerus ? (pk.pokerus & 15 ? ' · con Pokérus' : ' · Pokérus superado') : ''}</p></div>
     <div><h3>Entrenador original</h3><p>{pk.entrenador} <small class="sub">(ID {pk.tid})</small></p></div>
     <div><h3>Amistad</h3><p>{pk.amistad}</p></div>
   </section>

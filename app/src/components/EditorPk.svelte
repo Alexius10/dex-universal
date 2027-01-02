@@ -3,7 +3,7 @@
   import { untrack } from 'svelte';
   import { STAT_NOMBRE, nombreDe, etiquetaNat } from '../lib/ui.js';
   import { aprendizajeDe } from '../lib/datos.js';
-  import { nivelDeExp, umbralGenero, indiceForma } from '../lib/sav/pk5.js';
+  import { nivelDeExp, umbralGenero, indiceForma, nombreBall } from '../lib/sav/pk5.js';
   let { ix, mapa, pk, e, sav = null, guardar, cerrar } = $props();
   const ORDEN = ['ps', 'ataque', 'defensa', 'at_esp', 'def_esp', 'velocidad'];
   const inv = obj => new Map(Object.entries(obj).map(([k, v]) => [v, Number(k)]));
@@ -32,7 +32,7 @@
 
   // v2.06: más datos
   const maxObjeto = untrack(() => sav?.maxObjeto) ?? 638;
-  const BALLS = (untrack(() => sav?.balls) ?? []).map(([v, o]) => ({ v, nombre: ix.objetos.get(mapa.objetos[o])?.nombre })).filter(x => x.nombre);
+  const BALLS = (untrack(() => sav?.balls) ?? []).map(([v, o]) => ({ v, nombre: ix.objetos.get(mapa.objetos[o])?.nombre })).filter(x => x.nombre && (x.v < 17 || x.v === 25 || [7, 8].includes(ini.version))); // las de bonguri, solo en los de HeartGold y SoulSilver
   let ball = $state(ini.ball), amistad = $state(ini.amistad), masPP = $state([...ini.ppMas]), pokerus = $state(!ini.pokerus ? 'no' : ini.pokerus & 15 ? 'si' : 'pasado');
   let eoNombre = $state(ini.entrenador), eoTid = $state(ini.tid), eoSid = $state(ini.sid), eoChica = $state(ini.chicaEO);
   const ponerme = () => { const t = sav.entrenador; eoNombre = t.nombre; eoTid = t.tid; eoSid = t.sid; eoChica = t.chica; };
@@ -136,7 +136,7 @@
   <details class="mas">
     <summary>Más datos</summary>
     <div class="fila2">
-      <label>Poké Ball <select bind:value={ball}>{#each BALLS as b}<option value={b.v}>{b.nombre}</option>{/each}{#if !BALLS.some(b => b.v === ball)}<option value={ball}>Otra ({ball})</option>{/if}</select></label>
+      <label>Poké Ball <select bind:value={ball}>{#each BALLS as b}<option value={b.v}>{b.nombre}</option>{/each}{#if !BALLS.some(b => b.v === ball)}<option value={ball}>{nombreBall(ball, n => ix.objetos.get(mapa.objetos[n])?.nombre)}</option>{/if}</select></label>
       <label>Amistad <input type="number" inputmode="numeric" min="0" max="255" bind:value={amistad} /><small class="exp">De 0 a 255. Con 220 o más, evolucionan los que lo hacen por amistad.</small></label>
       <label>Pokérus <select bind:value={pokerus}><option value="no">No</option><option value="si">Sí, contagia</option><option value="pasado">Lo ha superado</option></select><small class="exp">Con Pokérus, también superado, gana el doble de EV.</small></label>
     </div>
