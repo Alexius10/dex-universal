@@ -2,15 +2,15 @@
 // Un lugar es { tipo: 'equipo', i } o { tipo: 'caja', caja, i }; los Pokémon, siempre descifrados.
 /**
  * plano(buf, lugar), tamEquipo(buf), especie(d), esHuevo(d), objeto(d), tamCaja (bytes de un Pokémon guardado en una caja) y
- * escribirLugares(buf, equipo | null, [[lugar, Pokémon | null]]) → partida nueva con las sumas al día
+ * cartas: [primera, última], por número de objeto; escribirLugares(buf, equipo | null, [[lugar, Pokémon | null]]) → partida nueva con las sumas al día
  */
-export function organizador({ nCajas, porCaja, tamCaja, plano, tamEquipo, especie, esHuevo, objeto, escribirLugares }) {
+export function organizador({ nCajas, porCaja, tamCaja, plano, tamEquipo, especie, esHuevo, objeto, cartas = [137, 148], escribirLugares }) {
   const todas = Array.from({ length: nCajas }, (_, b) => b), sitios = Array.from({ length: porCaja }, (_, i) => i);
   const huecosCaja = (s, caja) => sitios.filter(i => especie(plano(s, { tipo: 'caja', caja, i })) === 0);
   const cajasVacias = s => todas.filter(b => huecosCaja(s, b).length === porCaja);
   const vacio = (s, l) => (l.tipo === 'equipo' ? l.i >= tamEquipo(s) : especie(plano(s, l)) === 0);
   const clonar = s => Array.from({ length: tamEquipo(s) }, (_, i) => plano(s, { tipo: 'equipo', i }));
-  const aCaja = d => { const o = objeto(d); if (o >= 137 && o <= 148) throw new Error('Ese Pokémon lleva una carta. Quítasela en el juego antes de dejarlo en una caja.'); return d.subarray(0, tamCaja); };
+  const aCaja = d => { const o = objeto(d); if (o >= cartas[0] && o <= cartas[1]) throw new Error('Ese Pokémon lleva una carta. Quítasela en el juego antes de dejarlo en una caja.'); return d.subarray(0, tamCaja); };
   const escribir = (buf, equipo, cajas) => {
     if (equipo && equipo.length > 6) throw new Error('El equipo ya tiene 6 Pokémon.');
     if (equipo && !equipo.some(d => !esHuevo(d))) throw new Error('En el equipo tiene que quedar al menos un Pokémon que no sea un Huevo.');

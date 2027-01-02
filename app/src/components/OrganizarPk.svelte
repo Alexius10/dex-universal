@@ -16,7 +16,7 @@
     if (!sel) { if (pk) sel = l; return; }
     if (await orden('mover', $state.snapshot(sel), l)) sel = null;
   }
-  const ver = n => { caja = (n + 24) % 24; renombrando = false; };
+  const ver = n => { const t = sav.cajas.length; caja = (n + t) % t; renombrando = false; };
   async function renombrar(ev) { ev.preventDefault(); if (await orden('nombrar', caja, nombre)) renombrando = false; }
   async function archivos(ev) { const fs = [...(ev.currentTarget.files ?? [])]; ev.currentTarget.value = ''; if (fs.length) await orden('meter', fs, caja); }
 </script>

@@ -280,6 +280,7 @@ td.difiere{color:var(--red2);font-weight:700}
 .barra-cambios span{flex:1 1 auto;white-space:nowrap}
 .barra-cambios button{flex:none;border:1px solid transparent;border-radius:12px;padding:8px 12px;min-height:42px;font-weight:600;cursor:pointer;background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 30%,transparent)}
 .barra-cambios .prim{color:var(--sobre-acento)}
+@media(max-width:480px){.barra-cambios{flex-wrap:wrap}.barra-cambios span{flex:1 0 100%;padding:2px 6px 0}.barra-cambios button{flex:1 1 auto;padding:8px 4px;font-size:.78rem}}
 @media (prefers-reduced-motion:no-preference){.barra-cambios{animation:sube var(--t-media) var(--curva) both}}
 @keyframes sube{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(min-width:900px){.barra-cambios{bottom:18px}}

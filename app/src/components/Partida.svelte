@@ -51,10 +51,12 @@
   async function elegirSav(f) {
     errSav = '';
     if (!f) return;
+    // v2.10: antes de abrirla se sale de Organizar y de los formularios: la caja que se estaba viendo puede no existir en la otra partida
+    const antes = [organizando, caja, creando, conHuevos]; organizando = creando = conHuevos = false; caja = 0;
     try {
-      avisoSav = await abrirSav(new Uint8Array(await f.arrayBuffer()), f.name); msgHuevos = ''; organizando = false;
+      avisoSav = await abrirSav(new Uint8Array(await f.arrayBuffer()), f.name); msgHuevos = '';
       caja = Math.max(0, sav.cajas.findIndex(c => c.pokemon.length));
-    } catch (e) { errSav = e.message; }
+    } catch (e) { errSav = e.message; [organizando, caja, creando, conHuevos] = antes; }
   }
   function aplicarDinero(ev) {
     ev.preventDefault(); errDinero = '';
@@ -84,7 +86,7 @@
   <div class="archivo" class:hecho={deRom}>
     <div class="arch-cab"><span class="paso">{deRom ? '✓' : '1'}</span><div><b>Datos del juego</b><small>{deRom ? ix.p.manifiesto.nombre : 'La ROM con la que juegas, original o hack'}</small></div>
       {#if deRom}<label class="boton-archivo mini">Cambiar<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) elegirRom(f); }} /></label>{/if}</div>
-    {#if !deRom}<label class="boton-archivo">Cargar ROM (.nds)<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) elegirRom(f); }} /></label>{/if}
+    {#if !deRom}<label class="boton-archivo">Cargar ROM ({sav?.gen === 3 ? '.gba' : sav ? '.nds' : '.gba o .nds'})<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) elegirRom(f); }} /></label>{/if}
     {#if archivoRom}
       <div class="nuevo">
         <input bind:value={nombreRom} placeholder="Nombre del hack" aria-label="Nombre del hack" />
@@ -97,7 +99,7 @@
     {#if !deRom && !archivoRom}<p class="sub">Opcional, pero recomendado si juegas un hack: la app usa sus estadísticas, movimientos y evoluciones.</p>{/if}
   </div>
   <div class="archivo" class:hecho={!!sav}>
-    <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : 'Archivo .sav de un juego de DS'}</small></div>
+    <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : 'Archivo .sav de Rubí, Zafiro, Esmeralda o un juego de DS'}</small></div>
       {#if sav}<label class="boton-archivo mini">Cambiar<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}</div>
     {#if !sav}<label class="boton-archivo">Cargar partida (.sav)<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}
     {#if avisoSav}<p class="nota aviso">{avisoSav}</p>{/if}
@@ -173,6 +175,6 @@
       <li>Crear Pokémon, editar la mochila y el dinero.</li>
       <li>Llenar de Huevos al azar las cajas vacías.</li>
     </ul>
-    <p class="sub">Juegos: Diamante, Perla, Platino, HeartGold, SoulSilver, Negro, Blanco, Negro 2 y Blanco 2, y sus hacks si no cambian el formato de la partida. Los demás irán llegando.</p>
+    <p class="sub">Juegos: Rubí, Zafiro, Esmeralda, Diamante, Perla, Platino, HeartGold, SoulSilver, Negro, Blanco, Negro 2 y Blanco 2, y sus hacks si no cambian el formato de la partida. Los demás irán llegando.</p>
   </section>
 {/if}

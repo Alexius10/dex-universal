@@ -2,6 +2,7 @@
   import ElegirObjeto from './ElegirObjeto.svelte'; // v1.48
   import { untrack } from 'svelte';
   import { STAT_NOMBRE, nombreDe, etiquetaNat } from '../lib/ui.js';
+  import { habilidadDe, generoDe } from '../lib/sav/pk3.js';
   import { aprendizajeDe } from '../lib/datos.js';
   import { nivelDeExp, umbralGenero, indiceForma, nombreBall } from '../lib/sav/pk5.js';
   let { ix, mapa, pk, e, sav = null, guardar, cerrar } = $props();
@@ -23,10 +24,11 @@
   const eAct = $derived(eSel ?? e);
   const habsEsp = $derived(eAct.habilidades ?? []);
   // v2.05: también las que no son suyas (un Huevo de Fragua puede nacer con cualquiera); antes, editar un Pokémon así se la cambiaba sin avisar. 0, 1, 2: las suyas; 'x:id': otra
-  let habSel = $state(untrack(() => { const hs = e.habilidades ?? [], id = mapa.habilidades[ini.habilidad], i = hs.findIndex(h => h.id === id && h.oculta === ini.habOculta), j = i < 0 ? hs.findIndex(h => h.id === id) : i; return j >= 0 ? j : id ? `x:${id}` : 0; }));
+  let habSel = $state(untrack(() => { const hs = e.habilidades ?? [], id = habilidadDe(ini, e, mapa), i = hs.findIndex(h => h.id === id && h.oculta === ini.habOculta), j = i < 0 ? hs.findIndex(h => h.id === id) : i; return j >= 0 ? j : id ? `x:${id}` : 0; }));
   const otrasHabs = [...ix.habilidades.values()].filter(h => idxHab.has(h.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   $effect(() => { if (typeof habSel === 'number' && habSel >= habsEsp.length) habSel = 0; });
-  let variocolor = $state(ini.variocolor), genero = $state(ini.hembra ? 'hembra' : 'macho');
+  let variocolor = $state(ini.variocolor), genero = $state(untrack(() => generoDe(ini, e)) ?? 'macho');
+  const soloSuyas = ini.numHab != null; // v2.10: en 3.ª el Pokémon solo guarda cuál de las dos de su especie usa
   const umbral = $derived(umbralGenero(eAct.ratio_hembra));
   let soloAprendibles = $state(true), error = $state('');
 
@@ -90,7 +92,8 @@
         if (typeof habSel === 'string') { out.habilidad = idxHab.get(habSel.slice(2)); out.habOculta = false; out.bitHab = null; }
         else if (h) {
           out.habilidad = idxHab.get(h.id); out.habOculta = h.oculta;
-          out.bitHab = h.oculta ? null : habsEsp.filter(x => !x.oculta).indexOf(h);
+          const normales = habsEsp.filter(x => !x.oculta);
+          out.bitHab = h.oculta || normales.length < 2 ? null : normales.indexOf(h); // v2.10: con una sola, no hay nada que elegir (antes se cambiaba su número sin necesidad)
         }
       }
       out.ball = Number(ball); out.amistad = Number(amistad);
@@ -103,8 +106,9 @@
       const m = mote.trim();
       if (m.length > 10) throw new Error('El mote admite como máximo 10 caracteres.');
       // Sin mote propio, el nombre sigue a la especie
-      const sinMote = !m || (!pk.conMote && m === pk.mote);
-      out.mote = !sinMote ? m : !pk.conMote && eSel.id === e.id ? pk.mote : (sav?.nombreEspecie ?? (n => n))(eSel.nombre); out.conMote = !sinMote;
+      const nombreJuego = sav?.nombreEspecie ?? (n => n), tenia = pk.conMote ?? pk.mote !== nombreJuego(e.nombre); // en 3.ª no se guarda si es un mote: se compara con el nombre
+      const sinMote = !m || (!tenia && m === pk.mote);
+      out.mote = !sinMote ? m : !tenia && eSel.id === e.id ? pk.mote : nombreJuego(eSel.nombre); out.conMote = !sinMote;
       guardar(out);
     } catch (x) { error = x.message; }
   }
@@ -126,7 +130,7 @@
   </div>
   <div class="fila2">
     {#if ix.reglas.habilidades}
-      <label>Habilidad <select bind:value={habSel}><optgroup label={`De ${eAct.nombre}`}>{#each habsEsp as h, i}<option value={i}>{nombreDe(ix.habilidades, h.id)}{h.oculta ? ' (oculta)' : ''}</option>{/each}</optgroup><optgroup label="Otras (las pierde al evolucionar)">{#each otrasHabs as h}<option value={`x:${h.id}`}>{h.nombre}</option>{/each}</optgroup></select></label>
+      <label>Habilidad <select bind:value={habSel}><optgroup label={`De ${eAct.nombre}`}>{#each habsEsp as h, i}<option value={i}>{nombreDe(ix.habilidades, h.id)}{h.oculta ? ' (oculta)' : ''}</option>{/each}</optgroup>{#if !soloSuyas}<optgroup label="Otras (las pierde al evolucionar)">{#each otrasHabs as h}<option value={`x:${h.id}`}>{h.nombre}</option>{/each}</optgroup>{/if}</select></label>
     {/if}
     <div class="ob-c"><span>Objeto</span><ElegirObjeto {ix} bind:texto={objTxt} etiqueta="Objeto" vacio="Ninguno" lista={opcionesObj} /></div>
   </div>

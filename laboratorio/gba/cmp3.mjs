@@ -1,0 +1,3 @@
+import fs from 'fs'; import * as S from '/home/claude/dex-universal/app/src/lib/sav/partida.js'; const L=f=>new Uint8Array(fs.readFileSync(f)),a=L(process.argv[2]),b=L(process.argv[3]),B=S.leerPartida(b); let n=0; const mal=[];
+for(let c=0;c<14;c++)for(let i=0;i<30;i++){const l={tipo:'caja',caja:c,i},x=S.plano(a,l),y=S.plano(b,l);if(x.some(v=>v))n++;if(!x.every((v,k)=>v===y[k]))mal.push(c+1+'.'+(i+1))} console.log('cajas',n,'distintos',mal.join(),'dinero',B.entrenador.dinero,B.avisos,B.cajas.slice(0,3).map(c=>c.nombre).join());
+console.log(B.equipo.map(x=>[x.especie,x.mote,x.huevo,x.variocolor,x.numHab,x.ball,x.nivel,x.idioma,x.version].join(' ')).join(' | ')); console.log(B.mochila.map(b=>b.items.map(i=>i.indice+'x'+i.cantidad).join()).join(' '))

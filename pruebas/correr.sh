@@ -138,9 +138,14 @@ for q in "platino-usuario diamante" "diamante platino-usuario" "perla negro"; do
 PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/platino-usuario.sav /tmp/_u205.sav /home/claude/roms/pt/platino_nointro.nds > out_ui205pt.txt 2>&1; echo "ui205 rom platino $?" >> resultados.txt
 PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/perla.sav /tmp/_u205.sav > out_ui205pe.txt 2>&1; echo "ui205 perla $?" >> resultados.txt
 for g in fr/pkrofu.gba vh; do timeout 300 node ekans207.mjs $g > out_ekans.txt 2>&1; echo "ekans207 $g $?" >> resultados.txt; done
-echo FIN >> resultados.txt
 for g in heartgold soulsilver; do node hgss209.mjs /home/claude/partidas/$g.sav $RANDOM > out_hgss209_$g.txt 2>&1; echo "hgss209 $g $?" >> resultados.txt; done
 PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/heartgold.sav /tmp/_u205.sav /home/claude/roms/ds/hgss.nds > out_ui205hg.txt 2>&1; echo "ui205 rom heartgold $?" >> resultados.txt
 PYTHONPATH=shim timeout 400 python3 ui205.py /home/claude/partidas/soulsilver.sav /tmp/_u205.sav > out_ui205ss.txt 2>&1; echo "ui205 soulsilver $?" >> resultados.txt
 for q in "heartgold platino-usuario" "soulsilver negro"; do set -- $q; PYTHONPATH=shim timeout 400 python3 ui206.py /home/claude/partidas/$1.sav /tmp/_u206.sav /home/claude/partidas/$2.sav > out_ui206_$1.txt 2>&1; echo "ui206 $1 $?" >> resultados.txt; done
 PYTHONPATH=shim timeout 300 python3 ui209.py /home/claude/partidas/soulsilver.sav /tmp/_u209.sav /home/claude/partidas/platino-usuario.sav > out_ui209.txt 2>&1; echo "ui209 $?" >> resultados.txt
+# v2.10: partidas de Rubí, Zafiro y Esmeralda
+for q in "esmeralda em/ind-pes.gba" "rubi rs/rubi.gba" "zafiro rs/zafiro.gba"; do set -- $q; node rse210.mjs /home/claude/partidas/$1.sav /home/claude/roms/$2 $RANDOM > out_rse210_$1.txt 2>&1; echo "rse210 $1 $?" >> resultados.txt; node organizar206.mjs /home/claude/partidas/$1.sav $RANDOM > out_org_$1.txt 2>&1; echo "organizar206 $1 $?" >> resultados.txt; done
+for q in "esmeralda em/ind-pes.gba" "rubi rs/rubi.gba" "zafiro"; do set -- $q; PYTHONPATH=shim timeout 400 python3 ui210.py /home/claude/partidas/$1.sav /tmp/_u210.sav ${2:+/home/claude/roms/$2} > out_ui210_$1.txt 2>&1; echo "ui210 $1 $?" >> resultados.txt; done
+PYTHONPATH=shim timeout 400 python3 ui206.py /home/claude/partidas/platino-usuario.sav /tmp/_u206.sav /home/claude/partidas/esmeralda.sav > out_ui206_e.txt 2>&1; echo "ui206 platino-esmeralda $?" >> resultados.txt
+PYTHONPATH=shim timeout 400 python3 cambio210.py > out_cambio210.txt 2>&1; echo "cambio210 $?" >> resultados.txt
+echo FIN >> resultados.txt

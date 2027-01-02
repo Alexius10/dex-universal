@@ -3,6 +3,7 @@
   import TipoBadge from './TipoBadge.svelte';
   import { STAT_NOMBRE, nombreDe } from '../lib/ui.js';
   import { calcularStats, nivelDeExp, efectoNaturaleza, nombreBall } from '../lib/sav/pk5.js';
+  import { habilidadDe, generoDe } from '../lib/sav/pk3.js';
   import { aprendizajeDe } from '../lib/datos.js';
   import EditorPk from './EditorPk.svelte';
   let { ix, mapa, pk, sav = null, abrir, especieDe, editar } = $props();
@@ -10,7 +11,8 @@
   const e = $derived(especieDe(pk));
   const nivel = $derived(pk.nivel ?? (e ? nivelDeExp(e.crecimiento, pk.exp) : null));
   const natId = $derived(mapa.naturalezas[pk.naturaleza]);
-  const habId = $derived(mapa.habilidades[pk.habilidad]);
+  const habId = $derived(habilidadDe(pk, e, mapa));
+  const sexo = $derived(generoDe(pk, e));
   const objId = $derived(mapa.objetos[pk.objeto]);
   const movs = $derived(pk.movimientos.filter(Boolean).map(n => ({ n, id: mapa.movimientos[n] })));
   const ap = $derived(e ? aprendizajeDe(ix, e) : {});
@@ -33,7 +35,7 @@
     <span class="num">{pk.lugar.tipo === 'equipo' ? `Equipo · ${pk.lugar.i + 1}` : `Caja ${pk.lugar.caja + 1} · ${pk.lugar.i + 1}`}</span>
     <h1>{pk.mote || e?.nombre || `Especie ${pk.especie}`}{#if pk.variocolor}{' '}<span class="mod" title="Variocolor">★</span>{/if}</h1>
     {#if e}
-      <p class="sub"><button class="enlace" onclick={() => abrir('especie', e.id)}>{e.nombre}</button> · {pk.hembra ? 'Hembra' : pk.sinGenero ? 'Sin género' : 'Macho'}{pk.huevo ? ' · Huevo' : ''}</p>
+      <p class="sub"><button class="enlace" onclick={() => abrir('especie', e.id)}>{e.nombre}</button> · {sexo === 'hembra' ? 'Hembra' : sexo ? 'Macho' : 'Sin género'}{pk.huevo ? ' · Huevo' : ''}</p>
       <div class="tipos">{#each e.tipos as t}<TipoBadge {ix} id={t} />{/each}</div>
       {#if ix.difEsp?.get(e.id)?.tipos}<p class="cambio">Tipo cambiado en este juego · oficial: <span class="tipos">{#each ix.difEsp.get(e.id).tipos as t}<TipoBadge {ix} id={t} peque />{/each}</span></p>{/if}
     {:else}<p class="error">La especie {pk.especie}{pk.forma ? ` (forma ${pk.forma})` : ''} no está en los datos del juego cargado.</p>{/if}

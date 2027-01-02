@@ -1,5 +1,7 @@
 // gbarun rom [cmds...]: carga un estado (load f), pulsa teclas (a b start select up down left right l r [*n]),
-// espera (wN), guarda captura (shot f.ppm), guarda estado (save f), lee memoria (peek hexaddr n)
+// espera (wN), guarda captura (shot f.ppm), guarda estado (save f), lee memoria (peek hexaddr n),
+// carga una partida .sav y reinicia (sav f), saca la partida (savout f)
+#include <mgba/flags.h> // las mismas opciones que la biblioteca: sin esto, parte de las funciones quedan corridas
 #include <mgba/core/core.h>
 #include <mgba/core/config.h>
 #include <mgba/core/serialize.h>
@@ -31,6 +33,8 @@ int main(int argc, char** argv){
     else if(!strcmp(c,"poke16")){ uint32_t a=strtoul(argv[++i],0,16); uint32_t v=strtoul(argv[++i],0,16); core->busWrite8(core,a,v&0xff); core->busWrite8(core,a+1,(v>>8)&0xff); }
     else if(!strcmp(c,"peek32")){ uint32_t a=strtoul(argv[++i],0,16); uint32_t v=0; for(int k=0;k<4;k++) v|=core->busRead8(core,a+k)<<(8*k); printf("%08x: %08x\n",a,v); }
     else if(!strcmp(c,"dump")){ uint32_t a=strtoul(argv[++i],0,16); int n=atoi(argv[++i]); FILE* f=fopen(argv[++i],"wb"); for(int k=0;k<n;k++){ unsigned char b=core->busRead8(core,a+k); fwrite(&b,1,1,f);} fclose(f); }
+    else if(!strcmp(c,"sav")){ FILE* f=fopen(argv[++i],"rb"); fseek(f,0,SEEK_END); long n=ftell(f); rewind(f); void* m=malloc(n); fread(m,1,n,f); fclose(f); if(!core->savedataRestore(core,m,n,true)) fprintf(stderr,"sav failed\n"); free(m); core->reset(core); }
+    else if(!strcmp(c,"savout")){ void* m=0; size_t n=core->savedataClone(core,&m); FILE* f=fopen(argv[++i],"wb"); fwrite(m,1,n,f); fclose(f); printf("sav %zu\n",n); }
     else if(!strcmp(c,"reset")){ core->reset(core); }
     else if(c[0]=='w'){ frames(atoi(c+1),0); }
     else if(strchr(c,':')){ char k[16]; char* d=strchr(c,':'); size_t l=d-c; memcpy(k,c,l); k[l]=0; int b=keybit(k); frames(atoi(d+1), b<0?0:b); frames(2,0); }

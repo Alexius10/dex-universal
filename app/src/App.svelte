@@ -33,6 +33,7 @@
   import { choquesConReceta, quitarChoques } from './lib/receta.js';
   import { tiendasConRepelente } from './lib/objetosAzar.js';
   import { expParaNivel, nivelDeExp, calcularStats, umbralGenero, generoDePID, indiceForma, FORMAS_LIBRES } from './lib/sav/pk5.js';
+  import { numEn, dosHabs, generoDe } from './lib/sav/pk3.js'; // v2.10
 
   // v0.73: 5 pestañas; «Datos» agrupa Movimientos y Tipos. Ajustes se abre desde la cabecera
   const VISTAS = [['hack', 'Hack'], ['partida', 'Partida'], ['pokedex', 'Pokédex'], ['datos', 'Datos'], ['juegos', 'Juegos']];
@@ -347,7 +348,7 @@
   const mapaDe = $derived(sav && mapaSav?.gen === sav.gen ? mapaSav.m : mapa);
   const mapaJuego = $derived(mapaDe && ix?.p.indices_juego ? { ...mapaDe, ...ix.p.indices_juego, naturalezas: mapaDe.naturalezas, tipos: mapaDe.tipos, bolsillos: { ...ix.p.indices_juego.bolsillos, ...(mapaSav ? mapaDe.bolsillos : {}) } } : mapaDe);
   // v2.06: la especie (y forma) de un Pokémon de la partida en los datos cargados
-  const numJuego = e => e.indice_juego ?? e.numero;
+  const numJuego = e => numEn(e, sav?.gen);
   const especieSav = pk => (pk.forma && ix.p.especies.find(e => numJuego(e) === pk.especie && e.forma_de && indiceForma(e) === pk.forma)) || ix.p.especies.find(e => numJuego(e) === pk.especie && !e.forma_de);
   const juegoSav = () => ix.p.manifiesto.juego_base ?? Object.values(FORMATOS).find(f => f.oficial === ix.p.manifiesto.id)?.clave ?? null;
   /** Abre una partida; si los datos puestos son de otro juego, cambia a los oficiales del suyo. Devuelve el aviso, si lo hay */
@@ -365,15 +366,15 @@
     soltar: l => { aplicarSav(soltarPk(sav.buf, l)); },
     duplicar: (l, caja) => { aplicarSav(dejarPk(sav.buf, plano(sav.buf, l), l.tipo === 'caja' ? l.caja : caja).buf); },
     nombrar: (caja, n) => { aplicarSav(nombrarCaja(sav.buf, caja, n)); },
-    guardar: (pk, nombre) => bajar(plano(sav.buf, pk.lugar).slice(0, 136), `${nombre.replace(/[^\p{L}\p{N} ._-]/gu, '') || 'Pokemon'}.${sav.ext}`),
+    guardar: (pk, nombre) => bajar(plano(sav.buf, pk.lugar).slice(0, pkDe(sav.buf).tamCaja), `${nombre.replace(/[^\p{L}\p{N} ._-]/gu, '') || 'Pokemon'}.${sav.ext}`),
     async meter(archivos, caja) {
-      let buf = sav.buf, n = 0; const mal = [], max = sav.maxObjeto, PK = pkDe(buf);
+      let buf = sav.buf, n = 0; const mal = [], max = sav.maxObjeto, cartas = sav.cartas ?? [137, 148], PK = pkDe(buf);
       for (const a of archivos) try {
         const ext = /\.(pk\d+)$/i.exec(a.name)?.[1].toLowerCase(); if (ext && ext !== sav.ext) throw new Error(`es de otra generación (.${ext}); esta partida usa .${sav.ext}`);
         let d = PK.leerArchivo(new Uint8Array(await a.arrayBuffer())); const c = PK.leerCampos(d), e = especieSav(c);
         if (!e || (c.forma && !e.forma_de && !FORMAS_LIBRES.has(e.numero))) throw new Error('esa especie o forma no existe en este juego');
-        if (c.movimientos.some(m => m && !mapaJuego.movimientos[m]) || !mapaJuego.habilidades[c.habilidad]) throw new Error('lleva un movimiento o una habilidad que no existe en este juego');
-        if (c.objeto > max || sav.sinObjetos.includes(c.objeto) || (c.objeto >= 137 && c.objeto <= 148)) d = PK.aplicarCambios(d, { objeto: 0 }); // no existe aquí, o es una carta (su texto no viaja con él)
+        if (c.movimientos.some(m => m && !mapaJuego.movimientos[m]) || (c.numHab == null && !mapaJuego.habilidades[c.habilidad])) throw new Error('lleva un movimiento o una habilidad que no existe en este juego');
+        if (c.objeto > max || sav.sinObjetos.includes(c.objeto) || (c.objeto >= cartas[0] && c.objeto <= cartas[1])) d = PK.aplicarCambios(d, { objeto: 0 }); // no existe aquí, o es una carta (su texto no viaja con él)
         buf = dejarPk(buf, d, caja).buf; n++;
       } catch (e) { mal.push(`${a.name}: ${e.message}`); }
       if (n) aplicarSav(buf);
@@ -393,13 +394,14 @@
     let pl = plano(sav.buf, pk.lugar); const PK = pkDe(sav.buf);
     // Identidad: especie, forma, género, variocolor y bit de habilidad dependen del PID
     const umbral = umbralGenero(eN.ratio_hembra);
-    const bitActual = PK.bitHab(pk.pid);
+    const bitActual = PK.bitHab(pk.pid, pk);
     const bit = bitHab == null || bitHab < 0 ? bitActual : bitHab;
-    const generoActual = pk.sinGenero ? null : pk.hembra ? 'hembra' : 'macho';
+    const generoActual = generoDe(pk, e);
     const ids = c.eo ?? pk, yaBrilla = ((ids.tid ^ ids.sid ^ (pk.pid >>> 16) ^ (pk.pid & 0xffff)) >>> 0) < 8; // v2.06: al cambiar de entrenador original sigue siendo (o no) variocolor
-    const cambiaPID = variocolor !== yaBrilla || bit !== bitActual || genero !== generoActual || generoDePID(pk.pid, umbral) !== genero || (PK.natEnPID && c.naturaleza !== pk.naturaleza);
-    const pid = cambiaPID ? PK.generarPID({ tid: ids.tid, sid: ids.sid, variocolor, umbral, genero, bitHab: bit, naturaleza: c.naturaleza }) : pk.pid;
-    pl = PK.aplicarIdentidad(pl, { pid, especie: eN.indice_juego ?? eN.numero, forma: eN.forma_de ? indiceForma(eN) : eN.id === especieSav(pk)?.id ? pk.forma : 0, genero });
+    const cambiaPID = variocolor !== yaBrilla || (bit !== bitActual && !PK.habGuardada) || genero !== generoActual || generoDePID(pk.pid, umbral) !== genero || (PK.natEnPID && c.naturaleza !== pk.naturaleza);
+    const pid = cambiaPID ? PK.generarPID({ tid: ids.tid, sid: ids.sid, variocolor, umbral, genero, bitHab: dosHabs(eN) ? bit : null, naturaleza: c.naturaleza }) : pk.pid;
+    if (PK.habGuardada) cambios.numHab = dosHabs(eN) ? bit : 0;
+    pl = PK.aplicarIdentidad(pl, { pid, especie: numJuego(eN), forma: eN.forma_de ? indiceForma(eN) : eN.id === especieSav(pk)?.id ? pk.forma : 0, genero });
     const nuevoBuf = escribirPokemon(sav.buf, pk.lugar, PK.aplicarCambios(pl, cambios));
     const nuevo = aplicarSav(nuevoBuf);
     const lista = pk.lugar.tipo === 'equipo' ? nuevo.equipo : nuevo.cajas[pk.lugar.caja].pokemon;
@@ -425,9 +427,9 @@
       const umbral = umbralGenero(e.ratio_hembra);
       const PK = pkDe(sav.buf), pid = PK.generarPID({ tid, sid, variocolor, umbral, genero, bitHab: 0, naturaleza });
       let d = PK.plantillaNueva(plano(sav.buf, tmpl.lugar), nivel);
-      d = PK.aplicarIdentidad(d, { pid, especie: e.indice_juego ?? e.numero, forma: indiceForma(e), genero });
+      d = PK.aplicarIdentidad(d, { pid, especie: numJuego(e), forma: indiceForma(e), genero });
       const cambios = { exp: expParaNivel(e.crecimiento, nivel), naturaleza, iv: ivs, ev: ev0, movimientos: movs, pp, mote: PK.nombreEspecie(e.nombre), conMote: false,
-        objeto: 0, habilidad: h ? invHab.get(h.id) ?? 0 : 0, habOculta: false };
+        objeto: 0, habilidad: h ? invHab.get(h.id) ?? 0 : 0, habOculta: false, numHab: 0 };
       let nuevoBuf, lugar;
       if (destino === 'equipo') {
         const r = anadirAlEquipo(sav.buf, PK.completar(PK.aplicarCambios(d, cambios), e));
@@ -447,7 +449,7 @@
   // v2.05: «Llenar cajas de huevos»
   async function llenarHuevos({ cajas, ...o }) {
     const base = await cargarOficial(FORMATOS[sav.juego].oficial), ent = datosEntrenador(sav.buf), vacias = cajasVacias(sav.buf).slice(0, cajas);
-    const h = sortearHuevos({ p: ix.p, base, mapa: mapaJuego, cajas: vacias.length, ...o, hab: sav.habHuevo ? o.hab : 'propia' }), { huevo } = pkDe(sav.buf);
+    const h = sortearHuevos({ p: ix.p, base, mapa: mapaJuego, cajas: vacias.length, gen: sav.gen, ...o, hab: sav.habHuevo ? o.hab : 'propia' }), { huevo } = pkDe(sav.buf);
     aplicarSav(escribirCajas(sav.buf, vacias.map((caja, i) => ({ caja, pk: h[i].map(x => huevo(x, ent)) }))));
     return vacias;
   }
@@ -612,7 +614,7 @@
       <button class="volver" onclick={volver}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>Volver</button>
       {#if detalle.tipo === 'especie' && ix.especies.has(detalle.id)}<Especie {ix} id={detalle.id} {abrir} {ed} />
       {:else if detalle.tipo === 'movimiento' && ix.movimientos.has(detalle.id)}<Movimiento {ix} id={detalle.id} {abrir} {ed} />
-      {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} mapa={mapaJuego} mochila={sav.mochila} maxObjeto={sav.maxObjeto} sinObjetos={sav.sinObjetos} guardar={editarMochila} />{/key}
+      {:else if detalle.tipo === 'mochila' && mapa && sav}{#key sav.cambios}<Mochila {ix} mapa={mapaJuego} mochila={sav.mochila} maxObjeto={sav.maxObjeto} sinObjetos={sav.sinObjetos} bolsilloDe={sav.bolsilloDe} guardar={editarMochila} />{/key}
       {:else if detalle.tipo === 'pk' && mapa}<PokemonPartida {ix} mapa={mapaJuego} pk={detalle.pk} {sav} especieDe={detalle.especieDe} {abrir} editar={editarPk} />
       {:else}<p class="sub">No existe en el juego activo.</p>{/if}
       </div>{/key}
