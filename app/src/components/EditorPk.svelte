@@ -32,7 +32,7 @@
 
   // v2.06: más datos
   const maxObjeto = untrack(() => sav?.maxObjeto) ?? 638;
-  const BALLS = [...Array.from({ length: 16 }, (_, i) => [i + 1, i + 1]), [25, 576]].map(([v, o]) => ({ v, nombre: ix.objetos.get(mapa.objetos[o])?.nombre })).filter(x => x.nombre);
+  const BALLS = (untrack(() => sav?.balls) ?? []).map(([v, o]) => ({ v, nombre: ix.objetos.get(mapa.objetos[o])?.nombre })).filter(x => x.nombre);
   let ball = $state(ini.ball), amistad = $state(ini.amistad), masPP = $state([...ini.ppMas]), pokerus = $state(!ini.pokerus ? 'no' : ini.pokerus & 15 ? 'si' : 'pasado');
   let eoNombre = $state(ini.entrenador), eoTid = $state(ini.tid), eoSid = $state(ini.sid), eoChica = $state(ini.chicaEO);
   const ponerme = () => { const t = sav.entrenador; eoNombre = t.nombre; eoTid = t.tid; eoSid = t.sid; eoChica = t.chica; };
@@ -44,7 +44,7 @@
     .map(m => m.nombre).sort((a, b) => a.localeCompare(b, 'es')));
   const movPorNombre = new Map([...ix.movimientos.values()].map(m => [m.nombre.toLowerCase(), m]));
   const objPorNombre = new Map([...ix.objetos.values()].map(o => [o.nombre.toLowerCase(), o]));
-  const opcionesObj = [...ix.objetos.values()].filter(o => idxObj.has(o.id) && idxObj.get(o.id) <= maxObjeto).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const opcionesObj = [...ix.objetos.values()].filter(o => idxObj.has(o.id) && idxObj.get(o.id) <= maxObjeto && !(sav?.sinObjetos ?? []).includes(idxObj.get(o.id))).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const naturalezas = mapa.naturalezas.map((id, i) => ({ i, nombre: etiquetaNat(nombreDe(ix.naturalezas, id), i) }));
   const totalEV = $derived(ORDEN.reduce((a, s) => a + (Number(ev[s]) || 0), 0));
 
@@ -103,8 +103,8 @@
       const m = mote.trim();
       if (m.length > 10) throw new Error('El mote admite como máximo 10 caracteres.');
       // Sin mote propio, el nombre sigue a la especie
-      const sinMote = !m || (!pk.conMote && m === e.nombre);
-      out.mote = sinMote ? eSel.nombre : m; out.conMote = !sinMote;
+      const sinMote = !m || (!pk.conMote && m === pk.mote);
+      out.mote = !sinMote ? m : !pk.conMote && eSel.id === e.id ? pk.mote : (sav?.nombreEspecie ?? (n => n))(eSel.nombre); out.conMote = !sinMote;
       guardar(out);
     } catch (x) { error = x.message; }
   }

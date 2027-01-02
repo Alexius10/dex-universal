@@ -137,6 +137,8 @@ export function codificar4(s) {
   return r.includes(undefined) ? null : r;
 }
 let INV4 = null;
+/** v2.07: letra de un código, o undefined */
+export const letra4 = c => CAR4.get(c);
 
 /** Texto cifrado de Gen 4 -> lista de cadenas. */
 export function textosGen4(d) {

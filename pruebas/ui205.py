@@ -1,5 +1,5 @@
 # v2.05: «Llenar cajas de huevos» en la app. uso: ui205.py partida.sav salida.sav [rom]
-import sys,os
+import sys,os,re
 from playwright.sync_api import sync_playwright
 SAV,SAL=sys.argv[1:3]; ROM=sys.argv[3] if len(sys.argv)>3 else None; mal=0; URL=os.environ.get('URL','http://localhost:4173')
 def ok(c,t):
@@ -18,7 +18,7 @@ with sync_playwright() as p:
     c=pg.locator('.rejilla').last; t=c.inner_text(); ok(t.count('Sin eclosionar')==30 and '★' not in t and 'Nv.' not in t,'no se ve lo que llevan'); pg.screenshot(path='/tmp/hu/u2.png',full_page=True)
     with pg.expect_download() as d: pg.click('button:has-text("Descargar .sav")')
     d.value.save_as(SAL); ok(os.path.getsize(SAL)==os.path.getsize(SAV),'tamaño de la partida'); ok(d.value.suggested_filename.endswith('-editado.sav'),d.value.suggested_filename)
-    c.locator('.pkcard').first.click(); pg.wait_for_selector('button:has-text("Ver lo que lleva")'); f=pg.locator('article.ficha').inner_text(); ok('256 pasos' in f and 'Habilidad' not in f.title().replace('Habilidad ',''),'ficha tapada: '+f.replace('\n',' | ')); pg.click('button:has-text("Ver lo que lleva")'); pg.wait_for_timeout(500); f=pg.locator('article.ficha').inner_text(); ok('NATURALEZA' in f.upper(),'ficha abierta: '+f[:200].replace('\n',' | ')); pg.screenshot(path='/tmp/hu/u3.png',full_page=True)
+    c.locator('.pkcard').first.click(); pg.wait_for_selector('button:has-text("Ver lo que lleva")'); f=pg.locator('article.ficha').inner_text(); ok(re.search('25[56] pasos',f) and 'Habilidad' not in f.title().replace('Habilidad ',''),'ficha tapada: '+f.replace('\n',' | ')); pg.click('button:has-text("Ver lo que lleva")'); pg.wait_for_timeout(500); f=pg.locator('article.ficha').inner_text(); ok('NATURALEZA' in f.upper(),'ficha abierta: '+f[:200].replace('\n',' | ')); pg.screenshot(path='/tmp/hu/u3.png',full_page=True)
     pg.evaluate("history.back()"); pg.wait_for_timeout(700)
     pg.click('button:has-text("Vaciar esta caja de Huevos")'); pg.wait_for_timeout(400); ok(sum('(30)' in x for x in pg.locator('.cab-cajas option').all_inner_texts())==sum('(30)' in x for x in antes)+2,'vaciar una caja')
     # editar un Pokémon con una habilidad que no es suya: se conserva

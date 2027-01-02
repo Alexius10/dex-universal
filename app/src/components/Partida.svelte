@@ -8,7 +8,7 @@
   import { lectorDeArchivo } from '../lib/rom/nds.js';
   import { leerRomGen5 } from '../lib/rom/gen5.js';
   import OrganizarPk from './OrganizarPk.svelte'; // v2.06
-  import { FORMATOS, DINERO_MAX } from '../lib/sav/bw.js';
+  import { FORMATOS } from '../lib/sav/partida.js';
   import { nivelDeExp } from '../lib/sav/pk5.js';
   import { colorTipo } from '../lib/ui.js';
   import CrearPk from './CrearPk.svelte';
@@ -59,7 +59,7 @@
   function aplicarDinero(ev) {
     ev.preventDefault(); errDinero = '';
     const n = Number(dineroTxt);
-    if (!Number.isInteger(n) || n < 0 || n > DINERO_MAX) return (errDinero = 'Entre 0 y 9.999.999.');
+    if (!Number.isInteger(n) || n < 0 || n > sav.dineroMax) return (errDinero = `Entre 0 y ${sav.dineroMax.toLocaleString('es')}.`);
     editarDinero(n); editandoDinero = false;
   }
   async function huevos(o) { const v = await llenarHuevos(o); conHuevos = false; caja = v[0]; msgHuevos = `${v.length * 30} Huevos en ${v.length === 1 ? 'una caja' : `${v.length} cajas`}. Descarga la partida para usarla en el juego.`; }
@@ -82,7 +82,7 @@
 <!-- Archivos -->
 <section class="archivos">
   <div class="archivo" class:hecho={deRom}>
-    <div class="arch-cab"><span class="paso">{deRom ? '✓' : '1'}</span><div><b>Datos del juego</b><small>{deRom ? ix.p.manifiesto.nombre : 'Negro, Blanco, Negro 2, Blanco 2 o un hack'}</small></div>
+    <div class="arch-cab"><span class="paso">{deRom ? '✓' : '1'}</span><div><b>Datos del juego</b><small>{deRom ? ix.p.manifiesto.nombre : 'La ROM con la que juegas, original o hack'}</small></div>
       {#if deRom}<label class="boton-archivo mini">Cambiar<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) elegirRom(f); }} /></label>{/if}</div>
     {#if !deRom}<label class="boton-archivo">Cargar ROM (.nds)<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) elegirRom(f); }} /></label>{/if}
     {#if archivoRom}
@@ -97,7 +97,7 @@
     {#if !deRom && !archivoRom}<p class="sub">Opcional, pero recomendado si juegas un hack: la app usa sus estadísticas, movimientos y evoluciones.</p>{/if}
   </div>
   <div class="archivo" class:hecho={!!sav}>
-    <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : 'Archivo .sav de Negro, Blanco, Negro 2 o Blanco 2'}</small></div>
+    <div class="arch-cab"><span class="paso">{sav ? '✓' : '2'}</span><div><b>Partida</b><small>{sav ? sav.archivo : 'Archivo .sav de Diamante, Perla, Platino, Negro, Blanco, Negro 2 o Blanco 2'}</small></div>
       {#if sav}<label class="boton-archivo mini">Cambiar<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}</div>
     {#if !sav}<label class="boton-archivo">Cargar partida (.sav)<input type="file" onchange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; elegirSav(f); }} /></label>{/if}
     {#if avisoSav}<p class="nota aviso">{avisoSav}</p>{/if}
@@ -114,7 +114,7 @@
   <section class="entrenador tarjeta-ent">
     <div>
       <h1>{sav.entrenador.nombre}</h1>
-      <p class="sub">{FORMATOS[sav.juego].nombre} · ID {sav.entrenador.tid} · {sav.entrenador.medallas} medallas</p>
+      <p class="sub">{FORMATOS[sav.juego].nombre} · ID {sav.entrenador.tid} · {sav.entrenador.medallas} {sav.entrenador.medallas === 1 ? 'medalla' : 'medallas'}</p>
     </div>
     <button class="dinero" onclick={() => { editandoDinero = !editandoDinero; dineroTxt = String(sav.entrenador.dinero); errDinero = ''; }} title="Cambiar dinero">
       {sav.entrenador.dinero.toLocaleString('es')} ₽ <span class="lapiz">✎</span>
@@ -173,6 +173,6 @@
       <li>Crear Pokémon, editar la mochila y el dinero.</li>
       <li>Llenar de Huevos al azar las cajas vacías.</li>
     </ul>
-    <p class="sub">Lectura de datos: Pokémon Negro / Blanco, Negro 2 / Blanco 2 y sus hacks. Edición de partidas: los mismos juegos y sus hacks (si no cambian el formato de la partida).</p>
+    <p class="sub">Juegos: Diamante, Perla, Platino, Negro, Blanco, Negro 2 y Blanco 2, y sus hacks si no cambian el formato de la partida. Los demás irán llegando.</p>
   </section>
 {/if}

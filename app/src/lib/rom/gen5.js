@@ -122,6 +122,9 @@ const B2W2 = {
 const es5 = fam => fam === 'bw' || fam === 'b2w2';
 const esSinnoh = fam => fam === 'pt' || fam === 'dp';
 const conIA4 = fam => esSinnoh(fam) || fam === 'hgss'; // v1.74
+// v2.07: los 100 de relleno de Rojo Fuego y Verde Hoja, por número. Antes bastaba con llevar un Ekans de nivel 5, y el primer rival (un Pokémon de nivel 5)
+// desaparecía de la lista al reabrir un hack en el que le tocaba Ekans
+const RELLENO_FRLG = [[1, 6], [9, 74], [76, 88], [147, 147], [200, 200], [263, 263], [492, 497], [511, 515], [530, 530]];
 const FAM_JEFES = { pt: PT, dp: DP, hgss: HG, bw: BW, b2w2: B2W2, e: { rival: E_RIVAL, equipos: E_EQUIPOS, otros: E_OTROS, t0: E_TRAMO0, t2: E_TRAMO2 }, rs: RS };
 const G5 = {
   gen: 5, rutaTextos: 'a/0/0/2', personal: 'a/0/1/6', aprend: 'a/0/1/8', evos: 'a/0/1/9', movs: 'a/0/2/1',
@@ -806,7 +809,7 @@ export async function leerRomDS(leer, mapa, nombres, cargarOficial, { id, nombre
         // Registros sin usar: sin nombre ni clase, o con el equipo de relleno que dejó Rojo Fuego (un Ekans de nivel 5; v1.51: solo ahí: en
         // Esmeralda, un entrenador al que le tocaba un Ekans de nivel 5 desaparecía de la lista al releer la ROM;
         // en Rojo Fuego son 100, casi todos entrenadores de Hoenn que vienen del código de Rubí/Zafiro)
-        const relleno = (es5(fam) && FAM_JEFES[fam].sinUso.has(i) && (ent.equipo?.length ?? 0) <= 2) || (fam === 'hgss' && HG.sinUso.has(i) && d.length > 0) || (fam === 'dp' && DP.sinUso.has(i) && (ent.equipo?.length ?? 0) <= 2) || (fam === 'pt' && PT.sinUso.has(i) && (ent.equipo?.length ?? 0) <= (i >= 840 && i <= 842 ? 6 : 2)) || fam === 'frlg' && ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
+        const relleno = (es5(fam) && FAM_JEFES[fam].sinUso.has(i) && (ent.equipo?.length ?? 0) <= 2) || (fam === 'hgss' && HG.sinUso.has(i) && d.length > 0) || (fam === 'dp' && DP.sinUso.has(i) && (ent.equipo?.length ?? 0) <= 2) || (fam === 'pt' && PT.sinUso.has(i) && (ent.equipo?.length ?? 0) <= (i >= 840 && i <= 842 ? 6 : 2)) || fam === 'frlg' && RELLENO_FRLG.some(([x, y]) => i >= x && i <= y) && ent.equipo?.length === 1 && ent.equipo[0].especie === 'ekans' && ent.equipo[0].nivel === 5;
         if (!nomEnt[i] || relleno) { ent.sin_uso = !cl || relleno || (!nomEnt[i] && ent.equipo?.length <= 1); if (ent.sin_uso || !nomEnt[i]) ent.nombre = ent.sin_uso ? `Sin usar (n.º ${i})` : `${cl} (n.º ${i})`; }
         const k = sinAcentos(cl ?? '').toUpperCase();
         // v1.30: en Esmeralda los rivales (Bruno/Aura), Blasco, Máximo y los líderes y administradores de los equipos Aqua y

@@ -1,0 +1,4 @@
+// v2.07: un Ekans de nivel 5 en el primer rival no lo convierte en «Sin usar» al releer la ROM. uso: ekans207.mjs <rom>
+import { leer, escribir, rom, cuenta, L } from './base.mjs'; const { ok, fin } = cuenta(), { verificarRom } = await import(L + 'verificarRom.js'), r = rom(process.argv[2] === 'vh' ? 'gs/../vh.gba' : process.argv[2]), b = await leer(r), sin = b.entrenadores.filter(x => x.sin_uso).length; ok(sin === 110, 'sin usar en el original: ' + sin);
+const e = structuredClone(b); let n = 0; for (const t of e.entrenadores) if (!t.sin_uso && t.equipo?.length === 1) { t.equipo[0].especie = 'ekans'; t.equipo[0].nivel = 5; n++; }
+const w = escribir(r, b, e), l = await leer(new Uint8Array(w.rom)), v = verificarRom(b, e, l); console.log('con un Ekans', n); ok(l.entrenadores.filter(x => x.sin_uso).length === sin, 'ninguno desaparece'); ok(!v.mal.length && !v.extra.length, `releído ${v.bien}/${v.total} ${JSON.stringify(v.mal.concat(v.extra).slice(0, 3))}`); fin();

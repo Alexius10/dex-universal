@@ -239,12 +239,16 @@ export function plantillaNueva(tmpl, nivel) {
 /** Índice de las formas que se guardan en la partida (para los datos oficiales; los leídos de una ROM ya lo traen). Las que solo existen en combate no están */
 const FORMAS5 = { 'deoxys-attack': 1, 'deoxys-defense': 2, 'deoxys-speed': 3, 'wormadam-sandy': 1, 'wormadam-trash': 2, 'rotom-heat': 1, 'rotom-wash': 2, 'rotom-frost': 3, 'rotom-fan': 4, 'rotom-mow': 5, 'giratina-origin': 1,
   'shaymin-sky': 1, 'basculin-blue-striped': 1, 'tornadus-therian': 1, 'thundurus-therian': 1, 'landorus-therian': 1, 'kyurem-white': 1, 'kyurem-black': 2, 'keldeo-resolute': 1 };
+/** Especies con aspectos que no están como formas en los datos: Unown, Burmy, Shellos, Gastrodon, Arceus, Basculin, Deerling, Sawsbuck y Genesect */
+export const FORMAS_LIBRES = new Set([201, 412, 422, 423, 493, 550, 585, 586, 649]);
 export const indiceForma = e => e.indice_forma ?? (e.forma_de ? FORMAS5[e.id] : undefined) ?? 0;
+// Un .pk4 mide lo mismo: se distingue por el mote, que en 4.ª lleva la tabla propia del juego (letras desde 0x121)
+const deCuarta = d => { const t = []; for (let o = 0x48; o < 0x5e && rd16(d, o) !== 0xffff; o += 2) t.push(rd16(d, o)); return t.length > 0 && t.every(c => c >= 0x121 && c <= 0x1e8); };
 /** Lee un archivo .pk5 (136 bytes de caja o 220 de equipo), sin cifrar como los de PKHeX o cifrado (.ek5). Devuelve los 136 bytes sin cifrar */
 export function leerArchivoPK5(b) {
   const NO = () => { throw new Error('no es un Pokémon de Negro, Blanco, Negro 2 o Blanco 2 (archivo .pk5)'); };
   if (b.length !== 136 && b.length !== 220) NO();
-  for (const d of [new Uint8Array(b), descifrar(new Uint8Array(b))]) { const e = rd16(d, 0x08), v = d[0x5f]; if (sumaPK(d) === rd16(d, 6) && !rd16(d, 4) && e >= 1 && e <= 649 && d[0x41] < 25 && v >= 1 && v <= 23) return d.slice(0, 136); }
+  for (const d of [new Uint8Array(b), descifrar(new Uint8Array(b))]) { const e = rd16(d, 0x08), v = d[0x5f]; if (sumaPK(d) === rd16(d, 6) && !rd16(d, 4) && e >= 1 && e <= 649 && d[0x41] < 25 && v >= 1 && v <= 23 && !deCuarta(d)) return d.slice(0, 136); }
   return NO();
 }
 /** De caja (136) a equipo (220): nivel, PS y estadísticas calculados; el resto, como lo deja el juego */

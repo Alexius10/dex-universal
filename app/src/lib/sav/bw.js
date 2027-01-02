@@ -1,5 +1,6 @@
 // Partidas de Pokémon Negro/Blanco y, desde la v2.06, Negro 2/Blanco 2 (.sav de 512 KB). Cajas, equipo, entrenador y mochila están en el mismo sitio en
 // los cuatro juegos; cambian los bloques con suma de control, la tabla de sumas, el dinero y dónde empieza la copia de respaldo.
+import { organizador } from './comun.js';
 import { descifrar, cifrar, leerCampos, textoUTF16, aJuego, rd16, rd32, wr16 } from './pk5.js';
 
 const EQUIPO = 0x18e00, CAJAS = 0x400, ENTRENADOR = 0x19400, CAJAS_VISIBLES = 0x3dd;
@@ -108,7 +109,8 @@ export const comprobarSumas = s => malas(s, formatoRapido(s));
 export function plano(buf, lugar) {
   const s = buf;
   const off = lugar.tipo === 'equipo' ? EQUIPO + 8 + lugar.i * 220 : CAJAS + lugar.caja * 0x1000 + lugar.i * 136;
-  return descifrar(s.subarray(off, off + (lugar.tipo === 'equipo' ? 220 : 136)));
+  const d = s.subarray(off, off + (lugar.tipo === 'equipo' ? 220 : 136));
+  return d.every(x => x === 0) ? new Uint8Array(d.length) : descifrar(d); // sin estrenar: todo ceros, sin cifrar
 }
 
 // ---------- mochila y dinero
@@ -158,56 +160,11 @@ export function escribirDinero(buf, cantidad) {
   return s;
 }
 
-// ---------- crear Pokémon
-export function huecosCaja(s, caja) {
-  const libres = [];
-  for (let k = 0; k < 30; k++) {
-    const off = CAJAS + caja * 0x1000 + k * 136;
-    const d = s.subarray(off, off + 136);
-    if (d.every(x => x === 0) || rd16(descifrar(d), 0x08) === 0) libres.push(k);
-  }
-  return libres;
-}
 export const tamEquipo = s => Math.min(6, rd32(s, EQUIPO + 4));
 
-/** Añade un Pokémon (descifrado, 220 bytes) al final del equipo. */
-export function anadirAlEquipo(buf, plano220) {
-  const s = new Uint8Array(buf), f = formatoRapido(s);
-  const n = tamEquipo(s);
-  if (n >= 6) throw new Error('El equipo ya tiene 6 Pokémon.');
-  s.set(cifrar(plano220), EQUIPO + 8 + n * 220);
-  s[EQUIPO + 4] = n + 1; s[EQUIPO + 5] = 0; s[EQUIPO + 6] = 0; s[EQUIPO + 7] = 0;
-  actualizarBloque(s, 26, f);
-  respaldar(s, f);
-  return { buf: s, lugar: { tipo: 'equipo', i: n } };
-}
-
 // ---------- v2.05: llenar cajas de Huevos
-export const cajasVacias = s => Array.from({ length: 24 }, (_, b) => b).filter(b => huecosCaja(s, b).length === 30);
 /** Datos del entrenador que van en los Pokémon que recibe */
 export const datosEntrenador = s => ({ tid: rd16(s, ENTRENADOR + 0x14), sid: rd16(s, ENTRENADOR + 0x16), idioma: s[ENTRENADOR + 0x1e], version: s[ENTRENADOR + 0x1f], chica: !!(s[ENTRENADOR + 0x21] & 1), nombreCrudo: s.slice(ENTRENADOR + 4, ENTRENADOR + 0x14) });
-/** Vacía una caja que solo tiene Huevos (para volver a llenarla) */
-export function vaciarCajaHuevos(buf, caja) {
-  const s = new Uint8Array(buf), f = formatoRapido(s), hueco = cifrar(new Uint8Array(136)), libres = new Set(huecosCaja(s, caja));
-  for (let k = 0; k < 30; k++) if (!libres.has(k) && !leerCampos(plano(s, { tipo: 'caja', caja, i: k })).huevo) throw new Error('En esa caja hay Pokémon que no son Huevos.');
-  for (let k = 0; k < 30; k++) s.set(hueco, CAJAS + caja * 0x1000 + k * 136);
-  actualizarBloque(s, 1 + caja, f); respaldar(s, f);
-  return s;
-}
-/** Escribe cajas enteras: [{ caja, pk: [30 Pokémon descifrados] }]. Solo en cajas vacías. El PC enseña 8, 16 o 24 cajas: si se usa una que aún no se ve, se abre su grupo */
-export function escribirCajas(buf, lista) {
-  const s = new Uint8Array(buf), f = formatoRapido(s), vacias = new Set(cajasVacias(s));
-  for (const { caja, pk } of lista) {
-    if (!vacias.delete(caja)) throw new Error(`La caja ${caja + 1} no está vacía.`);
-    pk.forEach((d, i) => s.set(cifrar(d).subarray(0, 136), CAJAS + caja * 0x1000 + i * 136));
-    actualizarBloque(s, 1 + caja, f);
-  }
-  const ver = Math.min(24, Math.ceil((Math.max(-1, ...lista.map(x => x.caja)) + 1) / 8) * 8);
-  if (s[CAJAS_VISIBLES] < ver) { s[CAJAS_VISIBLES] = ver; actualizarBloque(s, 0, f); }
-  respaldar(s, f);
-  return s;
-}
-
 // ---------- v2.06: organizar equipo y cajas
 const MAX_NOMBRE_CAJA = 8;
 /** Cambia el nombre de una caja */
@@ -218,15 +175,11 @@ export function nombrarCaja(buf, caja, nombre) {
   actualizarBloque(s, 0, f); respaldar(s, f);
   return s;
 }
-const vacio = (s, l) => (l.tipo === 'equipo' ? l.i >= tamEquipo(s) : rd16(plano(s, l), 0x08) === 0);
-const esHuevo = d => !!(rd32(d, 0x38) & 0x40000000), CARTAS = [137, 148];
-const clonar = s => Array.from({ length: tamEquipo(s) }, (_, i) => plano(s, { tipo: 'equipo', i }));
-/** Escribe cambios en equipo y cajas de una vez. equipo: lista de Pokémon de 220 bytes (o null, sin tocar); cajas: [[lugar, Pokémon o null]] */
+const esHuevo = d => !!(rd32(d, 0x38) & 0x40000000);
+/** El PC enseña 8, 16 o 24 cajas: si se usa una que aún no se ve, se abre su grupo. Escribe cambios en equipo y cajas de una vez. equipo: lista de Pokémon de 220 bytes (o null, sin tocar); cajas: [[lugar, Pokémon o null]] */
 function escribirLugares(buf, equipo, cajas) {
   const s = new Uint8Array(buf), f = formatoRapido(s);
   if (equipo) {
-    if (equipo.length > 6) throw new Error('El equipo ya tiene 6 Pokémon.');
-    if (!equipo.some(d => !esHuevo(d))) throw new Error('En el equipo tiene que quedar al menos un Pokémon que no sea un Huevo.');
     const hueco = cifrar(new Uint8Array(220));
     for (let i = 0; i < 6; i++) s.set(equipo[i] ? cifrar(equipo[i]) : hueco, EQUIPO + 8 + i * 220);
     s.set([equipo.length, 0, 0, 0], EQUIPO + 4); actualizarBloque(s, 26, f);
@@ -239,30 +192,5 @@ function escribirLugares(buf, equipo, cajas) {
   respaldar(s, f);
   return s;
 }
-const aCaja = d => { const o = rd16(d, 0x0a); if (o >= CARTAS[0] && o <= CARTAS[1]) throw new Error('Ese Pokémon lleva una carta. Quítasela en el juego antes de dejarlo en una caja.'); return d.subarray(0, 136); };
-/**
- * Lleva un Pokémon a otro lugar; si hay otro, se intercambian. completar(d): de 136 a 220 bytes, con nivel y estadísticas (para entrar en el equipo).
- * Devuelve { buf, lugar } con el lugar donde ha quedado (el equipo no deja huecos en medio).
- */
-export function moverPk(buf, de, a, completar) {
-  if (vacio(buf, de)) throw new Error('Ahí no hay ningún Pokémon.');
-  if (de.tipo === a.tipo && de.i === a.i && de.caja === a.caja) return { buf, lugar: de };
-  const E = clonar(buf), x = plano(buf, de), y = vacio(buf, a) ? null : plano(buf, a), cajas = [];
-  let lugar = a;
-  if (de.tipo === 'equipo' && a.tipo === 'equipo') { if (y) { E[de.i] = y; E[a.i] = x; } else { E.splice(de.i, 1); E.push(x); lugar = { tipo: 'equipo', i: E.length - 1 }; } }
-  else if (de.tipo === 'caja' && a.tipo === 'caja') cajas.push([a, x], [de, y]);
-  else if (de.tipo === 'caja') { if (y) { E[a.i] = completar(x); cajas.push([de, aCaja(y)]); } else { E.push(completar(x)); cajas.push([de, null]); lugar = { tipo: 'equipo', i: E.length - 1 }; } }
-  else { cajas.push([a, aCaja(x)]); if (y) E[de.i] = completar(y); else E.splice(de.i, 1); }
-  return { buf: escribirLugares(buf, de.tipo === 'equipo' || a.tipo === 'equipo' ? E : null, cajas), lugar };
-}
-export function soltarPk(buf, l) {
-  if (l.tipo === 'caja') return escribirLugares(buf, null, [[l, null]]);
-  const E = clonar(buf); E.splice(l.i, 1); return escribirLugares(buf, E, []);
-}
-/** Primer hueco, empezando por la caja que se está viendo */
-export function primerHueco(s, caja = 0) {
-  for (let k = 0; k < 24; k++) { const c = (caja + k) % 24, h = huecosCaja(s, c)[0]; if (h != null) return { tipo: 'caja', caja: c, i: h }; }
-  throw new Error('No queda ningún hueco en las cajas.');
-}
-/** Deja un Pokémon (descifrado) en el primer hueco a partir de la caja dada */
-export function dejarPk(buf, d, caja) { const lugar = primerHueco(buf, caja); return { buf: escribirLugares(buf, null, [[lugar, aCaja(d)]]), lugar }; }
+export const { huecosCaja, cajasVacias, moverPk, soltarPk, primerHueco, dejarPk, anadirAlEquipo, escribirCajas, vaciarCajaHuevos } =
+  organizador({ nCajas: 24, porCaja: 30, tamCaja: 136, plano, tamEquipo, especie: d => rd16(d, 0x08), objeto: d => rd16(d, 0x0a), esHuevo, escribirLugares });

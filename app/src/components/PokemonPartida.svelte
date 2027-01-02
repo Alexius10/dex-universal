@@ -25,7 +25,7 @@
 <article class="ficha">
 {#if pk.huevo && !verHuevo}
   <header><span class="num">{pk.lugar.tipo === 'equipo' ? `Equipo · ${pk.lugar.i + 1}` : `Caja ${pk.lugar.caja + 1} · ${pk.lugar.i + 1}`}</span><h1>Huevo</h1>
-    <p class="sub">{pk.amistad <= 1 ? 'Eclosiona en 256 pasos como mucho.' : `Eclosiona en unos ${(pk.amistad * 256).toLocaleString('es')} pasos.`}</p>
+    <p class="sub">{pk.amistad <= 1 ? `Eclosiona en ${sav?.pasosHuevo ?? 256} pasos como mucho.` : `Eclosiona en unos ${(pk.amistad * (sav?.pasosHuevo ?? 256)).toLocaleString('es')} pasos.`}</p>
     <div class="edbar"><button class="peq" onclick={() => (verHuevo = true)}>Ver lo que lleva</button></div></header>
 {:else}
   <header>

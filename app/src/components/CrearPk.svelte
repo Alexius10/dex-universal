@@ -1,7 +1,7 @@
 <script>
   import { nombreDe, etiquetaNat } from '../lib/ui.js';
   import { umbralGenero, indiceForma } from '../lib/sav/pk5.js';
-  import { huecosCaja, tamEquipo } from '../lib/sav/bw.js';
+  import { huecosCaja, tamEquipo } from '../lib/sav/partida.js';
   let { ix, mapa, sav, crear, cerrar } = $props();
   // Especies que el juego puede guardar: con índice interno (datos leídos de ROM) o n.º 1-649 (datos oficiales)
   const elegibles = ix.p.especies.filter(x => (x.indice_juego != null || (x.numero >= 1 && x.numero <= 649)) && (!x.forma_de || indiceForma(x) > 0));

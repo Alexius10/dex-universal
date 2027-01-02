@@ -42,7 +42,7 @@
   </div>
   {#if renombrando}<form class="nuevo" onsubmit={renombrar}><input bind:value={nombre} maxlength="8" aria-label="Nombre de la caja" /><button type="submit">Aplicar</button></form>{/if}
   <div class="huecos caja">{#each huecos as x (x.l.i)}{@render hueco(x)}{/each}</div>
-  <label class="boton-archivo mini">Meter Pokémon (.pk5)<input type="file" multiple onchange={archivos} /></label>
+  <label class="boton-archivo mini">Meter Pokémon (.{sav.ext})<input type="file" multiple onchange={archivos} /></label>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if pkSel}
     <div class="sel-pk" role="status">
